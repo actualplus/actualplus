@@ -1,0 +1,65 @@
+  <!-- scroll area; pull-indicator injected by initPullToRefresh in app.js -->
+  <div class="db-scroll" id="db-scroll">
+    <!-- .dash-inner é o container `dash` da grade (web/app.css): o número de
+         colunas sai da largura DISPONÍVEL, que a sidebar muda (220→52px). -->
+    <div class="db-inner dash-inner">
+
+      <!-- skeleton (shown while loading) -->
+      <div id="dash-loading">
+        <div class="card skel-card skel-head"><div class="skel" style="height:100%;border-radius:6px"></div></div>
+      </div>
+
+<div id="dash-error" class="alert alert--bad db-error" hidden></div>
+
+      <!-- Grade por linhas: cabeçalho · alertas · resumo (receita, despesa e
+            resultado) · Fluxo | rosca + Segurança · Transações · Agendamentos.
+            Cada seção é item direto da grade. No desktop a leitura segue esta
+            ordem; no telefone a grade põe ação primeiro (alertas, resumo,
+            hoje, agenda e só então rosca, Fluxo e Segurança), sem mudar o DOM:
+            a tabulação continua na ordem do markup. -->
+      <div id="dash-content" hidden>
+        <h1 id="dashboard-title" class="sr-only">{{navigation:pages.dashboard}}</h1>
+        <header id="dash-head" class="phead" aria-labelledby="dashboard-title">
+          <div class="phead-top">
+            <div id="dash-nav-mount" class="phead-month month-group"></div>
+            <div class="phead-r"></div>
+          </div>
+          <div class="phead-ctx" hidden></div>
+          <div id="dash-mes-erro" class="alert alert--bad db-error" role="alert" hidden></div>
+        </header>
+        <!-- A ordem do DOM não muda com a largura e é a ordem de tabulação;
+             no telefone a grade reordena os blocos visualmente. Os blocos do
+             mês começam ocultos até /api/mes responder; Segurança é renderizada
+             com o payload principal. #dash-mes/.mes-views são display:contents. -->
+        <section id="dash-mes" aria-label="{{dashboard:partial.financial}}">
+          <div class="mes-views" id="mes-views">
+            <!-- Desktop: Resumo | Segurança na primeira linha e Despesas | Fluxo na
+                 segunda, na mesma grade de colunas. No telefone `.dash-split` vira
+                 `display: contents` e os blocos entram direto na grade do conteúdo. -->
+            <div class="dash-split" id="dash-split">
+              <div class="mes-view" id="dash-mes-resumo" hidden></div>
+              <!-- No telefone Despesas e Fluxo | Calendário são UM card com o seletor
+                   no topo; no desktop `.dash-hub` é display:contents e o seletor some. -->
+              <div class="card dash-hub" id="dash-hub">
+                <div class="dash-hub-hd">
+                  <div class="flow-tabs dash-hub-tabs" id="dash-hub-tabs" role="group" aria-label="{{dashboard:hub.views}}" hidden></div>
+                  <button type="button" class="dash-dest-toggle dash-hub-dest-toggle" id="dash-hub-dest-toggle" aria-pressed="false" hidden>
+                    <svg viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true"><path d="M2.5 5.5h10M10 3.5l2 2-2 2M13.5 10.5h-10M6 8.5l-2 2 2 2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  </button>
+                </div>
+                <div class="dash-flow">
+                  <div class="mes-view" id="dash-mes-timeline" hidden><div class="card chart-card"><canvas id="tl-canvas" role="img" aria-label="{{dashboard:partial.timeline}}"></canvas></div></div>
+                  <div class="mes-view" id="dash-mes-calendario" hidden></div>
+                </div>
+                <div class="mes-view dash-desp" id="dash-mes-destino" hidden></div>
+              </div>
+              <section class="dash-seg" id="dash-horizonte" aria-label="{{dashboard:partial.safety}}"></section>
+            </div>
+          </div>
+        </section>
+        <section id="dash-today" aria-label="{{dashboard:today.title}}" hidden></section>
+        <section id="dash-upcoming" aria-label="{{dashboard:partial.schedules}}"></section>
+      </div>
+
+    </div>
+  </div>

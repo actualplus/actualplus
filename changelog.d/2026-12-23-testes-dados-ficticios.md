@@ -1,0 +1,1 @@
+- Testes e exemplos da documentação trocam dados de exemplo por fictícios.

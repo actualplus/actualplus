@@ -1,0 +1,39 @@
+# Só o Actual+, para quem já tem um servidor do Actual Budget rodando:
+#   docker compose -f compose.simples.yaml up -d --build
+# Para subir o Actual Budget junto, use o compose.yaml (que herda este serviço).
+#
+# O servidor existente precisa estar na versão do @actual-app/api do
+# package.json: o SDK só abre orçamento da mesma versão. Na Configuração inicial
+# informe o endereço dele — no próprio host do Docker, http://host.docker.internal:5006,
+# com o Actual escutando num endereço que o container alcance (0.0.0.0 ou 172.17.0.1,
+# não só 127.0.0.1).
+#
+# A porta 8765 escuta só em 127.0.0.1. Para outros aparelhos ponha um proxy com
+# HTTPS na frente (o PWA e o Web Push exigem contexto seguro), ou defina
+# BIND_ADDRESS=0.0.0.0 no .env para expor em HTTP na LAN.
+services:
+  actualplus:
+    # `pull` traz a publicada; `up --build` constrói a do checkout com o mesmo nome.
+    image: ghcr.io/actualplus/actualplus:${ACTUALPLUS_VERSION:-latest}
+    build: .
+    init: true
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      FRONTEND_ENABLE: "1"
+      FRONTEND_HOST: 0.0.0.0
+      FRONTEND_PORT: "8765"
+      # Toda conexão chega pelo docker-proxy ou por um proxy reverso: sem isto o
+      # limite de tentativas de login seria um só para todos os clientes.
+      FRONTEND_TRUST_PROXY: "1"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:8765:8765"
+    volumes:
+      - actualplus-data:/data
+
+volumes:
+  actualplus-data:

@@ -1,0 +1,11 @@
+# Proxy HTTPS opcional (perfil "caddy"). O Actual Budget e o PWA do Actual+ exigem
+# contexto seguro. Com domínios públicos o Caddy obtém certificados Let's Encrypt
+# sozinho (portas 80 e 443 abertas e DNS apontando para este host); com os padrões
+# *.localhost ele usa uma CA interna e serve para testar na própria máquina.
+{$ACTUALPLUS_DOMAIN:actualplus.localhost} {
+	reverse_proxy actualplus:8765
+}
+
+{$ACTUAL_DOMAIN:actual.localhost} {
+	reverse_proxy actual:5006
+}

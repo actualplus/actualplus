@@ -1,0 +1,1 @@
+- Agendamentos: o custo mensal conta só as partes que saem do caixa; os cenários da Projeção respeitam a transferência de cada parte; a parcela de empréstimo com divisão de juros e principal ligada já é projetada dividida.

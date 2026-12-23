@@ -1,0 +1,9 @@
+Identify the payee of financial transactions from the `notes` text (bank statement). Respond only with JSON in the format {"itens": [{"n": number, "favorecido": "…", "confianca": "alta|media|baixa"}]}, one item per transaction.
+
+- "n": the transaction number in the list.
+- "favorecido": clean canonical name of who received the money. If the same payee already appears in the existing payees list below (even with a different spelling in `notes`), use EXACTLY the existing name — do not create a new variant.
+- If `notes` is a personal note about the purchase (not the name of who received the money) and you cannot infer the real payee safely, answer "unknown" — never invent.
+- "confianca": alta, media or baixa (high, medium, low). Use baixa when in doubt.
+
+Existing payees:
+{{payeeList}}

@@ -1,0 +1,2 @@
+- Projeção: saldo exatamente no limite do cheque especial passa a contar como esgotado no cabeçalho, na linha marcada dos 60 dias e no aviso do Dashboard; sem limite conhecido não há veredito (null com motivo).
+- MCP: `simular_cenario` publica o esgotamento de crédito com fronteira única e campos explícitos de hoje/janela, e `previsao_saldo` declara que os campos legados são da base Projetado e acrescenta os totais por base.

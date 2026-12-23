@@ -1,0 +1,15 @@
+{
+  "extends": "./jsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM", "DOM.Iterable"]
+  },
+  "include": [
+    "web/*.js",
+    "web/lib/*.js",
+    "web/globals.d.ts",
+    "lib/format-shared.js",
+    "lib/i18n-shared.js",
+    "lib/bank-logos-shared.js"
+  ],
+  "exclude": ["web/sw.js"]
+}

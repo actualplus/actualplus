@@ -1,0 +1,80 @@
+{
+  "groups": {
+    "credito": "Juros e crédito",
+    "inflacao": "Inflação",
+    "cambio": "Câmbio",
+    "cripto": "Criptomoedas",
+    "criptoNote": "Preço de mercado em reais, agregado de várias corretoras. A data e a hora indicam a cotação consultada. Não é cotação oficial.",
+    "sourcePrefix": "Fonte: {{label}}."
+  },
+  "series": {
+    "dolar": { "label": "Dólar PTAX" },
+    "euro": { "label": "Euro PTAX" },
+    "guarani": { "label": "Guarani PTAX", "unit": "por mil guaranis", "inverso": "guaranis por real" },
+    "pesoArgentino": { "label": "Peso argentino PTAX", "unit": "por mil pesos", "inverso": "pesos por real" },
+    "selic": { "label": "Selic (meta)", "unit": "a.a." },
+    "cdi": { "label": "CDI", "unit": "a.a." },
+    "juros": { "label": "Juros médios PF", "unit": "a.a." },
+    "rotativo": { "label": "Rotativo médio PF", "unit": "a.m." },
+    "poupanca": { "label": "Poupança", "unit": "a.m." },
+    "ipca": { "label": "IPCA · mensal", "unit": "no mês" },
+    "ipca12": { "label": "IPCA · 12 meses" },
+    "inpc": { "label": "INPC · mensal", "unit": "no mês" },
+    "inpc12": { "label": "INPC · 12 meses" },
+    "tr": { "label": "TR", "unit": "no mês" },
+    "btc": { "label": "Bitcoin (BTC)" },
+    "eth": { "label": "Ethereum (ETH)" },
+    "xmr": { "label": "Monero (XMR)" },
+    "xrp": { "label": "XRP" }
+  },
+  "delta": {
+    "stable": "estável",
+    "noRelease": "sem novidade",
+    "24h": "em 24h",
+    "month": "em 30 dias",
+    "day": "em 1 dia"
+  },
+  "ref": {
+    "competence": "Competência {{month}}",
+    "since": "Vigente desde {{date}}",
+    "reference": "Referência {{date}}",
+    "shortSince": "desde {{date}}",
+    "reading": "Leitura {{when}}"
+  },
+  "next": {
+    "copom": "Próximo Copom {{date}}"
+  },
+  "spark": {
+    "period_one": "{{count}} mês, de {{from}} a {{to}}",
+    "period_many": "{{count}} meses, de {{from}} a {{to}}",
+    "period_other": "{{count}} meses, de {{from}} a {{to}}",
+    "history": "Histórico de {{period}}: {{label}}"
+  },
+  "points": {
+    "summary": "Ver os pontos do histórico",
+    "caption": "Histórico de {{label}}",
+    "date": "Data",
+    "value": "Valor"
+  },
+  "header": {
+    "updated": "Atualizado {{when}}"
+  },
+  "empty": "Nenhuma leitura do mercado disponível ainda.",
+  "unavailable": "Indisponível",
+  "footer": "Juros, inflação e câmbio vêm de fontes oficiais: Banco Central e IBGE. Cada indicador traz sua própria data de referência; inflação e juros médios costumam fechar com defasagem.",
+  "flip": {
+    "view": "Ver em {{target}}",
+    "reais": "reais {{unit}}"
+  },
+  "aria": {
+    "scroll": "Indicadores do mercado",
+    "board": "Indicadores"
+  },
+  "source": {
+    "label": "Fonte do indicador",
+    "tooltip": "Fonte: {{source}}"
+  },
+  "http": {
+    "dataFailed": "Não foi possível carregar os indicadores."
+  }
+}

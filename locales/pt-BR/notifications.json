@@ -1,0 +1,212 @@
+{
+  "alerts": {
+    "overdue": "Conta atrasada",
+    "overdraft": "Cheque especial crítico",
+    "revolving": "Fatura atrasada não paga",
+    "closed-bill": "Fatura fechada",
+    "negative": "Saldo negativo",
+    "atypical": "Compra fora do padrão",
+    "holerite": "Crédito do holerite",
+    "stale-debt": "Dívida desatualizada",
+    "mercado": "Indicadores do mercado",
+    "bill-overdraft": "Fatura paga com cheque especial",
+    "bill-installment": "Parcelamento de fatura"
+  },
+  "history": {
+    "report": {
+      "morning": "Agenda do dia",
+      "daily": "Resumo diário",
+      "weekly": "Resumo semanal",
+      "monthly": "Relatório executivo",
+      "big4": "Plano Consciente",
+      "spending": "Orçado vs realizado",
+      "budget": "Projeção de orçamento"
+    }
+  },
+  "alertCount_zero": "🚨 0 alertas",
+  "alertCount_one": "🚨 {{count}} alerta",
+  "alertCount_many": "🚨 {{count}} alertas",
+  "alertCount_other": "🚨 {{count}} alertas",
+  "lines": {
+    "overdueText": " atrasado {{days}}d — {{amount}}",
+    "overdueDetail": " — {{amount}} · {{days}}d",
+    "overdraftList": ": cheque especial{{percent}}",
+    "overdraftPercent": " em {{pct}}%",
+    "overdraftUsage": ": {{usage}}",
+    "overdraftDays": ": {{usage}} · {{days}} de 30 dias",
+    "overdraftPeak": ": {{usage}} · pico {{peak}}%",
+    "usedOfLimit": "{{used}} de {{limit}}",
+    "usedWithPct": "{{used}} usados ({{pct}})",
+    "usedOnly": "{{used}} usados",
+    "revolvingText": ": atrasada · {{amount}}",
+    "revolvingDetail": ": {{amount}} · venceu {{date}}",
+    "closedBill": ": {{estimate}}{{amount}} · até {{date}}",
+    "negative": ": {{amount}}",
+    "atypical": ": {{amount}} · {{multiple}} mediana",
+    "staleSince": ": sem lançamento desde {{date}}",
+    "staleNone": ": sem nenhum lançamento",
+    "staleDetailSince": ": sem lançamento há {{days}} dias",
+    "staleDetailNone": ": sem nenhum lançamento",
+    "payslipLabel": "Holerite {{month}}",
+    "payslipDiverges": ": difere {{amount}}",
+    "payslipMissing": ": crédito ausente",
+    "capturaSemPar": "• {{date}} · {{name}} · {{amount}}"
+  },
+  "newTxns": {
+    "count_zero": "0 transações novas",
+    "count_one": "{{count}} transação nova",
+    "count_many": "{{count}} transações novas",
+    "count_other": "{{count}} transações novas",
+    "discreet": "Toque para ver",
+    "summary_zero": "0 transações",
+    "summary_one": "{{count}} transação",
+    "summary_many": "{{count}} transações",
+    "summary_other": "{{count}} transações",
+    "more_one": "e mais {{count}}",
+    "more_many": "e mais {{count}}",
+    "more_other": "e mais {{count}}"
+  },
+  "version": {
+    "title": "Atualizado para a v{{version}}",
+    "titleAvailable": "Atualização disponível",
+    "body": "Recarregue o app para atualizar."
+  },
+  "macro": {
+    "selic": "Selic {{value}}% a.a. ({{sign}}{{points}} p.p.)",
+    "inflation": "{{name}} 12m em {{value}}% (teto {{ceiling}}%)",
+    "dolar": "Dólar R$ {{value}} ({{sign}}{{pct}}% desde o último aviso)"
+  },
+  "pushover": {
+    "viewDetails": "Ver detalhes"
+  },
+  "errors": {
+    "unknownError": "erro desconhecido",
+    "autoRepairFailed": {
+      "title": "🚨 Auto-reparo do SDK falhou",
+      "body": "Tentei alinhar @actual-app/api {{from}} → {{to}} no servidor e não consegui: {{error}}\n\nO bank sync segue no SDK antigo. Fix manual: bump de @actual-app/api + deploy."
+    },
+    "sdkAligned": {
+      "title": "🔧 SDK alinhado automaticamente",
+      "body": "@actual-app/api {{from}} → {{to}} instalado no servidor; o daemon vai reiniciar para carregar.\n\nIsto é TEMPORÁRIO: o npm ci do próximo deploy reverte para o pin do repositório. Para valer, bumpe @actual-app/api para {{to}} no package.json e deploye."
+    },
+    "versionMismatch": {
+      "title": "⚠️ Versão do Actual divergente",
+      "body": "SDK @actual-app/api {{api}} ≠ sync-server {{server}}.\n\nO bank sync continua funcionando com o cache local, mas quebra no próximo re-download do orçamento (ex.: restart do daemon). Fix: bump de @actual-app/api + deploy."
+    },
+    "selfTransfer": {
+      "title": "⚠️ Duplicata de autotransferência não removida",
+      "body": "{{lines}}"
+    },
+    "accountConfig": {
+      "title": "⚠️ Config de contas divergente",
+      "body": "{{lines}}\n\nCorrija em /configuracao → Contas. A configuração é aplicada ao salvar, sem reiniciar o daemon."
+    },
+    "investmentDrift": {
+      "title": "⚠️ Investimentos divergem do razão",
+      "body": "{{lines}}\n\nA diferença persistiu por dois syncs."
+    },
+    "balanceDrift": {
+      "title": "⚠️ Saldo diverge do banco",
+      "body": "{{lines}}\n\nA diferença persistiu por dois syncs. Confira o extrato da conta no período: transação absorvida por match difuso do Actual, importação duplicada ou lançamento apagado por engano produzem exatamente este sintoma."
+    },
+    "importIntegrity": {
+      "title": "⚠️ Integridade da importação",
+      "body": "{{details}}\n\nAbra Automação → Integridade para revisar."
+    },
+    "pluggyEscalated": {
+      "title": "⚠️ Divergência Pluggy persistente",
+      "body": "A mesma divergência de importação persiste por dois dias. Abra Automação → Integridade para revisar."
+    },
+    "bankSync": {
+      "title_one": "⚠️ Bank sync — {{count}} conta com falha",
+      "title_many": "⚠️ Bank sync — {{count}} contas com falha",
+      "title_other": "⚠️ Bank sync — {{count}} contas com falha",
+      "body": "{{lines}}\n\n🕐 {{ts}}"
+    },
+    "pluggyAuth": {
+      "title": "📱 Pluggy — autorização necessária: {{names}}",
+      "body": "Abra o app do banco e autorize o acesso nas notificações ou em Segurança → Dispositivos autorizados.\n\n🕐 {{ts}}"
+    },
+    "pluggySecret": {
+      "presumed": " (presumido: a data de geração não foi informada)",
+      "expiring": {
+        "title_one": "🔑 Secret da Pluggy vence em {{count}} dia",
+        "title_many": "🔑 Secret da Pluggy vence em {{count}} dias",
+        "title_other": "🔑 Secret da Pluggy vence em {{count}} dias",
+        "body": "O secret vence em {{date}}{{presumed}}. Gere um novo secret no painel da Pluggy (o anterior segue válido por 24 h) e cole na Configuração → Pluggy.\n\n🕐 {{ts}}"
+      },
+      "expiringToday": {
+        "title": "🔑 Secret da Pluggy vence hoje",
+        "body": "O secret vence em {{date}}{{presumed}}. Gere um novo secret no painel da Pluggy (o anterior segue válido por 24 h) e cole na Configuração → Pluggy.\n\n🕐 {{ts}}"
+      },
+      "expired": {
+        "title": "🔑 Secret da Pluggy expirado",
+        "body": "O secret venceu em {{date}}{{presumed}}. Gere um novo secret no painel da Pluggy e cole na Configuração → Pluggy.\n\n🕐 {{ts}}"
+      },
+      "secretExpired": {
+        "title": "🔑 Pluggy recusou o secret: expirado",
+        "body": "A Pluggy informou que o secret venceu. Gere um novo secret no painel da Pluggy e cole na Configuração → Pluggy.\n\n🕐 {{ts}}"
+      },
+      "keysUnauthorized": {
+        "title": "🔑 Pluggy recusou as credenciais",
+        "body": "A Pluggy não reconheceu o Client ID e o Client Secret. Confira os dois no painel da Pluggy e cole na Configuração → Pluggy.\n\n🕐 {{ts}}"
+      },
+      "clientDisabled": {
+        "title": "🔑 Aplicação da Pluggy desativada",
+        "body": "A Pluggy informou que a aplicação está desativada. Reative a aplicação no painel da Pluggy.\n\n🕐 {{ts}}"
+      }
+    },
+    "pluggyOutage": {
+      "title_one": "⚠️ Pluggy fora do ar — {{count}} conexão",
+      "title_many": "⚠️ Pluggy fora do ar — {{count}} conexões",
+      "title_other": "⚠️ Pluggy fora do ar — {{count}} conexões",
+      "body": "{{lines}}\n\nDesde {{since}}. Um único aviso por queda; avisarei quando voltar.\n\n🕐 {{ts}}"
+    },
+    "pluggyRecovered": {
+      "title": "✅ Pluggy normalizada",
+      "body": "Todas as conexões voltaram a sincronizar depois de {{duration}} de queda.\n\n🕐 {{ts}}"
+    },
+    "internal": {
+      "title": "⚠️ Falhas internas ({{count}})",
+      "body": "{{lines}}\n\n🕐 {{ts}}"
+    },
+    "missedReports": {
+      "title_one": "📭 {{count}} relatório não enviado",
+      "title_many": "📭 {{count}} relatórios não enviados",
+      "title_other": "📭 {{count}} relatórios não enviados",
+      "body": "{{lines}}\n\nProvável indisponibilidade de rede no período. Os envios de dias encerrados não são refeitos.\n\n🕐 {{ts}}",
+      "morning": "agenda do dia",
+      "daily": "resumo diário",
+      "line_one": "{{label}} — {{count}} dia sem envio (último: {{date}})",
+      "line_many": "{{label}} — {{count}} dias sem envio (último: {{date}})",
+      "line_other": "{{label}} — {{count}} dias sem envio (último: {{date}})"
+    },
+    "pluggyCriticalFatal": {
+      "title": "🚨 Falha no estado crítico do Pluggy",
+      "body": "Não foi possível persistir a recuperação. Os relatórios do ciclo seguiram com os dados do último sync bem-sucedido."
+    },
+    "crashStorm": {
+      "title": "⚠️ Actual+: crash storm",
+      "body": "{{count}} restarts em 30min — modo seguro ativo."
+    },
+    "sdkInitFailed": {
+      "title": "🚨 daemon falhou ao iniciar SDK",
+      "body": "{{error}}"
+    },
+    "crash": {
+      "title": "🚨 Actual+ crashou",
+      "body": "{{details}}",
+      "noDetails": "(nenhum detalhe disponível)"
+    },
+    "capturaSemPar": {
+      "title": "⚠️ Compras do iPhone sem par no banco",
+      "body": "{{lines}}\n\nEstas compras da Wallet não encontraram a importação bancária no prazo. Compra parcelada (a Wallet manda o total, o banco a parcela), estorno e cartão sem sync são as causas comuns. Nada foi alterado."
+    }
+  },
+  "debtCorrection": {
+    "title": "Correção lançada: {{account}}",
+    "body": "{{amount}} de juros e correção em {{date}}",
+    "discreetTitle": "Correção de dívida lançada",
+    "discreet": "Toque para ver"
+  }
+}

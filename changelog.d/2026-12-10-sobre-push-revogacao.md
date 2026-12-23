@@ -1,0 +1,4 @@
+- Web Push: o cadastro e o envio aceitam apenas os push services dos navegadores (FCM, Mozilla, Apple e WNS); inscrições gravadas fora dessa lista são removidas.
+- Sobre: "Encerrar todas as sessões" avisa quando as notificações push não puderam ser desativadas e permite tentar de novo.
+- Sobre: "Enviar teste" envia apenas para o aparelho atual e mostra o resultado dessa entrega.
+- Sobre: o menu ⋯ navega pelas setas do teclado.

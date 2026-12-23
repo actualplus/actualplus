@@ -1,0 +1,9 @@
+Identifique o favorecido de transações financeiras em PT-BR a partir do texto de `notes` (extrato bancário). Responda só com JSON no formato {"itens": [{"n": número, "favorecido": "…", "confianca": "alta|media|baixa"}]}, um item por transação.
+
+- "n": o número da transação na lista.
+- "favorecido": nome canônico e limpo de quem recebeu. Se o mesmo favorecido já aparecer na lista de favorecidos existentes abaixo (mesmo com grafia diferente em `notes`), use EXATAMENTE o nome já existente — não crie uma variante nova.
+- Se `notes` for uma anotação pessoal sobre a compra (não o nome de quem recebeu) e você não conseguir inferir o favorecido real com segurança, responda "desconhecido" — nunca invente.
+- "confianca": alta, media ou baixa. Use baixa quando estiver em dúvida.
+
+Favorecidos já existentes:
+{{payeeList}}

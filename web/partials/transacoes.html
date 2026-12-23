@@ -1,0 +1,139 @@
+  <!-- scroll area -->
+  <div class="db-scroll" id="db-scroll">
+    <div class="db-inner">
+
+      <!-- skeleton (shown while loading) -->
+      <div id="trx-loading">
+        <div class="card skel-card skel-head"><div class="skel" style="height:100%;border-radius:6px"></div></div>
+      </div>
+
+      <div id="trx-error" class="alert alert--bad db-error" hidden></div>
+
+      <div id="trx-content" hidden>
+        <header id="trx-head" class="phead">
+          <div class="phead-top">
+            <div id="trx-nav-mount" class="phead-month month-group"></div>
+            <div class="phead-r"></div>
+          </div>
+          <div class="phead-ctx" hidden></div>
+        </header>
+
+        <!-- Um card só para as três revisões; nasce oculto e só aparece quando
+             alguma linha (compras, sem categoria, favorecidos) tem conteúdo. -->
+        <section id="trx-revisar" class="card card--flush attn-list trx-revisar" hidden
+                 aria-labelledby="trx-revisar-title">
+          <header class="trx-revisar-head">
+            <h2 class="sec-title trx-revisar-title" id="trx-revisar-title">{{transacoes:review.sectionTitle}}</h2>
+            <span class="trx-revisar-total" id="trx-revisar-total"></span>
+          </header>
+          <div id="trx-meli" class="trx-rev-slot"></div>
+          <div id="trx-uncat" class="trx-rev-slot"></div>
+          <div id="trx-payee" class="trx-rev-slot"></div>
+        </section>
+
+        <!-- Faixa do recorte de data (deep link do Resumo diário e do semanal).
+             Sem ela a página mentiria: o cabeçalho diria "Setembro" mostrando
+             sete dias. Nasce oculta e só o deep link a acende. -->
+        <div id="trx-range" class="trx-range" hidden></div>
+
+        <!-- No telefone só a busca e o botão "Filtros" ficam à vista; o painel
+             abre sob demanda. No desktop os dois invólucros são `display: contents`
+             e a barra continua uma linha só. -->
+        <div id="trx-filters" class="trx-filters" role="group" aria-label="{{transacoes:filters.label}}">
+          <div class="trx-fbar">
+            <!-- O placeholder longo cortava no telefone ("…favorecido o"): o campo
+                 diz só "Buscar" e o alcance da busca vai no rótulo acessível. -->
+            <label class="sr-only" for="f-search">{{transacoes:filters.searchLabel}}</label>
+            <input class="trx-search" id="f-search" type="search" placeholder="{{transacoes:filters.search}}">
+            <button type="button" class="trx-ftoggle" id="f-toggle"
+                    aria-expanded="false" aria-controls="trx-fpanel">
+              <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M1 3h12M3 7h8M5 11h4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+              {{transacoes:filters.toggle}}<span class="trx-fbadge" id="f-badge" hidden></span>
+            </button>
+            <button type="button" class="btn btn--ghost trx-select-toggle" id="trx-select-toggle"
+                    aria-pressed="false">{{transacoes:tags.bulk.select}}</button>
+          </div>
+          <div class="trx-fpanel" id="trx-fpanel">
+            <div class="trx-fchips">
+              <button class="chip-tog" data-kind="all" aria-pressed="true">{{transacoes:filters.all}}</button>
+              <button class="chip-tog" data-kind="in" aria-pressed="false">{{transacoes:filters.in}}</button>
+              <button class="chip-tog" data-kind="out" aria-pressed="false">{{transacoes:filters.out}}</button>
+              <button class="chip-tog" data-kind="xfer" aria-pressed="false">{{transacoes:filters.xfer}}</button>
+              <button class="chip-tog" id="f-installments" aria-pressed="false">{{transacoes:filters.installments}}</button>
+            </div>
+            <div class="trx-fselects">
+              <select class="trx-select sel" id="f-acct" aria-label="{{transacoes:filters.account}}">
+                <option value="">{{transacoes:filters.accounts}}</option>
+              </select>
+              <select class="trx-select sel" id="f-cat" aria-label="{{transacoes:filters.category}}">
+                <option value="">{{transacoes:filters.categories}}</option>
+              </select>
+              <select class="trx-select sel" id="f-scope" aria-label="{{transacoes:filters.scope}}">
+                <option value="all">{{transacoes:filters.scopes}}</option>
+                <option value="on" selected>{{transacoes:filters.on}}</option>
+                <option value="off">{{transacoes:filters.off}}</option>
+              </select>
+              <!-- Tags: multisseleção com busca + modo (qualquer/todas/nenhuma)
+                   e presença (com/sem tag). Correspondência exata pela chave. -->
+              <div class="trx-tagfilter">
+                <button type="button" class="trx-select sel trx-tagfilter-btn" id="f-tags"
+                        aria-expanded="false" aria-controls="f-tags-menu">
+                  {{transacoes:filters.tags}}<span class="trx-tagfilter-badge" id="f-tags-badge" hidden></span>
+                </button>
+                <div class="trx-tagfilter-menu" id="f-tags-menu" hidden>
+                  <label class="sr-only" for="f-tags-search">{{transacoes:filters.tagSearch}}</label>
+                  <input id="f-tags-search" class="trx-tagfilter-search" type="search"
+                         placeholder="{{transacoes:filters.tagSearch}}" autocomplete="off">
+                  <div id="f-tags-options" class="trx-tagfilter-options" role="group"
+                       aria-label="{{transacoes:filters.tags}}"></div>
+                </div>
+              </div>
+              <select class="trx-select sel" id="f-tag-mode" aria-label="{{transacoes:filters.tagMode}}">
+                <option value="any">{{transacoes:filters.tagModeAny}}</option>
+                <option value="all">{{transacoes:filters.tagModeAll}}</option>
+                <option value="none">{{transacoes:filters.tagModeNone}}</option>
+              </select>
+              <select class="trx-select sel" id="f-tag-presence" aria-label="{{transacoes:filters.tagPresence}}">
+                <option value="any">{{transacoes:filters.tagPresenceAll}}</option>
+                <option value="with">{{transacoes:filters.tagPresenceWith}}</option>
+                <option value="without">{{transacoes:filters.tagPresenceWithout}}</option>
+              </select>
+            </div>
+          </div>
+          <div class="trx-fcount-row">
+            <span class="trx-count" id="f-count" aria-live="polite"></span>
+          </div>
+        </div>
+
+        <!-- Resumo dos gastos que segue os filtros da lista. Nasce recolhida: o resumo de
+             uma linha fica no botão; a preferência aberto/fechado mora no aparelho. -->
+        <section id="trx-charts" class="card trx-charts" aria-label="{{transacoes:charts.label}}">
+          <div class="trx-charts-hd">
+            <button type="button" class="trx-charts-toggle" id="trx-charts-toggle"
+                    aria-expanded="false" aria-controls="trx-charts-body">
+              <span class="trx-charts-title">{{transacoes:charts.title}}</span>
+              <span class="trx-charts-summary trunc" id="trx-charts-summary"></span>
+              <svg class="trx-charts-chev" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 5l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </div>
+          <div class="trx-charts-filter" id="trx-charts-filter" hidden></div>
+          <div class="trx-charts-body" id="trx-charts-body" hidden></div>
+        </section>
+
+        <!-- Seleção em lote: a barra só aparece no modo de seleção, com as
+             tags para todos os escolhidos. O botão que entra no modo mora na
+             linha da contagem, sem criar uma faixa extra acima da lista. -->
+        <div class="trx-bulk" id="trx-bulk" role="region" aria-label="{{transacoes:tags.bulk.label}}" hidden>
+          <span class="trx-bulk-count" id="trx-bulk-count" aria-live="polite"></span>
+          <button type="button" class="btn btn--ghost trx-bulk-btn" data-bulk-action="add">{{transacoes:tags.add}}</button>
+          <button type="button" class="btn btn--ghost trx-bulk-btn" data-bulk-action="remove">{{transacoes:tags.remove}}</button>
+          <button type="button" class="btn btn--ghost trx-bulk-cancel" data-bulk-cancel>{{transacoes:tags.bulk.cancel}}</button>
+        </div>
+        <div class="trx-bulk-pop" id="trx-bulk-pop" hidden></div>
+
+        <div class="card card--flush trx-list" id="trx-list"
+             role="region" aria-label="{{transacoes:listLabel}}"></div>
+      </div>
+
+    </div>
+  </div>

@@ -1,0 +1,2 @@
+- MCP: nova ferramenta `diagnostico_agendamentos`, somente leitura, com o diagnóstico de quitação e o histórico de ocorrências por agendamento; a resposta informa a fonte das datas e avisa quando não há calendário.
+- Agendamentos: no diagnóstico, vencimento já passado quitado por lançamento com data futura sai da taxa (`pagamento-futuro`) e fica fora do atraso, do valor pago e da última evidência.

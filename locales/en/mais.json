@@ -1,0 +1,16 @@
+{
+  "context": "All areas beyond the four tabs in the bar.",
+  "aria": {
+    "nav": "Other Actual+ areas"
+  },
+  "descriptions": {
+    "automacao": "Rule proposals, conflicts and import integrity",
+    "agendamentos": "Everything scheduled in Actual and its monthly cost",
+    "forecast": "The next days' cash, including what is already scheduled",
+    "relatorios": "Closed months, month by month",
+    "insights": "Spending behavior patterns",
+    "mercado": "Brazilian indicators next to the data they affect",
+    "configuracao": "Accounts, emails, notifications and connections",
+    "sobre": "Service status, sent emails and technical details"
+  }
+}

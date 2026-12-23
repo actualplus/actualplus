@@ -1,0 +1,8 @@
+{
+  "weekly": {
+    "noSpending": "Sem despesas registradas na semana. Semana rara ou importação atrasada."
+  },
+  "text": {
+    "noTransactions": "Sem transações no período. Nada a relatar, literalmente."
+  }
+}

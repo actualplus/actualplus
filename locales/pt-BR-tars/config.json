@@ -1,0 +1,8 @@
+{
+  "save.success": "Configuração salva. Sem formulário em triplicata.",
+  "search.empty": "Nenhum ajuste com esse nome. Talvez ele atenda por outro.",
+  "mcp.clients.empty": "Nenhum assistente autorizado: por enquanto, seus números não têm plateia. No Claude ou no ChatGPT, adicione um conector personalizado com a URL acima e autorize o acesso.",
+  "mcp.log.empty": "Nenhum acesso registrado ainda. Ninguém bateu à porta.",
+  "mcp.clients.revoked": "Acesso de {{name}} revogado. Sem despedida.",
+  "mcp.url.copied": "URL copiada. A parte difícil acabou."
+}

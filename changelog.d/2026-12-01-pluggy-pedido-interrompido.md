@@ -1,0 +1,1 @@
+- Pluggy: conexão cujo clique em Atualizar comprovadamente não saiu (runner caiu ou estourou o tempo) deixa de contar como pedida e pode ser pedida de novo; clique iniciado sem confirmação mantém a trava de 60 min e é avisado como incerto.

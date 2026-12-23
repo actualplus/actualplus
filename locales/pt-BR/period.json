@@ -1,0 +1,116 @@
+{
+  "report": {
+    "daily": "Resumo diário",
+    "weekly": "Resumo semanal"
+  },
+  "subject": {
+    "daily": "Resumo diário — {{date}}",
+    "weekly": "Resumo semanal — {{start}}–{{end}}"
+  },
+  "label": {
+    "today": "Hoje",
+    "yesterday": "Ontem",
+    "week": "Semana",
+    "previousWeek": "Sem. anterior"
+  },
+  "preheader": {
+    "daily": "{{comparison}}{{driver}}.",
+    "driver": ", puxados por {{category}}",
+    "dailyNone": "Sem comparação com ontem",
+    "dailyUp": "Gastos aumentaram {{pct}}% em relação a ontem",
+    "dailyDown": "Gastos diminuíram {{pct}}% em relação a ontem",
+    "dailyStable": "Gastos ficaram estáveis em relação a ontem",
+    "weekly": "Tendência da semana, desvios e próximos ajustes."
+  },
+  "hero": {
+    "comparison": "{{delta}} vs {{previous}}{{amount}}",
+    "driver": "{{comparison}} · puxado por {{category}}",
+    "noComparison": "sem comparação"
+  },
+  "daily": {
+    "hero": "Gasto de hoje",
+    "note": "Despesa operacional do dia, líquida de abatimentos e sem transferências. É o realizado; agendamentos futuros não entram."
+  },
+  "weekly": {
+    "hero": "Gasto da semana",
+    "note": "Despesa operacional da semana, líquida de abatimentos e sem transferências. É o realizado; agendamentos futuros não entram.",
+    "plan": "Plano Consciente",
+    "accumulated": "{{month}} · acumulado",
+    "noSpending": "Sem despesas registradas na semana.",
+    "topCategories": "Maiores categorias",
+    "periodPhrase": "na semana",
+    "noPlanData": "Sem dados do Plano Consciente neste período.",
+    "pillarLine": "{{label}}: {{pct}} ({{kind}} {{target}}%) — {{amount}}; {{status}}",
+    "unavailable": "indisponível"
+  },
+  "importIntegrity": {
+    "title": "Integridade da importação",
+    "account": "Conta",
+    "line": "{{account}} — {{type}}; local {{local}}, externo {{external}}; ID {{id}}",
+    "more": "… e mais {{count}} — veja Automação → Integridade."
+  },
+  "big4": {
+    "bullet": "{{label}} em {{pct}} ({{kind}} {{target}}%)."
+  },
+  "pillarKind": {
+    "cap": "teto",
+    "target": "alvo"
+  },
+  "categories": {
+    "title": "Onde foi o dinheiro",
+    "scope": "{{shown}} de {{total}}",
+    "empty": "Sem despesas por categoria neste período.",
+    "new": "{{name}}: {{value}} (novo)",
+    "compare": "{{name}}: {{value}} ({{sign}}{{difference}} vs semana anterior)"
+  },
+  "balances": {
+    "title": "Saldos",
+    "empty": "Sem saldos disponíveis.",
+    "accountsLine": "Contas: {{amount}}",
+    "cardsLine": "Cartões: {{amount}}"
+  },
+  "transactions": {
+    "title": "Maiores transações"
+  },
+  "mercado": {
+    "title": "Indicadores",
+    "indicator": "Indicador",
+    "value": "Valor",
+    "change": "Variação",
+    "reference": "Referência"
+  },
+  "links": {
+    "reports": "Abrir Relatórios",
+    "weekTransactions": "Ver transações da semana",
+    "dayTransactions": "Ver transações de hoje",
+    "indicators": "Ver indicadores"
+  },
+  "reading": {
+    "title": "Leitura da semana",
+    "week": "Semana",
+    "outlier": "{{date}} — {{description}}: {{amount}} em {{category}} (mediana da categoria: {{median}})",
+    "dailyBudgetUntilSalary": "{{perDay}}/dia pelos próximos {{days}} dias ({{available}} até o salário, em {{date}}; não conta receita a receber nem cheque especial)",
+    "dailyBudgetUntil": "{{perDay}}/dia pelos próximos {{days}} dias ({{available}} até {{date}}, sem salário agendado antes; não conta receita a receber nem cheque especial)",
+    "dailyBudgetMonthPart": "{{perDay}}/dia pelos próximos {{days}} dias ({{available}} até o salário, em {{date}}; {{monthAmount}} até {{monthEnd}} e {{reserved}} reservados até o salário; não conta receita a receber nem cheque especial)",
+    "noAllowanceUntilSalary": "Sem folga até o salário, em {{date}}: faltam {{amount}} no saldo bancário para o que já tem destino, sem contar receita a receber nem cheque especial",
+    "noAllowanceUntil": "Sem folga até {{date}}, sem salário agendado antes: faltam {{amount}} no saldo bancário para o que já tem destino, sem contar receita a receber nem cheque especial",
+    "overdue": "Atrasado: {{name}} — {{amount}}, venceu em {{date}}",
+    "nextIncome": "Próxima receita agendada: {{name}} — {{amount}} em {{date}}",
+    "topRise": "Maior alta vs semana anterior: {{category}} (+{{amount}})",
+    "outliers": "Compras fora do padrão",
+    "dailyAllowance": "Folga diária",
+    "agenda": "Agenda",
+    "overdraft": "Cheque especial (mudança na semana)"
+  },
+  "text": {
+    "result": "Resultado",
+    "todaySpending": "Gasto de hoje: {{amount}}",
+    "weekSpending": "Gasto da semana: {{amount}}",
+    "noComparison": "Sem comparação com {{previous}}.",
+    "vsPrevious": "{{pct}}% vs {{previous}} ({{amount}}).",
+    "priorities": "Prioridades",
+    "noTransactions": "Sem transações no período.",
+    "links": "Links",
+    "noLinks": "Nenhum link configurado."
+  }
+}

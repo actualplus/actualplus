@@ -1,0 +1,34 @@
+{
+  "compilerOptions": {
+    "checkJs": true,
+    "noEmit": true,
+    "target": "ES2022",
+    "module": "CommonJS",
+    "moduleResolution": "node",
+    "lib": ["ES2022"],
+    "types": ["node"],
+    "strict": false,
+    "noImplicitAny": false,
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "maxNodeModuleJsDepth": 0
+  },
+  "include": [
+    "*.js",
+    "actual/*.js",
+    "actual/import-rules/*.js",
+    "daemon/*.js",
+    "daemon/ferramentas/*.js",
+    "daemon/ferramentas/modulos/*.js",
+    "email/*.js",
+    "integrations/*.js",
+    "integrations/*/*.js",
+    "lib/*.js",
+    "config/*.js",
+    "pluggy/*.js",
+    "scripts/*.js",
+    "tests/*.js",
+    "orchestration/*.js",
+    "types.d.ts"
+  ]
+}

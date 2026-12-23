@@ -1,0 +1,193 @@
+/* auth.css — estilos mínimos das telas de login e primeira senha, que não carregam o app.css
+   inteiro (~490 KiB). Fontes, tokens, base e componentes (.card, .btn) são cópias exatas dos
+   trechos do app.css que estas telas usam; tests/auth-css.test.js falha se um token divergir. */
+/* ─── Plus Jakarta Sans (self-hosted, latin subset) ───────────── */
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/static/fonts/plus-jakarta-sans-400.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('/static/fonts/plus-jakarta-sans-500.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('/static/fonts/plus-jakarta-sans-600.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/static/fonts/plus-jakarta-sans-700.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url('/static/fonts/plus-jakarta-sans-800.woff2') format('woff2');
+}
+
+:root {
+  --safe-bottom-pad: env(safe-area-inset-bottom, 0px);
+  --font: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --type-body: .875rem;
+  --type-title: 1rem;
+  --type-secondary: .75rem;
+  --type-help: .8125rem;
+  --type-control: .875rem;
+  --fw-semibold: 600;
+  --lh-snug: 1.4;
+  --lh-normal: 1.5;
+  --bg: #0f1420;
+  --card-sh: 0 1px 3px rgba(0,0,0,.35), 0 2px 8px rgba(0,0,0,.2);
+  --text: #dde6f2;
+  --text2: #a8b5c8;
+  --muted: #899fbe;
+  --accent: #6f8bfa;
+  --accent-h: #a7b7ff;
+  --accent-bg: rgba(111,139,250,.1);
+  --accent-bord: rgba(111,139,250,.2);
+  --red-txt: #fca5a5;
+  --surface2: #161d2e;
+  --border: #1e293e;
+  --accent-ring: rgba(111,139,250,.35);
+  --focus-ring: #a7b7ff;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-2-5: 10px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --card-pad: var(--space-3) var(--space-4);
+  --radius-control: 7px;
+  --radius-md: 10px;
+  --radius-card: 12px;
+  --radius-lg: 14px;
+  --dur-base: .18s;
+  --shadow-card: var(--card-sh);
+  --disabled-opacity: .4;
+  --btn-primary-fg: var(--bg);
+}
+
+@media (max-width: 480px) {
+  :root {
+    --type-body: .8125rem;
+    --type-secondary: .6875rem;
+    --type-help: .75rem;
+  }
+}
+
+@supports (-webkit-touch-callout: none) {
+  @media (display-mode: standalone) {
+    :root {
+      --safe-bottom-pad: max(env(safe-area-inset-bottom, 0px), 28px);
+    }
+  }
+}
+
+.ios-status-strip { display: none; }
+@media (display-mode: standalone) {
+  .ios-status-strip {
+    display: block;
+    position: fixed;
+    inset: 0 0 auto;
+    height: 11px;
+    z-index: 10001;
+    pointer-events: none;
+    background-color: var(--bg);
+    -webkit-background-clip: text;
+    background-clip: text;
+  }
+}
+
+.card {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  padding: var(--card-pad);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+* { -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+
+html {
+  color-scheme: dark;
+  background-color: #0f1420;
+  background-color: var(--bg);
+  height: 100vh;
+  overscroll-behavior: none;
+  touch-action: auto;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+body {
+  margin: 0;
+  background-color: #0f1420;
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: var(--type-body);
+  line-height: var(--lh-normal);
+  -webkit-font-smoothing: antialiased;
+  height: 100vh;
+  overflow: hidden;
+  touch-action: auto;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+input, textarea, select {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+button, input, optgroup, select, textarea {
+  font: inherit;
+}
+
+.btn {
+  cursor: pointer;
+  color: inherit;
+  border: none;
+  background: none;
+  border-radius: var(--radius-control);
+}
+
+.btn:disabled {
+  opacity: var(--disabled-opacity);
+  cursor: default;
+}
+
+.btn--primary {
+  width: 100%;
+  padding: .55rem .875rem;
+  font-weight: var(--fw-semibold);
+  font-size: var(--type-control);
+  text-align: center;
+  background: var(--accent);
+  color: var(--btn-primary-fg);
+  transition: background var(--dur-base), opacity var(--dur-base), box-shadow var(--dur-base);
+}
+
+.btn--primary:hover:not(:disabled) {
+  background: var(--accent-h);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}

@@ -1,0 +1,144 @@
+{
+  "subject": "Plano Consciente — {{month}}/{{year}}",
+  "preheader": "Pilares, pontuação e evolução da reserva.",
+  "reportName": "Plano Consciente",
+  "period": {
+    "year": "ano {{year}}"
+  },
+  "target": {
+    "configured": "alvo configurado",
+    "configuredCap": "Alvo configurado",
+    "cap": "teto",
+    "capCap": "Teto",
+    "floor": "alvo",
+    "floorCap": "Alvo"
+  },
+  "direction": {
+    "above": "acima",
+    "below": "abaixo"
+  },
+  "verdict": {
+    "noData": "Sem dado",
+    "partial": "Parcial",
+    "noCommitment": "Sem aporte agendado",
+    "noCommitmentCell": "sem aporte agendado",
+    "noCommitmentPeriod": "sem aporte agendado no período",
+    "onTrack": "em dia",
+    "onTrackCap": "Em dia",
+    "onTrackConfigured": "em dia no alvo configurado",
+    "overCap": "fora do teto",
+    "overCapCap": "Fora do teto",
+    "underTarget": "fora do alvo",
+    "underTargetCap": "Fora do alvo",
+    "configured": "{{state}} configurado",
+    "notEvaluable": "Não avaliável",
+    "countOnTrack": "{{ok}} de {{total}} em dia"
+  },
+  "deviation": {
+    "noReference": "Sem receita-base positiva para avaliar os pilares.",
+    "noIncome": "Sem receita no período para avaliar os pilares.",
+    "configured": "{{label}} fora do alvo configurado.",
+    "main": "Maior desvio: {{label}}, {{pp}} p.p. {{direction}} do {{target}}."
+  },
+  "comparison": {
+    "average": " · média {{pct}} · {{status}}",
+    "onTrackMonths": "{{state}} em {{rate}}% dos meses",
+    "since": "{{delta}} desde {{period}}",
+    "line": "{{label}}: {{current}} em {{currPeriod}} vs {{previous}} em {{prevPeriod}} ({{delta}}).",
+    "none": "Sem dois períodos comparáveis.",
+    "title": "{{current}} vs {{previous}}",
+    "label": "Comparação"
+  },
+  "ytd": {
+    "partialNote": "* dados parciais até {{date}} · {{note}}",
+    "month": "Mês",
+    "monthsOk": "Meses ✓",
+    "onTrack": "Em dia",
+    "title": "Últimos 4 períodos"
+  },
+  "adherence": {
+    "streak_one": "{{count}} mês seguido com o Plano Consciente em dia",
+    "streak_other": "{{count}} meses seguidos com o Plano Consciente em dia",
+    "none": "Sem sequência ativa · {{score}}% de aderência no período",
+    "streak_many": "{{count}} meses seguidos com o Plano Consciente em dia"
+  },
+  "evolution": {
+    "adherence": "Aderência no período: {{score}}% ({{ok}}/{{max}} meses-pilar em dia).",
+    "periods_zero": "{{period}} · {{count}} períodos completos analisados.",
+    "periods_one": "{{period}} · {{count}} período completo analisado.",
+    "periods_many": "{{period}} · {{count}} períodos completos analisados.",
+    "periods_other": "{{period}} · {{count}} períodos completos analisados.",
+    "pillar": "{{label}}: média {{pct}} · {{target}} {{dir}}{{value}}% · {{status}}.",
+    "pillarStatus": "{{rate}}% dos períodos {{state}}",
+    "chartAlt": "Alocação da receita por período",
+    "partialNote": "* mês em andamento (dados parciais)",
+    "title": "Evolução anual"
+  },
+  "reserve": {
+    "title": "Reserva",
+    "empty": "Sem dados de reserva para este período.",
+    "ready": "reserva pronta — pode escalar investimentos",
+    "coveredByBalance": "o saldo cobre o alvo; {{liquidity}} — confirme antes de escalar investimentos",
+    "unconfirmedLiquidity": "liquidez não confirmada",
+    "liquidityPill": "Liquidez a confirmar",
+    "gap": "falta {{amount}} ({{months}}) — prioridade antes de escalar investimentos",
+    "emergencyTitle": "Reserva de emergência (hierarquia Ramit)",
+    "readyPill": "Pronta",
+    "buildingPill": "Em construção",
+    "detail": "{{balance}} de {{target}} · {{pct}}% do alvo ({{months}}× despesa média {{average}}/mês) · {{name}}",
+    "text": "Reserva de emergência: {{coverage}} ({{pct}}% do alvo).",
+    "textReady": "Reserva pronta.",
+    "textCoveredByBalance": "O saldo cobre o alvo; {{liquidity}}.",
+    "textBuilding": "Reserva em construção — falta {{amount}} ({{months}})."
+  },
+  "kpi": {
+    "baseIncome": "Receita-base",
+    "income": "Receita {{period}}",
+    "baseIncomeHint": "{{source}} · entradas {{amount}}",
+    "median": "mediana {{months}}m",
+    "provisional": "provisória",
+    "fullMonth": "mês completo",
+    "previousMonth": "mês anterior"
+  },
+  "hero": {
+    "eyebrow": "Pilares em dia"
+  },
+  "kicker": {
+    "compare": "Plano Consciente — {{current}} · vs {{previous}}",
+    "single": "Plano Consciente — {{current}}"
+  },
+  "footer": {
+    "average_zero": "Receita média meses completos: {{amount}}/mês · {{count}} meses completos",
+    "average_one": "Receita média meses completos: {{amount}}/mês · {{count}} mês completo",
+    "average_many": "Receita média meses completos: {{amount}}/mês · {{count}} meses completos",
+    "average_other": "Receita média meses completos: {{amount}}/mês · {{count}} meses completos",
+    "partial": "{{period}} · mês em andamento"
+  },
+  "links": {
+    "plan": "Abrir Plano Consciente"
+  },
+  "goals": {
+    "noPeriod": "Sem período disponível para comparar com os tetos e alvos.",
+    "noReference": "Sem receita-base positiva para avaliar os tetos e alvos dos pilares.",
+    "noIncome": "Sem receita no período para avaliar os tetos e alvos dos pilares.",
+    "unavailable": "{{label}}: {{detail}}.",
+    "unavailableShort": "indisponível",
+    "noCommitment": "{{label}}: {{pct}} — sem aporte agendado.",
+    "line": "{{label}}: {{pct}} ({{target}} {{dir}}{{value}}%) — {{status}}."
+  },
+  "sections": {
+    "goals": "Tetos e alvos"
+  },
+  "text": {
+    "result": "Resultado",
+    "onTrackPillars": "Pilares em dia: {{value}}.",
+    "adherence": "{{line}}.",
+    "links": "Links",
+    "noLinks": "Nenhum link configurado."
+  },
+  "log": {
+    "generating": "Gerando gráficos para relatório Plano Consciente...",
+    "chartsOk": "✅ Gráficos Plano Consciente gerados.",
+    "chartsFailed": "⚠️  Gráficos falharam ({{error}}) — enviando sem imagens."
+  }
+}

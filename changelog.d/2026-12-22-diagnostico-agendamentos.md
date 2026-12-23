@@ -1,0 +1,1 @@
+- Agendamentos: nova leitura do diagnóstico de quitação por agendamento (taxa, atraso, valor pago por moeda e última evidência), somente leitura.

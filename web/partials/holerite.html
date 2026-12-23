@@ -1,0 +1,70 @@
+  <!-- scroll area -->
+  <div class="db-scroll" id="hol-scroll">
+    <div class="db-inner">
+
+      <!-- skeleton (shown while loading) -->
+      <div id="hol-loading">
+        <div class="card skel-card skel-head"><div class="skel" style="height:100%;border-radius:6px"></div></div>
+      </div>
+
+      <div id="hol-error" class="alert alert--bad db-error" hidden></div>
+
+      <!-- Assunto não é um mês: cada competência importada tem um holerite, e o cabeçalho
+           escolhe qual deles a página inteira mostra. -->
+      <div id="hol-content" hidden>
+        <header id="hol-head" class="phead" aria-labelledby="holerite-title">
+          <h1 id="holerite-title" class="sr-only" data-locale="holerite:page.title">{{holerite:page.title}}</h1>
+          <div class="phead-top">
+            <div id="hol-month" class="hol-head-left">
+              <div id="hol-nav-mount" class="phead-month month-group"></div>
+              <div id="hol-actions" class="hol-head-actions"></div>
+            </div>
+            <div class="phead-r"></div>
+          </div>
+          <div class="phead-ctx" data-locale="holerite:page.desc">{{holerite:page.desc}}</div>
+        </header>
+        <div id="hol-empty"></div>
+        <section id="hol-rubrics-section" class="hol-section" aria-labelledby="hol-rubrics-title" hidden>
+          <div class="hol-sec-hd">
+            <h2 id="hol-rubrics-title" class="sec-title" data-locale="holerite:page.rubrics" data-tooltip="{{holerite:rubrics.termTip}}" tabindex="0">{{holerite:page.rubrics}}</h2>
+            <div id="hol-rubrics-view"></div>
+          </div>
+          <div id="hol-rubrics"></div>
+        </section>
+        <section id="hol-savings-section" class="hol-section" aria-labelledby="hol-savings-title" hidden>
+          <div class="hol-sec-hd">
+            <h2 id="hol-savings-title" class="sec-title" data-locale="holerite:page.savings">{{holerite:page.savings}}</h2>
+          </div>
+          <div id="hol-savings"></div>
+        </section>
+        <!-- Seções recolhidas: <details> nativo, o resumo de uma linha vai no <summary>; o estado aberto/fechado
+             fica no localStorage (holerite.js). -->
+        <details id="hol-conference-section" class="hol-fold" data-fold="conference" hidden>
+          <summary><h2 class="sec-title" data-locale="holerite:page.conference">{{holerite:page.conference}}</h2><span class="hol-fold-sum" data-fold-summary></span></summary>
+          <div id="hol-conference" class="hol-fold-body"></div>
+        </details>
+        <details id="irpf" class="hol-fold hol-irpf" data-fold="irpf" hidden>
+          <summary><h2 id="hol-irpf-title" class="sec-title"></h2><span class="hol-fold-sum" data-fold-summary></span></summary>
+          <div id="hol-irpf" class="hol-fold-body"></div>
+        </details>
+        <details id="hol-history-section" class="hol-fold hol-history" data-fold="history">
+          <summary><h2 class="sec-title" data-locale="holerite:page.history">{{holerite:page.history}}</h2><span class="hol-fold-sum" data-fold-summary></span></summary>
+          <div id="hol-history" class="hol-fold-body"></div>
+        </details>
+        <details id="hol-adjust-section" class="hol-fold" data-fold="adjust" hidden>
+          <summary><h2 class="sec-title" data-locale="holerite:page.adjust">{{holerite:page.adjust}}</h2><span class="hol-fold-sum" data-fold-summary></span></summary>
+          <div class="hol-fold-body">
+            <section id="hol-natures-section" class="hol-sub" aria-labelledby="hol-natures-title" hidden>
+              <h3 id="hol-natures-title" class="hol-sub-title" data-locale="holerite:page.natures">{{holerite:page.natures}}</h3>
+              <div id="hol-natures"></div>
+            </section>
+            <section id="hol-banks-section" class="hol-sub" aria-labelledby="hol-banks-title" hidden>
+              <h3 id="hol-banks-title" class="hol-sub-title" data-locale="holerite:page.banks">{{holerite:page.banks}}</h3>
+              <div id="hol-banks"></div>
+            </section>
+          </div>
+        </details>
+      </div>
+
+    </div>
+  </div>

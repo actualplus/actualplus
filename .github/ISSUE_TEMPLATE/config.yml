@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Relatar vulnerabilidade (privado)
+    url: https://github.com/actualplus/actualplus/security/advisories/new
+    about: Falha de segurança não vai em issue pública. Use o relato privado da aba Security (veja SECURITY.md).
+  - name: Documentação
+    url: https://github.com/actualplus/actualplus/blob/main/README.md#instala%C3%A7%C3%A3o
+    about: Instalação, atualização e problemas comuns no README; detalhes no SETUP.md. Confira antes de abrir uma issue.

@@ -1,0 +1,1 @@
+- Plano e Resultado: parcela de consignado sem extrato do contrato nem correção automática deixa de contar como amortização e aparece como "composição desconhecida" (também no MCP `plano`, campo `consignadoSemComposicao`).

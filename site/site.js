@@ -1,0 +1,10 @@
+'use strict';
+var yearEl=document.getElementById('year');if(yearEl)yearEl.textContent=String(new Date().getFullYear());
+var lightbox=document.getElementById('shot-lightbox'),lightboxImage=document.getElementById('shot-lightbox-image'),lightboxCaption=document.getElementById('shot-lightbox-caption'),lightboxTrigger=null;
+function openLightbox(trigger){var shot=trigger.querySelector('img');if(!shot||!lightbox)return;lightboxTrigger=trigger;lightboxImage.src=shot.currentSrc||shot.src;lightboxImage.alt=shot.alt;lightboxCaption.textContent=shot.alt;lightbox.showModal()}
+document.querySelectorAll('.zoomable-shot').forEach(function(trigger){trigger.addEventListener('click',function(){openLightbox(trigger)});trigger.addEventListener('keydown',function(event){if(event.key==='Enter'||event.key===' '){event.preventDefault();openLightbox(trigger)}})});
+if(lightbox){lightbox.querySelector('.shot-lightbox__close').addEventListener('click',function(){lightbox.close()});lightbox.addEventListener('click',function(event){if(event.target===lightbox)lightbox.close()});lightbox.addEventListener('close',function(){if(lightboxTrigger)lightboxTrigger.focus()})}
+// Tally é terceiro: o script só é baixado quando alguém pede a lista de espera.
+var TALLY_FORM_ID='VLADa6',tallyLoading=null;
+function loadTally(){if(window.Tally)return Promise.resolve(window.Tally);if(tallyLoading)return tallyLoading;tallyLoading=new Promise(function(resolve,reject){var script=document.createElement('script');script.src='https://tally.so/widgets/embed.js';script.async=true;script.onload=function(){if(window.Tally)resolve(window.Tally);else reject(new Error('tally'))};script.onerror=reject;document.head.appendChild(script)}).catch(function(error){tallyLoading=null;throw error});return tallyLoading}
+document.querySelectorAll('[data-tally-open]').forEach(function(button){button.addEventListener('click',function(){loadTally().then(function(tally){tally.openPopup(TALLY_FORM_ID,{layout:'modal',width:420,autoClose:4000})}).catch(function(){window.open('https://tally.so/r/'+TALLY_FORM_ID,'_blank','noopener')})})});

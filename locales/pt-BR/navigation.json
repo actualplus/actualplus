@@ -1,0 +1,88 @@
+{
+  "pages": {
+    "dashboard": "Dashboard",
+    "contas": "Contas",
+    "transacoes": "Transações",
+    "automacao": "Automação de importação",
+    "plano": "Plano Consciente",
+    "agendamentos": "Agendamentos",
+    "holerite": "Holerite",
+    "forecast": "Projeção",
+    "relatorios": "Relatórios",
+    "tags": "Tags",
+    "insights": "Insights",
+    "mercado": "Mercado",
+    "configuracao": "Configuração",
+    "sobre": "Sobre",
+    "mais": "Mais",
+    "setup": "Configuração inicial"
+  },
+  "labels": {
+    "automacao": "Automação"
+  },
+  "tabs": {
+    "dashboard": "Dashboard",
+    "plano": "Plano"
+  },
+  "sections": {
+    "daily": "Dia a dia",
+    "planning": "Planejamento",
+    "analysis": "Análise",
+    "system": "Sistema"
+  },
+  "navTitles": {
+    "dashboard": "Dashboard — A folga diária, o fluxo e o calendário do mês",
+    "contas": "Contas — Saldos, faturas, limites, dívidas e investimentos",
+    "transacoes": "Transações — O extrato do mês e o que falta categorizar",
+    "automacao": "Automação — Propostas de regra, conflitos e integridade das importações",
+    "plano": "Plano Consciente — Os quatro pilares contra seus tetos e alvos",
+    "agendamentos": "Agendamentos — Tudo o que está agendado no Actual e quanto custa por mês",
+    "holerite": "Holerite — Salário, descontos e histórico dos holerites",
+    "forecast": "Projeção — O caixa dos próximos meses, pelo orçado ou pelo projetado",
+    "relatorios": "Relatórios — Os meses fechados, mês a mês",
+    "tags": "Tags — As hashtags das notas, com o custo líquido e o cadastro",
+    "insights": "Insights — Compras fora do padrão, Pagamentos recorrentes e o custo do dinheiro",
+    "mercado": "Mercado — Indicadores do Brasil, ao lado do dado que eles afetam",
+    "configuracao": "Configuração — Meu dinheiro, notificações e conexões",
+    "sobre": "Sobre — Estado do serviço, e-mails saídos e detalhes técnicos",
+    "mais": "Mais"
+  },
+  "descriptions": {
+    "dashboard": "A folga diária, o fluxo e o calendário do mês",
+    "contas": "Saldos, faturas, limites, dívidas e investimentos",
+    "transacoes": "O extrato do mês e o que falta categorizar",
+    "automacao": "Propostas de regra, conflitos e integridade das importações",
+    "plano": "Os quatro pilares contra seus tetos e alvos",
+    "agendamentos": "Tudo o que está agendado no Actual e quanto custa por mês",
+    "holerite": "Salário, descontos e histórico dos holerites",
+    "forecast": "O caixa dos próximos meses, pelo orçado ou pelo projetado",
+    "relatorios": "Os meses fechados, mês a mês",
+    "tags": "As hashtags das notas, com o custo líquido e o cadastro",
+    "insights": "Compras fora do padrão, Pagamentos recorrentes e o custo do dinheiro",
+    "mercado": "Indicadores do Brasil, ao lado do dado que eles afetam",
+    "configuracao": "Meu dinheiro, notificações e conexões",
+    "sobre": "Estado do serviço, e-mails saídos e detalhes técnicos",
+    "mais": "Mais"
+  },
+  "otherAreas": "Outras áreas do Actual+",
+  "description": "Actual+ — suas finanças no piloto automático, sobre um servidor Actual Budget self-hosted.",
+  "collapseSidebar": "Recolher barra lateral",
+  "expandSidebar": "Expandir barra lateral",
+  "about": "Sobre o Actual+",
+  "hideValues": "Ocultar valores",
+  "showValues": "Mostrar valores",
+  "openActual": "Abrir Actual Budget",
+  "openActualHint": "Abrir sua instância do Actual Budget em outra aba",
+  "refreshBudget": {
+    "label": "Dados do orçamento",
+    "tooltip": "Dados do orçamento: busca os lançamentos disponíveis nas contas Pluggy e baixa o orçamento atualizado"
+  },
+  "mainNavigation": "Navegação principal",
+  "notFoundTitle": "Página não encontrada — Actual+",
+  "notFoundHeading": "Página não encontrada.",
+  "notFoundBody": "O endereço que você tentou abrir não existe.",
+  "backDashboard": "← Voltar ao dashboard",
+  "alerts": {
+    "bell": "Alertas"
+  }
+}

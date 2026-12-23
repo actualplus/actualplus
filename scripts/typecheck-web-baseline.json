@@ -1,0 +1,11 @@
+{
+  "web/app.js": 39,
+  "web/contas.js": 1,
+  "web/forecast.js": 3,
+  "web/insights.js": 1,
+  "web/mes.js": 1,
+  "web/plano.js": 2,
+  "web/relatorios.js": 16,
+  "web/sobre.js": 2,
+  "web/transacoes.js": 15
+}

@@ -1,0 +1,1 @@
+- Testes: cada execução cria um diretório temporário próprio e o apaga ao fim, inclusive em falha ou interrupção; `ACTUALPLUS_TESTES_MANTER_TMP=1` preserva a pasta e imprime o caminho para depuração.

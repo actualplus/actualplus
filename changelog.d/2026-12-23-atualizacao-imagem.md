@@ -1,0 +1,3 @@
+- Docker: os arquivos compose usam as imagens publicadas, com a versão em `ACTUALPLUS_VERSION`; o README ganhou a seção "Atualizar" (backup em pasta com data, restauração, `pull` e `up -d`, nunca `down -v`).
+- Docker: com o servidor do Actual Budget em outra versão, `/api/health` responde 503 e o log mostra a versão esperada e a encontrada.
+- CI: a atualização das duas imagens sobre os mesmos volumes passa a ser testada.

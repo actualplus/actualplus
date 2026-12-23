@@ -1,0 +1,1 @@
+- MCP: `comparar_orcado_previsto_realizado` compara mês a mês o orçado, o projetado e o realizado de caixa, com ausente ≠ zero, parcial do mês em andamento e escopos declarados.

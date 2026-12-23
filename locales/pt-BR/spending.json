@@ -1,0 +1,116 @@
+{
+  "preheader": {
+    "tracking": "Onde o orçamento funcionou e onde houve desvios.",
+    "envelope": "Quanta capacidade o mês teve, quanto resta e onde há envelopes negativos.",
+    "preEnvelope": "Mês anterior ao Envelope: receita, despesa e pilares, sem capacidade para comparar."
+  },
+  "preEnvelope": {
+    "note": "Mês anterior ao Envelope: só o realizado, sem capacidade para comparar."
+  },
+  "subject": {
+    "tracking": "Orçado vs Realizado — {{month}}/{{year}}",
+    "envelope": "Capacidade e gasto — {{month}}/{{year}}"
+  },
+  "reportName": {
+    "tracking": "Orçado vs Realizado",
+    "envelope": "Capacidade e gasto"
+  },
+  "alertsTitle": {
+    "tracking": "Também fora do orçado",
+    "envelope": "Alertas"
+  },
+  "gap": {
+    "expense": "Despesa do mês",
+    "noBudget": "sem orçamento definido no mês",
+    "realizedNoBudget": "Realizado: {{spent}}; sem orçamento definido no mês.",
+    "above": "Acima do orçado",
+    "on": "No orçado",
+    "remaining": "Restante do orçado",
+    "below": "Abaixo do orçado",
+    "context": "Realizado {{spent}} de {{budgeted}} orçado ({{pct}}%)",
+    "realized": "Realizado: {{spent}} de {{budgeted}} orçado ({{pct}}%)."
+  },
+  "kpi": {
+    "incomeReceived": "Receita recebida",
+    "incomeHint": "dinheiro recebido",
+    "totalExpense": "Despesa total",
+    "totalExpenseHint": "despesa realizada no mês",
+    "envelopeBalance": "Saldo nos envelopes",
+    "snapshotUnavailable": "snapshot indisponível",
+    "capacity": "Capacidade {{capacity}} · A orçar {{toBudget}}"
+  },
+  "hero": {
+    "envelopeBalance": "Saldo nos envelopes"
+  },
+  "income": {
+    "envelopeTitle": "Receita recebida e agendada",
+    "received": "Recebida",
+    "pending": "Agendada pendente",
+    "title": "Receita — orçado vs recebido",
+    "empty": "Sem detalhamento de receita neste período.",
+    "toReceive": "{{amount}} a receber",
+    "shortfall": "faltou {{amount}}",
+    "budgeted": "orçado",
+    "receivedPct": "{{pct}}% recebido",
+    "moreSources_one": "+{{count}} outra fonte",
+    "moreSources_other": "+{{count}} outras fontes",
+    "textReceived": "Receita recebida: {{received}} de {{budgeted}} orçado.",
+    "textSource": "{{name}}: {{received}} de {{budgeted}} orçado.",
+    "moreSources_many": "+{{count}} outras fontes"
+  },
+  "plan": {
+    "title": "Plano Consciente",
+    "empty": "Sem dados de orçamento para os pilares.",
+    "ofTarget": "de alvo",
+    "budgeted": "orçado",
+    "target": "alvo",
+    "textLine": "{{label}}: {{reference}} {{budgeted}}; realizado {{spent}}; diferença {{difference}}."
+  },
+  "category": {
+    "other": "Outros",
+    "above": "{{amount}} acima",
+    "onBudget": "no orçado",
+    "remaining": "{{amount}} restantes",
+    "below": "{{amount}} abaixo do orçado",
+    "negativeEnvelope": "envelope negativo {{amount}}",
+    "remainingBalance": "saldo restante {{amount}}",
+    "noBalance": "sem saldo restante",
+    "capacityReference": "{{spent}} de {{budgeted}} de capacidade",
+    "budgetReference": "{{spent}} de {{budgeted}} orçado",
+    "textEnvelope": "{{pillar}} — {{name}}: gasto {{spent}}; capacidade {{budgeted}}; saldo {{balance}}.",
+    "textTracking": "{{pillar}} — {{name}}: realizado {{spent}} de {{budgeted}} orçado; {{gap}}."
+  },
+  "deviations": {
+    "title": "Maiores desvios",
+    "envelopeTitle": "Estados dos envelopes",
+    "empty": "Sem desvios de categoria neste período."
+  },
+  "alerts": {
+    "capacityUnavailable": "Capacidade indisponível: {{reason}}.",
+    "snapshotMissing": "snapshot ausente",
+    "negativeEnvelope": "Envelope negativo — {{name}}: {{amount}}.",
+    "aboveBudget": "+{{pct}}% acima do orçado.",
+    "unbudgeted_one": "{{count}} categoria sem orçamento definido: {{total}} no total.",
+    "unbudgeted_other": "{{count}} categorias sem orçamento definido: {{total}} no total.",
+    "unbudgeted_many": "{{count}} categorias sem orçamento definido: {{total}} no total."
+  },
+  "links": {
+    "envelopes": "Ver envelopes no Plano",
+    "plan": "Abrir Plano Consciente"
+  },
+  "text": {
+    "result": "Resultado",
+    "income": "Receita",
+    "unavailable": "indisponível",
+    "incomeReceived": "Receita recebida: {{amount}}.",
+    "totalExpense": "Despesa total: {{amount}}.",
+    "envelopeBalance": "Saldo nos envelopes: {{amount}}.",
+    "capacity": "Capacidade: {{amount}}.",
+    "toBudget": "A orçar: {{amount}}.",
+    "links": "Links",
+    "noLinks": "Nenhum link configurado."
+  },
+  "log": {
+    "sending": "📧 Enviando relatório \"{{subject}}\"..."
+  }
+}

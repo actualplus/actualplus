@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0f1420">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/site.css">
+<title data-pt="Página não encontrada — Actual+" data-en="Page not found — Actual+">Página não encontrada — Actual+</title>
+<style>
+.nf {
+  min-height: calc(100vh - 64px);
+  display: grid;
+  place-items: center;
+  text-align: center;
+  padding: 48px 24px;
+}
+.nf h1 { font-size: 32px; font-weight: 700; letter-spacing: -.015em; margin: 0 0 12px; }
+.nf p { color: var(--text2); margin: 0 0 24px; }
+.nf .lang-link { display: inline-block; margin-top: 18px; color: var(--text2); font-size: 13px; }
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/img/logo.svg" alt="Actual+" width="112" height="24"></a>
+  </div>
+</header>
+
+<main class="nf">
+  <div>
+    <h1 data-pt="Página não encontrada." data-en="Page not found.">Página não encontrada.</h1>
+    <p data-pt="O endereço que você tentou abrir não existe." data-en="The address you tried to open does not exist.">O endereço que você tentou abrir não existe.</p>
+    <a class="text-link" href="/" data-pt="← Voltar ao início" data-en="← Back to the home page" data-href-pt="/" data-href-en="/en/">← Voltar ao início</a>
+    <br>
+    <a class="lang-link" href="/en/" data-pt="English" data-en="Português (Brasil)" data-href-pt="/en/" data-href-en="/" lang="en">English</a>
+  </div>
+</main>
+
+<script>
+  (function () {
+    var path = location.pathname || '/';
+    // Explicit URLs decide the language. Browser language is deliberately not
+    // used: a Brazilian browser set to en-US hitting a pt-BR URL must stay in
+    // Portuguese, and /en/ is the only English surface.
+    var english = path.indexOf('/en/') === 0;
+    if (!english) return;
+    document.documentElement.lang = 'en';
+    document.querySelectorAll('[data-en]').forEach(function (node) {
+      node.textContent = node.getAttribute('data-en');
+      var href = node.getAttribute('data-href-en');
+      if (href) node.setAttribute('href', href);
+    });
+    var switchLink = document.querySelector('.lang-link');
+    if (switchLink) switchLink.lang = 'pt-BR';
+  })();
+</script>
+</body>
+</html>

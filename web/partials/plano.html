@@ -1,0 +1,54 @@
+  <!-- scroll area -->
+  <div class="db-scroll" id="db-scroll">
+    <div class="db-inner">
+
+      <!-- skeleton (shown while loading) -->
+      <div id="pl-loading">
+        <div class="card skel-card skel-head"><div class="skel" style="height:100%;border-radius:6px"></div></div>
+        <div class="card pl-plan-skel" style="margin-top:var(--space-3)">
+          <div class="skel pl-plan-skel-track"></div>
+          <div class="pl-plan-skel-rows">
+            <div class="skel"></div><div class="skel"></div>
+            <div class="skel"></div><div class="skel"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="pl-error" class="alert alert--bad db-error" hidden></div>
+
+      <div id="pl-content" hidden>
+        <header id="pl-head" class="phead">
+          <div class="phead-top">
+            <div id="pl-nav-mount" class="phead-month month-group"></div>
+            <div class="phead-r"></div>
+          </div>
+          <div class="pl-base-bar"></div>
+          <div id="pl-base"></div>
+          <div class="phead-ctx" hidden></div>
+        </header>
+        <div id="pl-big4" class="card pl-plan">
+          <div id="pl-big4-hd"></div>
+          <div id="pl-big4-body"></div>
+        </div>
+        <div id="pl-alerts"></div>
+        <div id="pl-cats"></div>
+        <!-- Canvas fica SOZINHO dentro do .chart-card interno: conteúdo extra no
+             mesmo container dispara o loop de resize do Chart.js
+             (maintainAspectRatio:false + altura do pai derivada do canvas). -->
+        <div id="pl-b4h-chart" class="card rpt-card">
+          <div class="rpt-hd"><h2 class="rpt-title pl-evol-title" data-locale-tooltip="plano:history.tooltip" data-tooltip="{{plano:history.tooltip}}" data-locale="plano:history.title">{{plano:history.title}}</h2></div>
+          <div id="pl-b4h-status" role="status" aria-live="polite" hidden></div>
+          <div class="chart-card" style="padding-bottom:0;margin-bottom:0">
+            <canvas id="b4h-canvas" data-locale-aria="plano:history.aria" aria-label="{{plano:history.aria}}" role="img"></canvas>
+          </div>
+          <!-- Legenda gerada por legendHtml em plano.js: o swatch precisa
+               espelhar o mark, e o mark do resgate é hachurado. Escrita à mão
+               aqui, ela não acompanhava a hachura. -->
+          <div class="rpt-legend" id="pl-b4h-legend"></div>
+          <div id="pl-b4h-summary"></div>
+        </div>
+        <div id="pl-quote-el"></div>
+      </div>
+
+    </div>
+  </div>

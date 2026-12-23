@@ -1,0 +1,26 @@
+{
+  "chart.umd.min.js": {
+    "package": "chart.js",
+    "version": "4.5.1",
+    "source": "dist/chart.umd.min.js (sem a linha de sourceMappingURL)",
+    "sha256": "84d0e233daba702b8f77d669d8c137cad36d441a10f200b6f2d3ab553bdfcf6b"
+  },
+  "chartjs-plugin-annotation.min.js": {
+    "package": "chartjs-plugin-annotation",
+    "version": "3.1.0",
+    "source": "dist/chartjs-plugin-annotation.min.js",
+    "sha256": "ff03786a60f6c93ccacfe0fbb6c2e3c671d7930856a3689f2f393113d8d655ec"
+  },
+  "chartjs-plugin-datalabels.min.js": {
+    "package": "chartjs-plugin-datalabels",
+    "version": "2.2.0",
+    "source": "dist/chartjs-plugin-datalabels.min.js",
+    "sha256": "20c08f3d9c6d2ef76df6d6a6f1127c0013339fe32add24222276c398c6308c38"
+  },
+  "i18next.min.js": {
+    "package": "i18next",
+    "version": "26.4.2",
+    "source": "dist/umd/i18next.min.js (com cabe\u00e7alho de vers\u00e3o e licen\u00e7a MIT integral)",
+    "sha256": "b10cd33ac576397b8962f7f7985d1ec800c4bf2628040037a4743330c877924f"
+  }
+}

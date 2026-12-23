@@ -1,0 +1,1 @@
+- Pluggy: o pedido de atualização só vale quando a API oficial mostra o item em andamento ou atualizado depois do clique (consulta a cada 3 s por até 90 s, com a página aberta na conexão); a resposta do `connect-token` deixa de confirmar. Sem mudança em 90 s o pedido fica incerto (trava de 60 min) e o log lista as requisições não GET vistas.

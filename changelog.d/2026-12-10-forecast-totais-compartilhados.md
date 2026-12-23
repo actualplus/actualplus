@@ -1,0 +1,1 @@
+- Projeção: os totais da grade por base (Projetado e Orçado) e a escolha da base inicial passam para um módulo compartilhado entre navegador e servidor, sem mudança nos números.

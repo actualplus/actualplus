@@ -1,0 +1,37 @@
+# Allowlist: só entra na imagem o que o daemon executa. Um checkout em uso tem
+# extratos reais em openfinance/, bancos .sqlite e estado de agentes; com uma
+# lista de exclusão, qualquer diretório novo vazaria para uma camada da imagem.
+# tests/dockerignore.test.js confere esta lista contra os requires de sync.js.
+*
+
+!package.json
+!package-lock.json
+!.npmrc
+!sync.js
+!actual/
+!assets/banks/
+!assets/cards/
+!config/
+!daemon/
+!db/
+!email/
+!integrations/
+!lib/
+!locales/en/
+!locales/en-tars/
+!locales/pt-BR/
+!locales/pt-BR-tars/
+!orchestration/
+!pluggy/
+!prompts/
+!scripts/
+!tools/demo/
+!tools/screenshots/demo/
+!vendor/
+!web/
+
+**/*.sqlite
+**/*.sqlite3
+**/*.db
+**/.env
+**/.env.*

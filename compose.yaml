@@ -1,0 +1,70 @@
+# Actual Budget + Actual+ lado a lado. A versão do servidor precisa casar com
+# @actual-app/api (package.json); não use `latest`. O serviço do Actual+ vem do
+# compose.simples.yaml (só o Actual+, para quem já tem o Actual Budget).
+#
+# As portas 5006 e 8765 escutam só em 127.0.0.1. Para acesso de outros aparelhos
+# use um dos perfis com HTTPS (o Actual Budget não carrega sem contexto seguro):
+#   docker compose --profile caddy up -d       # domínio próprio, ou *.localhost para teste
+#   docker compose --profile tailscale up -d   # tailnet, exige TS_AUTHKEY
+# Ou defina BIND_ADDRESS=0.0.0.0 no .env para expor as portas em HTTP na LAN.
+services:
+  actual:
+    image: actualbudget/actual-server:26.12.0
+    restart: unless-stopped
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:5006:5006"
+    volumes:
+      - actual-data:/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5006/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+
+  actualplus:
+    extends:
+      file: compose.simples.yaml
+      service: actualplus
+    depends_on:
+      actual:
+        condition: service_healthy
+
+  caddy:
+    profiles: [caddy]
+    image: caddy:2.11.4-alpine
+    restart: unless-stopped
+    depends_on:
+      - actual
+      - actualplus
+    environment:
+      ACTUALPLUS_DOMAIN: ${ACTUALPLUS_DOMAIN:-actualplus.localhost}
+      ACTUAL_DOMAIN: ${ACTUAL_DOMAIN:-actual.localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+
+  tailscale:
+    profiles: [tailscale]
+    image: tailscale/tailscale:v1.102.4
+    restart: unless-stopped
+    hostname: actualplus
+    depends_on:
+      - actual
+      - actualplus
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY:-}
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_SERVE_CONFIG: /config/serve.json
+      TS_USERSPACE: "true"
+    volumes:
+      - ./deploy/tailscale-serve.json:/config/serve.json:ro
+      - tailscale-state:/var/lib/tailscale
+
+volumes:
+  actual-data:
+  actualplus-data:
+  caddy-data:
+  tailscale-state:

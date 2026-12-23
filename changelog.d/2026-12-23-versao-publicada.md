@@ -1,0 +1,1 @@
+- A tela Sobre, a verificação de saúde do servidor e o conector MCP passam a mostrar a versão publicada (por exemplo, 2026.12.23) em vez de 1.0.0.

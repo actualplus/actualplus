@@ -1,0 +1,81 @@
+{
+  "report": "Relatório",
+  "priorities": "Prioridades",
+  "accounts": "Contas",
+  "cards": "Cartões",
+  "cardBill": "Fatura atual (vence {{due}})",
+  "cardBillEstimated": "Fatura atual (vence {{due}}, estimada)",
+  "cardUsed": "Limite usado {{amount}}",
+  "cardAvailable": "disponível {{amount}}",
+  "cardCollected": "coleta {{time}}",
+  "cardReconcile": "Razão e banco divergem: razão {{ledger}} · banco {{bank}} · coleta {{time}}",
+  "cardNoData": "sem fatura nem limite coletados",
+  "noData": "Sem dados neste período.",
+  "generatedBy": "Gerado por Actual+ • {{date}}",
+  "dataNotice": {
+    "late": "enviado fora do horário habitual",
+    "pluggyStale": "Open Finance não sincronizou — saldos podem estar desatualizados"
+  },
+  "overdraft": {
+    "title": "Cheque especial",
+    "single": "Cheque especial em uso na conta abaixo.",
+    "multiple_one": "Cheque especial em uso em {{count}} conta. Total no negativo: {{total}}.",
+    "multiple_many": "Cheque especial em uso em {{count}} contas. Total no negativo: {{total}}.",
+    "multiple_other": "Cheque especial em uso em {{count}} contas. Total no negativo: {{total}}.",
+    "limit": "do limite",
+    "interest": "Custo de juros corre enquanto o saldo estiver abaixo de zero — priorize quitar."
+  },
+  "transactions": {
+    "title": "Maiores transações",
+    "date": "Data",
+    "payee": "Favorecido",
+    "category": "Categoria",
+    "amount": "Valor"
+  },
+  "destino": {
+    "title": "Destino da despesa",
+    "fixed": "Fixos",
+    "guilt": "Gasto livre",
+    "other": "Outros",
+    "rest_one": "{{count}} outro grupo",
+    "rest_other": "{{count}} outros grupos",
+    "aria": "Despesa de {{amount}} dividida por grupo: {{parts}}",
+    "negativeNote": "abatimento maior que o gasto {{period}}: {{items}}",
+    "empty": "Sem despesas por grupo neste período.",
+    "period": "no mês",
+    "rest_many": "{{count}} outros grupos"
+  },
+  "category": {
+    "new": "novo"
+  },
+  "overdraftTier": {
+    "ok": "menos de 30%",
+    "atencao": "30% a 70%",
+    "critico": "70% a 100%",
+    "estouro": "acima de 100%"
+  },
+  "overdraftChange": {
+    "left": "Cheque especial saiu do uso em {{name}}.",
+    "balance": "saldo −{{amount}}",
+    "entered": "Cheque especial entrou em uso em {{name}} — {{balance}}.",
+    "moved": "Cheque especial em {{name}} {{verb}} de {{from}} para {{to}} do limite — {{balance}}.",
+    "up": "subiu",
+    "down": "desceu"
+  },
+  "reserveCoverage": "{{value}}/{{target}} meses",
+  "big4Reference": {
+    "unavailable": "Entradas até agora: {{received}}. Histórico insuficiente e sem receita-base projetada — percentuais indisponíveis.",
+    "medianLow": "Entradas até agora: {{received}}. Receita-base mensal: {{amount}}. Base: mediana da receita {{kind}} de {{months}} meses fechados na janela dos últimos 6 meses. {{percentages}} Margem estimada não representa saldo disponível.",
+    "recurring": "recorrente",
+    "total": "total",
+    "provisional": "Percentuais provisórios.",
+    "medianZero": "Mediana zero — percentuais indisponíveis.",
+    "medianHigh": "Entradas até agora: {{received}}. Receita-base mensal: {{amount}} (recebida + agendada, acima da mediana de {{median}}). Percentuais provisórios. Margem estimada não representa saldo disponível.",
+    "projected": "Entradas até agora: {{received}}. Percentuais provisórios sobre receita-base mensal projetada de {{amount}}{{insufficient}}.",
+    "insufficient": " (histórico insuficiente para a mediana)"
+  },
+  "raise": {
+    "badge": "🎉 Aumento! {{percent}}",
+    "text": "Salário base: {{from}} → {{to}} (+{{percent}}%, +{{diff}})"
+  }
+}

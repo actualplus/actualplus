@@ -1,0 +1,1 @@
+- Docker: imagem publicada no GHCR (`ghcr.io/actualplus/actualplus`) a cada versão pública, para `linux/amd64` e `linux/arm64`; README e CONTRIBUTING explicam a imagem pronta e o fluxo de PRs.

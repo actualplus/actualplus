@@ -1,0 +1,110 @@
+  <!-- scroll area -->
+  <div class="db-scroll" id="fc-scroll">
+    <div class="db-inner">
+
+      <!-- skeleton (shown while loading) -->
+      <div id="fc-loading">
+        <div class="card skel-card skel-head"><div class="skel" style="height:100%;border-radius:6px"></div></div>
+        <div class="card skel-card" style="height:220px;margin-bottom:8px"><div class="skel" style="height:100%;border-radius:6px"></div></div>
+        <div class="card skel-card" style="height:180px;margin-bottom:8px"><div class="skel" style="height:100%;border-radius:6px"></div></div>
+        <div class="card skel-card" style="height:160px;margin-bottom:8px"><div class="skel" style="height:100%;border-radius:6px"></div></div>
+        <div class="card skel-card" style="height:160px;margin-bottom:8px"><div class="skel" style="height:100%;border-radius:6px"></div></div>
+      </div>
+
+      <div id="fc-error" class="alert alert--bad db-error" hidden></div>
+
+      <div id="fc-content" hidden>
+        <header id="fc-head" class="phead">
+          <div class="phead-top">
+            <div id="fc-period" class="phead-month"></div>
+            <div class="phead-r"></div>
+          </div>
+          <div class="phead-ctx" hidden></div>
+        </header>
+
+        <!-- Base da projeção: orçado do Actual (padrão) vs híbrido agendado/mediana.
+             Orçado vem primeiro por ser o padrão — o ativo lidera a leitura. -->
+        <!-- "Simular cenário" abre o painel do cenário (mudar agendamento,
+             ajustar categoria, acrescentar compra ou entrada). O atalho da
+             grade (D2, revisão visual de 26/09/2026) continua na linha dos
+             controles: o seletor de base pode sumir (Envelope, janela sem
+             orçamento), os dois não. -->
+        <div class="fc-toolbar">
+          <button type="button" class="page-jump fc-cen-open" id="fc-cen-open" aria-expanded="false" aria-controls="fc-scenario">{{forecast:toolbar.simulateScenario}}<svg class="link-chev link-chev--down" aria-hidden="true"><use href="#chev-icon"/></svg></button>
+          <a class="page-jump" href="#fc-grade" data-jump="fc-grade">{{forecast:toolbar.simulate}}<svg class="link-chev link-chev--down" aria-hidden="true"><use href="#chev-icon"/></svg></a>
+          <div id="fc-base" class="fc-base" role="group" aria-label="{{forecast:toolbar.base}}" hidden>
+            <span class="fc-base-tabs">
+              <button type="button" class="viewtab" data-base="orc" aria-pressed="true">{{forecast:toolbar.budgeted}}</button>
+              <button type="button" class="viewtab" data-base="proj" aria-pressed="false">{{forecast:toolbar.projected}}</button>
+            </span>
+            <span class="fc-base-note" id="fc-base-note"></span>
+          </div>
+        </div>
+        <span id="fc-mode-badge" class="pill pill--action fc-mode-badge" hidden aria-label="{{forecast:toolbar.envelopeMode}}">{{forecast:toolbar.envelopeName}}</span>
+
+        <!-- Painel do cenário: aberto por "Simular cenário" ou com cenário ativo -->
+        <section id="fc-scenario" class="fc-scenario" aria-label="{{forecast:scenario.aria}}" hidden></section>
+
+        <div class="fc-charts-grid">
+          <!-- Chart: caixa projetado (hero) -->
+          <div id="fc-chart-acum" class="card rpt-card">
+            <div class="rpt-hd"><span class="rpt-title" data-tooltip="{{forecast:chart.cashTitleTip}}">{{forecast:chart.cashTitle}}</span></div>
+            <div class="chart-card">
+              <canvas id="fc-canvas-acum" role="img" aria-label="{{forecast:chart.cashAria}}" aria-describedby="fc-summary-acum"></canvas>
+              <p id="fc-summary-acum" class="sr-only"></p>
+            </div>
+          </div>
+
+          <!-- Chart: projeção de patrimônio líquido (caixa + off-budget, janela da projeção).
+               Segundo card de propósito: a linha de cima da grade 2x2 são os dois
+               ESTOQUES (caixa e patrimônio — "onde eu chego"), a de baixo os dois
+               mecanismos (fluxo e alocação — "por quê"). -->
+          <div id="fc-chart-nw" class="card rpt-card" hidden>
+            <div class="rpt-hd"><span class="rpt-title">{{forecast:chart.nwTitle}}</span></div>
+            <div class="chart-card">
+              <canvas id="fc-canvas-nw" role="img" aria-label="{{forecast:chart.nwAria}}" aria-describedby="fc-summary-nw"></canvas>
+              <p id="fc-summary-nw" class="sr-only"></p>
+            </div>
+          </div>
+
+          <!-- Chart: receita vs despesa por mês -->
+          <div id="fc-chart-rd" class="card rpt-card">
+            <div class="rpt-hd"><span class="rpt-title" data-tooltip="{{forecast:chart.rdTitleTip}}">{{forecast:chart.rdTitle}}</span></div>
+            <div class="chart-card">
+              <canvas id="fc-canvas-rd" role="img" aria-label="{{forecast:chart.rdAria}}" aria-describedby="fc-summary-rd"></canvas>
+              <p id="fc-summary-rd" class="sr-only"></p>
+            </div>
+            <div class="rpt-legend">
+              <span class="rpt-leg"><span class="rpt-dot" style="background:var(--green-l)"></span>{{forecast:chart.incomeLegend}}</span>
+              <span class="rpt-leg"><span class="rpt-dot" style="background:var(--red-h)"></span>{{forecast:chart.expenseLegend}}</span>
+            </div>
+          </div>
+
+          <!-- Chart: Pilares projetados (% da receita, próximos 12 meses) -->
+          <div id="fc-chart-b4" class="card rpt-card">
+            <div class="rpt-hd"><span class="rpt-title" data-tooltip="{{forecast:chart.allocTitleTip}}">{{forecast:chart.allocTitle}}</span></div>
+            <div class="chart-card">
+              <canvas id="fc-canvas-b4" role="img" aria-label="{{forecast:chart.allocAria}}" aria-describedby="fc-summary-b4"></canvas>
+              <p id="fc-summary-b4" class="sr-only"></p>
+            </div>
+            <div id="fc-b4-legend" class="rpt-legend"></div>
+          </div>
+        </div>
+
+        <!-- Grade mês a mês §3 -->
+        <div id="fc-grade" class="grade-host"></div>
+
+        <section id="fc-installments" aria-label="{{forecast:installments.aria}}" hidden></section>
+
+        <!-- One-offs / Divergências lado a lado -->
+        <div class="fc-tables-grid">
+          <div id="fc-oneoffs"></div>
+          <div id="fc-diverg"></div>
+        </div>
+
+        <!-- Saldo nos próximos 60 dias -->
+        <div id="fc-projecao"></div>
+      </div>
+
+    </div>
+  </div>

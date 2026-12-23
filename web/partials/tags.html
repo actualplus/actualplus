@@ -1,0 +1,53 @@
+  <!-- scroll area -->
+  <div class="db-scroll" id="db-scroll">
+    <div class="db-inner">
+
+      <div id="tags-loading">
+        <div class="card skel-card skel-head"><div class="skel" style="height:100%;border-radius:6px"></div></div>
+      </div>
+
+      <div id="tags-error" class="alert alert--bad db-error" hidden></div>
+
+      <div id="tags-content" hidden>
+        <header id="tags-head" class="phead">
+          <div class="phead-top">
+            <div id="tags-nav-mount" class="phead-month month-group"></div>
+            <div class="phead-r"></div>
+          </div>
+          <h1 class="tags-title" id="tags-title">{{tags:page.title}}</h1>
+          <div class="phead-ctx">
+            <p class="tags-notice">{{tags:notice}}</p>
+            <p id="tags-excluded" class="tags-excluded" hidden></p>
+          </div>
+        </header>
+
+        <div class="tags-toolbar">
+          <label class="tags-search">
+            <span class="sr-only">{{tags:page.search}}</span>
+            <input id="tags-search" class="trx-search" type="search" autocomplete="off" placeholder="{{tags:page.search}}">
+          </label>
+          <label class="tags-toggle">
+            <input id="tags-hidden" type="checkbox">
+            <span>{{tags:page.showHidden}}</span>
+          </label>
+          <button type="button" class="btn btn--primary" id="tags-new">{{tags:page.new}}</button>
+        </div>
+
+        <div id="tags-empty" class="tags-empty" hidden></div>
+
+        <div id="tags-layout" class="tags-layout">
+          <aside class="card tags-list-card" aria-label="{{tags:list.aria}}">
+            <div class="tags-list-head" aria-hidden="true">
+              <span>{{tags:list.tag}}</span>
+              <span>{{tags:list.count}}</span>
+              <span data-tooltip="{{tags:list.netTip}}">{{tags:list.net}}</span>
+            </div>
+            <div id="tags-list" class="tags-list"></div>
+            <div id="tags-list-foot" class="tags-list-foot"></div>
+          </aside>
+          <section id="tags-detail" class="tags-detail" aria-live="polite"></section>
+        </div>
+      </div>
+
+    </div>
+  </div>

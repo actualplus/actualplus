@@ -1,0 +1,11 @@
+{
+  "legend": {
+    "fixed": "Fixos (ref. ≤{{target}}%)",
+    "guiltFree": "Gasto livre (ref. ≤{{target}}%)",
+    "savings": "Reserva (ref. ≥{{target}}%)",
+    "investment": "Investimentos (ref. ≥{{target}}%)",
+    "estimatedMargin": "Margem estimada (mês parcial) / não alocado",
+    "other": "Outros",
+    "unallocated": "Não alocado"
+  }
+}

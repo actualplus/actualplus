@@ -1,0 +1,1 @@
+- Agendamento que divide o pagamento é projetado por parte: cada uma com o seu valor, categoria e classe (despesa ou transferência) na Projeção, no Calendário, no Fluxo, na Agenda, nos compromissos e na ferramenta MCP `agendamentos` (campo `parts`). No cenário, mudar a data mantém o valor de cada parte, e mudar o valor o distribui na proporção.

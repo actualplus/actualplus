@@ -1,0 +1,53 @@
+  <!-- scroll area -->
+  <div class="db-scroll" id="db-scroll">
+    <div class="db-inner">
+
+      <!-- skeleton (shown while loading) -->
+      <div id="rel-loading">
+        <div class="card skel-card skel-head"><div class="skel" style="height:100%;border-radius:6px"></div></div>
+      </div>
+
+      <div id="rel-error" class="alert alert--bad db-error" hidden></div>
+
+      <div id="rel-content" hidden>
+        <header id="rel-head" class="phead">
+          <div class="phead-top">
+            <div id="rel-nav-mount" class="phead-month month-group"></div>
+            <div class="phead-r"></div>
+          </div>
+          <div id="rel-retry" class="phead-retry" hidden></div>
+          <div class="phead-ctx" hidden></div>
+        </header>
+        <!-- Só o histórico de meses fechados, cuja janela vem do payload. Os blocos do mês
+             corrente (fluxo, calendário, destino, agenda) estão no Dashboard —
+             ver web/mes.js e PLAN.md. -->
+        <!-- D2 (revisão visual de 26/09/2026): o realizado mês a mês fecha a
+             página depois de nove cards; o atalho leva direto à grade. -->
+        <div class="rel-window-row">
+          <p class="sec-label" id="rel-window-label">{{relatorios:partial.history}}</p>
+          <a class="page-jump" href="#rel-grade" data-jump="rel-grade">{{relatorios:partial.goGrid}}<svg class="link-chev link-chev--down" aria-hidden="true"><use href="#chev-icon"/></svg></a>
+        </div>
+        <!-- Os oito cards são decomposições da grade Realizado mês a mês, que
+             fecha a página em largura cheia: a grade é uma tabela larga e
+             precisa de largura cheia, por isso fica FORA da .rel-charts-grid.
+             Os dois primeiros são o par macro (quanto eu tinha / quanto entrou e
+             saiu) e espelham os gráficos homônimos da Projeção, que cobre o
+             futuro. O último ponto do Caixa no fechamento é a âncora da Projeção. -->
+        <div class="rel-charts-grid">
+          <div id="rel-saldo-acumulado"><div class="card chart-card"><canvas id="sa-canvas" role="img" aria-label="{{relatorios:partial.cashAria}}"></canvas></div></div>
+          <div id="rel-receita-despesa"><div class="card chart-card"><canvas id="rd-canvas" role="img" aria-label="{{relatorios:partial.rdAria}}"></canvas></div></div>
+          <div id="rel-orcado-realizado"></div>
+          <div id="rel-patrimonio"><div class="card chart-card"><canvas id="nw-canvas" role="img" aria-label="{{relatorios:partial.nwAria}}"></canvas></div></div>
+          <div id="rel-taxa-poupanca"><div class="card chart-card"><canvas id="sr-canvas" role="img" aria-label="{{relatorios:partial.savingsAria}}"></canvas></div></div>
+          <div id="rel-rigidez"><div class="card chart-card"><canvas id="rig-canvas" role="img" aria-label="{{relatorios:partial.rigidityAria}}"></canvas></div></div>
+          <div id="rel-receita-mix"><div class="card chart-card"><canvas id="rm-canvas" role="img" aria-label="{{relatorios:partial.mixAria}}"></canvas></div></div>
+          <div id="rel-xfers"><div class="card chart-card"><canvas id="xf-canvas" role="img" aria-label="{{relatorios:partial.xfersAria}}"></canvas></div></div>
+          <div id="rel-indicadores"></div>
+          <div id="rel-concentracao"></div>
+        </div>
+        <div id="rel-grade" class="grade-host"></div>
+        <p class="rel-irpf-link"><a href="/holerite#irpf">{{relatorios:partial.irpfLink}}</a></p>
+      </div>
+
+    </div>
+  </div>

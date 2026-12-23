@@ -1,0 +1,44 @@
+  <!-- scroll area -->
+  <div class="db-scroll" id="db-scroll">
+    <div class="db-inner">
+
+      <!-- skeleton (shown while loading) -->
+      <div id="ins-loading">
+        <div class="card skel-card skel-head"><div class="skel" style="height:100%;border-radius:6px"></div></div>
+      </div>
+
+      <div id="ins-error" class="alert alert--bad db-error" hidden></div>
+
+      <div id="ins-content" hidden>
+        <!-- A página terá mais cards: o .phead é o canônico (manchete + contexto).
+             O assunto não é um mês, então o slot esquerdo traz o título estático
+             da página — mesmo encaixe da Projeção (#fc-period.phead-month), sem
+             month-nav. Hoje a manchete resume o único protagonista (gasto livre
+             nos finais de semana). -->
+        <header id="ins-head" class="phead">
+          <div class="phead-top">
+            <h1 class="phead-month">{{navigation:pages.insights}}</h1>
+            <div class="phead-r"></div>
+          </div>
+          <div class="phead-ctx" hidden></div>
+        </header>
+        <section id="ins-finais-semana" class="ins-weekends" aria-label="{{insights:aria.weekend}}"></section>
+        <!-- Cards sem gráfico, em grade pela largura DISPONÍVEL (@container insights).
+             Uma coluna por assunto, que é também a ordem de leitura no telefone:
+             dívida e juros (o que a dívida custa, e o que fazer com ela) e hábitos
+             de gasto. As alturas das duas fecham quase iguais na fixture. -->
+        <div class="ins-grid">
+          <div class="ins-column">
+            <section id="ins-custo-dinheiro" aria-label="{{insights:aria.money}}"></section>
+            <section id="ins-divida-reserva" aria-label="{{insights:aria.debt}}"></section>
+          </div>
+          <div class="ins-column">
+            <section id="ins-fora-do-padrao" aria-label="{{insights:aria.outliers}}"></section>
+            <section id="ins-dias-sem-gasto" aria-label="{{insights:aria.spendfree}}"></section>
+            <section id="ins-recorrencias" aria-label="{{insights:aria.recurring}}"></section>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>

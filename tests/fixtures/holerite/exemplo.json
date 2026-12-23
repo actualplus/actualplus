@@ -1,0 +1,86 @@
+{
+  "competencia": "2026-09",
+  "tipo": "mensal",
+  "parcela": null,
+  "rubricas": [
+    {
+      "codigo": "0001",
+      "descricao": "SALARIO BASE",
+      "referencia": "30,00",
+      "tipo": "vencimento",
+      "valor": 800000,
+      "natureza": "provento",
+      "saldoDevedor": null
+    },
+    {
+      "codigo": "0002",
+      "descricao": "ADICIONAL EXEMPLO",
+      "referencia": null,
+      "tipo": "vencimento",
+      "valor": 100000,
+      "natureza": "provento",
+      "saldoDevedor": null
+    },
+    {
+      "codigo": "1001",
+      "descricao": "INSS EXEMPLO",
+      "referencia": "11,00",
+      "tipo": "desconto",
+      "valor": 90000,
+      "natureza": "imposto",
+      "saldoDevedor": null
+    },
+    {
+      "codigo": "1002",
+      "descricao": "IRRF EXEMPLO",
+      "referencia": "22,50",
+      "tipo": "desconto",
+      "valor": 120000,
+      "natureza": "imposto",
+      "saldoDevedor": null
+    },
+    {
+      "codigo": "2001",
+      "descricao": "PREV COMPL FAMILIA",
+      "referencia": null,
+      "tipo": "desconto",
+      "valor": 50000,
+      "natureza": "previdencia",
+      "saldoDevedor": null
+    },
+    {
+      "codigo": "3001",
+      "descricao": "CONTRIB ASSOCIACAO",
+      "referencia": null,
+      "tipo": "desconto",
+      "valor": 10000,
+      "natureza": "contribuicao",
+      "saldoDevedor": null
+    },
+    {
+      "codigo": "4001",
+      "descricao": "EMPRESTIMO CONSIGNADO",
+      "referencia": "12/84",
+      "tipo": "desconto",
+      "valor": 150000,
+      "natureza": "consignado",
+      "saldoDevedor": 3000000
+    }
+  ],
+  "totalVencimentos": 900000,
+  "totalDescontos": 420000,
+  "liquido": 480000,
+  "baseIrrf": 700000,
+  "aliquotaIrrf": 0.225,
+  "dependentesIrrf": 1,
+  "saldoFgts": 4500000,
+  "fgtsRecolher": 72000,
+  "basePrevidencia": 800000,
+  "baseFgts": 900000,
+  "baseInss": 900000,
+  "disponibilidade": "2026-09-30",
+  "capitalSegurado": 20000000,
+  "saldoEmprestimoPrevidencia": null,
+  "baseIrrfFerias": null,
+  "saldosRodape": []
+}

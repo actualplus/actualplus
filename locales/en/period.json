@@ -1,0 +1,116 @@
+{
+  "report": {
+    "daily": "Daily summary",
+    "weekly": "Weekly summary"
+  },
+  "subject": {
+    "daily": "Daily summary — {{date}}",
+    "weekly": "Weekly summary — {{start}}–{{end}}"
+  },
+  "label": {
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "week": "Week",
+    "previousWeek": "Previous week"
+  },
+  "preheader": {
+    "daily": "{{comparison}}{{driver}}.",
+    "driver": ", driven by {{category}}",
+    "dailyNone": "No comparison with yesterday",
+    "dailyUp": "Spending rose {{pct}}% versus yesterday",
+    "dailyDown": "Spending fell {{pct}}% versus yesterday",
+    "dailyStable": "Spending was stable versus yesterday",
+    "weekly": "The week’s trend, deviations and next adjustments."
+  },
+  "hero": {
+    "comparison": "{{delta}} vs {{previous}}{{amount}}",
+    "driver": "{{comparison}} · driven by {{category}}",
+    "noComparison": "no comparison"
+  },
+  "daily": {
+    "hero": "Today’s spending",
+    "note": "Operating expense for the day, net of refunds and excluding transfers. It is realized spending; future scheduled entries stay out."
+  },
+  "weekly": {
+    "hero": "Weekly spending",
+    "note": "Operating expense for the week, net of refunds and excluding transfers. It is realized spending; future scheduled entries stay out.",
+    "plan": "Conscious Plan",
+    "accumulated": "{{month}} · accumulated",
+    "noSpending": "No spending recorded this week.",
+    "topCategories": "Top categories",
+    "periodPhrase": "this week",
+    "noPlanData": "No Conscious Plan data for this period.",
+    "pillarLine": "{{label}}: {{pct}} ({{kind}} {{target}}%) — {{amount}}; {{status}}",
+    "unavailable": "unavailable"
+  },
+  "importIntegrity": {
+    "title": "Import integrity",
+    "account": "Account",
+    "line": "{{account}} — {{type}}; local {{local}}, external {{external}}; ID {{id}}",
+    "more": "… and {{count}} more — see Automation → Integrity."
+  },
+  "big4": {
+    "bullet": "{{label}} at {{pct}} ({{kind}} {{target}}%)."
+  },
+  "pillarKind": {
+    "cap": "cap",
+    "target": "target"
+  },
+  "categories": {
+    "title": "Where the money went",
+    "scope": "{{shown}} of {{total}}",
+    "empty": "No spending by category in this period.",
+    "new": "{{name}}: {{value}} (new)",
+    "compare": "{{name}}: {{value}} ({{sign}}{{difference}} vs previous week)"
+  },
+  "balances": {
+    "title": "Balances",
+    "empty": "No balances available.",
+    "accountsLine": "Accounts: {{amount}}",
+    "cardsLine": "Cards: {{amount}}"
+  },
+  "transactions": {
+    "title": "Top transactions"
+  },
+  "mercado": {
+    "title": "Indicators",
+    "indicator": "Indicator",
+    "value": "Value",
+    "change": "Change",
+    "reference": "Reference"
+  },
+  "links": {
+    "reports": "Open Reports",
+    "weekTransactions": "See this week’s transactions",
+    "dayTransactions": "See today’s transactions",
+    "indicators": "See indicators"
+  },
+  "reading": {
+    "title": "Weekly reading",
+    "week": "Week",
+    "outlier": "{{date}} — {{description}}: {{amount}} in {{category}} (category median: {{median}})",
+    "dailyBudgetUntilSalary": "{{perDay}}/day for the next {{days}} days ({{available}} until payday, on {{date}}; excluding income still to receive and overdraft)",
+    "dailyBudgetUntil": "{{perDay}}/day for the next {{days}} days ({{available}} until {{date}}, with no payday scheduled before; excluding income still to receive and overdraft)",
+    "dailyBudgetMonthPart": "{{perDay}}/day for the next {{days}} days ({{available}} until payday, on {{date}}; {{monthAmount}} through {{monthEnd}} and {{reserved}} held back until payday; excluding income still to receive and overdraft)",
+    "noAllowanceUntilSalary": "No allowance until payday, on {{date}}: {{amount}} short in the bank balance for what is already committed, excluding income still to receive and overdraft",
+    "noAllowanceUntil": "No allowance until {{date}}, with no payday scheduled before: {{amount}} short in the bank balance for what is already committed, excluding income still to receive and overdraft",
+    "overdue": "Overdue: {{name}} — {{amount}}, due {{date}}",
+    "nextIncome": "Next scheduled income: {{name}} — {{amount}} on {{date}}",
+    "topRise": "Largest rise vs previous week: {{category}} (+{{amount}})",
+    "outliers": "Out-of-pattern purchases",
+    "dailyAllowance": "Daily allowance",
+    "agenda": "Agenda",
+    "overdraft": "Overdraft (change this week)"
+  },
+  "text": {
+    "result": "Result",
+    "todaySpending": "Today’s spending: {{amount}}",
+    "weekSpending": "Weekly spending: {{amount}}",
+    "noComparison": "No comparison with {{previous}}.",
+    "vsPrevious": "{{pct}}% vs {{previous}} ({{amount}}).",
+    "priorities": "Priorities",
+    "noTransactions": "No transactions in this period.",
+    "links": "Links",
+    "noLinks": "No link configured."
+  }
+}

@@ -1,0 +1,6 @@
+# O actionlint ainda não conhece o runner hospedado ubuntu-26.04
+# (rhysd/actionlint#682); sem esta lista ele reprova o runs-on dos workflows.
+# Remova quando uma versão do actionlint trouxer o rótulo.
+self-hosted-runner:
+  labels:
+    - ubuntu-26.04

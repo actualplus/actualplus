@@ -1,0 +1,139 @@
+{
+  "preheader": "Margem esperada, riscos e ajustes recomendados.",
+  "subject": {
+    "tracking": "Orçamento e projeção — {{period}}",
+    "envelope": "Envelope e projeção — {{period}}"
+  },
+  "header": {
+    "tracking": "Orçamento e projeção",
+    "envelope": "Envelope e projeção"
+  },
+  "hero": {
+    "tracking": "Margem projetada",
+    "envelope": "Margem projetada · Envelope",
+    "trackingContext": "cenário híbrido",
+    "envelopeContext": "projeção comportamental; capacidade separada"
+  },
+  "priority": {
+    "deficit": "A janela projetada fecha com déficit de {{amount}}.",
+    "deficitHtml": "A janela projetada fecha com déficit de {{amount}}.",
+    "overallocated": "A orçar está negativo em {{amount}}; a cobertura do mês não é confiável até corrigir a sobrealocação.",
+    "overallocatedHtml": "A orçar está negativo em {{amount}}; a cobertura do mês não é confiável até corrigir a sobrealocação."
+  },
+  "recommendations": {
+    "title": "Recomendações por grupo",
+    "empty": "Sem histórico suficiente para recomendar ajustes.",
+    "note": "Referência baseada na mediana histórica, arredondada em R$ 50.",
+    "raise": "Elevar {{amount}}",
+    "reduce": "Reduzir {{amount}}",
+    "keep": "Manter referência atual",
+    "raiseText": "elevar em {{amount}}",
+    "reduceText": "reduzir em {{amount}}",
+    "keepText": "manter a referência atual",
+    "text": "{{group}}: sugestão {{suggestion}}; {{action}}."
+  },
+  "projection": {
+    "title": "Próximos meses",
+    "envelopeTitle": "Próximos meses · capacidade",
+    "month": "Mês",
+    "projected": "Projetado",
+    "capacity": "Capacidade",
+    "gap": "Gap",
+    "income": "Receita",
+    "expense": "Despesa",
+    "balance": "Saldo",
+    "envelopeNote": "Só o mês em andamento usa a capacidade registrada no Envelope. Nos meses futuros, a capacidade é definida mês a mês e não reutiliza carry-over.",
+    "note": "Cenário híbrido: agendamento quando existe, mediana histórica no restante.",
+    "result": "Resultado",
+    "cashVariation": "Variação de caixa"
+  },
+  "oneoffs": {
+    "title": "Avulsos",
+    "schedule": "Agendamento",
+    "months": "Meses",
+    "amount": "Valor",
+    "category": "Categoria",
+    "noCategory": "Sem categoria",
+    "empty": "Sem avulsos agendados nesta janela.",
+    "text": "{{name}}: {{months}}; {{amount}}; {{category}}."
+  },
+  "divergence": {
+    "summary_zero": "{{count}} categorias projetam gastar {{basis}}: {{amount}} no total.",
+    "summary_one": "{{count}} categoria projeta gastar {{basis}}: {{amount}} no total.",
+    "summary_many": "{{count}} categorias projetam gastar {{basis}}: {{amount}} no total.",
+    "summary_other": "{{count}} categorias projetam gastar {{basis}}: {{amount}} no total.",
+    "summaryHtml_zero": "{{count}} categorias projetam gastar {{basis}}: {{amount}} no total.",
+    "summaryHtml_one": "{{count}} categoria projeta gastar {{basis}}: {{amount}} no total.",
+    "summaryHtml_many": "{{count}} categorias projetam gastar {{basis}}: {{amount}} no total.",
+    "summaryHtml_other": "{{count}} categorias projetam gastar {{basis}}: {{amount}} no total.",
+    "aboveBudget": "acima do orçado",
+    "aboveCapacity": "acima da capacidade",
+    "category": "Categoria",
+    "group": "Grupo",
+    "scheduled": "(agendado)",
+    "projection": "Projeção",
+    "budgeted": "Orçado",
+    "delta": "Δ",
+    "deltaNote": "Δ positivo indica projeção acima do orçado.",
+    "title": "Maiores divergências",
+    "fundingTitle": "Maiores gaps de cobertura do mês",
+    "fundingNote": "Comparação restrita ao mês em andamento. Gap positivo indica despesa projetada sem capacidade correspondente.",
+    "empty": "Sem divergências nesta janela.",
+    "fundingEmpty": "Sem gaps de cobertura disponíveis no mês em andamento.",
+    "text": "{{category}} ({{group}}): projeção {{forecast}}; orçado {{budgeted}}; Δ {{delta}}.",
+    "fundingText": "{{category}} ({{group}}): projetado {{forecast}}; capacidade {{capacity}}; gap {{gap}}."
+  },
+  "funding": {
+    "monthly": "definida mês a mês",
+    "overallocated": "indisponível por sobrealocação",
+    "notLive": "indisponível fora da projeção corrente",
+    "unavailable": "indisponível"
+  },
+  "toBudget": {
+    "unavailable": "snapshot indisponível",
+    "overallocated": "sobrealocado",
+    "fullyAllocated": "integralmente alocado",
+    "noEnvelope": "ainda sem envelope"
+  },
+  "transition": {
+    "title": "Transição para Envelope",
+    "body_zero": "{{title}} Há {{months}} meses entre {{first}} e {{last}}. Esses valores não financiam o Envelope e permanecem disponíveis para rollback.",
+    "body_one": "{{title}} Há {{months}} mês entre {{first}} e {{last}}. Esses valores não financiam o Envelope e permanecem disponíveis para rollback.",
+    "body_many": "{{title}} Há {{months}} meses entre {{first}} e {{last}}. Esses valores não financiam o Envelope e permanecem disponíveis para rollback.",
+    "body_other": "{{title}} Há {{months}} meses entre {{first}} e {{last}}. Esses valores não financiam o Envelope e permanecem disponíveis para rollback.",
+    "text": "Plano Tracking preservado, mas inativo: {{first}} a {{last}} ({{months}} meses). Esses valores não financiam o Envelope.",
+    "preserved": "Plano Tracking preservado, mas inativo."
+  },
+  "kpi": {
+    "monthExpense": "Despesa do mês",
+    "monthCoverage": "Cobertura do mês",
+    "toBudget": "A orçar",
+    "averageIncome": "Receita média ({{months}}m)",
+    "averageExpense": "Despesa média ({{months}}m)",
+    "averageMargin": "Margem média",
+    "median": "mediana {{amount}}"
+  },
+  "links": {
+    "explore": "Explorar projeção completa"
+  },
+  "text": {
+    "margin": "Margem",
+    "projectedMargin": "Margem projetada: {{amount}} no {{scenario}} ({{period}}).",
+    "envelope": "Envelope",
+    "hybrid": "cenário híbrido",
+    "historicalMargin": "Margem média histórica: {{amount}}.",
+    "priorities": "Prioridades",
+    "recommendations": "Recomendações",
+    "currentCoverage": "Cobertura do mês em andamento",
+    "currentSnapshotUnavailable": "Snapshot corrente indisponível.",
+    "capacity": "Capacidade: {{amount}}.",
+    "toBudget": "A orçar: {{amount}} ({{status}}).",
+    "monthEnvelope": "{{period}}: projetado {{projected}}; capacidade {{capacity}}; gap {{gap}}.",
+    "monthTracking": "{{period}}: receita {{income}}; despesa {{expense}}; resultado {{result}}; variação de caixa {{cash}}.",
+    "noMonths": "Sem meses de projeção nesta janela.",
+    "coverageGaps": "Gaps de cobertura",
+    "divergences": "Divergências",
+    "links": "Links",
+    "noLinks": "Nenhum link configurado."
+  }
+}

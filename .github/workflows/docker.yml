@@ -1,0 +1,379 @@
+name: Imagem Docker
+
+# A imagem é construída e exercitada na tag de release e nos PRs que mexem no que
+# pode quebrá-la. O workflow_dispatch ensaia a mesma verificação em qualquer ref.
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths:
+      - 'Dockerfile'
+      - 'Dockerfile.completo'
+      - 'scripts/docker-*'
+      - 'actual/version.js'
+      - 'daemon/http.js'
+      - '.dockerignore'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.npmrc'
+      - 'compose*.yaml'
+      - 'README.md'
+      - '.github/workflows/docker.yml'
+      - 'daemon/frontend-bootstrap.js'
+      - 'tools/demo/**'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docker:
+    name: Build e smoke test
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    permissions:
+      contents: read # actions/checkout
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # o teste de atualização constrói a versão anterior
+
+      - name: Build
+        run: docker build -t actualplus:ci .
+
+      # A versão do Actual Budget embutido tem uma fonte só: o package.json.
+      - name: Build da imagem completa
+        run: |
+          set -euo pipefail
+          version="$(node -p "require('./package.json').dependencies['@actual-app/api']")"
+          docker build -f Dockerfile.completo --build-arg BASE_IMAGE=actualplus:ci \
+            --build-arg "ACTUAL_VERSION=$version" -t actualplus-completo:ci .
+          docker images --format '{{.Repository}}:{{.Tag}} {{.Size}}' | grep -E '^actualplus(-completo)?:ci ' \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Arquivos compose
+        run: |
+          docker compose -f compose.yaml config -q
+          docker compose -f compose.simples.yaml config -q
+          docker compose -f compose.demo.yaml config -q
+          docker compose -f compose.completo.yaml config -q
+
+      # Instalação nova, sem hash nem orçamento: o /api/health responde 200 com
+      # setupNeeded (o HEALTHCHECK não acusa o container), changeme é recusado e a
+      # senha inicial aleatória, mostrada no log do primeiro arranque, leva à
+      # troca obrigatória.
+      - name: Smoke test
+        run: |
+          set -euo pipefail
+          docker run -d --name ap -p 127.0.0.1:8765:8765 \
+            -e FRONTEND_ENABLE=1 -e FRONTEND_HOST=0.0.0.0 actualplus:ci
+          for _ in $(seq 1 30); do
+            if curl -sf -o /dev/null http://127.0.0.1:8765/login; then break; fi
+            sleep 2
+          done
+          curl -sf -o /dev/null http://127.0.0.1:8765/login
+          curl -sf -o /tmp/health.json http://127.0.0.1:8765/api/health
+          grep -q '"setupNeeded":true' /tmp/health.json
+          location="$(curl -s -o /dev/null -w '%{redirect_url}' -d password=changeme http://127.0.0.1:8765/login)"
+          test "${location##*/}" = 'login?error=1'
+          # O log do container pode chegar depois de o /login responder.
+          password=''
+          for _ in $(seq 1 15); do
+            password="$(docker logs ap 2>&1 | sed -n 's/.*entre com a senha inicial \([A-Za-z0-9_-]\{1,\}\).*/\1/p')"
+            if [ -n "$password" ]; then break; fi
+            sleep 2
+          done
+          if [ -z "$password" ]; then
+            echo '::error::senha inicial não encontrada em docker logs ap'
+            exit 1
+          fi
+          location="$(curl -s -o /dev/null -w '%{redirect_url}' -d "password=$password" http://127.0.0.1:8765/login)"
+          test "${location##*/}" = primeira-senha
+          docker exec ap sh -c 'test ! -e /app/tests && test ! -e /app/docs && test -e /app/tools/demo/semear.js && test -L /app/openfinance'
+
+      - name: Smoke do demo
+        run: |
+          set -euo pipefail
+          docker compose -f compose.demo.yaml up -d --build
+
+          # Semeia o orçamento: o container `semear` termina com sucesso e só
+          # então o Actual+ sobe (depends_on: service_completed_successfully).
+          for _ in $(seq 1 90); do
+            if curl -sf -o /dev/null http://127.0.0.1:8865/login; then break; fi
+            sleep 2
+          done
+          curl -sf -o /dev/null http://127.0.0.1:8865/login
+
+          # Configuração inicial concluída: health não pede setup e o orçamento
+          # abriu (db true, modo Tracking).
+          health="$(curl -sf http://127.0.0.1:8865/api/health)"
+          echo "$health"
+          if echo "$health" | grep -q '"setupNeeded"'; then echo 'demo pediu setup'; exit 1; fi
+          echo "$health" | grep -q '"demo":true'
+          echo "$health" | grep -q '"budgetMode":"tracking"'
+
+          # Login com a senha fixa NÃO passa por /primeira-senha.
+          location="$(curl -s -o /dev/null -w '%{redirect_url}' -d password=actualplus http://127.0.0.1:8865/login)"
+          test "${location##*/}" != primeira-senha
+
+          # Rota de dados com o mês corrente semeado e a faixa na tela.
+          jar="$(mktemp)"
+          curl -s -c "$jar" -o /dev/null -d password=actualplus http://127.0.0.1:8865/login
+          month="$(TZ=America/Sao_Paulo date +%Y-%m)"
+          curl -sf -b "$jar" "http://127.0.0.1:8865/api/transacoes?month=$month&limit=50" | tee /tmp/transacoes.json
+          grep -q '"transactions":\[{' /tmp/transacoes.json
+          curl -sf -b "$jar" -o /tmp/demo-home.html http://127.0.0.1:8865/
+          grep -q 'demo-banner' /tmp/demo-home.html
+
+          # Ressemeadura com os containers no ar: o orçamento é recriado e o
+          # daemon reinicia sozinho (restart: unless-stopped).
+          docker compose -f compose.demo.yaml exec -T actualplus node tools/demo/semear.js --reset
+          for _ in $(seq 1 60); do
+            if curl -sf -o /tmp/health-demo.json http://127.0.0.1:8865/api/health && grep -q '"budgetReady":true' /tmp/health-demo.json; then break; fi
+            sleep 2
+          done
+          curl -sf -o /tmp/health-demo.json http://127.0.0.1:8865/api/health
+          grep -q '"budgetReady":true' /tmp/health-demo.json
+
+      # A imagem completa pelo próprio compose.completo.yaml, com a imagem local,
+      # em modo demonstração: o semeador cria o
+      # orçamento no Actual Budget embutido e o Actual+ o lê.
+      - name: Smoke da imagem completa
+        run: |
+          set -euo pipefail
+          docker compose -f compose.demo.yaml down
+          docker rm -f ap
+          # FRONTEND_ENABLE=0 como no .env.example: o compose tem que vencer.
+          printf 'ACTUALPLUS_DEMO=1\nFRONTEND_ENABLE=0\n' > .env
+          export ACTUALPLUS_COMPLETO_IMAGE=actualplus-completo:ci
+          compose() { docker compose -f compose.completo.yaml "$@"; }
+          compose up -d --pull never
+          for _ in $(seq 1 60); do
+            if curl -sf -o /dev/null http://127.0.0.1:8765/login; then break; fi
+            sleep 2
+          done
+          curl -sf -o /dev/null http://127.0.0.1:5006/health
+          curl -sf -o /dev/null http://127.0.0.1:8765/api/health
+
+          compose exec -T -e DEMO_ACTUAL_URL=http://127.0.0.1:5006 actualplus node tools/demo/semear.js
+          for _ in $(seq 1 90); do
+            if curl -sf -o /tmp/completo.json http://127.0.0.1:8765/api/health \
+              && grep -q '"budgetReady":true' /tmp/completo.json; then break; fi
+            sleep 2
+          done
+          grep -q '"budgetReady":true' /tmp/completo.json
+          jar="$(mktemp)"
+          curl -s -c "$jar" -o /dev/null -d password=actualplus http://127.0.0.1:8765/login
+          month="$(TZ=America/Sao_Paulo date +%Y-%m)"
+          curl -sf -b "$jar" -o /tmp/completo-tx.json \
+            "http://127.0.0.1:8765/api/transacoes?month=$month&limit=50"
+          grep -q '"transactions":\[{' /tmp/completo-tx.json
+
+          id="$(compose ps -q actualplus)"
+          status=''
+          for _ in $(seq 1 60); do
+            status="$(docker inspect -f '{{.State.Health.Status}}' "$id")"
+            if [ "$status" = healthy ]; then break; fi
+            sleep 3
+          done
+          test "$status" = healthy
+          compose logs --no-log-prefix > /tmp/completo.log
+          grep -q '^\[actual\] ' /tmp/completo.log
+          grep -q '^\[actualplus\] ' /tmp/completo.log
+
+          began="$(date +%s%3N)"
+          compose stop
+          elapsed=$(( $(date +%s%3N) - began ))
+          echo "docker stop: ${elapsed} ms" | tee -a "$GITHUB_STEP_SUMMARY"
+          test "$elapsed" -lt 10000
+          test "$(docker inspect -f '{{.State.ExitCode}}' "$id")" = 0
+
+      # De onde a atualização parte: a imagem publicada, um ref anterior (base do
+      # PR, tag ou commit) ou, na primeira publicação, as próprias imagens :ci.
+      - name: Imagem da versão anterior
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: scripts/docker-imagem-anterior.sh "$PR_BASE"
+
+      # Cada troca de volume por um vazio tem de ser acusada (saída 3): é a
+      # prova de que o teste enxerga perda.
+      - name: Atualização preserva os dados
+        run: |
+          set -euo pipefail
+          loses() {
+            local status=0
+            scripts/docker-teste-atualizacao.sh "$@" || status=$?
+            test "$status" = 3
+          }
+          scripts/docker-teste-atualizacao.sh simples actualplus:anterior actualplus:ci
+          scripts/docker-teste-atualizacao.sh completo actualplus-completo:anterior actualplus-completo:ci
+          loses simples actualplus:anterior actualplus:ci dados
+          loses simples actualplus:anterior actualplus:ci servidor
+          loses completo actualplus-completo:anterior actualplus-completo:ci dados
+
+      # Executa os blocos marcados do README.md, para o comando documentado não
+      # divergir do testado.
+      - name: Backup e restauração do README
+        run: |
+          set -euo pipefail
+          scripts/docker-teste-backup.sh compose.yaml
+          scripts/docker-teste-backup.sh compose.completo.yaml
+
+      - name: Servidor do Actual Budget em outra versão
+        run: scripts/docker-teste-versao.sh actualplus:ci
+
+      - name: Logs dos containers
+        if: failure()
+        run: |
+          docker logs ap || true
+          docker compose -f compose.demo.yaml logs || true
+          docker compose -f compose.completo.yaml logs || true
+
+      - name: Derruba o demo
+        if: always()
+        run: docker compose -f compose.demo.yaml down
+
+  # Só o repositório público publica, e só depois de a imagem passar nos smoke
+  # tests. O smoke roda em amd64; aqui o mesmo Dockerfile é reconstruído com
+  # buildx para amd64 e arm64 (arm64 sem smoke) e enviado ao GHCR com a tag da
+  # versão. latest só passa para a maior tag v20* do repositório.
+  publish:
+    name: Publicar no GHCR
+    needs: docker
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && github.repository == 'actualplus/actualplus'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    permissions:
+      contents: read # actions/checkout
+      packages: write # docker/build-push-action para o ghcr.io
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Versão da imagem
+        id: version
+        run: echo "value=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Configurar QEMU
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          # Roda privilegiada num job com packages: write: fixada por digest.
+          image: docker.io/tonistiigi/binfmt:qemu-v10.2.3@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0
+
+      - name: Configurar Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Login no GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Metadados da imagem
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ghcr.io/actualplus/actualplus
+          flavor: latest=false
+          tags: type=raw,value=${{ steps.version.outputs.value }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/actualplus/actualplus
+            org.opencontainers.image.licenses=MIT
+            org.opencontainers.image.version=${{ steps.version.outputs.value }}
+            org.opencontainers.image.revision=${{ github.sha }}
+
+      - name: Build e push
+        id: build-base
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+      # Passo próprio, depois do push: a lista de tags é lida agora, então uma
+      # versão mais velha que termine por último (ou um "Re-run" dela) já
+      # enxerga a mais nova e não move latest.
+      - name: Mover latest
+        env:
+          IMAGE: ghcr.io/actualplus/actualplus
+          VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          set -euo pipefail
+          decision="$(scripts/docker-maior-tag.sh "$GITHUB_REF_NAME")"
+          echo "$decision"
+          if [ "$decision" = latest=true ]; then
+            docker buildx imagetools create -t "$IMAGE:latest" "$IMAGE:$VERSION"
+          fi
+
+      # A completa parte da imagem do Actual+ recém-publicada, na mesma versão.
+      - name: Versão do Actual Budget
+        id: actual
+        run: echo "version=$(node -p "require('./package.json').dependencies['@actual-app/api']")" >> "$GITHUB_OUTPUT"
+
+      - name: Metadados da imagem completa
+        id: meta-completo
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ghcr.io/actualplus/actualplus-completo
+          flavor: latest=false
+          tags: type=raw,value=${{ steps.version.outputs.value }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/actualplus/actualplus
+            org.opencontainers.image.licenses=MIT
+            org.opencontainers.image.version=${{ steps.version.outputs.value }}
+            org.opencontainers.image.revision=${{ github.sha }}
+
+      - name: Build e push da imagem completa
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: Dockerfile.completo
+          build-args: |
+            BASE_IMAGE=ghcr.io/actualplus/actualplus@${{ steps.build-base.outputs.digest }}
+            ACTUAL_VERSION=${{ steps.actual.outputs.version }}
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta-completo.outputs.tags }}
+          labels: ${{ steps.meta-completo.outputs.labels }}
+
+      - name: Mover latest da imagem completa
+        env:
+          IMAGE: ghcr.io/actualplus/actualplus-completo
+          VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          set -euo pipefail
+          decision="$(scripts/docker-maior-tag.sh "$GITHUB_REF_NAME")"
+          echo "$decision"
+          if [ "$decision" = latest=true ]; then
+            docker buildx imagetools create -t "$IMAGE:latest" "$IMAGE:$VERSION"
+          fi
+
+  # A release recebe a versão do Actual Budget exigida e os compose já com a
+  # versão dela.
+  release:
+    name: Completar a release
+    needs: publish
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: write # gh release edit e upload
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Notas e arquivos compose
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: scripts/docker-release.sh "$GITHUB_REF_NAME"

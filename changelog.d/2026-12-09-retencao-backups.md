@@ -1,0 +1,3 @@
+- Backups do orçamento: aplicações de regras concluídas há mais de 30 dias deixam de guardar a cópia (e não podem mais ser revertidas; o histórico avisa), e os backups dos scripts de manutenção passam a ser podados, mantendo os 3 mais recentes.
+- Backup diário: inclui parcelamentos, ocorrências de agendamentos, sugestões do LLM e notificações.
+- Automação: o WAL do banco de aprendizado passa a ter limite de 4 MiB.

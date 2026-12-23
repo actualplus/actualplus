@@ -1,0 +1,126 @@
+name: CI
+
+# Execução manual: a verificação de PR é feita por status externos, e este
+# workflow fica disponível para rodar lint, typecheck e testes sob demanda.
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Lint e typecheck fora do caminho crítico: rodam enquanto os testes rodam.
+  checks:
+    name: Lint e typecheck
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read # actions/checkout
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Typecheck do frontend (catraca)
+        run: npm run typecheck:web
+
+      - name: Catálogos de idiomas
+        run: npm run i18n:check
+
+  # Os testes de navegador dominam a suíte; quatro máquinas dividem os
+  # arquivos com o `--test-shard` nativo do Node, sem tocar em teste.
+  tests:
+    name: Testes (${{ matrix.shard }}/4)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: read # actions/checkout
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Versão do Playwright
+        id: playwright
+        run: echo "version=$(node -p "require('playwright/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      # Os binários dependem só da versão do Playwright; as libs do sistema
+      # não cabem no cache e são instaladas sempre.
+      - name: Cache dos navegadores
+        id: browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+
+      - name: Navegadores dos testes (Chromium e WebKit)
+        if: steps.browsers.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium webkit
+
+      - name: Dependências de sistema dos navegadores
+        if: steps.browsers.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium webkit
+
+      # Mesmo alvo do `npm test`, uma fatia por máquina. O limite da rodada fica
+      # abaixo do `timeout-minutes` do job, para a mensagem sair antes de o job cair.
+      - name: Testes
+        env:
+          SHARD: ${{ matrix.shard }}
+          TEST_RUN_TIMEOUT_MIN: 12
+        run: node scripts/test-subset.js all --test-shard="$SHARD/4"
+
+  secrets:
+    name: Varredura de segredos
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read # actions/checkout
+      # Em pull_request a action lista os commits do PR pela API; sem esta
+      # permissão ela parava em 403 antes de varrer qualquer coisa.
+      pull-requests: read # gitleaks-action
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Gitleaks
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # O padrão da action é 8.24.3, anterior ao [[allowlists]] do .gitleaks.toml.
+          GITLEAKS_VERSION: 8.30.1

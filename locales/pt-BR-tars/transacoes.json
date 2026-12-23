@@ -1,0 +1,8 @@
+{
+  "edit": {
+    "categoryDone": "Categoria alterada para {{name}}. Cada coisa em seu lugar.",
+    "descriptionDone": "Descrição alterada. O extrato ficou legível."
+  },
+  "emptyFilter": "Nenhuma transação corresponde aos filtros. Ninguém passou na seleção.",
+  "emptyMonth": "Sem transações neste mês. Silêncio no extrato."
+}

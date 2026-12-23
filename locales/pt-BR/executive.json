@@ -1,0 +1,126 @@
+{
+  "subject": "Executivo mensal — {{month}}/{{year}}{{retroactive}}",
+  "subject.retroactive": " (retroativo)",
+  "preheader": "Resultado, poupança, patrimônio e reserva.",
+  "reportName": "Executivo mensal",
+  "period": {
+    "retroactive": " · retroativo"
+  },
+  "pillars": {
+    "unmeasuredTail": " · sem medição: {{names}}",
+    "noneMeasured": "Pilares sem medição: {{names}}.",
+    "summary": "{{ok}}/{{total}} pilares em dia{{off}}{{tail}}.",
+    "off": " — fora: {{names}}"
+  },
+  "sections": {
+    "plan": "Plano Consciente",
+    "balances": "Saldos",
+    "achievements": "Conquistas do mês",
+    "goals": "Patrimônio-alvo",
+    "priorities": "Prioridades",
+    "destination": "Destino da despesa",
+    "wealth": "Patrimônio e reserva",
+    "recurring": "Recorrentes"
+  },
+  "achievements": {
+    "no_overrun": "zero estouros de categoria",
+    "reserve_complete": "Reserva {{months}}m pronta",
+    "record_aporte": "recorde de aporte: {{amount}}",
+    "aporte_up": "aporte acima do mês anterior (+{{amount}})"
+  },
+  "links": {
+    "plan": "Abrir Plano Consciente",
+    "monthly": "Abrir fechamento mensal"
+  },
+  "flow": {
+    "grossIn": "Aportes brutos",
+    "out": "Resgates",
+    "net": "Aporte líquido do mês",
+    "cash": "Caixa no fechamento",
+    "investments": "Investimentos — crescimento (ações/ETFs)",
+    "savings": "Reserva de emergência (Tesouro Direto)"
+  },
+  "alerts": {
+    "negative": "Mês fechou no negativo: {{amount}}",
+    "fixedCritical": "Razão fixos/receita (média 3m) em {{pct}}% — crítico (alvo ≤ {{target}}%, Ramit canônico 50–60%)",
+    "fixedAbove": "Razão fixos/receita (média 3m) em {{pct}}% — acima do alvo configurado (≤ {{target}}%)",
+    "reserve": "Reserva de emergência em {{coverage}} — foco aqui antes de escalar Investimentos",
+    "reserveCoveredByBalance": "Reserva de emergência em {{coverage}} de saldo, com {{liquidity}} — confirme antes de escalar Investimentos",
+    "liquidityUnconfirmed": "liquidez não confirmada",
+    "investmentWithdrawal": "Investimentos: resgate líquido de {{amount}} — capital de crescimento consumido no mês",
+    "savingsWithdrawal": "Reserva: {{amount}} resgatado no mês — confirme se foi emergência ou uso já agendado",
+    "savingsZero": "Reserva zerada — sem reserva de emergência",
+    "uncategorized_zero": "{{count}} lançamentos sem categoria ({{rate}}% categorizado)",
+    "uncategorized_one": "{{count}} lançamento sem categoria ({{rate}}% categorizado)",
+    "uncategorized_many": "{{count}} lançamentos sem categoria ({{rate}}% categorizado)",
+    "uncategorized_other": "{{count}} lançamentos sem categoria ({{rate}}% categorizado)"
+  },
+  "recurring": {
+    "title": "Pagamentos recorrentes",
+    "payee": "Favorecido",
+    "since": "Desde",
+    "monthly": "Valor mensal",
+    "scope": "{{count}} · {{amount}}/mês",
+    "change": "reajuste de {{from}} para {{to}} ({{sign}}{{ratio}})",
+    "empty": "Sem pagamentos recorrentes identificados.",
+    "line": "{{description}}: {{amount}}/mês{{change}}.",
+    "lineChange": ", {{change}}"
+  },
+  "goals": {
+    "label": "Patrimônio-alvo — {{name}}"
+  },
+  "hero": {
+    "context": "Receita {{income}} · Despesas {{expenses}}{{cashDrain}}",
+    "cashDrain": " · saída de caixa do mês {{amount}}",
+    "result": "Superávit do mês",
+    "deficit": "Déficit do mês"
+  },
+  "kpi": {
+    "savings": "Poupança",
+    "noIncome": "sem receita no mês",
+    "savingsHint": "aportes / receita · alvo {{target}}",
+    "netWorth": "Patrimônio",
+    "netWorthDelta": "{{sign}}{{amount}} ({{sign}}{{pct}}% vs {{month}})",
+    "noHistory": "sem histórico anterior"
+  },
+  "priorities": {
+    "none": "Nenhuma prioridade crítica neste fechamento."
+  },
+  "destino": {
+    "period": "no mês"
+  },
+  "reading": {
+    "title": "Leitura do mês"
+  },
+  "footer": {
+    "retroactive": "Relatório retroativo — patrimônio-alvo de Investimentos e variação de patrimônio omitidas por falta de snapshot histórico de saldo.",
+    "netWorth": "Patrimônio inclui imóvel e financiamento."
+  },
+  "text": {
+    "result": "Resultado",
+    "surplus": "Superávit",
+    "deficit": "Déficit",
+    "monthResult": "{{kind}} do mês: {{sign}}{{amount}}.",
+    "income": "Receita: {{amount}}.",
+    "expenses": "Despesas: {{amount}}.",
+    "savingsNoIncome": "Poupança: sem receita no mês.",
+    "savingsRate": "Poupança: {{rate}}% da receita (aportes em Investimentos e Reserva).",
+    "noPlan": "Sem leitura do Plano Consciente para este fechamento.",
+    "goalLine": "{{name}}: {{pct}}% — {{current}} de {{target}}.",
+    "noGoals": "Sem patrimônio-alvo configurado para este fechamento.",
+    "netWorth": "Patrimônio: {{amount}}.",
+    "savings": "Reserva: saldo {{balance}}, aporte líquido do mês {{net}}.",
+    "investments": "Investimentos: saldo {{balance}}, aporte líquido do mês {{net}}.",
+    "links": "Links",
+    "noLinks": "Nenhum link configurado."
+  },
+  "facts": {
+    "netWorth": "Patrimônio: {{sign}}{{amount}} ({{sign}}{{pct}}% vs {{month}}).",
+    "incomeSource": "Receita de {{name}}: {{amount}}.",
+    "cashDrain": "Saída de caixa do mês: {{amount}}.",
+    "month": "Mês",
+    "monthLine": "{{month}} {{year}} (fechado)",
+    "complement": "Complemento",
+    "overdraft": "Cheque especial (mudança no mês)"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "agenda.futureName": "Lançamento futuro (já no razão)",
+  "agenda.empty": "Sem agendamentos pendentes neste mês. Nada esperando na fila.",
+  "agenda.emptyFuture": "Nada agendado neste mês. O calendário está de folga.",
+  "agenda.noneUntil": "Nada vence até {{date}}. Datas assim são raras.",
+  "recent.empty": "Sem transações recentes. Movimento zero, por ora.",
+  "alerts.empty": "Nada pendente. O sino descansa.",
+  "pending.entrada.tooltip": "Sem categoria, a entrada abate a despesa em vez de contar como receita. Dê um rótulo no Actual e o número se explica."
+}

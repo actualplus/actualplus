@@ -1,0 +1,10 @@
+body { padding: 1rem 1rem max(1rem, var(--safe-bottom-pad)); }
+.card { box-sizing: border-box; }
+h1 { font-size: var(--type-title); margin-bottom: .75rem; }
+.card > p, #password-help { color: var(--muted); font-size: var(--type-help); margin-bottom: 1.25rem; }
+#password, #confirm { box-sizing: border-box; min-height: 44px; margin-bottom: 1rem; padding: .75rem; }
+.pw-field { margin-bottom: 1rem; }
+.pw-field #password { margin-bottom: 0; padding-right: 2.75rem; }
+#confirm { display: block; width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-control); color: var(--text); font-size: 1rem; }
+#confirm:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button[type=submit] { width: 100%; min-height: 44px; }

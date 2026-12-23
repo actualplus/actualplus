@@ -1,0 +1,25 @@
+{
+  "contas": {
+    "Conta Corrente Exemplo": { "papel": "corrente", "pluggy": true },
+    "Cartão Exemplo": { "papel": "cartao" },
+    "Reserva Exemplo": { "papel": "reserva" }
+  },
+  "categorias": {
+    "investimento": "Investimentos",
+    "reserva": "Reserva",
+    "fixos": ["Moradia", "Saúde", "Transporte"],
+    "gastoLivre": ["Alimentação", "Lazer"],
+    "receitaRecorrente": ["Salário"],
+    "transferencia": ["transferência"]
+  },
+  "plano": {
+    "fixedRatioMax": 0.6,
+    "guiltFreeRatioMax": 0.2,
+    "reserveTargetMonths": 6,
+    "investmentTarget": 10000000,
+    "savingsTarget": 3000000
+  },
+  "forecast": {
+    "cadenceFollows": [{ "category": "Viagem", "schedule": "Férias" }]
+  }
+}

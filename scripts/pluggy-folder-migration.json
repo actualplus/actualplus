@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "treeMappings": [
+    {
+      "source": "Banco_Exemplo_a1b2c3d4",
+      "institutionName": "Banco Exemplo",
+      "itemIdPrefix": "a1b2c3d4",
+      "canonical": true
+    },
+    {
+      "source": "MeuPluggy_a1b2c3d4",
+      "institutionName": "Banco Exemplo",
+      "itemIdPrefix": "a1b2c3d4",
+      "canonical": false
+    }
+  ],
+  "aliasMappings": [
+    {
+      "source": ".trash-20260101/Banco_Exemplo_a1b2c3d4",
+      "match": "sha256"
+    }
+  ]
+}

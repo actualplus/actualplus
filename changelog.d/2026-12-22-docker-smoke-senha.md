@@ -1,0 +1,1 @@
+- CI: o smoke test da imagem Docker entra com a senha inicial aleatória lida no log, e o workflow passa a rodar também nos PRs que mexem na imagem ou no demo.

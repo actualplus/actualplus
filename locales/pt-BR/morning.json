@@ -1,0 +1,119 @@
+{
+  "reportName": "Agenda do dia",
+  "subject": "Agenda do dia — {{date}}",
+  "hero": {
+    "eyebrow": "A pagar hoje",
+    "note": "Só os agendamentos de hoje que ainda não foram pagos. Atrasados e faturas de cartão aparecem em blocos próprios e ficam fora deste valor."
+  },
+  "preheader": "{{priorities}} e {{schedules}} para hoje.",
+  "context": {
+    "receivable": "+{{amount}} a receber hoje",
+    "schedules_zero": "0 agendamentos",
+    "schedules_one": "{{count}} agendamento",
+    "schedules_many": "{{count}} agendamentos",
+    "schedules_other": "{{count}} agendamentos",
+    "priorities_zero": "0 prioridades",
+    "priorities_one": "{{count}} prioridade",
+    "priorities_many": "{{count}} prioridades",
+    "priorities_other": "{{count}} prioridades",
+    "overdue_zero": "0 atrasados",
+    "overdue_one": "{{count}} atrasado",
+    "overdue_many": "{{count}} atrasados",
+    "overdue_other": "{{count}} atrasados"
+  },
+  "table": {
+    "empty": "Sem agendamentos hoje.",
+    "schedule": "Agendamento",
+    "value": "Valor",
+    "status": "Status",
+    "dueDate": "Vencimento",
+    "situation": "Situação"
+  },
+  "status": {
+    "paid": "Pago",
+    "received": "Recebido",
+    "dueToday": "Vence hoje",
+    "receivable": "A receber"
+  },
+  "daysLate_one": "{{count}} dia",
+  "daysLate_many": "{{count}} dias",
+  "daysLate_other": "{{count}} dias",
+  "daysLatePill": "{{days}} de atraso",
+  "priority": {
+    "noCapacity": "sem capacidade",
+    "used": "{{pct}}% usado",
+    "envelopeDetail": "{{category}} {{state}}: {{usage}}, projeção −{{amount}} de saldo.",
+    "trackingDetail": "{{category}} no ritmo de estourar: {{usage}}, projeção +{{amount}}.",
+    "envelopeState": {
+      "uncovered": "sem cobertura",
+      "overrun": "no ritmo de estourar"
+    },
+    "folgaUnavailable": "Folga diária indisponível: {{reason}}.",
+    "folgaUnknown": "o orçamento do mês não pôde ser lido",
+    "folga": {
+      "envelope_pool_not_configured": "escolha as categorias da folga diária na Configuração",
+      "envelope_category_missing": "uma categoria da folga diária não existe mais; corrija na Configuração",
+      "envelope_overallocated": "A orçar está negativo",
+      "mixed_currency_on_budget": "há conta em dólar no orçamento"
+    },
+    "freeNegative": "Gasto livre negativo hoje: −{{amount}}.",
+    "noAllowanceUntilSalary": "Sem folga até o salário ({{date}}): faltam {{amount}}, sem contar receita a receber nem cheque especial.",
+    "noAllowanceUntil": "Sem folga até {{date}}: faltam {{amount}}, sem contar receita a receber nem cheque especial.",
+    "hiddenEnvelopes_one": "e mais {{count}} envelope sem cobertura: −{{amount}} de saldo projetado.",
+    "hiddenEnvelopes_many": "e mais {{count}} envelopes sem cobertura: −{{amount}} de saldo projetado.",
+    "hiddenEnvelopes_other": "e mais {{count}} envelopes sem cobertura: −{{amount}} de saldo projetado.",
+    "burstEnvelope_one": "{{count}} envelope já ficou negativo: −{{total}} no total.",
+    "burstEnvelope_many": "{{count}} envelopes já ficaram negativos: −{{total}} no total.",
+    "burstEnvelope_other": "{{count}} envelopes já ficaram negativos: −{{total}} no total.",
+    "burstTracking_one": "{{count}} categoria já estourou o orçamento: +{{total}} no total.",
+    "burstTracking_many": "{{count}} categorias já estouraram o orçamento: +{{total}} no total.",
+    "burstTracking_other": "{{count}} categorias já estouraram o orçamento: +{{total}} no total.",
+    "link": {
+      "envelopes": "Ver envelopes negativos",
+      "categories": "Ver categorias acima do orçado",
+      "plan": "Ver envelopes no Plano"
+    }
+  },
+  "dueBills": {
+    "title": "Fatura fechada a pagar",
+    "link": "Ver faturas em Contas",
+    "line": "{{name}}: {{estimate}}{{amount}} ({{estimated}}até {{date}})",
+    "estimated": "estimada, "
+  },
+  "sections": {
+    "overdue": "Atrasados",
+    "schedules": "Agendamentos de hoje",
+    "favorites": "Contas favoritas",
+    "balances": "Saldos"
+  },
+  "links": {
+    "agenda": "Ver agenda completa",
+    "balances": "Ver saldos e contas"
+  },
+  "overdraftLine": "Cheque especial em uso em {{name}} — saldo −{{amount}}.",
+  "text": {
+    "overdueLine": "Atrasado — {{name}}: {{signed}} ({{days}} de atraso)",
+    "status": {
+      "paid": "pago",
+      "pending": "pendente",
+      "receivable": "a receber"
+    },
+    "overview": "Visão geral",
+    "priorities": "Prioridades",
+    "overdraft": "Cheque especial",
+    "schedules": "Agendamentos",
+    "dueBills": "Fatura fechada a pagar",
+    "favorites": "Contas favoritas",
+    "balances": "Saldos",
+    "payToday": "A pagar hoje: {{amount}}",
+    "receiveToday": "A receber hoje: {{amount}}",
+    "schedulesToday_zero": "0 agendamentos para hoje",
+    "schedulesToday_one": "{{count}} agendamento para hoje",
+    "schedulesToday_many": "{{count}} agendamentos para hoje",
+    "schedulesToday_other": "{{count}} agendamentos para hoje",
+    "overdueCount_zero": "0 atrasados",
+    "overdueCount_one": "{{count}} atrasado",
+    "overdueCount_many": "{{count}} atrasados",
+    "overdueCount_other": "{{count}} atrasados"
+  }
+}

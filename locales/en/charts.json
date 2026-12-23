@@ -1,0 +1,11 @@
+{
+  "legend": {
+    "fixed": "Fixed costs (ref. ≤{{target}}%)",
+    "guiltFree": "Guilt-free spending (ref. ≤{{target}}%)",
+    "savings": "Emergency fund (ref. ≥{{target}}%)",
+    "investment": "Investments (ref. ≥{{target}}%)",
+    "estimatedMargin": "Estimated margin (partial month) / unallocated",
+    "other": "Other",
+    "unallocated": "Unallocated"
+  }
+}

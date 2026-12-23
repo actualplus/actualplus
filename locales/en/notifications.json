@@ -1,0 +1,203 @@
+{
+  "alerts": {
+    "overdue": "Overdue bill",
+    "overdraft": "Critical overdraft",
+    "revolving": "Unpaid card bill",
+    "closed-bill": "Closed card bill",
+    "negative": "Negative balance",
+    "atypical": "Unusual purchase",
+    "holerite": "Payslip credit",
+    "stale-debt": "Outdated debt",
+    "mercado": "Market indicators",
+    "bill-overdraft": "Card bill paid using an overdraft",
+    "bill-installment": "Card bill installment"
+  },
+  "history": {
+    "report": {
+      "morning": "Morning briefing",
+      "daily": "Daily summary",
+      "weekly": "Weekly summary",
+      "monthly": "Executive report",
+      "big4": "Conscious Plan",
+      "spending": "Budget vs actual",
+      "budget": "Budget forecast"
+    }
+  },
+  "alertCount_zero": "🚨 0 alerts",
+  "alertCount_one": "🚨 {{count}} alert",
+  "alertCount_other": "🚨 {{count}} alerts",
+  "lines": {
+    "overdueText": " overdue {{days}}d — {{amount}}",
+    "overdueDetail": " — {{amount}} · {{days}}d",
+    "overdraftList": ": overdraft{{percent}}",
+    "overdraftPercent": " at {{pct}}%",
+    "overdraftUsage": ": {{usage}}",
+    "overdraftDays": ": {{usage}} · {{days}} of 30 days",
+    "overdraftPeak": ": {{usage}} · peak {{peak}}%",
+    "usedOfLimit": "{{used}} of {{limit}}",
+    "usedWithPct": "{{used}} used ({{pct}})",
+    "usedOnly": "{{used}} used",
+    "revolvingText": ": overdue · {{amount}}",
+    "revolvingDetail": ": {{amount}} · due {{date}}",
+    "closedBill": ": {{estimate}}{{amount}} · by {{date}}",
+    "negative": ": {{amount}}",
+    "atypical": ": {{amount}} · {{multiple}} median",
+    "staleSince": ": no entry since {{date}}",
+    "staleNone": ": no entries at all",
+    "staleDetailSince": ": no entry for {{days}} days",
+    "staleDetailNone": ": no entries at all",
+    "payslipLabel": "Payslip {{month}}",
+    "payslipDiverges": ": differs {{amount}}",
+    "payslipMissing": ": credit missing",
+    "capturaSemPar": "• {{date}} · {{name}} · {{amount}}"
+  },
+  "newTxns": {
+    "count_zero": "0 new transactions",
+    "count_one": "{{count}} new transaction",
+    "count_other": "{{count}} new transactions",
+    "discreet": "Tap to view",
+    "summary_zero": "0 transactions",
+    "summary_one": "{{count}} transaction",
+    "summary_other": "{{count}} transactions",
+    "more_one": "and {{count}} more",
+    "more_other": "and {{count}} more"
+  },
+  "version": {
+    "title": "Updated to v{{version}}",
+    "titleAvailable": "Update available",
+    "body": "Reload the app to update."
+  },
+  "macro": {
+    "selic": "Selic {{value}}% p.a. ({{sign}}{{points}} p.p.)",
+    "inflation": "{{name}} 12m at {{value}}% (cap {{ceiling}}%)",
+    "dolar": "Dollar R$ {{value}} ({{sign}}{{pct}}% vs last alert)"
+  },
+  "pushover": {
+    "viewDetails": "View details"
+  },
+  "errors": {
+    "unknownError": "unknown error",
+    "autoRepairFailed": {
+      "title": "🚨 SDK auto-repair failed",
+      "body": "I tried to align @actual-app/api {{from}} → {{to}} on the server and could not: {{error}}\n\nBank sync continues on the old SDK. Manual fix: bump @actual-app/api + deploy."
+    },
+    "sdkAligned": {
+      "title": "🔧 SDK aligned automatically",
+      "body": "@actual-app/api {{from}} → {{to}} installed on the server; the daemon will restart to load it.\n\nThis is TEMPORARY: the next deploy's npm ci reverts to the repository pin. To make it stick, bump @actual-app/api to {{to}} in package.json and deploy."
+    },
+    "versionMismatch": {
+      "title": "⚠️ Actual version mismatch",
+      "body": "SDK @actual-app/api {{api}} ≠ sync-server {{server}}.\n\nBank sync keeps working from the local cache, but breaks on the next budget re-download (e.g. daemon restart). Fix: bump @actual-app/api + deploy."
+    },
+    "selfTransfer": {
+      "title": "⚠️ Self-transfer duplicate not removed",
+      "body": "{{lines}}"
+    },
+    "accountConfig": {
+      "title": "⚠️ Account config mismatch",
+      "body": "{{lines}}\n\nFix it in /configuracao → Contas. The configuration is applied on save, without restarting the daemon."
+    },
+    "investmentDrift": {
+      "title": "⚠️ Investments differ from the ledger",
+      "body": "{{lines}}\n\nThe difference persisted across two syncs."
+    },
+    "balanceDrift": {
+      "title": "⚠️ Balance differs from the bank",
+      "body": "{{lines}}\n\nThe difference persisted across two syncs. Check the account statement for the period: a transaction absorbed by a fuzzy Actual match, a duplicate import or an accidentally deleted entry produce exactly this symptom."
+    },
+    "importIntegrity": {
+      "title": "⚠️ Import integrity",
+      "body": "{{details}}\n\nOpen Automation → Integrity to review."
+    },
+    "pluggyEscalated": {
+      "title": "⚠️ Persistent Pluggy divergence",
+      "body": "The same import divergence persists for two days. Open Automation → Integrity to review."
+    },
+    "bankSync": {
+      "title_one": "⚠️ Bank sync — {{count}} account failed",
+      "title_other": "⚠️ Bank sync — {{count}} accounts failed",
+      "body": "{{lines}}\n\n🕐 {{ts}}"
+    },
+    "pluggyAuth": {
+      "title": "📱 Pluggy — authorization required: {{names}}",
+      "body": "Open the bank app and authorize access in notifications or under Security → Authorized devices.\n\n🕐 {{ts}}"
+    },
+    "pluggySecret": {
+      "presumed": " (assumed: the generation date was not provided)",
+      "expiring": {
+        "title_one": "🔑 Pluggy secret expires in {{count}} day",
+        "title_other": "🔑 Pluggy secret expires in {{count}} days",
+        "body": "The secret expires on {{date}}{{presumed}}. Generate a new secret in the Pluggy dashboard (the previous one stays valid for 24 h) and paste it in Settings → Pluggy.\n\n🕐 {{ts}}"
+      },
+      "expiringToday": {
+        "title": "🔑 Pluggy secret expires today",
+        "body": "The secret expires on {{date}}{{presumed}}. Generate a new secret in the Pluggy dashboard (the previous one stays valid for 24 h) and paste it in Settings → Pluggy.\n\n🕐 {{ts}}"
+      },
+      "expired": {
+        "title": "🔑 Pluggy secret expired",
+        "body": "The secret expired on {{date}}{{presumed}}. Generate a new secret in the Pluggy dashboard and paste it in Settings → Pluggy.\n\n🕐 {{ts}}"
+      },
+      "secretExpired": {
+        "title": "🔑 Pluggy rejected the secret: expired",
+        "body": "Pluggy reported that the secret has expired. Generate a new secret in the Pluggy dashboard and paste it in Settings → Pluggy.\n\n🕐 {{ts}}"
+      },
+      "keysUnauthorized": {
+        "title": "🔑 Pluggy rejected the credentials",
+        "body": "Pluggy did not recognize the Client ID and Client Secret. Check both in the Pluggy dashboard and paste them in Settings → Pluggy.\n\n🕐 {{ts}}"
+      },
+      "clientDisabled": {
+        "title": "🔑 Pluggy application disabled",
+        "body": "Pluggy reported that the application is disabled. Reactivate the application in the Pluggy dashboard.\n\n🕐 {{ts}}"
+      }
+    },
+    "pluggyOutage": {
+      "title_one": "⚠️ Pluggy down — {{count}} connection",
+      "title_other": "⚠️ Pluggy down — {{count}} connections",
+      "body": "{{lines}}\n\nSince {{since}}. One notice per outage; you will be told when it recovers.\n\n🕐 {{ts}}"
+    },
+    "pluggyRecovered": {
+      "title": "✅ Pluggy recovered",
+      "body": "All connections are syncing again after {{duration}} of outage.\n\n🕐 {{ts}}"
+    },
+    "internal": {
+      "title": "⚠️ Internal failures ({{count}})",
+      "body": "{{lines}}\n\n🕐 {{ts}}"
+    },
+    "missedReports": {
+      "title_one": "📭 {{count}} report not sent",
+      "title_other": "📭 {{count}} reports not sent",
+      "body": "{{lines}}\n\nProbable network outage during the period. Sends for closed days are not retried.\n\n🕐 {{ts}}",
+      "morning": "daily agenda",
+      "daily": "daily summary",
+      "line_one": "{{label}} — {{count}} day without sending (last: {{date}})",
+      "line_other": "{{label}} — {{count}} days without sending (last: {{date}})"
+    },
+    "pluggyCriticalFatal": {
+      "title": "🚨 Pluggy critical state failure",
+      "body": "Could not persist recovery. This cycle’s reports proceeded with data from the last successful sync."
+    },
+    "crashStorm": {
+      "title": "⚠️ Actual+: crash storm",
+      "body": "{{count}} restarts in 30min — safe mode active."
+    },
+    "sdkInitFailed": {
+      "title": "🚨 daemon failed to start the SDK",
+      "body": "{{error}}"
+    },
+    "crash": {
+      "title": "🚨 Actual+ crashed",
+      "body": "{{details}}",
+      "noDetails": "(no details available)"
+    },
+    "capturaSemPar": {
+      "title": "⚠️ iPhone purchases with no bank match",
+      "body": "{{lines}}\n\nThese Wallet purchases found no bank import within the window. Installment purchases (Wallet sends the total, the bank sends the installment), refunds and cards without sync are the usual causes. Nothing was changed."
+    }
+  },
+  "debtCorrection": {
+    "title": "Interest posted: {{account}}",
+    "body": "{{amount}} of interest and indexation on {{date}}",
+    "discreetTitle": "Debt interest posted",
+    "discreet": "Tap to view"
+  }
+}

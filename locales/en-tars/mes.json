@@ -1,0 +1,5 @@
+{
+  "destination.empty": "No data in this period. The month has yet to comment.",
+  "destination.toggleToFlow": "Show the money flow (no surprises)",
+  "destination.toggleToGroups": "Show spending by groups (the usual surprise)"
+}

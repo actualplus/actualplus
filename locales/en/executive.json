@@ -1,0 +1,125 @@
+{
+  "subject": "Monthly executive — {{month}}/{{year}}{{retroactive}}",
+  "subject.retroactive": " (retroactive)",
+  "preheader": "Result, savings, net worth and emergency fund.",
+  "reportName": "Monthly executive",
+  "period": {
+    "retroactive": " · retroactive"
+  },
+  "pillars": {
+    "unmeasuredTail": " · unmeasured: {{names}}",
+    "noneMeasured": "Unmeasured pillars: {{names}}.",
+    "summary": "{{ok}}/{{total}} pillars on track{{off}}{{tail}}.",
+    "off": " — off: {{names}}"
+  },
+  "sections": {
+    "plan": "Conscious Plan",
+    "balances": "Balances",
+    "achievements": "Monthly achievements",
+    "goals": "Target balance",
+    "priorities": "Priorities",
+    "destination": "Spending destination",
+    "wealth": "Net worth and emergency fund",
+    "recurring": "Recurring"
+  },
+  "achievements": {
+    "no_overrun": "zero category overruns",
+    "reserve_complete": "Emergency fund complete — {{months}} months",
+    "record_aporte": "contribution record: {{amount}}",
+    "aporte_up": "contribution above the previous month (+{{amount}})"
+  },
+  "links": {
+    "plan": "Open Conscious Plan",
+    "monthly": "Open monthly close"
+  },
+  "flow": {
+    "grossIn": "Gross contributions",
+    "out": "Withdrawals",
+    "net": "Net contribution for the month",
+    "cash": "Cash at close",
+    "investments": "Investments — growth (stocks/ETFs)",
+    "savings": "Emergency fund (government bonds)"
+  },
+  "alerts": {
+    "negative": "Month closed negative: {{amount}}",
+    "fixedCritical": "Fixed/revenue ratio (3m average) at {{pct}}% — critical (target ≤ {{target}}%, canonical Ramit 50–60%)",
+    "fixedAbove": "Fixed/revenue ratio (3m average) at {{pct}}% — above the configured target (≤ {{target}}%)",
+    "reserve": "Emergency fund at {{coverage}} — focus here before scaling Investments",
+    "reserveCoveredByBalance": "Emergency fund with {{coverage}} in balance, with {{liquidity}} — confirm before scaling Investments",
+    "liquidityUnconfirmed": "liquidity not confirmed",
+    "investmentWithdrawal": "Investments: net withdrawal of {{amount}} — growth capital consumed this month",
+    "savingsWithdrawal": "Emergency fund: {{amount}} withdrawn this month — confirm it was an emergency or an already scheduled use",
+    "savingsZero": "Emergency fund at zero — no emergency reserve",
+    "uncategorized_zero": "{{count}} uncategorized transactions ({{rate}}% categorized)",
+    "uncategorized_one": "{{count}} uncategorized transaction ({{rate}}% categorized)",
+    "uncategorized_other": "{{count}} uncategorized transactions ({{rate}}% categorized)"
+  },
+  "recurring": {
+    "title": "Recurring payments",
+    "payee": "Payee",
+    "since": "Since",
+    "monthly": "Monthly amount",
+    "scope": "{{count}} · {{amount}}/month",
+    "change": "increase from {{from}} to {{to}} ({{sign}}{{ratio}})",
+    "empty": "No recurring payments identified.",
+    "line": "{{description}}: {{amount}}/month{{change}}.",
+    "lineChange": ", {{change}}"
+  },
+  "goals": {
+    "label": "Target balance — {{name}}"
+  },
+  "hero": {
+    "context": "Income {{income}} · Expenses {{expenses}}{{cashDrain}}",
+    "cashDrain": " · cash outflow for the month {{amount}}",
+    "result": "Monthly surplus",
+    "deficit": "Monthly deficit"
+  },
+  "kpi": {
+    "savings": "Savings",
+    "noIncome": "no income this month",
+    "savingsHint": "contributions / income · target {{target}}",
+    "netWorth": "Net worth",
+    "netWorthDelta": "{{sign}}{{amount}} ({{sign}}{{pct}}% vs {{month}})",
+    "noHistory": "no previous history"
+  },
+  "priorities": {
+    "none": "No critical priority in this close."
+  },
+  "destino": {
+    "period": "this month"
+  },
+  "reading": {
+    "title": "Monthly reading"
+  },
+  "footer": {
+    "retroactive": "Retroactive report — investments target balance and net worth change omitted for lack of a historical balance snapshot.",
+    "netWorth": "Net worth includes property and mortgage."
+  },
+  "text": {
+    "result": "Result",
+    "surplus": "Surplus",
+    "deficit": "Deficit",
+    "monthResult": "{{kind}} for the month: {{sign}}{{amount}}.",
+    "income": "Income: {{amount}}.",
+    "expenses": "Expenses: {{amount}}.",
+    "savingsNoIncome": "Savings: no income this month.",
+    "savingsRate": "Savings: {{rate}}% of income (contributions to Investments and Emergency fund).",
+    "noPlan": "No Conscious Plan reading for this close.",
+    "goalLine": "{{name}}: {{pct}}% — {{current}} of {{target}}.",
+    "noGoals": "No target balance configured for this close.",
+    "netWorth": "Net worth: {{amount}}.",
+    "savings": "Emergency fund: balance {{balance}}, net contribution for the month {{net}}.",
+    "investments": "Investments: balance {{balance}}, net contribution for the month {{net}}.",
+    "links": "Links",
+    "noLinks": "No link configured."
+  },
+  "facts": {
+    "netWorth": "Net worth: {{sign}}{{amount}} ({{sign}}{{pct}}% vs {{month}}).",
+    "incomeSource": "Income from {{name}}: {{amount}}.",
+    "cashDrain": "Cash outflow for the month: {{amount}}.",
+    "month": "Month",
+    "monthLine": "{{month}} {{year}} (closed)",
+    "complement": "Complement",
+    "overdraft": "Overdraft (change this month)"
+  }
+}

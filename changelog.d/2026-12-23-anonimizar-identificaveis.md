@@ -1,0 +1,2 @@
+- Holerite: o campo da base de cálculo da previdência complementar passou a se chamar `basePrevidencia`; holerites gravados com o nome anterior continuam sendo lidos.
+- Testes, capturas, exemplos e comentários usam nomes genéricos de contas e empresas.

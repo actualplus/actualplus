@@ -1,0 +1,5 @@
+{
+  "empty": {
+    "noTransactions": "No transactions with this tag in the period. The tag exists; the spending did not show up."
+  }
+}

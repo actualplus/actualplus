@@ -1,0 +1,1 @@
+- MCP: nova ferramenta `indicadores_financeiros`, com fórmula, numerador, denominador, escopo e natureza por mês; denominador zero fica sem percentual e ausente é null com motivo.

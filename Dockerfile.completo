@@ -1,0 +1,39 @@
+# syntax=docker/dockerfile:1
+# Imagem completa: Actual Budget e Actual+ no mesmo container, nas mesmas
+# versões. Parte da imagem do Actual+ (Dockerfile), que precisa existir antes:
+#   docker build -t actualplus-base .
+#   docker build -f Dockerfile.completo -t actualplus-completo .
+#
+# ACTUAL_VERSION é a do @actual-app/api do package.json: o workflow a passa como
+# build-arg e tests/compose-versoes.test.js confere o default.
+ARG ACTUAL_VERSION=26.12.0
+ARG BASE_IMAGE=actualplus-base
+
+FROM actualbudget/actual-server:${ACTUAL_VERSION} AS actual
+
+FROM ${BASE_IMAGE}
+
+COPY --from=actual /app /opt/actual-server
+COPY --from=actual /usr/bin/tini /usr/bin/tini
+
+USER root
+# Os extratos do Pluggy passam para a parte do volume que é do Actual+.
+RUN ln -sfn /data/actualplus/openfinance /app/openfinance \
+ && mkdir -p /data/actual /data/actualplus/openfinance \
+ && chown -R node:node /data
+USER node
+
+# ACTUALPLUS_ACTUAL_URL só preenche o campo do servidor na Configuração inicial.
+ENV ACTUALPLUS_CACHE_DIR=/data/actualplus \
+    ACTUALPLUS_ACTUAL_URL=http://127.0.0.1:5006 \
+    FRONTEND_ENABLE=1 \
+    FRONTEND_HOST=0.0.0.0 \
+    FRONTEND_PORT=8765
+
+EXPOSE 5006 8765
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=120s \
+  CMD node -e "Promise.all(['http://127.0.0.1:5006/health', 'http://127.0.0.1:8765/api/health'].map(u => fetch(u))).then(rs => process.exit(rs.every(r => r.ok) ? 0 : 1), () => process.exit(1))"
+
+ENTRYPOINT ["/usr/bin/tini", "--", "node", "scripts/docker-supervisor.js"]
+CMD ["--daemon"]

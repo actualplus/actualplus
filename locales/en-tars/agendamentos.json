@@ -1,0 +1,5 @@
+{
+  "dates.empty": "No upcoming dates. Clear horizon.",
+  "empty.all": "No active schedules in Actual. The future stays wide open.",
+  "empty.month.all": "No schedules in {{month}}. Rare, but it happens."
+}

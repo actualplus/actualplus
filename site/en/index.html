@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0f1420">
+<meta name="description" content="Actual+ runs on top of your Actual Budget: it brings in spending from Brazilian banks, shows how much you can still spend and warns you before money runs short.">
+<link rel="canonical" href="https://actualpl.us/en/">
+<!-- x-default is English (international fallback); / keeps the historical pt-BR URL. -->
+<link rel="alternate" hreflang="pt-BR" href="https://actualpl.us/">
+<link rel="alternate" hreflang="en" href="https://actualpl.us/en/">
+<link rel="alternate" hreflang="x-default" href="https://actualpl.us/en/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://actualpl.us/en/">
+<meta property="og:site_name" content="Actual+">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="pt_BR">
+<meta property="og:title" content="Actual+ — An add-on for Actual Budget">
+<meta property="og:description" content="Actual+ runs on top of your Actual Budget: it brings in spending from Brazilian banks, shows how much you can still spend and warns you before money runs short.">
+<meta property="og:image" content="https://actualpl.us/img/og-en.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Actual+ and the Dashboard of a fictional budget">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Actual+ — An add-on for Actual Budget">
+<meta name="twitter:description" content="Actual+ runs on top of your Actual Budget: it brings in spending from Brazilian banks, shows how much you can still spend and warns you before money runs short.">
+<meta name="twitter:image" content="https://actualpl.us/img/og-en.jpg">
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/img/icon-180.png">
+<link rel="preload" as="image" href="/assets/shots/en/dashboard.jpg" media="(min-width: 701px)" fetchpriority="high">
+<link rel="preload" as="image" href="/assets/shots/en/mobile-dashboard.jpg" media="(max-width: 700px)" fetchpriority="high">
+<link rel="preload" href="/fonts/plus-jakarta-sans-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/plus-jakarta-sans-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/site.css?v=20261223-faq">
+<title>Actual+ — An add-on for Actual Budget</title>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Actual+","url":"https://actualpl.us/en/","description":"Actual+ runs on top of your Actual Budget: it brings in spending from Brazilian banks, shows how much you can still spend and warns you before money runs short.","applicationCategory":"FinanceApplication","operatingSystem":"Self-hosted (Linux)","inLanguage":"en","offers":{"@type":"Offer","price":"0","priceCurrency":"BRL"}}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Does Actual+ work on its own?","acceptedAnswer":{"@type":"Answer","text":"No. It runs on top of Actual Budget, a free, open source program for managing a household budget. The budget lives in Actual Budget; Actual+ adds the connection to Brazilian banks, projections, alerts and reports."}},{"@type":"Question","name":"Do I need to be technical?","acceptedAnswer":{"@type":"Answer","text":"Not for everyday use. For installation, yes: you need your own server, at home or rented, with Actual Budget already installed. No coding is required, but it may be worth asking for help from someone who already runs a server."}},{"@type":"Question","name":"Which banks work?","acceptedAnswer":{"@type":"Answer","text":"Banks covered by Pluggy, the company that provides the Open Finance connection. You authorize access in Pluggy’s own window, and Actual+ does not receive your bank password."}},{"@type":"Question","name":"Can the AI touch my money?","acceptedAnswer":{"@type":"Answer","text":"No. Actual+ makes no payments or transfers. The assistant only reads the budget, after you consent, and sends the question and the query result to the AI service you chose."}},{"@type":"Question","name":"What is the MCP connector and how do I turn it on?","acceptedAnswer":{"@type":"Answer","text":"MCP is a standard that lets an AI assistant look things up in other programs. With it, Claude or ChatGPT asks your Actual+ questions and uses the answers in the conversation. To turn it on, enable the connector in the Actual+ settings, add its address to the assistant and authorize access. You can revoke the authorization at any time. It uses your Claude or ChatGPT plan, with no AI key in Actual+."}},{"@type":"Question","name":"What can the assistant look up through MCP?","acceptedAnswer":{"@type":"Answer","text":"More than 40 lookup tools, all read-only, in eight areas: Spending and budget: transaction search, month comparison and what went over budget. Future balance: 12-month projection, day-by-day balance and purchase simulation. Accounts, net worth and debt: balances, net worth over time, interest and installments. Schedules: what is due, what is overdue and recurring payments. Salary: payslips, deductions and a check against the amount that reached your account. Income tax: estimate for the year, scenarios and possible deductions in Brazil. Keeping proof is still up to you. Checks: pending items, duplicate payees and balances that do not match the bank. Automation: the rules in use, what each one did and tests that save nothing."}},{"@type":"Question","name":"Can I try it first?","acceptedAnswer":{"@type":"Answer","text":"Yes. Open demo.actualpl.us and use the password actualplus. The budget is fictional and resets every day, so feel free to change things. Banks, stores and AI are turned off in the demo."}},{"@type":"Question","name":"How much does it cost and when will it launch?","acceptedAnswer":{"@type":"Answer","text":"Actual+ will be free and open source. It is in closed testing today, with no launch date yet. The server, the bank connection and AI may have their own costs."}}]}
+</script>
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="#top" aria-label="Actual+, top"><img src="/img/logo.svg" alt="Actual+" width="112" height="24"></a>
+    <nav class="site-nav" aria-label="Page sections">
+      <a class="nav-section" href="#como-funciona">How it works</a><a class="nav-section" href="#respostas">What it answers</a><a class="nav-section" href="#mcp">Claude and ChatGPT</a><a class="nav-section" href="#telas">Screens</a><a class="nav-section" href="#faq">FAQ</a><a class="lang-link" href="/" hreflang="pt-BR" lang="pt-BR">PT</a>
+    </nav>
+    <button class="button button--small" type="button" data-tally-open="VLADa6" data-tally-layout="modal" data-tally-width="420" data-tally-auto-close="4000">Waitlist</button>
+  </div>
+</header>
+<main id="top">
+  <section class="hero">
+    <div class="wrap hero-layout">
+      <div class="hero-copy">
+        <p class="eyebrow">An add-on for Actual Budget</p>
+        <h1>See where your money goes.</h1>
+        <p class="lead">Actual+ runs on top of <a href="https://actualbudget.org/" rel="noopener">Actual Budget</a>, the free budgeting program. It brings in spending from your Brazilian banks, shows how much you can still spend and warns you before money runs short.</p>
+        <div class="hero-actions">
+          <button class="button" type="button" data-tally-open="VLADa6" data-tally-layout="modal" data-tally-width="420" data-tally-auto-close="4000">Join the waitlist</button>
+          <a class="button button--ghost" href="https://demo.actualpl.us/" rel="noopener">Try the demo</a>
+        </div>
+        <p class="note">Demo password: <code>actualplus</code>. Data in the demo and images is fictional.</p>
+      </div>
+      <picture class="product-frame hero-product zoomable-shot" role="button" tabindex="0" aria-label="Enlarge screenshot: Actual+ Dashboard with the month’s income and expenses, emergency fund, balance and spending by group">
+        <source media="(max-width: 700px)" srcset="/assets/shots/en/mobile-dashboard.jpg" width="780" height="1688">
+        <img src="/assets/shots/en/dashboard.jpg" alt="Actual+ Dashboard with the month’s income and expenses, emergency fund, balance and spending by group" width="1920" height="1080" fetchpriority="high" decoding="async">
+      </picture>
+    </div>
+  </section>
+  <section class="bank-strip" aria-label="Examples of supported banks">
+    <div class="wrap bank-inner">
+      <p>Some of the supported banks</p>
+      <div class="bank-row">
+        <img loading="lazy" src="/img/banks/nubank.png" alt="Nubank" width="80" height="64"><img loading="lazy" src="/img/banks/itau.png" alt="Itaú" width="80" height="64"><img loading="lazy" src="/img/banks/bb.png" alt="Banco do Brasil" width="80" height="64"><img loading="lazy" src="/img/banks/santander.png" alt="Santander" width="80" height="64"><img loading="lazy" src="/img/banks/caixa.png" alt="Caixa" width="80" height="64"><img loading="lazy" src="/img/banks/bradesco.png" alt="Bradesco" width="80" height="64"><img loading="lazy" src="/img/banks/inter.png" alt="Banco Inter" width="80" height="64"><img loading="lazy" src="/img/banks/mercadopago.png" alt="Mercado Pago" width="80" height="64"><img loading="lazy" src="/img/banks/amex.png" alt="Amex" width="80" height="64">
+      </div>
+    </div>
+  </section>
+  <section class="section" id="como-funciona">
+    <span class="anchor" id="open-finance"></span>
+    <div class="wrap">
+      <h2>Two programs that work together</h2>
+      <ol class="steps">
+        <li><span aria-hidden="true">1</span><h3>Actual Budget holds the budget</h3><p>Your accounts, categories and transactions live there. It is free, and Actual+ needs it to work.</p></li>
+        <li><span aria-hidden="true">2</span><h3>Actual+ brings in bank spending</h3><p>You authorize access through Open Finance, Brazil’s official system for sharing data between banks, and spending enters Actual Budget every day. Your bank password never passes through Actual+.</p></li>
+        <li><span aria-hidden="true">3</span><h3>You understand the month</h3><p>Actual+ reads the budget and shows charts, projections and alerts on your computer, on your phone and by email.</p></li>
+      </ol>
+    </div>
+  </section>
+  <section class="section section--alt" id="respostas">
+    <span class="anchor" id="novidades"></span>
+    <div class="wrap">
+      <h2>Answers to the questions you have every month</h2>
+      <article class="answer" id="dashboard">
+        <div class="answer-copy"><h3>How much can I still spend?</h3><p>The Dashboard shows how much you can spend per day until your next payday, after subtracting what is still due.</p></div>
+        <figure class="product-frame zoomable-shot" role="button" tabindex="0" aria-label="Enlarge screenshot: Actual+ Dashboard with the amount you can spend per day, the emergency fund and the projected balance"><span class="crop"><img loading="lazy" src="/assets/shots/en/dashboard.jpg" alt="Actual+ Dashboard with the amount you can spend per day, the emergency fund and the projected balance" width="1920" height="1080" decoding="async"></span></figure>
+      </article>
+      <article class="answer" id="fluxo">
+        <div class="answer-copy"><h3>Where did the money go?</h3><p>One picture links what came in to what went out: housing, groceries, leisure, investments and what was left.</p></div>
+        <figure class="product-frame zoomable-shot" role="button" tabindex="0" aria-label="Enlarge screenshot: Money flow in Actual+: income on the left, split between expense groups, investments and what stayed in the balance"><img loading="lazy" src="/assets/shots/en/fluxo-dinheiro.jpg" alt="Money flow in Actual+: income on the left, split between expense groups, investments and what stayed in the balance" width="1472" height="1240" decoding="async"></figure>
+      </article>
+      <article class="answer" id="projecao">
+        <div class="answer-copy"><h3>Will money run short?</h3><p>See your expected balance for the next 12 months. Planning a big purchase or paying off a debt? Simulate up to three alternatives and compare them with where you are today before you decide.</p></div>
+        <figure class="product-frame zoomable-shot" role="button" tabindex="0" aria-label="Enlarge screenshot: Actual+ Projection with expected cash for the coming months"><span class="crop"><img loading="lazy" src="/assets/shots/en/forecast.jpg" alt="Actual+ Projection with expected cash for the coming months" width="1920" height="1080" decoding="async"></span></figure>
+      </article>
+      <article class="answer" id="holerite">
+        <div class="answer-copy"><h3>Was I paid correctly?</h3><p>Upload your payslip PDF. Actual+ shows every deduction, from gross to net, and checks that the money reached your account.</p></div>
+        <figure class="product-frame zoomable-shot" role="button" tabindex="0" aria-label="Enlarge screenshot: Payslip in Actual+ showing the path from gross to net pay"><span class="crop"><img loading="lazy" src="/assets/shots/en/holerite.jpg" alt="Payslip in Actual+ showing the path from gross to net pay" width="1920" height="1080" decoding="async"></span></figure>
+      </article>
+    </div>
+  </section>
+  <section class="section" id="mcp">
+    <div class="wrap">
+      <h2>Talk to your budget in Claude or ChatGPT</h2>
+      <p class="lead section-lead">Actual+ connects to the assistant you already use. You ask in your own words, and it looks up your budget to answer.</p>
+      <div class="assistant">
+        <div>
+          <ul class="points">
+            <li><h3>Ask before you decide</h3><p>“Can I afford this?” “Why did I spend more this month?” “How much do I still owe?”</p></li>
+            <li><h3>It only reads</h3><p>The assistant changes nothing, deletes nothing and pays nothing.</p></li>
+            <li><h3>You control access</h3><p>The connection exists only if you turn it on and authorize it, and you can undo it at any time.</p></li>
+          </ul>
+        </div>
+        <div class="chat" role="img" aria-label="Example conversation: a R$ 3,000 fridge paid at once leaves the lowest balance before payday at R$ 2,140; in three installments, at R$ 4,140">
+          <div class="chat-head"><strong>Your assistant</strong><span>Read-only</span></div>
+          <p class="chat-q">If I buy a R$ 3,000 fridge today, will I run short before payday?</p>
+          <div class="chat-a">
+            <p>No. Your lowest balance before payday would be <b>R$ 2,140</b>.</p>
+            <ul>
+              <li><span>Balance today</span><b>R$ 8,900</b></li>
+              <li><span>Still due before payday</span><b>−R$ 3,760</b></li>
+              <li><span>Fridge, paid at once</span><b>−R$ 3,000</b></li>
+              <li><span>Lowest balance</span><b>R$ 2,140</b></li>
+            </ul>
+          </div>
+          <p class="chat-q">What about three interest-free installments?</p>
+          <div class="chat-a"><p>The lowest balance rises to <b>R$ 4,140</b>: only the first R$ 1,000 installment falls before payday.</p></div>
+          <p class="chat-note">Example with fictional data</p>
+        </div>
+      </div>
+      <p class="note assistant-note">This works through an MCP connector, a standard that links AI assistants to other programs. It is optional: it requires a secure internet address for your Actual+ and a Claude or ChatGPT plan that supports connectors. The service receives the query results.</p>
+    </div>
+  </section>
+  <section class="section section--alt" id="telas">
+    <span class="anchor" id="sistema"></span>
+    <div class="wrap">
+      <h2>Take a look at the screens</h2>
+      <p class="lead section-lead">Almost everything comes from the budget in your Actual Budget. Click an image to enlarge it.</p>
+      <ul class="screens">
+        <li id="tela-transacoes"><figure class="product-frame zoomable-shot" role="button" tabindex="0" aria-label="Enlarge screenshot: Transactions · Actual+"><span class="crop"><img loading="lazy" src="/assets/shots/en/transacoes.jpg" alt="Transactions · Actual+" width="1920" height="1080" decoding="async"></span></figure><h3>Transactions</h3><p>Find any expense and see what still needs a category.</p></li>
+        <li id="tela-contas"><figure class="product-frame zoomable-shot" role="button" tabindex="0" aria-label="Enlarge screenshot: Accounts and debt · Actual+"><span class="crop"><img loading="lazy" src="/assets/shots/en/contas.jpg" alt="Accounts and debt · Actual+" width="1920" height="1080" decoding="async"></span></figure><h3>Accounts and debt</h3><p>Balances, card statements, investments and debts in one place.</p></li>
+        <li id="tela-plano"><figure class="product-frame zoomable-shot" role="button" tabindex="0" aria-label="Enlarge screenshot: Conscious Spending Plan · Actual+"><span class="crop"><img loading="lazy" src="/assets/shots/en/plano.jpg" alt="Conscious Spending Plan · Actual+" width="1920" height="1080" decoding="async"></span></figure><h3>Conscious Spending Plan</h3><p>How much goes to fixed costs, fun, savings and investments.</p></li>
+        <li id="tela-agendamentos"><figure class="product-frame zoomable-shot" role="button" tabindex="0" aria-label="Enlarge screenshot: Schedules · Actual+"><span class="crop"><img loading="lazy" src="/assets/shots/en/agendamentos.jpg" alt="Schedules · Actual+" width="1920" height="1080" decoding="async"></span></figure><h3>Schedules</h3><p>Recurring bills: what is due, when, and what it costs per month.</p></li>
+        <li id="tela-relatorios"><figure class="product-frame zoomable-shot" role="button" tabindex="0" aria-label="Enlarge screenshot: Reports · Actual+"><span class="crop"><img loading="lazy" src="/assets/shots/en/relatorios.jpg" alt="Reports · Actual+" width="1920" height="1080" decoding="async"></span></figure><h3>Reports</h3><p>Compare months and see whether you are saving money.</p></li>
+        <li id="tela-insights"><figure class="product-frame zoomable-shot" role="button" tabindex="0" aria-label="Enlarge screenshot: Insights · Actual+"><span class="crop"><img loading="lazy" src="/assets/shots/en/insights.jpg" alt="Insights · Actual+" width="1920" height="1080" decoding="async"></span></figure><h3>Insights</h3><p>Spot habits, unusual purchases and the cost of interest.</p></li>
+        <li id="tela-mercado"><figure class="product-frame zoomable-shot" role="button" tabindex="0" aria-label="Enlarge screenshot: Market · Actual+"><span class="crop"><img loading="lazy" src="/assets/shots/en/mercado.jpg" alt="Market · Actual+" width="1920" height="1080" decoding="async"></span></figure><h3>Market</h3><p>Interest rates, inflation and the dollar, straight from official sources.</p></li>
+        <li id="tela-automacao"><figure class="product-frame zoomable-shot" role="button" tabindex="0" aria-label="Enlarge screenshot: Automation · Actual+"><span class="crop"><img loading="lazy" src="/assets/shots/en/automacao.jpg" alt="Automation · Actual+" width="1920" height="1080" decoding="async"></span></figure><h3>Automation</h3><p>Accept suggestions so future spending gets organized for you.</p></li>
+      </ul>
+    </div>
+  </section>
+  <section class="section" id="aparelhos">
+    <span class="anchor" id="ipad"></span><span class="anchor" id="experiencia"></span>
+    <div class="wrap devices">
+      <div><h2>On your computer, iPad and phone</h2><p class="lead section-lead">The same information on any device. From the home screen, Actual+ opens like an app, with no store and no download.</p></div>
+      <div class="device-pair">
+        <figure class="device device--tablet zoomable-shot" role="button" tabindex="0" aria-label="Enlarge screenshot: Actual+ Dashboard on iPad"><img loading="lazy" src="/assets/shots/en/ipad-dashboard-paisagem.jpg" alt="Actual+ Dashboard on iPad" width="1210" height="834" decoding="async"></figure>
+        <figure class="device device--phone zoomable-shot" role="button" tabindex="0" aria-label="Enlarge screenshot: Actual+ Dashboard on a phone"><img loading="lazy" src="/assets/shots/en/mobile-dashboard.jpg" alt="Actual+ Dashboard on a phone" width="780" height="1688" decoding="async"></figure>
+      </div>
+    </div>
+  </section>
+  <section class="section section--alt" id="extras">
+    <div class="wrap">
+      <h2>It also helps with</h2>
+      <ul class="extras">
+        <li id="compras"><h3>Online shopping</h3><p>Instead of “AMAZON BR” on your statement, you see what you bought. Works with Amazon Brazil and Mercado Livre.</p></li>
+        <li id="iphone"><h3>iPhone payments</h3><p>Paid with Apple Pay? The purchase shows up in your budget within seconds.</p></li>
+        <li id="pergunte"><h3>Written questions</h3><p>You can also ask inside Actual+: “How much did I spend on delivery in October?” The answer comes with the list so you can check it.</p></li>
+        <li id="email"><h3>Alerts and summaries</h3><p>Get what needs attention on your phone and the month’s summary by email.</p></li>
+      </ul>
+      <div class="privacy">
+        <h2>Your data stays with you.</h2>
+        <p>The budget stays in your Actual Budget, and Actual+ runs next to it, on your own server. Only the services you turn on, such as the bank connection or AI, receive the data they need.</p>
+      </div>
+    </div>
+  </section>
+  <section class="section" id="faq">
+    <span class="anchor" id="demo"></span><span class="anchor" id="demo-guide"></span>
+    <div class="wrap faq-layout">
+      <h2>Frequently asked questions</h2>
+      <div class="faq-list">
+        <details><summary>Does Actual+ work on its own?</summary><p>No. It runs on top of <a href="https://actualbudget.org/" rel="noopener">Actual Budget</a>, a free, open source program for managing a household budget. The budget lives in Actual Budget; Actual+ adds the connection to Brazilian banks, projections, alerts and reports.</p></details>
+        <details><summary>Do I need to be technical?</summary><p>Not for everyday use. For installation, yes: you need your own server, at home or rented, with Actual Budget already installed. No coding is required, but it may be worth asking for help from someone who already runs a server.</p></details>
+        <details><summary>Which banks work?</summary><p>Banks covered by Pluggy, the company that provides the Open Finance connection. You authorize access in Pluggy’s own window, and Actual+ does not receive your bank password.</p></details>
+        <details><summary>Can the AI touch my money?</summary><p>No. Actual+ makes no payments or transfers. The assistant only reads the budget, after you consent, and sends the question and the query result to the AI service you chose.</p></details>
+        <details><summary>What is the MCP connector and how do I turn it on?</summary><p>MCP is a standard that lets an AI assistant look things up in other programs. With it, Claude or ChatGPT asks your Actual+ questions and uses the answers in the conversation. To turn it on, enable the connector in the Actual+ settings, add its address to the assistant and authorize access. You can revoke the authorization at any time. It uses your Claude or ChatGPT plan, with no AI key in Actual+.</p></details>
+        <details><summary>What can the assistant look up through MCP?</summary><p>More than 40 lookup tools, all read-only, in eight areas:</p><ul><li><b>Spending and budget:</b> transaction search, month comparison and what went over budget.</li><li><b>Future balance:</b> 12-month projection, day-by-day balance and purchase simulation.</li><li><b>Accounts, net worth and debt:</b> balances, net worth over time, interest and installments.</li><li><b>Schedules:</b> what is due, what is overdue and recurring payments.</li><li><b>Salary:</b> payslips, deductions and a check against the amount that reached your account.</li><li><b>Income tax:</b> estimate for the year, scenarios and possible deductions in Brazil. Keeping proof is still up to you.</li><li><b>Checks:</b> pending items, duplicate payees and balances that do not match the bank.</li><li><b>Automation:</b> the rules in use, what each one did and tests that save nothing.</li></ul></details>
+        <details><summary>Can I try it first?</summary><p>Yes. Open <a href="https://demo.actualpl.us/" rel="noopener">demo.actualpl.us</a> and use the password <code>actualplus</code>. The budget is fictional and resets every day, so feel free to change things. Banks, stores and AI are turned off in the demo.</p></details>
+        <details><summary>How much does it cost and when will it launch?</summary><p>Actual+ will be free and open source. It is in closed testing today, with no launch date yet. The server, the bank connection and AI may have their own costs.</p></details>
+      </div>
+    </div>
+  </section>
+  <section class="section section--alt closing">
+    <div class="wrap">
+      <h2>Want to know when it launches?</h2>
+      <p class="lead">Leave your email. You get a single notice, no advertising.</p>
+      <button class="button" type="button" data-tally-open="VLADa6" data-tally-layout="modal" data-tally-width="420" data-tally-auto-close="4000">Join the waitlist</button>
+    </div>
+  </section>
+</main>
+<footer class="site-footer">
+  <div class="wrap footer-layout">
+    <a class="brand" href="#top"><img src="/img/logo.svg" alt="Actual+" width="112" height="24"></a>
+    <p>Requires Actual Budget. Community project, not officially affiliated with it. MIT license. <a class="lang-link" href="/" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a></p>
+    <p>© <span id="year">2026</span> Actual+ · Copy and commits: <a href="https://github.com/actualplus-bot" rel="noopener">@actualplus-bot</a></p>
+  </div>
+</footer>
+<dialog class="shot-lightbox" id="shot-lightbox" aria-labelledby="shot-lightbox-caption">
+  <div class="shot-lightbox__panel">
+    <div class="shot-lightbox__bar">
+      <p id="shot-lightbox-caption"></p>
+      <button class="shot-lightbox__close" type="button" aria-label="Close enlarged image">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <img id="shot-lightbox-image" alt="">
+  </div>
+</dialog>
+<script src="/site.js?v=20261223-faq"></script>
+</body>
+</html>

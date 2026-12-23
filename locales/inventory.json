@@ -1,0 +1,818 @@
+{
+  "method": "Static candidates requiring human classification; no instance data",
+  "files": [
+    {
+      "file": "actual/account-inventory.js",
+      "candidates": 2
+    },
+    {
+      "file": "actual/accounts-check.js",
+      "candidates": 7
+    },
+    {
+      "file": "actual/accounts.js",
+      "candidates": 5
+    },
+    {
+      "file": "actual/agendamentos.js",
+      "candidates": 1
+    },
+    {
+      "file": "actual/aportes.js",
+      "candidates": 4
+    },
+    {
+      "file": "actual/backtest.js",
+      "candidates": 8
+    },
+    {
+      "file": "actual/balance-check.js",
+      "candidates": 13
+    },
+    {
+      "file": "actual/big4.js",
+      "candidates": 9
+    },
+    {
+      "file": "actual/bills-store.js",
+      "candidates": 7
+    },
+    {
+      "file": "actual/bills.js",
+      "candidates": 1
+    },
+    {
+      "file": "actual/budget-observability.js",
+      "candidates": 1
+    },
+    {
+      "file": "actual/budget-semantics.js",
+      "candidates": 33
+    },
+    {
+      "file": "actual/budget.js",
+      "candidates": 11
+    },
+    {
+      "file": "actual/cash-events.js",
+      "candidates": 10
+    },
+    {
+      "file": "actual/categories.js",
+      "candidates": 4
+    },
+    {
+      "file": "actual/comprometimento.js",
+      "candidates": 8
+    },
+    {
+      "file": "actual/concentracao.js",
+      "candidates": 3
+    },
+    {
+      "file": "actual/consent-health-store.js",
+      "candidates": 7
+    },
+    {
+      "file": "actual/consent-health.js",
+      "candidates": 1
+    },
+    {
+      "file": "actual/contratos-divida.js",
+      "candidates": 40
+    },
+    {
+      "file": "actual/custo-dinheiro.js",
+      "candidates": 19
+    },
+    {
+      "file": "actual/db.js",
+      "candidates": 21
+    },
+    {
+      "file": "actual/dias-sem-gasto.js",
+      "candidates": 3
+    },
+    {
+      "file": "actual/divida-ou-reserva.js",
+      "candidates": 5
+    },
+    {
+      "file": "actual/dividas-cartoes.js",
+      "candidates": 2
+    },
+    {
+      "file": "actual/dividas-desatualizadas.js",
+      "candidates": 3
+    },
+    {
+      "file": "actual/financial-profile-store.js",
+      "candidates": 11
+    },
+    {
+      "file": "actual/financial-profile.js",
+      "candidates": 12
+    },
+    {
+      "file": "actual/fluxo.js",
+      "candidates": 16
+    },
+    {
+      "file": "actual/fora-do-padrao.js",
+      "candidates": 2
+    },
+    {
+      "file": "actual/forecast.js",
+      "candidates": 9
+    },
+    {
+      "file": "actual/grade-historica.js",
+      "candidates": 3
+    },
+    {
+      "file": "actual/historico.js",
+      "candidates": 19
+    },
+    {
+      "file": "actual/horizonte-longo.js",
+      "candidates": 1
+    },
+    {
+      "file": "actual/identity-store.js",
+      "candidates": 6
+    },
+    {
+      "file": "actual/identity.js",
+      "candidates": 1
+    },
+    {
+      "file": "actual/import-reconciliation-store.js",
+      "candidates": 2
+    },
+    {
+      "file": "actual/import-reconciliation.js",
+      "candidates": 21
+    },
+    {
+      "file": "actual/import-recovery.js",
+      "candidates": 7
+    },
+    {
+      "file": "actual/import-rules/analyze.js",
+      "candidates": 1
+    },
+    {
+      "file": "actual/import-rules/application.js",
+      "candidates": 43
+    },
+    {
+      "file": "actual/import-rules/backup.js",
+      "candidates": 8
+    },
+    {
+      "file": "actual/import-rules/consolidation.js",
+      "candidates": 2
+    },
+    {
+      "file": "actual/import-rules/coverage.js",
+      "candidates": 1
+    },
+    {
+      "file": "actual/import-rules/detect-pre.js",
+      "candidates": 1
+    },
+    {
+      "file": "actual/import-rules/detect-regular.js",
+      "candidates": 1
+    },
+    {
+      "file": "actual/import-rules/domain.js",
+      "candidates": 21
+    },
+    {
+      "file": "actual/import-rules/evaluate.js",
+      "candidates": 1
+    },
+    {
+      "file": "actual/import-rules/index.js",
+      "candidates": 1
+    },
+    {
+      "file": "actual/import-rules/plan.js",
+      "candidates": 4
+    },
+    {
+      "file": "actual/import-rules/presentation.js",
+      "candidates": 7
+    },
+    {
+      "file": "actual/import-rules/snapshot.js",
+      "candidates": 3
+    },
+    {
+      "file": "actual/import-rules/store.js",
+      "candidates": 267
+    },
+    {
+      "file": "actual/income-reference.js",
+      "candidates": 2
+    },
+    {
+      "file": "actual/index.js",
+      "candidates": 1
+    },
+    {
+      "file": "actual/indicadores-store.js",
+      "candidates": 5
+    },
+    {
+      "file": "actual/indicadores.js",
+      "candidates": 7
+    },
+    {
+      "file": "actual/insights.js",
+      "candidates": 58
+    },
+    {
+      "file": "actual/investments-store.js",
+      "candidates": 7
+    },
+    {
+      "file": "actual/investments.js",
+      "candidates": 3
+    },
+    {
+      "file": "actual/loans-store.js",
+      "candidates": 7
+    },
+    {
+      "file": "actual/loans.js",
+      "candidates": 1
+    },
+    {
+      "file": "actual/payee-enrich.js",
+      "candidates": 6
+    },
+    {
+      "file": "actual/plano.js",
+      "candidates": 1
+    },
+    {
+      "file": "actual/position.js",
+      "candidates": 7
+    },
+    {
+      "file": "actual/proximos-passos.js",
+      "candidates": 3
+    },
+    {
+      "file": "actual/recorrencias.js",
+      "candidates": 3
+    },
+    {
+      "file": "actual/reports.js",
+      "candidates": 25
+    },
+    {
+      "file": "actual/sdk.js",
+      "candidates": 41
+    },
+    {
+      "file": "actual/tendencia.js",
+      "candidates": 5
+    },
+    {
+      "file": "actual/transfers.js",
+      "candidates": 20
+    },
+    {
+      "file": "actual/version.js",
+      "candidates": 4
+    },
+    {
+      "file": "actual/weekend-spending.js",
+      "candidates": 4
+    },
+    {
+      "file": "config/big4.js",
+      "candidates": 1
+    },
+    {
+      "file": "config/config-editor.js",
+      "candidates": 1
+    },
+    {
+      "file": "config/config-messages.js",
+      "candidates": 1
+    },
+    {
+      "file": "config/config-schema.js",
+      "candidates": 4
+    },
+    {
+      "file": "config/config.js",
+      "candidates": 9
+    },
+    {
+      "file": "daemon/chrome.js",
+      "candidates": 63
+    },
+    {
+      "file": "daemon/daemon.js",
+      "candidates": 58
+    },
+    {
+      "file": "daemon/first-password-http.js",
+      "candidates": 1
+    },
+    {
+      "file": "daemon/frontend-bootstrap.js",
+      "candidates": 5
+    },
+    {
+      "file": "daemon/http.js",
+      "candidates": 80
+    },
+    {
+      "file": "daemon/import-integrity-http.js",
+      "candidates": 7
+    },
+    {
+      "file": "daemon/import-rules-http.js",
+      "candidates": 25
+    },
+    {
+      "file": "daemon/import-rules-worker.js",
+      "candidates": 14
+    },
+    {
+      "file": "daemon/journal.js",
+      "candidates": 12
+    },
+    {
+      "file": "daemon/pagedata.js",
+      "candidates": 32
+    },
+    {
+      "file": "daemon/response-cache.js",
+      "candidates": 1
+    },
+    {
+      "file": "daemon/scheduler.js",
+      "candidates": 1
+    },
+    {
+      "file": "daemon/sdk-gate.js",
+      "candidates": 1
+    },
+    {
+      "file": "daemon/session.js",
+      "candidates": 1
+    },
+    {
+      "file": "daemon/setup.js",
+      "candidates": 1
+    },
+    {
+      "file": "daemon/telemetry.js",
+      "candidates": 8
+    },
+    {
+      "file": "daemon/trigger.js",
+      "candidates": 2
+    },
+    {
+      "file": "email/big4-reference.js",
+      "candidates": 8
+    },
+    {
+      "file": "email/big4.js",
+      "candidates": 106
+    },
+    {
+      "file": "email/budget-forecast.js",
+      "candidates": 115
+    },
+    {
+      "file": "email/charts.js",
+      "candidates": 13
+    },
+    {
+      "file": "email/document.js",
+      "candidates": 2
+    },
+    {
+      "file": "email/executive.js",
+      "candidates": 67
+    },
+    {
+      "file": "email/index.js",
+      "candidates": 1
+    },
+    {
+      "file": "email/localize.js",
+      "candidates": 1
+    },
+    {
+      "file": "email/monthly-spending.js",
+      "candidates": 98
+    },
+    {
+      "file": "email/morning.js",
+      "candidates": 63
+    },
+    {
+      "file": "email/period.js",
+      "candidates": 72
+    },
+    {
+      "file": "email/quotes.js",
+      "candidates": 71
+    },
+    {
+      "file": "email/theme.js",
+      "candidates": 115
+    },
+    {
+      "file": "email/transport.js",
+      "candidates": 4
+    },
+    {
+      "file": "email/typography.js",
+      "candidates": 3
+    },
+    {
+      "file": "integrations/anbima/feriados.js",
+      "candidates": 30
+    },
+    {
+      "file": "integrations/bcb/client.js",
+      "candidates": 5
+    },
+    {
+      "file": "integrations/bcb/series.js",
+      "candidates": 23
+    },
+    {
+      "file": "integrations/llm/anthropic.js",
+      "candidates": 1
+    },
+    {
+      "file": "integrations/llm/index.js",
+      "candidates": 32
+    },
+    {
+      "file": "integrations/llm/models.js",
+      "candidates": 4
+    },
+    {
+      "file": "integrations/llm/openai.js",
+      "candidates": 1
+    },
+    {
+      "file": "integrations/llm/suggestion-store.js",
+      "candidates": 2
+    },
+    {
+      "file": "integrations/llm/validate-reading.js",
+      "candidates": 8
+    },
+    {
+      "file": "integrations/notify.js",
+      "candidates": 5
+    },
+    {
+      "file": "integrations/webpush/crypto.js",
+      "candidates": 6
+    },
+    {
+      "file": "integrations/webpush/index.js",
+      "candidates": 5
+    },
+    {
+      "file": "integrations/webpush/store.js",
+      "candidates": 1
+    },
+    {
+      "file": "integrations/webpush/vapid.js",
+      "candidates": 5
+    },
+    {
+      "file": "lib/alert-types.js",
+      "candidates": 9
+    },
+    {
+      "file": "lib/backup.js",
+      "candidates": 1
+    },
+    {
+      "file": "lib/bank-logos-shared.js",
+      "candidates": 8
+    },
+    {
+      "file": "lib/dates.js",
+      "candidates": 1
+    },
+    {
+      "file": "lib/feriados.js",
+      "candidates": 2
+    },
+    {
+      "file": "lib/format-shared.js",
+      "candidates": 24
+    },
+    {
+      "file": "lib/frontend-credentials.js",
+      "candidates": 7
+    },
+    {
+      "file": "lib/gates.js",
+      "candidates": 3
+    },
+    {
+      "file": "lib/i18n-shared.js",
+      "candidates": 4
+    },
+    {
+      "file": "lib/i18n.js",
+      "candidates": 1
+    },
+    {
+      "file": "lib/localization.js",
+      "candidates": 1
+    },
+    {
+      "file": "lib/localized-template.js",
+      "candidates": 1
+    },
+    {
+      "file": "lib/locks.js",
+      "candidates": 1
+    },
+    {
+      "file": "lib/netcheck.js",
+      "candidates": 1
+    },
+    {
+      "file": "lib/parameters.js",
+      "candidates": 6
+    },
+    {
+      "file": "lib/preferences.js",
+      "candidates": 1
+    },
+    {
+      "file": "lib/state.js",
+      "candidates": 18
+    },
+    {
+      "file": "lib/utils.js",
+      "candidates": 7
+    },
+    {
+      "file": "prompts/classify-categories.prompt",
+      "candidates": 5
+    },
+    {
+      "file": "prompts/classify-payees.prompt",
+      "candidates": 6
+    },
+    {
+      "file": "prompts/en/classify-categories.prompt",
+      "candidates": 5
+    },
+    {
+      "file": "prompts/en/classify-payees.prompt",
+      "candidates": 6
+    },
+    {
+      "file": "prompts/en/monthly.prompt",
+      "candidates": 12
+    },
+    {
+      "file": "prompts/en/regras-dominio.prompt",
+      "candidates": 9
+    },
+    {
+      "file": "prompts/en/weekly.prompt",
+      "candidates": 14
+    },
+    {
+      "file": "prompts/monthly.prompt",
+      "candidates": 12
+    },
+    {
+      "file": "prompts/regras-dominio.prompt",
+      "candidates": 9
+    },
+    {
+      "file": "prompts/weekly.prompt",
+      "candidates": 14
+    },
+    {
+      "file": "site/404.html",
+      "candidates": 8
+    },
+    {
+      "file": "site/en/index.html",
+      "candidates": 79
+    },
+    {
+      "file": "site/index.html",
+      "candidates": 84
+    },
+    {
+      "file": "site/site.js",
+      "candidates": 95
+    },
+    {
+      "file": "web/agendamentos-model.js",
+      "candidates": 1
+    },
+    {
+      "file": "web/agendamentos.js",
+      "candidates": 78
+    },
+    {
+      "file": "web/app.js",
+      "candidates": 74
+    },
+    {
+      "file": "web/boot.js",
+      "candidates": 1
+    },
+    {
+      "file": "web/charts.js",
+      "candidates": 3
+    },
+    {
+      "file": "web/components.js",
+      "candidates": 99
+    },
+    {
+      "file": "web/configuracao-model.js",
+      "candidates": 1
+    },
+    {
+      "file": "web/configuracao.js",
+      "candidates": 147
+    },
+    {
+      "file": "web/contas-model.js",
+      "candidates": 2
+    },
+    {
+      "file": "web/contas.js",
+      "candidates": 114
+    },
+    {
+      "file": "web/dashboard-model.js",
+      "candidates": 2
+    },
+    {
+      "file": "web/dashboard.js",
+      "candidates": 40
+    },
+    {
+      "file": "web/forecast-model.js",
+      "candidates": 1
+    },
+    {
+      "file": "web/forecast.js",
+      "candidates": 78
+    },
+    {
+      "file": "web/import-rules-model.js",
+      "candidates": 3
+    },
+    {
+      "file": "web/import-rules.js",
+      "candidates": 27
+    },
+    {
+      "file": "web/insights-model.js",
+      "candidates": 1
+    },
+    {
+      "file": "web/insights.js",
+      "candidates": 129
+    },
+    {
+      "file": "web/lib/cache.js",
+      "candidates": 2
+    },
+    {
+      "file": "web/lib/confirm.js",
+      "candidates": 6
+    },
+    {
+      "file": "web/lib/page.js",
+      "candidates": 2
+    },
+    {
+      "file": "web/lib/router.js",
+      "candidates": 1
+    },
+    {
+      "file": "web/lib/telemetry.js",
+      "candidates": 2
+    },
+    {
+      "file": "web/liquidez-model.js",
+      "candidates": 1
+    },
+    {
+      "file": "web/locale.js",
+      "candidates": 2
+    },
+    {
+      "file": "web/login.html",
+      "candidates": 1
+    },
+    {
+      "file": "web/login.js",
+      "candidates": 1
+    },
+    {
+      "file": "web/mais.js",
+      "candidates": 1
+    },
+    {
+      "file": "web/mercado-model.js",
+      "candidates": 1
+    },
+    {
+      "file": "web/mercado.js",
+      "candidates": 13
+    },
+    {
+      "file": "web/mes.js",
+      "candidates": 69
+    },
+    {
+      "file": "web/partials/configuracao.html",
+      "candidates": 3
+    },
+    {
+      "file": "web/partials/setup.html",
+      "candidates": 1
+    },
+    {
+      "file": "web/partials/sobre.html",
+      "candidates": 2
+    },
+    {
+      "file": "web/partials/transacoes.html",
+      "candidates": 2
+    },
+    {
+      "file": "web/plano-model.js",
+      "candidates": 1
+    },
+    {
+      "file": "web/plano.js",
+      "candidates": 119
+    },
+    {
+      "file": "web/privacy.js",
+      "candidates": 5
+    },
+    {
+      "file": "web/relatorios-model.js",
+      "candidates": 3
+    },
+    {
+      "file": "web/relatorios.js",
+      "candidates": 46
+    },
+    {
+      "file": "web/setup-model.js",
+      "candidates": 1
+    },
+    {
+      "file": "web/setup.js",
+      "candidates": 32
+    },
+    {
+      "file": "web/sobre-model.js",
+      "candidates": 2
+    },
+    {
+      "file": "web/sobre.js",
+      "candidates": 36
+    },
+    {
+      "file": "web/sw.js",
+      "candidates": 3
+    },
+    {
+      "file": "web/transacoes-model.js",
+      "candidates": 6
+    },
+    {
+      "file": "web/transacoes.js",
+      "candidates": 64
+    }
+  ],
+  "totalCandidates": 3787
+}

@@ -1,0 +1,93 @@
+  <div class="db-scroll" id="db-scroll">
+    <div class="db-inner ir-page">
+      <div id="ir-content" hidden>
+        <!-- Sem número para manchete: o encaixe do Mercado (título no slot esquerdo,
+             contexto numa linha) com a ação da página no slot direito. -->
+        <header id="ir-head" class="phead">
+          <div class="phead-top">
+            <h1 class="phead-month" data-locale="automacao:page.title">{{automacao:page.title}}</h1>
+            <div class="phead-r phead-r--acoes">
+              <button type="button" id="ir-analyze" class="btn btn--primary" data-ir-write data-locale="automacao:page.analyze">{{automacao:page.analyze}}</button>
+            </div>
+          </div>
+          <div class="phead-ctx" data-locale="automacao:page.context">{{automacao:page.context}}</div>
+        </header>
+
+        <section id="ir-summary" class="card ir-summary" data-locale-aria="automacao:page.summaryAria" aria-label="{{automacao:page.summaryAria}}"></section>
+
+        <div class="ir-toolbar">
+          <div id="ir-tabs" class="ir-tabs" role="tablist" data-locale-aria="automacao:page.tabsAria" aria-label="{{automacao:page.tabsAria}}">
+            <button type="button" id="ir-tab-proposals" class="btn ir-tab" role="tab" aria-selected="true" aria-controls="ir-panel" tabindex="0" data-ir-tab="proposals" data-locale="automacao:page.tabs.proposals">{{automacao:page.tabs.proposals}}</button>
+            <button type="button" id="ir-tab-conflicts" class="btn ir-tab" role="tab" aria-selected="false" aria-controls="ir-panel" tabindex="-1" data-ir-tab="conflicts" data-locale="automacao:page.tabs.conflicts">{{automacao:page.tabs.conflicts}}</button>
+            <button type="button" id="ir-tab-history" class="btn ir-tab" role="tab" aria-selected="false" aria-controls="ir-panel" tabindex="-1" data-ir-tab="history" data-locale="automacao:page.tabs.history">{{automacao:page.tabs.history}}</button>
+            <button type="button" id="ir-tab-integrity" class="btn ir-tab" role="tab" aria-selected="false" aria-controls="ir-panel" tabindex="-1" data-ir-tab="integrity" data-locale="automacao:page.tabs.integrity">{{automacao:page.tabs.integrity}}</button>
+            <button type="button" id="ir-tab-duplicates" class="btn ir-tab" role="tab" aria-selected="false" aria-controls="ir-duplicates" tabindex="-1" data-ir-tab="duplicates" data-locale="automacao:duplicates.title">{{automacao:duplicates.title}}</button>
+          </div>
+          <!-- D6 (revisão visual de 26/09/2026): no telefone os seis filtros
+               empilhados vinham antes da primeira proposta. Lá ficam à vista só a
+               busca e o botão "Filtros", com o selo de quantos estão fora do
+               repouso; o painel abre sob demanda. No desktop os invólucros são
+               `display: contents` e os seis seguem na grade — mesmo padrão de
+               Transações. -->
+          <div id="ir-filters" class="ir-filters" role="group" data-locale-aria="automacao:page.filters.aria" aria-label="{{automacao:page.filters.aria}}">
+            <div class="ir-fbar">
+              <label class="ir-field ir-field--search"><span data-locale="automacao:page.filters.search">{{automacao:page.filters.search}}</span><input id="ir-query" type="search" data-locale-placeholder="automacao:page.filters.searchPlaceholder" placeholder="{{automacao:page.filters.searchPlaceholder}}"></label>
+              <button type="button" class="ir-ftoggle" id="ir-ftoggle" aria-expanded="false" aria-controls="ir-fpanel">
+                <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M1 3h12M3 7h8M5 11h4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+                <span data-locale="automacao:page.filters.filters">{{automacao:page.filters.filters}}</span><span class="ir-fbadge" id="ir-fbadge" hidden></span>
+              </button>
+            </div>
+            <div class="ir-fpanel" id="ir-fpanel">
+              <label class="ir-field"><span data-locale="automacao:page.filters.kind">{{automacao:page.filters.kind}}</span><select id="ir-kind" class="sel">
+                <option value="all" data-locale="automacao:page.filters.kindAll">{{automacao:page.filters.kindAll}}</option><option value="pre" data-locale="automacao:page.filters.kindPre">{{automacao:page.filters.kindPre}}</option><option value="regular" data-locale="automacao:page.filters.kindRegular">{{automacao:page.filters.kindRegular}}</option><option value="payee" data-locale="automacao:page.filters.kindPayee">{{automacao:page.filters.kindPayee}}</option>
+              </select></label>
+              <label class="ir-field"><span data-locale="automacao:page.filters.confidence">{{automacao:page.filters.confidence}}</span><select id="ir-confidence" class="sel">
+                <option value="all" data-locale="automacao:page.filters.confidenceAll">{{automacao:page.filters.confidenceAll}}</option><option value="high" data-locale="automacao:page.filters.confidenceHigh">{{automacao:page.filters.confidenceHigh}}</option><option value="medium" data-locale="automacao:page.filters.confidenceMedium">{{automacao:page.filters.confidenceMedium}}</option><option value="analytics" data-locale="automacao:page.filters.confidenceLow">{{automacao:page.filters.confidenceLow}}</option>
+              </select></label>
+              <label class="ir-field"><span data-locale="automacao:page.filters.account">{{automacao:page.filters.account}}</span><select id="ir-account" class="sel"><option value="all" data-locale="automacao:page.filters.allAccounts">{{automacao:page.filters.allAccounts}}</option></select></label>
+              <label class="ir-field"><span data-locale="automacao:page.filters.category">{{automacao:page.filters.category}}</span><select id="ir-category" class="sel"><option value="all" data-locale="automacao:page.filters.allCategories">{{automacao:page.filters.allCategories}}</option></select></label>
+              <label class="ir-field"><span data-locale="automacao:page.filters.payee">{{automacao:page.filters.payee}}</span><select id="ir-payee" class="sel"><option value="all" data-locale="automacao:page.filters.allPayees">{{automacao:page.filters.allPayees}}</option></select></label>
+            </div>
+          </div>
+        </div>
+
+        <section id="ir-duplicates" role="tabpanel" aria-labelledby="ir-tab-duplicates" tabindex="0" hidden>
+          <h2 class="dup-title" data-locale="automacao:duplicates.title">{{automacao:duplicates.title}}</h2>
+          <p class="dup-intro" data-locale="automacao:duplicates.intro">{{automacao:duplicates.intro}}</p>
+          <h3 class="sec-title" id="dup-groups-title" tabindex="-1" data-locale="automacao:duplicates.groups">{{automacao:duplicates.groups}}</h3>
+          <p id="dup-result" role="status"></p>
+          <div id="dup-groups"></div>
+          <dialog class="dup-dialog" aria-labelledby="dup-dialog-title" aria-describedby="dup-impact">
+            <form method="dialog">
+              <h3 id="dup-dialog-title" data-locale="automacao:duplicates.confirmTitle">{{automacao:duplicates.confirmTitle}}</h3>
+              <p id="dup-impact"></p>
+              <ul id="dup-sources"></ul>
+              <p class="text-note" data-locale="automacao:duplicates.countNote">{{automacao:duplicates.countNote}}</p>
+              <div class="dup-dialog-actions">
+                <button class="btn btn--ghost" value="cancel" autofocus data-locale="automacao:duplicates.cancel">{{automacao:duplicates.cancel}}</button>
+                <button class="btn btn--primary" value="merge" data-locale="automacao:duplicates.confirm">{{automacao:duplicates.confirm}}</button>
+              </div>
+            </form>
+          </dialog>
+        </section>
+        <div id="ir-panel" role="tabpanel" aria-labelledby="ir-tab-proposals" tabindex="0">
+          <div id="ir-tab-loading" role="status" aria-live="polite"><div id="ir-tab-loading-text" class="ir-tab-loading" hidden></div></div>
+          <div id="ir-tab-error" class="alert alert--bad" role="alert" hidden>
+            <p id="ir-tab-error-text" data-locale="automacao:page.error.tab">{{automacao:page.error.tab}}</p>
+            <button type="button" id="ir-tab-retry" class="btn btn--ghost" data-locale="automacao:page.error.retry">{{automacao:page.error.retry}}</button>
+          </div>
+          <section id="ir-integrity-panel" class="card ir-integrity" hidden aria-live="polite"></section>
+          <div id="ir-batch" class="ir-batch ir-batch--empty card">
+            <span id="ir-selected-count" aria-live="polite" data-locale="automacao:page.batch.none">{{automacao:page.batch.none}}</span>
+            <div class="ir-batch-actions">
+              <button type="button" id="ir-reject" class="btn btn--ghost ir-danger" data-ir-write disabled data-locale="automacao:page.batch.reject">{{automacao:page.batch.reject}}</button>
+              <button type="button" id="ir-apply" class="btn btn--primary" data-ir-write disabled data-locale="automacao:page.batch.apply">{{automacao:page.batch.apply}}</button>
+            </div>
+          </div>
+          <div id="ir-list" class="ir-list" aria-live="polite"></div>
+          <div id="ir-empty" hidden></div>
+          <p id="ir-skipped" class="alert ir-skipped" role="status" hidden></p>
+        </div>
+      </div>
+    </div>
+  </div>

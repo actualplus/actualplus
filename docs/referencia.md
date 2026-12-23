@@ -1,0 +1,263 @@
+# Referência
+
+**Português** · [English](reference.en.md) · [Voltar ao README](../README.md)
+
+Detalhes de operação do Actual+. Para instalar, atualizar e restaurar, veja o [README](../README.md#instalação).
+
+## Uso
+
+```bash
+node sync.js --daemon          # processo longo: dorme até a próxima janela (é o que o Docker roda)
+node sync.js                   # uma sincronização completa, agora
+node sync.js --dry-run         # sem escrever nada
+```
+
+Com o daemon no ar, os comandos abaixo viram **pedidos** para ele (atendidos em ~1 s); sem
+daemon, rodam na hora. No Docker, prefixe com `docker compose exec actualplus node sync.js`.
+
+```bash
+node sync.js --force                      # tudo, ignorando "nada mudou"
+node sync.js --import-pluggy              # importa o que já foi coletado (sem pedir coleta)
+node sync.js --import-account=<id>        # importa só uma conta já ligada à Pluggy
+node sync.js --force-actual-sync          # bank sync completo do Actual
+node sync.js --force-morning-email        # agenda do dia (idem: -daily-, -weekly-, -monthly-,
+node sync.js --force-big4-email           #   -big4-, -monthly-spending, -budget-)
+node sync.js --monthly-email-of=AAAA-MM   # executivo de um mês passado
+```
+
+As mesmas ações ficam na interface: botão de sincronizar no topo, sincronização por conta
+em Contas e **Reenviar** um e-mail em Sobre. O e-mail forçado é gerado de novo com os dados
+de agora e não conta como o envio agendado do dia; se não sair (falha de envio, SMTP ausente
+ou canal desligado em Notificações), o comando termina com código 1.
+
+## Configuração
+
+**Tudo se configura pela página `/configuracao`**, gravada em
+`~/.cache/actualplus/parameters.json` (modo 0600). A senha criada no primeiro
+acesso fica em `frontend-credentials.json`, no mesmo diretório, também em modo 0600. A referência de cada parâmetro está em
+[PARAMETERS.md](../PARAMETERS.md), gerado do schema.
+
+O `.env` guarda só **9 variáveis de bootstrap** — o caminho de recuperação: se o
+`parameters.json` sumir ou ficar inválido, o daemon sobe assim mesmo e serve a página que
+conserta o resto.
+
+```ini
+TZ=America/Sao_Paulo         # opcional; padrão já é o de Brasília
+ACTUALPLUS_CACHE_DIR=        # opcional; onde mora o parameters.json
+
+FRONTEND_ENABLE=1            # serve a interface (e a própria página de configuração)
+FRONTEND_HOST=0.0.0.0
+FRONTEND_PORT=8765
+FRONTEND_PASSWORD_HASH=      # opcional; sem hash, primeiro login com a senha inicial do log exige troca
+FRONTEND_TRUST_PROXY=0       # 1 atrás de proxy reverso (o compose já liga)
+
+AB_DATA_DIR=                 # opcional; cache do SDK do Actual
+AB_DIRECT_DB_PATH=           # opcional; SQL direto no db.sqlite
+```
+
+### Roteamento de notificações
+
+Um canal por tipo, em **Comportamento › Notificações**: `pushover` · `email` · `both` · `off`.
+
+| Parâmetro | Quando | Padrão |
+|---|---|---|
+| `notify.errors` | Falhas do Actual Budget | `pushover` |
+| `notify.morning` · `notify.daily` | 1×/dia (manhã · noite) | `email` |
+| `notify.weekly` | Domingo de manhã | `email` |
+| `notify.monthly` · `big4` · `spending` · `budget` | dia 1 do mês | `email` |
+
+O **Web Push** (`webpush.enable`) é um canal à parte: transações novas e alertas que pedem
+ação vão por ele, com o Pushover como reserva quando nenhum aparelho recebe. Erros nunca
+vão por Web Push. As chaves VAPID saem de `node sync.js --generate-vapid`.
+
+### Open Finance na página Contas
+
+- **Perfil financeiro** — cheque especial e limites de cartão vêm do banco; `Automático` usa o
+  fato reportado e só recorre ao valor digitado quando o banco não informa, `Manual` força o
+  digitado.
+- **Faturas** — o painel de cada cartão separa o limite em uso (razão inteiro) da fatura em
+  aberto (ciclo corrente mais a fatura fechada mais recente).
+- **Dívidas** — um cartão por conta de empréstimo, com os dados do contrato registrados a
+  partir do extrato (`scripts/divida-extrato.js`). Dívida fora da Pluggy sem lançamento há
+  mais de 35 dias ganha o selo `desatualizada`.
+  - **Condições do contrato** — empréstimo sem extrato e sem contrato da Pluggy ganha o botão
+    "Condições do contrato" no cartão: tipo (sem correção, prefixado, índice ou índice + taxa),
+    taxa ao mês ou ao ano, índice (IPCA, INPC, CDI com % do CDI, TR, Poupança ou Selic), dia da
+    data-base e se a deflação reduz o saldo (padrão: não, índice negativo conta como 0). "Calcular a
+    taxa pela parcela" deduz a taxa mensal pela tabela Price (valor contratado, parcela e número de
+    parcelas). A cada data-base o daemon lança no razão da conta uma correção (juros compostos, pro
+    rata die, mais o índice do mês anterior; CDI e Selic acumulados dia a dia) na categoria
+    "💸 Juros e encargos de crédito", com a conta como favorecido e o cálculo na nota, e avisa por
+    push. Sem retroatividade: o primeiro período começa quando as condições são salvas, e mudar as
+    condições fecha o período corrente pro rata com as condições antigas. Índice ainda não
+    divulgado adia o lançamento, que sai com a data da data-base. Lançamento apagado não é
+    recriado. O cartão mostra as condições e a próxima correção (estimativa com o último índice
+    conhecido); conta "sem correção" não ganha o selo `desatualizada`. Estado em
+    `actualplus.sqlite`; API autenticada em `GET`/`PUT /api/condicoes-divida`.
+  - **Juros e principal pelo extrato do contrato** — em empréstimo com extrato registrado, os
+    juros e a mora vêm da prestação que casa com o pagamento (vencimento e valor); as parcelas
+    agendadas são projetadas com os da prestação a vencer. A opção fica no cartão da dívida (ligada
+    por padrão quando o extrato traz juros por prestação). Pagamentos já feitos só são divididos
+    pelo botão "Dividir pagamentos já feitos", depois da pré-visualização.
+  - **Juros e principal no pagamento** — com a opção ligada nas condições (padrão: só no
+    prefixado, como a parcela Price), o daemon divide cada pagamento novo transferido de conta do
+    orçamento para a dívida fora do orçamento: os juros lançados desde o pagamento anterior,
+    limitados ao valor pago, vão para "💸 Juros e encargos de crédito" e o resto segue como
+    transferência. Pagamento já dividido, conciliado, categorizado ou anterior à ativação não é
+    tocado. Na API, `separarJuros` no `PUT /api/condicoes-divida`.
+- **Consentimentos** — a saúde de cada instituição fica visível, com link de reconexão.
+  Contas do orçamento ainda não cadastradas aparecem com um papel sugerido; a confirmação
+  é sempre manual.
+- **Identidade** — o CPF/CNPJ do titular, usado para reconhecer autotransferências, é
+  proposto mascarado e nunca trafega em texto puro.
+
+## Agendamento
+
+O daemon dorme até a próxima janela, com 1–9 min de variação aleatória:
+
+| Janela | Hora | O que roda |
+|---|---|---|
+| Manhã | 07h | Importa o extrato do Actual Budget → agenda do dia; resumo semanal aos domingos; no dia 1 do mês, os quatro relatórios mensais |
+| Tarde | 13h | Importa o extrato do Actual Budget → alertas se algo mudou |
+| Vespertina | 19h | Importa o extrato do Actual Budget → alertas se algo mudou |
+| Noite | 22h | Importa o extrato do Actual Budget → resumo diário |
+
+- **Sincronização leve** — de hora em hora das 8h às 18h (`daemon.lightSyncWindows`): só bank
+  sync, autotransferência e Web Push de transações novas. Sem e-mail, sem LLM.
+- **Silêncio noturno** — entre 00h e 06h as janelas do meio não importam o extrato; a primeira e a
+  última do dia chamam sempre.
+- **Sem internet** — o ciclo é pulado sem gravar estado e tenta de novo em 2, 5, 10 e 15 min.
+
+## Segurança e backup
+
+- **Acesso** — uma senha (hash scrypt no `.env`). As sessões duram `frontend.sessionDays` (7
+  dias, renovadas com o uso) e ficam no servidor guardadas por hash. Em **Sobre** há **Sair
+  deste aparelho** (apaga também o cache offline) e **Encerrar todas as sessões** (aparelho
+  perdido). Trocar a senha encerra todas.
+- **Proxy** — atrás de Caddy, nginx ou Tailscale, ligue `FRONTEND_TRUST_PROXY=1` para o limite de
+  tentativas de login valer por cliente e o cookie ganhar `Secure`. Deixe `0` se a porta 8765
+  for alcançável sem proxy. Há também um teto global de 30 tentativas a cada 15 min.
+- **Escritas** só aceitam requisições da própria origem (defesa de CSRF), e a CSP não permite
+  script inline.
+- **Credenciais** ficam no `parameters.json` (0600) e nunca voltam ao navegador. A automação do
+  O bank sync importa o que já foi coletado pelo Actual/Pluggy; a coleta manual é pedida no Passport.
+- **Backup** — depois de cada ciclo bom, uma vez por dia, o daemon copia o estado que um sync
+  não reconstrói (configuração, estado, faturas, contratos de dívida, perfis) para
+  `backups/AAAA-MM-DD/` dentro do diretório de estado, guardando 7 dias. Sessões, cookies do
+  tokens de acesso (captura e MCP) e a antiga sessão do portal ficam de fora. As cópias do orçamento que a automação de regras
+  e os scripts de manutenção fazem antes de escrever são apagadas depois de 30 dias (dos scripts,
+  ficam sempre as 3 mais recentes). O orçamento em si é do Actual Budget: faça backup do volume
+  `actual-data` (ou do diretório de dados do servidor) pelo seu processo de sempre.
+- **Auto-reparo do SDK** (`actual.sdkAutoRepair`, desligado por padrão) — quando o servidor
+  Actual sobe de versão, instala a versão correspondente do `@actual-app/api` e reinicia. Baixa
+  código do npm sem revisão e não funciona na imagem Docker (veja [Atualizar](../README.md#atualizar)); o caminho normal é atualizar o
+  Actual+ e o servidor juntos.
+
+Vulnerabilidades: veja [SECURITY.md](../SECURITY.md).
+
+## Arquitetura
+
+Node.js CommonJS, sem build. `sync.js` (CLI) → `orchestration/pipeline.js` (só encadeia fases)
+→ módulos por propósito:
+
+```
+actualplus/
+├── sync.js              # CLI: flags, pedido ao daemon ou execução direta, métricas
+├── orchestration/       # pipeline declarativo (PHASES) — sem cálculo
+├── config/              # schema (validação, defaults, formulário), projeção e editor
+├── lib/                 # bootstrap, estado, gates, locks, datas, formatação, backup
+├── actual/              # SDK + SQLite: fluxo, agendamentos, pilares, projeção, contas, dívidas…
+│   └── import-rules/    # automação supervisionada de regras de importação
+├── integrations/
+│   ├── llm/             # Anthropic, OpenAI, DeepSeek e LLM local compatível
+│   ├── webpush/         # Web Push (RFC 8291/8292) sobre node:crypto
+│   └── notify.js        # corpo dos pushes e envio pelo Pushover
+├── pluggy/              # leitura pela API oficial da Pluggy e utilitários de catálogo
+├── daemon/              # loop, agenda, pedidos, servidor HTTP (tabela ROUTES) e sessões
+├── db/migrations/       # esquema do banco da aplicação, em ordem
+├── email/               # HTML dos relatórios, gráficos e SMTP
+├── web/                 # frontend sem framework (PWA)
+├── prompts/             # prompts das leituras dos e-mails e regras de domínio comuns
+├── vendor/              # Chart.js e plugins, versões e hashes em VERSIONS.json
+├── tools/screenshots/   # gera as capturas do README e do site com dados sintéticos
+└── tests/               # node:test — SQLite em memória e navegador (Chromium/WebKit)
+```
+
+Estado em `~/.cache/actualplus/` (no Docker, `/data`):
+
+| Arquivo | Conteúdo |
+|---|---|
+| `parameters.json` | Configuração (0600), editada em `/configuracao` |
+| `sessions.json` | Sessões da interface (hash do token) |
+| `actualplus.sqlite` | Banco da aplicação (0600). Não se reconstroem: estado das execuções, preferências, inscrições de push, contratos e condições de dívida, holerites, campos manuais do IRPF, extrato do FGTS, projeções emitidas e ocorrências de agendamentos. Também guarda conector MCP, captura, sugestões do LLM, faturas, empréstimos, guarda de saldo, parcelas, investimentos, perfil financeiro, identidade, consentimentos, reconciliação, indicadores e feriados. Os JSON de instalações anteriores são importados uma vez e deixam de ser lidos |
+| demais `*.json` | Notificações e outros estados do daemon |
+| `backups/` | Cópia diária do que não se reconstrói (7 dias) |
+| `actual-budget/` | Cache local do SDK do Actual |
+
+| Dependência | Uso |
+|---|---|
+| `@actual-app/api` | SDK do Actual Budget |
+| `better-sqlite3` | Banco da aplicação e leitura direta do SQLite do orçamento |
+| `nodemailer` | Envio dos relatórios por SMTP |
+| `playwright` | Gráficos dos e-mails (e testes de interface) |
+| `adm-zip` | Pacote de exportação na migração para o modo Envelope |
+
+<details>
+<summary><strong>Saída estruturada (stdout)</strong> — para integrar com outros sistemas</summary>
+
+O `stdout` emite linhas parseáveis; os logs de progresso vão para o `stderr`.
+
+| Linha | Significado |
+|---|---|
+| `STATUS:OK` | Sync concluído |
+| `STATUS:FAIL:<msg>` | Erro fatal |
+| `STATUS:LOCKED` | Outro sync em execução |
+| `STATUS:QUEUED:<tipo>` | Trigger enfileirado para o daemon |
+| `STATUS:OFFLINE` | Tick pulado por falta de rede; novo probe em 2–15min |
+| `AB_FAIL:<conta>` | Conta AB que falhou no bank sync (não fatal) |
+| `STALE_ACCOUNT:<conta>` | Conta sem transações nos últimos 5 dias |
+| `STALE_DEBT:<conta>:<data>` | Dívida fora da Pluggy sem lançamento há mais de 35 dias (`nenhum` se nunca lançada) |
+| `BALANCE_NEGATIVE:<conta>:<valor>` | Conta com saldo negativo |
+| `OVERDRAFT:<conta>:<valor>:<pct>/<limite>` | Cheque especial em uso |
+| `CREDIT_CARD:<conta>:<valor>` | Limite de cartão em uso |
+| `SCHEDULE_DUE:<nome>:<valor>` · `SCHEDULE_INCOME:…` | Pagamento (ou receita) agendado para hoje |
+| `OVERDUE_SCHEDULE:<nome>:<valor>` | Agendamento atrasado e não pago |
+| `DAY_TOTAL:<resumo>` | Total de transações do dia |
+| `DAY_CAT:<categoria>:<valor>` | Despesas do dia por categoria |
+| `UNCATEGORIZED:<sugestões>` | Sugestões de categoria via IA |
+| `ATYPICAL:<categoria>:<valor> (média <média>)` | Compra fora do padrão da categoria |
+| `NET_WORTH:<atual>:<anterior>:<delta>:<pct>` | Variação de patrimônio vs mês anterior |
+| `RESERVE:<atual>m/<alvo>m:<valor>/<alvo_R$>:<ok\|incompleta>` | Saúde da reserva de emergência |
+| `FIXED_RATIO:<pct>%:<status>` | Despesa fixa sobre a receita |
+| `GOAL:<pct>%:<atual>/<meta>` · `GOAL_SAVINGS:…` | Progresso das metas de investimento e poupança |
+| `INCOME_TARGET:<meta>:realized:<realizado>:gap:<falta>` | Receita do mês contra a meta |
+| `SUBSCRIPTIONS:<n>:<total>/mês` | Pagamentos recorrentes detectados |
+| `LOAN:<conta>:<valor>` | Saldo de conta de empréstimo |
+| `SAVINGS_RATE:<pct>%` | Taxa de poupança = aportes / receita-base do mês; no mês em andamento, a base inclui a receita orçada e a agendada |
+| `DAILY_BUDGET:<valor>/dia por <N>d` | Folga diária restante |
+| `DAILY_BUDGET_SHORT:<valor> até <data>` | Sem folga até o salário: quanto falta |
+| `DEBT_TIMELINE:<nome>:<R$/mês>:<Nx>:<total>:<data_fim>` | Dívida com prazo definido |
+| `CASH_FLOW_PIVOT:<nome>:<Nm>:+<R$/mês>` | Dívida grande terminando em ≤12 meses |
+| `METRIC:<nome>:<valor>` | Métricas de execução (duração, tokens, retries) |
+
+</details>
+
+<details>
+<summary><strong>Modo Envelope e diagnóstico do orçamento</strong></summary>
+
+O Actual+ lê se o orçamento está em **Tracking** ou **Envelope** e falha fechado quando o
+snapshot Envelope não está disponível. `/api/health` (sem login) informa só o modo e se a
+tabela existe; `/api/diagnostics` (com login) mostra idade do snapshot e contadores, sem
+nomes de favorecidos ou transações.
+
+Para avaliar uma troca de modo numa cópia do orçamento, sem baixar nem alterar nada:
+
+```bash
+node scripts/audit-envelope-readiness.js [--json]
+```
+
+A troca em si usa `npm run envelope:migrate` (`-- help` lista os comandos, na ordem da troca):
+dry-run por padrão, só em cópia com Sync ID distinto, com backup, cenários de aceitação e
+rollback. Nunca troque o modo editando o SQLite.
+
+</details>

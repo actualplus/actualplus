@@ -1,0 +1,62 @@
+repos:
+  - repo: local
+    hooks:
+      - id: gitleaks
+        name: gitleaks (stage)
+        entry: gitleaks git --pre-commit --staged --redact --no-banner
+        language: system
+        pass_filenames: false
+        stages: [pre-commit]
+      - id: check-publicavel
+        name: check-publicavel (stage)
+        entry: node scripts/check-publicavel.js
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-commit]
+      - id: lint
+        name: npm run lint
+        entry: npm run lint --silent
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-commit]
+      - id: typecheck
+        name: npm run typecheck
+        entry: npm run typecheck --silent
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-commit]
+      # A catraca do web/ roda no CI; fora do hook, um erro de tipo novo numa
+      # página só aparecia depois do push.
+      - id: typecheck-web
+        name: npm run typecheck:web
+        entry: npm run typecheck:web --silent
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-commit]
+      # Só o que não abre navegador (~40s); páginas, layout e PNGs
+      # (`npm run test:browser`) ficam com o CI, que roda a suíte inteira.
+      - id: tests
+        name: npm run test:fast
+        entry: npm run test:fast --silent
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-commit]
+      - id: gitleaks-push
+        name: gitleaks (histórico)
+        entry: gitleaks git --redact --no-banner
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
+      - id: check-publicavel-push
+        name: check-publicavel (commits a enviar)
+        entry: node scripts/check-publicavel.js
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]

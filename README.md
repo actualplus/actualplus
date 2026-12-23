@@ -1,0 +1,352 @@
+# Actual+
+
+**Um complemento para o [Actual Budget](https://actualbudget.org), feito para quem tem conta em banco brasileiro.**
+
+O Actual+ roda ao lado do seu Actual Budget. Traz os lançamentos dos bancos, confere o saldo com o que o banco informa, mostra quanto você ainda pode gastar e avisa antes de faltar dinheiro. Roda no seu servidor, em português ou inglês, e tem código aberto.
+
+[![Versão](https://img.shields.io/github/v/release/actualplus/actualplus?label=vers%C3%A3o)](https://github.com/actualplus/actualplus/releases/latest)
+[![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-blue)](LICENSE)
+
+**Português** · [English](README.en.md) · [Site](https://actualpl.us) · [Demo](https://demo.actualpl.us) (senha `actualplus`) · [Instalação](#instalação)
+
+![Dashboard do Actual+ no navegador](assets/screenshots/dashboard.png)
+
+> As capturas e o demo usam dados fictícios.
+
+## O que ele faz
+
+- **Bancos:** importa várias vezes por dia os lançamentos que chegam ao Actual Budget pela [Pluggy](https://passport.pluggy.ai) (Open Finance) e compara o saldo de cada conta com o do banco.
+- **Quanto posso gastar:** calcula a folga por dia até o próximo salário, já descontando contas agendadas, faturas e aportes.
+- **Plano Consciente:** divide a receita em Fixos, Gasto livre, Reserva e Investimentos e mostra o que passou do alvo.
+- **Projeção:** saldo dia a dia dos próximos 60 dias e de 12 meses, com simulação de compras e de quitação de dívidas.
+- **Agendamentos, cartões e dívidas:** o que vence, o que atrasou, faturas, parcelas, juros e saldo devedor.
+- **Holerite e imposto de renda:** lê o holerite, confere com o depósito e estima o IRPF do ano.
+- **Avisos:** notificações no celular e relatórios por e-mail, do resumo do dia ao fechamento do mês.
+- **App no celular:** instala pelo navegador no iPhone e no Android e abre sem internet com os últimos dados.
+- **IA opcional:** sugere categorias e escreve a leitura da semana e do mês. Funciona com Anthropic, OpenAI, DeepSeek ou um modelo local.
+- **Claude e ChatGPT:** um conector [MCP](MCP.md), somente leitura, responde perguntas sobre o seu orçamento.
+
+O Actual+ não substitui o Actual Budget, onde o orçamento continua, e não faz pagamentos nem transferências. É feito para uma pessoa por instalação.
+
+<details>
+<summary><strong>Ver as telas</strong></summary>
+
+| Dashboard | Contas | Transações |
+|:---------:|:------:|:----------:|
+| ![Dashboard mobile](assets/screenshots/mobile-dashboard.png) | ![Contas mobile](assets/screenshots/mobile-contas.png) | ![Transações mobile](assets/screenshots/mobile-transacoes.png) |
+
+| Relatórios | Automação de importação | Sobre |
+|:----------:|:-----------------------:|:-----:|
+| ![Relatórios mobile](assets/screenshots/mobile-relatorios.png) | ![Automação mobile](assets/screenshots/mobile-automacao.png) | ![Sobre mobile](assets/screenshots/mobile-sobre.png) |
+
+No navegador:
+
+| Plano Consciente | Agendamentos |
+|:----------------:|:------------:|
+| ![Plano Consciente](assets/screenshots/plano.png) | ![Agendamentos](assets/screenshots/agendamentos.png) |
+
+| Projeção | Contas |
+|:--------:|:------:|
+| ![Projeção](assets/screenshots/forecast.png) | ![Contas](assets/screenshots/contas.png) |
+
+| Transações | Relatórios |
+|:----------:|:----------:|
+| ![Transações](assets/screenshots/transacoes.png) | ![Relatórios](assets/screenshots/relatorios.png) |
+
+| Insights | Mercado | Automação de importação |
+|:--------:|:-------:|:-----------------------:|
+| ![Insights](assets/screenshots/insights.png) | ![Mercado](assets/screenshots/mercado.png) | ![Automação de importação](assets/screenshots/automacao.png) |
+
+| Holerite | Holerite no celular |
+|:--------:|:-------------------:|
+| ![Holerite](assets/screenshots/holerite.png) | ![Holerite no celular](assets/screenshots/mobile-holerite.png) |
+
+**Sem rede**, o app segue mostrando os últimos dados carregados e avisa, no topo, de quando
+eles são:
+
+| Desktop | Celular |
+|:-------:|:-------:|
+| ![Modo offline](assets/screenshots/offline.png) | ![Modo offline no celular](assets/screenshots/mobile-offline.png) |
+
+</details>
+
+<details>
+<summary><strong>Ver os relatórios por e-mail</strong></summary>
+
+Todos em tema escuro, legíveis no celular. Cada um tem canal próprio (e-mail, Pushover,
+os dois ou desligado).
+
+| E-mail | Quando | O que traz |
+|---|---|---|
+| Agenda do dia | Manhã | Agendamentos do dia e atrasados, folga diária, categorias perto do teto |
+| Resumo diário | Noite | Gasto do dia contra ontem, para onde foi, maiores transações, saldos e indicadores |
+| Resumo semanal | Domingo de manhã | Leitura da semana, gasto da semana, Plano Consciente acumulado, destino da despesa, maiores categorias contra a semana anterior |
+| Executivo mensal | dia 1 do mês | Leitura do mês, receita, despesa, resultado, patrimônio, aportes, saldos de fechamento, pilares em uma linha e pagamentos recorrentes do mês fechado |
+| Plano Consciente | dia 1 do mês | Os quatro pilares do mês fechado e o histórico |
+| Orçado vs Realizado | dia 1 do mês | Despesa contra o orçado do mês, receita por fonte, pilares e categorias com os maiores desvios |
+| Orçamento e projeção | dia 1 do mês | Margem projetada dos próximos seis meses, recomendação de orçamento por grupo e as maiores divergências entre orçado e projetado |
+
+| Agenda do dia | Resumo diário |
+|:-------------:|:-------------:|
+| ![Agenda do dia](assets/screenshots/morning.png) | ![Resumo diário](assets/screenshots/daily.png) |
+
+| Resumo semanal | Executivo mensal |
+|:--------------:|:----------------:|
+| ![Resumo semanal](assets/screenshots/weekly.png) | ![Executivo mensal](assets/screenshots/executive.png) |
+
+| Plano Consciente | Orçado vs Realizado |
+|:----------------:|:-------------------:|
+| ![Plano Consciente](assets/screenshots/big4.png) | ![Orçado vs Realizado](assets/screenshots/monthly-spending.png) |
+
+| Orçamento e projeção |
+|:--------------------:|
+| ![Orçamento e projeção](assets/screenshots/budget-forecast.png) |
+
+</details>
+
+## Instalação
+
+Você precisa de um computador ou servidor ligado o dia todo, com [Docker](https://docs.docker.com/engine/install/) e o Compose. As imagens servem para `amd64` e `arm64`.
+
+| Sua situação | Use |
+|---|---|
+| Ainda não tenho o Actual Budget | [Imagem completa](#começar-do-zero): os dois programas num container só |
+| Já tenho o Actual Budget no ar | [Só o Actual+](#já-tenho-o-actual-budget) |
+| Quero os dois em containers separados, ou HTTPS com Caddy ou Tailscale | [Dois containers](#dois-containers) |
+
+### Começar do zero
+
+```bash
+mkdir actualplus && cd actualplus
+curl -fLO https://github.com/actualplus/actualplus/releases/latest/download/compose.completo.yaml
+docker compose -f compose.completo.yaml up -d
+```
+
+1. Abra o Actual Budget em `http://localhost:5006`, defina a senha dele e crie um orçamento.
+2. Veja a senha inicial do Actual+ no log:
+
+   ```bash
+   docker compose -f compose.completo.yaml logs | grep "Primeiro acesso"
+   ```
+
+3. Abra o Actual+ em `http://localhost:8765`, entre com essa senha e escolha uma nova.
+4. Siga a [configuração inicial](#configuração-inicial). O endereço do servidor já vem preenchido.
+
+### Já tenho o Actual Budget
+
+O servidor precisa estar na **mesma versão** indicada nas notas da [release](https://github.com/actualplus/actualplus/releases/latest) do Actual+. Faça um backup dele antes.
+
+```bash
+mkdir actualplus && cd actualplus
+curl -fLO https://github.com/actualplus/actualplus/releases/latest/download/compose.simples.yaml
+docker compose -f compose.simples.yaml pull
+docker compose -f compose.simples.yaml up -d
+docker compose -f compose.simples.yaml logs | grep "Primeiro acesso"
+```
+
+Abra `http://localhost:8765`, entre com a senha mostrada, escolha uma nova e siga a [configuração inicial](#configuração-inicial). No endereço do servidor:
+
+- em outro computador, use o endereço HTTPS dele;
+- no mesmo computador, use `http://host.docker.internal:5006`. O Actual Budget precisa aceitar conexões do Docker (escutar em `0.0.0.0` ou no IP da ponte, `172.17.0.1`), não só em `127.0.0.1`.
+
+### Dois containers
+
+```bash
+git clone https://github.com/actualplus/actualplus.git && cd actualplus
+git checkout "$(git describe --tags --abbrev=0)"
+docker compose pull
+docker compose up -d
+docker compose logs actualplus | grep "Primeiro acesso"
+```
+
+Crie a senha e o orçamento do Actual Budget antes de abrir o Actual+. Na configuração inicial, o servidor é `http://actual:5006`.
+
+### Configuração inicial
+
+1. Informe o endereço e a senha do Actual Budget e clique em **Buscar orçamentos**.
+2. Escolha o orçamento e diga o que é cada conta: corrente, cartão, reserva, investimento ou empréstimo. Use "Não incluir" para deixar uma conta fora.
+3. Em **Endereço do Actual Budget no navegador**, ponha o endereço que você usa para abri-lo.
+4. Salve. A primeira sincronização começa em seguida.
+
+O resto é opcional e fica na página **Configuração**: e-mail, notificações, IA, metas e o conector para Claude e ChatGPT.
+
+### Conectar os bancos
+
+Os bancos são ligados **dentro do Actual Budget**, em *Adicionar conta → Pluggy*. O Actual+ importa o que chega lá e nunca vê a senha do banco. O passo a passo está no [SETUP.md](SETUP.md).
+
+### Acessar pelo celular
+
+Por segurança, as portas só respondem no próprio computador. O app instalável e as notificações exigem HTTPS. **Troque a senha inicial antes de abrir o acesso.**
+
+| Opção | Comando | O que precisa |
+|---|---|---|
+| Caddy | `docker compose --profile caddy up -d` | `ACTUALPLUS_DOMAIN` e `ACTUAL_DOMAIN` no `.env`, DNS apontando para o host e portas 80/443 abertas; o Caddy obtém os certificados. Sem os domínios, usa `actualplus.localhost` e `actual.localhost` com CA interna, só para testar na própria máquina |
+| Tailscale | `docker compose --profile tailscale up -d` | `TS_AUTHKEY` no `.env`, MagicDNS e HTTPS habilitados na tailnet. O Actual+ fica em `https://actualplus.<tailnet>.ts.net` e o Actual Budget na porta 8443 |
+| HTTP na LAN | `BIND_ADDRESS=0.0.0.0` no `.env` | Só o Actual+, sem PWA nem Web Push; o Actual Budget não abre sem HTTPS |
+
+Caddy e Tailscale valem para a instalação de [dois containers](#dois-containers). Nas outras, ponha o seu proxy com HTTPS na frente da porta 8765 e, na imagem completa, também da 5006.
+
+### Problemas comuns
+
+| O que acontece | O que fazer |
+|---|---|
+| O Actual Budget não abre em outro aparelho | Ele exige HTTPS fora de `localhost`. Veja [Acessar pelo celular](#acessar-pelo-celular) |
+| "Conexão recusada" ao informar o servidor | Dentro do container, `localhost` é o próprio container. Use o endereço indicado na sua forma de instalar |
+| `sdk_version_mismatch` em `/api/health` | O Actual Budget está em outra versão. Use a indicada nas notas da release |
+| Outro erro | `docker compose logs` (com o `-f` do seu arquivo). Confira se não há dados pessoais e [abra uma issue](https://github.com/actualplus/actualplus/issues) |
+
+### Atualizar
+
+Os dados ficam em volumes, que sobrevivem à troca dos containers. **Nunca use `docker compose down -v`: o `-v` apaga os volumes.**
+
+Na pasta da instalação, rode primeiro a linha do seu caso (vale para todos os comandos desta seção, no mesmo terminal, em bash ou zsh):
+
+| Instalação | Comando |
+| --- | --- |
+| Dois containers (`compose.yaml`) | `export COMPOSE_FILE=compose.yaml; services=(actualplus actual)` |
+| Imagem completa | `export COMPOSE_FILE=compose.completo.yaml; services=(actualplus)` |
+| Só o Actual+ (`compose.simples.yaml`) | `export COMPOSE_FILE=compose.simples.yaml; services=(actualplus)` |
+
+1. Faça o backup dos volumes. Os containers são parados e a cópia vai para uma pasta nova, `backup-<data>-<hora>` (ela contém senhas e dados financeiros):
+
+   <!-- readme:backup -->
+   ```bash
+   (
+     set -e
+     umask 077
+     test "${#services[@]}" -gt 0
+     docker compose stop
+     backup="backup-$(date +%Y%m%d-%H%M%S)"
+     mkdir "$backup"
+     for service in "${services[@]}"; do
+       docker cp "$(docker compose ps -aq "$service")":/data "$backup/$service"
+     done
+     echo "$backup"
+   )
+   ```
+
+2. Use os `compose*.yaml` da versão nova: `git fetch --tags && git checkout v<versão>`, ou os arquivos anexados à release, e `ACTUALPLUS_VERSION=<versão>` no `.env`. Os arquivos da release vão na **mesma pasta** da instalação: em outra pasta o Compose cria volumes vazios e os dados parecem perdidos. O `compose.yaml` precisa do `compose.simples.yaml` ao lado.
+3. Suba a versão nova:
+
+   ```bash
+   docker compose pull && docker compose up -d
+   ```
+
+#### Restaurar um backup
+
+Para voltar de uma atualização, use antes os `compose*.yaml` e a `ACTUALPLUS_VERSION` da versão anterior. Informe a pasta do backup:
+
+```bash
+backup=backup-AAAAMMDD-HHMMSS
+```
+
+Depois de `docker compose down` ou numa máquina nova, rode `docker compose create` antes de restaurar.
+
+O comando abaixo para os containers, guarda o estado atual em `backup-before-restore-<data>-<hora>`, **substitui** o conteúdo dos volumes pelo do backup e devolve os arquivos ao usuário do container (`1000:1000`):
+
+<!-- readme:restore -->
+```bash
+(
+  set -e
+  umask 077
+  test "${#services[@]}" -gt 0
+  backup="$(cd "$backup" && pwd)"
+  for service in "${services[@]}"; do test -n "$(ls -A "$backup/$service")"; done
+  docker compose stop
+  current="backup-before-restore-$(date +%Y%m%d-%H%M%S)"
+  mkdir "$current"
+  for service in "${services[@]}"; do
+    docker cp "$(docker compose ps -aq "$service")":/data "$current/$service"
+  done
+  for service in "${services[@]}"; do
+    docker compose run --rm --no-deps -T --user root -v "$backup/$service:/backup:ro" \
+      --entrypoint sh "$service" -c \
+      'test -n "$(ls -A /backup)" && find /data -mindepth 1 -delete && cp -a /backup/. /data/ && chown -R 1000:1000 /data'
+  done
+  echo "$current"
+)
+```
+
+Depois, suba com `docker compose up -d`.
+
+**Com Actual Budget próprio** (`compose.simples.yaml`): mantenha o servidor na versão indicada nas notas da release e atualize os dois juntos. Se as versões divergirem, `/api/health` responde 503 com `"error":"sdk_version_mismatch"` e as versões esperada e encontrada, e o log diz o mesmo; o container continua no ar, sem reiniciar. O auto-reparo do SDK não funciona na imagem Docker.
+
+<details>
+<summary><strong>Instalar sem Docker (Node.js e systemd)</strong></summary>
+
+Precisa do Node.js 24 e de um Actual Budget na versão do `@actual-app/api` do `package.json`. Na pasta do código:
+
+```bash
+npm ci
+npx playwright install chromium
+cp .env.example .env
+node sync.js --hash-password        # cole a linha impressa no .env e ponha FRONTEND_ENABLE=1
+node sync.js --daemon               # abra http://<ip>:8765 e siga a Configuração
+```
+
+Para rodar como serviço, ajuste `WorkingDirectory`, `ExecStart` e `User` em
+`scripts/actualplus.service` (o exemplo usa `/opt/actualplus`) e:
+
+```bash
+sudo cp scripts/actualplus.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now actualplus
+journalctl -fu actualplus
+```
+
+Depois de atualizar o código: `npm ci --omit=dev` e `systemctl restart actualplus` — o daemon
+não recarrega sozinho, e trocar a versão major do Node exige o `npm ci` (o `better-sqlite3`
+é binário nativo).
+
+Passo a passo mais detalhado, incluindo a vinculação da Pluggy no Actual Budget: [SETUP.md](SETUP.md). Em inglês: [SETUP.en.md](SETUP.en.md).
+
+</details>
+
+<details>
+<summary><strong>Construir as imagens a partir do código</strong></summary>
+
+```bash
+docker compose up -d --build                                    # dois containers
+docker compose -f compose.simples.yaml up -d --build            # só o Actual+
+
+docker build -t actualplus-base .                               # imagem completa
+docker build -f Dockerfile.completo -t actualplus-completo .
+ACTUALPLUS_COMPLETO_IMAGE=actualplus-completo docker compose -f compose.completo.yaml up -d
+```
+
+</details>
+
+## Para onde vão seus dados
+
+O Actual+ não tem servidor próprio nem telemetria. Tudo o que sai da sua máquina
+vai para um serviço que você configurou, com a sua credencial:
+
+| Destino | O que recebe | Quando | Como desligar |
+|---|---|---|---|
+| Actual Budget (seu servidor) | Leitura e escrita do orçamento | Todo tick | — |
+| API oficial da Pluggy (opcional) | Consulta de saldo, faturas, dívidas, investimentos, identidade, consentimentos e arquivo pelos IDs de item configurados | Janelas completas | Deixe Client ID/Secret em branco; o bank sync do Actual continua |
+| LLM (Anthropic, OpenAI, DeepSeek ou LLM local compatível com OpenAI) | O conteúdo do Resumo semanal e do Executivo mensal (valores, categorias, maiores transações, agenda) para as leituras; descrição, valor, data e conta das transações sem categoria ou sem favorecido para as sugestões | Semanal, mensal e janelas completas | Deixe a API key em branco (no LLM local, a URL e o modelo) |
+| Pushover | Falhas e, na falta do Web Push, alertas, com valores | Conforme `notify.*` | `notify.*` = `email` ou `off` |
+| Servidor SMTP | Os relatórios por e-mail, com valores | Conforme `notify.*` | `notify.*` = `pushover` ou `off` |
+| Serviço de push do aparelho (Apple/Google) | Notificação cifrada de ponta a ponta (RFC 8291); o serviço só vê o tamanho e a hora | Transações novas e alertas | `webpush.enable` desligado |
+| BCB, ANBIMA e CoinGecko | Nenhum dado seu, só a consulta pública de indicadores, feriados e criptomoedas (com a sua chave da CoinGecko, se você informar uma) | Janelas completas | — |
+| Mercado Livre e Mercado Pago (opcional) | Consulta das suas compras e pagamentos, com a autorização que você deu | Depois de conectar | Desconecte na Configuração |
+| Amazon Brasil (opcional, experimental) | Consulta dos seus pedidos e pagamentos, com a sessão que você colou | Depois de conectar | Desconecte na Configuração |
+| Claude ou ChatGPT (conector MCP) | O resultado das ferramentas que o assistente chamar: valores, datas, categorias, contas, favorecidos e notas | Só quando você conversa e depois de autorizar | `mcp.enabled` desligado (padrão) ou revogar em Sobre |
+| Registry do npm | A versão do servidor Actual, para conferir se o SDK existe | Só com `actual.sdkAutoRepair` ligado | Padrão desligado |
+
+## Documentação
+
+- [SETUP.md](SETUP.md): Pluggy, captura do Apple Pay, demo e conector, passo a passo
+- [Referência](docs/referencia.md): comandos, configuração, horários, segurança, backup e arquitetura
+- [PARAMETERS.md](PARAMETERS.md): cada parâmetro da Configuração
+- [MCP.md](MCP.md): conector para Claude e ChatGPT
+- [CHANGELOG.md](CHANGELOG.md) e [releases](https://github.com/actualplus/actualplus/releases): o que mudou
+
+## Contribuir e relatar problemas
+
+Dúvidas e defeitos vão nas [issues](https://github.com/actualplus/actualplus/issues). Para mandar código, leia o [CONTRIBUTING.md](CONTRIBUTING.md). Falha de segurança **não** vai em issue: siga o [SECURITY.md](SECURITY.md).
+
+## Licença
+
+[MIT](LICENSE). O Actual+ é um projeto da comunidade, sem vínculo oficial com o Actual Budget.

@@ -1,0 +1,2 @@
+- Holerite: o desconto do adiantamento do 13º vira `compensacao` quando há a 1ª parcela de mesmo valor no ano, sem consumo nem aporte; sem vínculo, a prévia sinaliza cobertura parcial.
+- Plano e indicadores: a previdência de folhas extraordinárias (13º, férias, PLR) entra uma vez na poupança econômica, com a base da razão ajustada na mesma medida; `poupancaDaFolha` publica total, natureza e composição, e o KPI sai `estimated` quando depende de componente estimado.

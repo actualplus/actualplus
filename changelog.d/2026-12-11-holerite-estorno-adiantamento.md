@@ -1,0 +1,1 @@
+- Holerite: o estorno de compensação no mesmo holerite deixa de reduzir o abatimento do adiantamento do 13º; a renda econômica reconhecida subtrai o adiantamento integral, separado dos pares provento × desconto mesmo quando as descrições divergem, sem mudar o líquido nem o residual.

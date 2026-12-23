@@ -1,0 +1,39 @@
+[Unit]
+Description=ActualPlus daemon (Actual Budget + Pluggy + Claude)
+Documentation=https://github.com/seu-usuario/actualplus
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/actualplus
+ExecStart=/usr/bin/node /opt/actualplus/sync.js --daemon
+Restart=on-failure
+RestartSec=60
+# Sem StartLimit* próprio: o padrão do systemd (5 partidas em 10s) nunca dispara
+# com RestartSec=60, então ele tenta de novo a cada minuto, sem desistir. O daemon
+# trata a sequência de reinícios (crash storm: pula os ticks e segue de pé); um
+# limite efetivo o deixaria parado de vez, sem ninguém vivo para alertar.
+TimeoutStopSec=30
+Environment=NODE_ENV=production
+Environment=TZ=America/Sao_Paulo
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=actualplus
+
+# Limites de recursos — Chromium do Playwright pode ser pesado.
+LimitNOFILE=4096
+
+# Limites de memória: MemoryHigh ativa GC agressivo; MemoryMax mata o processo
+# de forma determinística via cgroup antes que o OOM killer do kernel interfira
+# em outros serviços. 2G cobre SDK AB (~600MB) + Playwright/Chromium (~500MB) +
+# margem para picos de bank sync + relatórios mensais.
+MemoryHigh=1800M
+MemoryMax=2048M
+
+# OOM: prefere matar ActualPlus (que pode reiniciar) antes do servidor Actual Budget.
+# Valor positivo = mais candidato ao OOM killer. Default do servidor = 0.
+OOMScoreAdjust=300
+
+[Install]
+WantedBy=multi-user.target

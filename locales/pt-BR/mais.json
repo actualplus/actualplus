@@ -1,0 +1,16 @@
+{
+  "context": "Todas as áreas além das quatro abas da barra.",
+  "aria": {
+    "nav": "Outras áreas do Actual+"
+  },
+  "descriptions": {
+    "automacao": "Propostas de regra, conflitos e integridade das importações",
+    "agendamentos": "Tudo o que está agendado no Actual e quanto custa por mês",
+    "forecast": "O caixa dos próximos dias, com o que já está agendado",
+    "relatorios": "Os meses fechados, mês a mês",
+    "insights": "Padrões de comportamento do seu gasto",
+    "mercado": "Indicadores do Brasil, ao lado do dado que eles afetam",
+    "configuracao": "Contas, e-mails, notificações e conexões",
+    "sobre": "Estado do serviço, e-mails saídos e detalhes técnicos"
+  }
+}

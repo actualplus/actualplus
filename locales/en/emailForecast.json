@@ -1,0 +1,136 @@
+{
+  "preheader": "Expected margin, risks and recommended adjustments.",
+  "subject": {
+    "tracking": "Budget and projection — {{period}}",
+    "envelope": "Envelope and projection — {{period}}"
+  },
+  "header": {
+    "tracking": "Budget and projection",
+    "envelope": "Envelope and projection"
+  },
+  "hero": {
+    "tracking": "Projected margin",
+    "envelope": "Projected margin · Envelope",
+    "trackingContext": "hybrid scenario",
+    "envelopeContext": "behavioral projection; capacity separate"
+  },
+  "priority": {
+    "deficit": "The projected window closes with a deficit of {{amount}}.",
+    "deficitHtml": "The projected window closes with a deficit of {{amount}}.",
+    "overallocated": "To budget is negative by {{amount}}; month coverage is unreliable until the overallocation is fixed.",
+    "overallocatedHtml": "To budget is negative by {{amount}}; month coverage is unreliable until the overallocation is fixed."
+  },
+  "recommendations": {
+    "title": "Recommendations by group",
+    "empty": "Not enough history to recommend adjustments.",
+    "note": "Reference based on the historical median, rounded to R$ 50.",
+    "raise": "Raise {{amount}}",
+    "reduce": "Reduce {{amount}}",
+    "keep": "Keep current reference",
+    "raiseText": "raise by {{amount}}",
+    "reduceText": "reduce by {{amount}}",
+    "keepText": "keep the current reference",
+    "text": "{{group}}: suggestion {{suggestion}}; {{action}}."
+  },
+  "projection": {
+    "title": "Next months",
+    "envelopeTitle": "Next months · capacity",
+    "month": "Month",
+    "projected": "Projected",
+    "capacity": "Capacity",
+    "gap": "Gap",
+    "income": "Income",
+    "expense": "Expense",
+    "balance": "Balance",
+    "envelopeNote": "Only the month in progress uses the capacity recorded in the Envelope. For future months, capacity is set month by month and does not reuse carry-over.",
+    "note": "Hybrid scenario: scheduled when available, historical median otherwise.",
+    "result": "Result",
+    "cashVariation": "Cash variation"
+  },
+  "oneoffs": {
+    "title": "One-offs",
+    "schedule": "Schedule",
+    "months": "Months",
+    "amount": "Amount",
+    "category": "Category",
+    "noCategory": "No category",
+    "empty": "No one-offs scheduled in this window.",
+    "text": "{{name}}: {{months}}; {{amount}}; {{category}}."
+  },
+  "divergence": {
+    "summary_zero": "{{count}} categories project spending {{basis}}: {{amount}} in total.",
+    "summary_one": "{{count}} category projects spending {{basis}}: {{amount}} in total.",
+    "summary_other": "{{count}} categories project spending {{basis}}: {{amount}} in total.",
+    "summaryHtml_zero": "{{count}} categories project spending {{basis}}: {{amount}} in total.",
+    "summaryHtml_one": "{{count}} category projects spending {{basis}}: {{amount}} in total.",
+    "summaryHtml_other": "{{count}} categories project spending {{basis}}: {{amount}} in total.",
+    "aboveBudget": "over budget",
+    "aboveCapacity": "over capacity",
+    "category": "Category",
+    "group": "Group",
+    "scheduled": "(scheduled)",
+    "projection": "Projection",
+    "budgeted": "Budgeted",
+    "delta": "Δ",
+    "deltaNote": "Positive Δ means projection above budget.",
+    "title": "Largest divergences",
+    "fundingTitle": "Largest coverage gaps this month",
+    "fundingNote": "Comparison limited to the month in progress. A positive gap means projected spending without matching capacity.",
+    "empty": "No divergences in this window.",
+    "fundingEmpty": "No coverage gaps available for the month in progress.",
+    "text": "{{category}} ({{group}}): projection {{forecast}}; budgeted {{budgeted}}; Δ {{delta}}.",
+    "fundingText": "{{category}} ({{group}}): projected {{forecast}}; capacity {{capacity}}; gap {{gap}}."
+  },
+  "funding": {
+    "monthly": "set month by month",
+    "overallocated": "unavailable due to overallocation",
+    "notLive": "unavailable outside the current projection",
+    "unavailable": "unavailable"
+  },
+  "toBudget": {
+    "unavailable": "snapshot unavailable",
+    "overallocated": "overallocated",
+    "fullyAllocated": "fully allocated",
+    "noEnvelope": "no envelope yet"
+  },
+  "transition": {
+    "title": "Transition to Envelope",
+    "body_zero": "{{title}} There are {{months}} months between {{first}} and {{last}}. Those values do not fund the Envelope and remain available for rollback.",
+    "body_one": "{{title}} There are {{months}} month between {{first}} and {{last}}. Those values do not fund the Envelope and remain available for rollback.",
+    "body_other": "{{title}} There are {{months}} months between {{first}} and {{last}}. Those values do not fund the Envelope and remain available for rollback.",
+    "text": "Tracking plan preserved but inactive: {{first}} to {{last}} ({{months}} months). Those values do not fund the Envelope.",
+    "preserved": "Tracking plan preserved but inactive."
+  },
+  "kpi": {
+    "monthExpense": "Monthly spending",
+    "monthCoverage": "Month coverage",
+    "toBudget": "To budget",
+    "averageIncome": "Average income ({{months}}m)",
+    "averageExpense": "Average spending ({{months}}m)",
+    "averageMargin": "Average margin",
+    "median": "median {{amount}}"
+  },
+  "links": {
+    "explore": "Explore full projection"
+  },
+  "text": {
+    "margin": "Margin",
+    "projectedMargin": "Projected margin: {{amount}} in the {{scenario}} ({{period}}).",
+    "envelope": "Envelope",
+    "hybrid": "hybrid scenario",
+    "historicalMargin": "Historical average margin: {{amount}}.",
+    "priorities": "Priorities",
+    "recommendations": "Recommendations",
+    "currentCoverage": "Coverage for the month in progress",
+    "currentSnapshotUnavailable": "Current snapshot unavailable.",
+    "capacity": "Capacity: {{amount}}.",
+    "toBudget": "To budget: {{amount}} ({{status}}).",
+    "monthEnvelope": "{{period}}: projected {{projected}}; capacity {{capacity}}; gap {{gap}}.",
+    "monthTracking": "{{period}}: income {{income}}; spending {{expense}}; result {{result}}; cash variation {{cash}}.",
+    "noMonths": "No projection months in this window.",
+    "coverageGaps": "Coverage gaps",
+    "divergences": "Divergences",
+    "links": "Links",
+    "noLinks": "No link configured."
+  }
+}

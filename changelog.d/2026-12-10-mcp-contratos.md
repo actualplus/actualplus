@@ -1,0 +1,1 @@
+- MCP: respostas atuais das ferramentas congeladas em teste; nenhuma ferramenta publicada muda.

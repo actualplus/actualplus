@@ -1,0 +1,1 @@
+- MCP: `previsao_saldo` decompõe a projeção mês a mês nas bases Projetado e Orçado, com abertura, itens do caixa, variação, fechamento e residual explícito.

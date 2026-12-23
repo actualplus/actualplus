@@ -1,0 +1,8 @@
+{
+  "edit": {
+    "categoryDone": "Category changed to {{name}}. Everything in its place.",
+    "descriptionDone": "Description changed. The statement reads better now."
+  },
+  "emptyFilter": "No transactions match the filters. Nobody made the cut.",
+  "emptyMonth": "No transactions this month. A quiet statement."
+}

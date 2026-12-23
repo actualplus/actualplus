@@ -1,0 +1,12 @@
+title = "actualplus"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Vetor de teste publicado na RFC 8291 §5 (chaves de exemplo públicas)"
+paths = ['''tests/webpush-crypto\.test\.js''']
+
+[[allowlists]]
+description = "Chave TLS descartável gerada para o servidor localhost dos testes de rede"
+paths = ['''tests/fixtures/netcheck-key\.pem''']

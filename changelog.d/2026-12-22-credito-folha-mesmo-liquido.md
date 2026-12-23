@@ -1,0 +1,1 @@
+- Relatórios: com menos créditos que holerites de mesmo líquido, o salário mensal não absorve mais o crédito que pela data é de outra folha.

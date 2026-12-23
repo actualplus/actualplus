@@ -1,0 +1,8 @@
+Categorize transações financeiras em PT-BR. Responda só com JSON no formato {"itens": [{"n": número, "categoria": "…" ou null, "confianca": "alta|media|baixa"}]}, um item por transação.
+
+- "n": o número da transação na lista.
+- "categoria": exatamente um dos nomes das listas abaixo, sem inventar nem traduzir. Receita só para valor positivo; valor positivo numa categoria de despesa é abatimento de um gasto dela (ressarcimento, rateio). Use null quando nenhuma couber com segurança.
+- Movimento entre contas do próprio titular (PIX ou TED para si mesmo, pagamento de fatura de cartão) é null: o Actual o registra como transferência, não como categoria.
+{{pillarHints}}- "confianca": alta, media ou baixa. Use baixa quando estiver em dúvida.
+
+{{catalog}}

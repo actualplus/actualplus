@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="{{locale}}">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0f1420">
+<link rel="icon" href="/static/icons/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/static/icons/icon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/static/icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Actual+">
+<link rel="manifest" href="/static/manifest.json?locale={{locale}}">
+<!-- iOS launch splash screens — injetados pelo servidor a partir de web/icons/splash-devices.js -->
+<!--IOS_SPLASH-->
+<title data-locale-text="auth:login.title">{{auth:login.title}}</title>
+<link rel="preload" href="/static/fonts/plus-jakarta-sans-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/static/fonts/plus-jakarta-sans-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/static/fonts/plus-jakarta-sans-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/static/auth.css">
+<link rel="stylesheet" href="/static/login.css">
+</head>
+<body>
+<div class="ios-status-strip" aria-hidden="true"></div>
+<!--ICON_SPRITE-->
+<div class="card">
+  <img class="login-logo" src="/static/icons/logo.svg" alt="Actual+">
+  <!--DEMO_ACCESS-->
+  <!--FIRST_ACCESS-->
+  <form id="login-form" method="POST" action="/login">
+    <label for="password" data-locale-text="auth:login.password">{{auth:login.password}}</label>
+    <!-- D7 (revisão visual de 26/09/2026): Mostrar/Ocultar. O botão nasce
+         oculto e o login.js o acende — sem script, o campo segue como sempre. -->
+    <div class="pw-field">
+      <input type="password" id="password" name="password" autofocus autocomplete="current-password" required>
+      <button type="button" class="pw-toggle" id="pw-toggle" aria-controls="password"
+              aria-pressed="false" aria-label="{{auth:showPassword}}" data-locale-aria-label="auth:showPassword"
+              data-show="{{auth:showPassword}}" data-hide="{{auth:hidePassword}}" hidden>
+        <svg class="pw-icon-show" width="16" height="16" fill="none" aria-hidden="true"><use href="#icon-eye-open"/></svg>
+        <svg class="pw-icon-hide" width="16" height="16" fill="none" aria-hidden="true" hidden><use href="#icon-eye-closed"/></svg>
+      </button>
+    </div>
+    <button type="submit" class="btn btn--primary" data-locale-text="auth:login.submit">{{auth:login.submit}}</button>
+  </form>
+  <p id="offline-msg" class="error" role="status" hidden data-locale-text="auth:login.offline">{{auth:login.offline}}</p>
+  <p id="error-msg" class="error" role="alert" data-incorrect="{{auth:login.incorrect}}" data-locked="{{auth:login.locked}}" hidden></p>
+</div>
+<script src="/static/i18next.min.js"></script>
+<script src="/static/i18n-shared.js"></script>
+<script src="/static/locale-auth-resources.js"></script>
+<script src="/static/format-shared.js"></script>
+<script src="/static/locale.js"></script>
+<script src="/static/login.js"></script>
+</body>
+</html>

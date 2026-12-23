@@ -1,0 +1,50 @@
+{
+  "contrato": {
+    "instituicao": "Credora Exemplo",
+    "numero": "CONTRATO-TESTE-CREDORA",
+    "amortizacao": "percentual-fixo",
+    "indexador": "INPC",
+    "juros": {
+      "taxa": 0.0091,
+      "periodo": "mensal"
+    },
+    "prestacao": 2600000,
+    "prazoRemanescente": null,
+    "desconto": "folha",
+    "extratoEm": "2026-09-16"
+  },
+  "prestacoes": [
+    {
+      "vencimento": "2026-08-25",
+      "pagamento": "2026-08-25",
+      "saldoAnterior": 180000000,
+      "juros": 1600000,
+      "correcao": 900000,
+      "iof": 300000,
+      "seguro": null,
+      "taxas": 150000,
+      "mora": null,
+      "amortizacao": null,
+      "amortizacaoJuros": null,
+      "fgts": null,
+      "prestacao": 2600000,
+      "saldoApos": 180350000
+    },
+    {
+      "vencimento": "2026-09-25",
+      "pagamento": null,
+      "saldoAnterior": 180350000,
+      "juros": 1050000,
+      "correcao": 40000,
+      "iof": 360000,
+      "seguro": null,
+      "taxas": 150000,
+      "mora": null,
+      "amortizacao": null,
+      "amortizacaoJuros": null,
+      "fgts": null,
+      "prestacao": 2600000,
+      "saldoApos": 179350000
+    }
+  ]
+}

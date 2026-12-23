@@ -1,0 +1,1 @@
+- MCP: `analise_desvios_orcamentarios` decompõe os desvios do orçamento por categoria, grupo, pilar e total, reconciliados com o Plano, com ranking paginado de excessos e saldos favoráveis, ausente ≠ zero e receitas com convenção própria.

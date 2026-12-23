@@ -1,0 +1,215 @@
+  <!-- scroll area -->
+  <div class="db-scroll" id="sb-scroll">
+    <div class="db-inner sobre">
+
+      <!-- Sem número para manchete: o encaixe do Mercado, como a Configuração —
+           título no slot esquerdo, o menu ⋯ no direito. O menu abre os
+           Detalhes técnicos; a Configuração fica na navegação (Mais no mobile). -->
+      <header class="phead">
+        <div class="phead-top">
+          <h1 class="phead-month">{{navigation:pages.sobre}}</h1>
+          <div class="phead-r phead-r--acoes">
+            <div class="more-wrap">
+              <button type="button" class="btn more-btn" id="sb-more" aria-label="{{sobre:menu.moreOptions}}"
+                      aria-haspopup="menu" aria-expanded="false" aria-controls="sb-menu"><span aria-hidden="true">⋯</span></button>
+              <div class="more-menu" id="sb-menu" role="menu" hidden>
+                <button type="button" class="more-menu-item" role="menuitem" data-menu="detalhes">{{sobre:menu.technical}}</button>
+                <button type="button" class="more-menu-item sobre-desktop-only" role="menuitem" data-menu="registros">{{sobre:menu.logs}}</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="phead-ctx" hidden></div>
+      </header>
+
+      <!-- Falha do poll de /api/diagnostics: fica fora das vistas para o aviso
+           acompanhar tanto a Início quanto os Detalhes. -->
+      <div id="sb-diag-status" class="alert alert--bad sobre-diag-status" role="status" hidden></div>
+
+      <!-- ── VISTA INICIAL ─────────────────────────────────────────────────── -->
+      <div class="sobre-view" id="sb-home">
+        <!-- Faixa de estado: responde "está funcionando?" antes de qualquer detalhe. -->
+        <section id="sb-state" class="state-strip" aria-label="{{sobre:state.aria}}" hidden></section>
+
+        <div class="sobre-cards">
+          <section class="sobre-q" aria-labelledby="sb-q-hoje">
+            <h2 class="sobre-q-title rpt-title" id="sb-q-hoje">{{sobre:home.todayTitle}}</h2>
+            <div class="card card--flush">
+              <ol class="sobre-hours" id="sb-hours" aria-label="{{sobre:home.windowsAria}}"></ol>
+              <div class="sobre-next">
+                <span>{{sobre:home.nextCycle}} <b id="sb-wake">—</b></span>
+              </div>
+              <div class="sobre-rows">
+                <div class="sobre-row">
+                  <span class="sobre-label">{{sobre:home.lastPluggy}}</span>
+                  <div class="sobre-rhs"><span class="sobre-val" id="sb-pluggy">—</span><span class="sdot" id="sb-pluggy-dot"></span></div>
+                </div>
+                <p class="sobre-hint">{{sobre:home.lastPluggyHint}}</p>
+              </div>
+            </div>
+          </section>
+
+          <section class="sobre-q sobre-q--alto" aria-labelledby="sb-q-emails">
+            <h2 class="sobre-q-title rpt-title" id="sb-q-emails">{{sobre:home.emailsTitle}}</h2>
+            <div class="card card--flush" id="sb-emails">
+              <!-- Uma linha por e-mail e as opções do seletor, montadas de SobreModel.EMAILS. -->
+              <div id="sb-email-rows"></div>
+              <div class="sobre-actions sobre-resend">
+                <span class="sel-wrap"><span class="sel-text" aria-hidden="true"></span><select class="sel" id="sb-resend-email" aria-label="{{sobre:home.resendAria}}"></select></span>
+                <button type="button" class="btn btn--ghost" id="sb-resend">{{sobre:home.resend}}</button>
+              </div>
+              <p class="sobre-hint">{{sobre:home.resendHint}}</p>
+            </div>
+          </section>
+
+          <section class="sobre-q" aria-labelledby="sb-q-aparelho">
+            <h2 class="sobre-q-title rpt-title" id="sb-q-aparelho">{{sobre:home.deviceTitle}}</h2>
+            <div class="card card--flush">
+              <!-- Notificações: nasce `hidden` e só é revelada em celular — assim o
+                   bloco nunca pisca no desktop antes do JS decidir. -->
+              <div id="sb-push-sec" class="sobre-push" hidden>
+                <div class="sobre-row">
+                  <span class="sobre-label">{{sobre:home.actualHost}}</span>
+                  <div class="sobre-rhs"><span class="sobre-val" id="sb-actual-host">—</span></div>
+                </div>
+                <div class="sobre-row">
+                  <span class="sobre-label">{{sobre:home.push}}</span>
+                  <div class="sobre-rhs"><span class="sobre-val" id="sb-push">—</span><span class="sdot" id="sb-push-dot"></span></div>
+                </div>
+                <div class="sobre-actions" id="sb-push-actions" hidden>
+                  <button type="button" class="btn btn--ghost" id="sb-push-toggle"></button>
+                  <button type="button" class="btn btn--ghost" id="sb-push-test" hidden>{{sobre:home.pushTest}}</button>
+                </div>
+                <p class="sobre-hint" id="sb-push-hint" hidden></p>
+              </div>
+              <div class="sobre-actions">
+                <button type="button" class="btn btn--ghost" id="sb-logout">{{sobre:home.logout}}</button>
+              </div>
+              <p class="sobre-hint">{{sobre:home.logoutHint}}</p>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- ── DETALHES TÉCNICOS (menu ⋯) ────────────────────────────────────── -->
+      <div class="sobre-view" id="sb-adv" hidden>
+        <div class="adv-head">
+          <button type="button" class="btn btn--ghost" id="sb-back">‹ {{sobre:adv.back}}</button>
+          <div class="adv-head-txt">
+            <h2 class="adv-head-title">{{sobre:adv.title}}</h2>
+            <p class="sobre-hint-inline">{{sobre:adv.hint}}</p>
+          </div>
+        </div>
+
+        <div class="sobre-cards">
+          <section class="sobre-q sobre-q--alto" aria-labelledby="sb-q-agenda">
+            <h2 class="sobre-q-title rpt-title" id="sb-q-agenda">{{sobre:adv.scheduleTitle}}</h2>
+            <div class="card card--flush"><div class="sobre-timeline" id="sb-timeline"></div>
+              <p class="sobre-hint" id="sb-light"></p></div>
+          </section>
+
+          <section class="sobre-q" aria-labelledby="sb-q-servicos">
+            <h2 class="sobre-q-title rpt-title" id="sb-q-servicos">{{sobre:adv.servicesTitle}}</h2>
+            <div class="card card--flush">
+              <div class="sobre-row">
+                <span class="sobre-label">{{sobre:adv.budget}}</span>
+                <div class="sobre-rhs"><span class="sobre-val" id="sb-budget-name">—</span></div>
+              </div>
+              <div class="sobre-row">
+                <span class="sobre-label">{{sobre:adv.actualServer}}</span>
+                <div class="sobre-rhs"><span class="sobre-val" id="sb-host">—</span></div>
+              </div>
+              <div class="sobre-row">
+                <span class="sobre-label">{{sobre:adv.actualConnection}}</span>
+                <div class="sobre-rhs"><span class="sobre-val" id="sb-server">—</span><span class="sdot" id="sb-server-dot"></span></div>
+              </div>
+              <div class="sobre-row">
+                <span class="sobre-label">{{sobre:adv.rtt}}</span>
+                <div class="sobre-rhs"><span class="sobre-val" id="sb-rtt">—</span></div>
+              </div>
+              <div class="sobre-row">
+                <span class="sobre-label">{{sobre:adv.openFinance}}</span>
+                <div class="sobre-rhs"><span class="sobre-val" id="sb-openfinance">—</span><span class="sdot" id="sb-openfinance-dot"></span></div>
+              </div>
+              <div class="sobre-row">
+                <span class="sobre-label">{{sobre:adv.ai}}</span>
+                <div class="sobre-rhs"><span class="sobre-val" id="sb-llm">—</span><span class="sdot" id="sb-llm-dot"></span></div>
+              </div>
+              <div class="sobre-row">
+                <span class="sobre-label">{{sobre:adv.appVersion}}</span>
+                <div class="sobre-rhs"><span class="sobre-val" id="sb-app-version">—</span></div>
+              </div>
+              <div class="sobre-row">
+                <span class="sobre-label">{{sobre:adv.sdk}}</span>
+                <div class="sobre-rhs"><span class="sobre-val" id="sb-sdk">—</span><span class="sdot" id="sb-sdk-dot"></span></div>
+              </div>
+            </div>
+          </section>
+
+          <section class="sobre-q" aria-labelledby="sb-q-sessoes">
+            <h2 class="sobre-q-title rpt-title" id="sb-q-sessoes">{{sobre:adv.sessionsTitle}}</h2>
+            <div class="card card--flush">
+              <div class="sobre-actions">
+                <button type="button" class="btn btn--ghost" id="sb-revoke-all">{{sobre:session.revokeAll}}</button>
+              </div>
+              <p class="sobre-hint">{{sobre:session.hint}}</p>
+              <div id="sb-revoke-status" class="alert alert--bad sobre-revoke-status" role="alert" hidden></div>
+            </div>
+          </section>
+        </div>
+
+        <!-- ── DESEMPENHO (telemetria; sobre.js carrega ao abrir os Detalhes) ── -->
+        <section class="sobre-q sobre-perf" id="sb-perf-sec" aria-labelledby="sb-q-perf">
+          <h2 class="sobre-q-title rpt-title" id="sb-q-perf">{{sobre:performance.title}}</h2>
+          <p class="sobre-hint" id="sb-perf-hint"></p>
+          <div id="sb-perf-status"></div>
+          <div class="sobre-perf-grid" id="sb-perf-body" hidden>
+            <div class="card card--flush" id="sb-perf-facts"></div>
+            <div class="card sobre-perf-card">
+              <div class="dtable sobre-perf-table">
+                <div class="dtable-hd" role="row">
+                  <span>{{sobre:performance.screen}}</span>
+                  <span class="num">{{sobre:performance.server}}</span>
+                  <span class="num">{{sobre:performance.device}}</span>
+                  <span class="num">{{sobre:performance.cache}}</span>
+                </div>
+                <div id="sb-perf-rows"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ── REGISTROS DO SISTEMA (só desktop; sobre.js decide pela largura) ── -->
+        <section class="sobre-logs" id="sb-logs-sec" aria-labelledby="sb-logs-title" hidden>
+          <div class="sec-title" id="sb-logs-title">{{sobre:logs.title}}</div>
+          <div class="sb-logs-bar" id="sb-logs-bar">
+            <select class="sel" id="sb-logs-level" aria-label="{{sobre:logs.levelAria}}">
+              <option value="avisos">{{sobre:logs.levelWarnings}}</option>
+              <option value="info" selected>{{sobre:logs.levelInfo}}</option>
+              <option value="tudo" id="sb-logs-opt-tudo">{{sobre:logs.levelAll}}</option>
+            </select>
+            <input class="trx-search" id="sb-logs-q" type="search" maxlength="100"
+                   placeholder="{{sobre:logs.searchPlaceholder}}" aria-label="{{sobre:logs.searchAria}}" autocomplete="off">
+            <span class="sb-logs-live" id="sb-logs-live" aria-live="polite"></span>
+            <button type="button" class="btn btn--ghost" id="sb-logs-pause">{{sobre:logs.pause}}</button>
+            <button type="button" class="btn btn--ghost" id="sb-logs-refresh">{{sobre:logs.refresh}}</button>
+          </div>
+          <div id="sb-logs-status"></div>
+          <div class="card sb-logs-card" id="sb-logs-card" hidden>
+            <div class="dtable" style="--cols:72px 56px minmax(0,1fr)">
+              <div class="dtable-hd" role="row">
+                <span>{{sobre:logs.time}}</span><span>{{sobre:logs.level}}</span><span>{{sobre:logs.message}}</span>
+              </div>
+              <div id="sb-logs-list"></div>
+            </div>
+            <div class="sb-logs-more" id="sb-logs-more" hidden>
+              <button type="button" class="btn btn--ghost" id="sb-logs-older">{{sobre:logs.older}}</button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <p class="sobre-foot">Actual+ <span id="sb-h-version">—</span> · {{sobre:footer.onlineFor}} <span id="sb-h-uptime">—</span> ·
+        <a href="https://actualpl.us" target="_blank" rel="noopener">actualpl.us</a></p>
+    </div>
+  </div>

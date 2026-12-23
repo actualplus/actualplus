@@ -1,0 +1,6 @@
+- Contas: o tooltip do patrimônio volta à descrição canônica, que diz que contas em dólar só entram com cotação oficial (PTAX), e mantém a linha de que imóvel, previdência e FGTS não servem para o dia a dia, sem listar ativos, dívidas e valores; das contas ilíquidas fica só a data do último lançamento e a nota sobre contas no exterior desde novembro de 2026 volta ao tooltip. FGTS no holerite aparece como contribuições acumuladas, não como saldo da conta.
+- Contas: o tooltip de uso do limite do cartão e do cheque especial mantém usado, limite e base em linguagem comum, sem fórmula nem repetir o percentual (no cheque especial com histórico de 30 dias, o percentual é o uso de hoje e a cor considera também os últimos 30 dias).
+- Transações: o tooltip do resultado do mês mantém receita, despesa e o que fica fora, sem repetir período nem resultado.
+- Projeção: o topo mostra "Caixa orçado/projetado no fim de <mês/ano>" e o tooltip explica a origem no fechamento do mês anterior e o que entra, sem repetir o saldo final.
+- Tags: o tooltip do líquido acompanha o valor exibido (sem sinal é custo; com +, entrou mais do que saiu) e o título mostra o período somado (ex.: "Tags de Jul/25 a Jun/26"), não o ano civil.
+- Textos em pt-BR de Contas e Projeção passam a usar "holerite" em vez de "folha".

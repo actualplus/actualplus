@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="{{locale}}">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title data-locale-text="auth:createPassword.title">{{auth:createPassword.title}}</title>
+<link rel="icon" href="/static/icons/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="/static/manifest.json?locale={{locale}}">
+<link rel="stylesheet" href="/static/auth.css">
+<link rel="stylesheet" href="/static/login.css">
+<link rel="stylesheet" href="/static/primeira-senha.css">
+</head>
+<body>
+<!--ICON_SPRITE-->
+<div class="ios-status-strip" aria-hidden="true"></div>
+<main class="card">
+  <img class="login-logo" src="/static/icons/logo.svg" alt="Actual+">
+  <h1 data-locale-text="auth:createPassword.heading">{{auth:createPassword.heading}}</h1>
+  <p data-locale-text="auth:createPassword.description">{{auth:createPassword.description}}</p>
+  <form id="first-password-form" method="POST" action="/primeira-senha" novalidate
+      data-too-short="{{auth:createPassword.tooShort}}"
+      data-mismatch="{{auth:createPassword.mismatch}}">
+    <label for="password" data-locale-text="auth:createPassword.password">{{auth:createPassword.password}}</label>
+    <!-- O botão nasce oculto e o primeira-senha.js o acende: sem script, os campos seguem como sempre. -->
+    <div class="pw-field">
+      <input type="password" id="password" name="password" minlength="12" maxlength="256" autocomplete="new-password" autofocus required aria-describedby="password-help">
+      <button type="button" class="pw-toggle" id="pw-toggle" aria-controls="password confirm"
+              aria-pressed="false" aria-label="{{auth:showPassword}}" data-locale-aria-label="auth:showPassword"
+              data-show="{{auth:showPassword}}" data-hide="{{auth:hidePassword}}" hidden>
+        <svg class="pw-icon-show" width="16" height="16" fill="none" aria-hidden="true"><use href="#icon-eye-open"/></svg>
+        <svg class="pw-icon-hide" width="16" height="16" fill="none" aria-hidden="true" hidden><use href="#icon-eye-closed"/></svg>
+      </button>
+    </div>
+    <p id="password-help" data-locale-text="auth:createPassword.help">{{auth:createPassword.help}}</p>
+    <label for="confirm" data-locale-text="auth:createPassword.confirm">{{auth:createPassword.confirm}}</label>
+    <input type="password" id="confirm" name="confirm" minlength="12" maxlength="256" autocomplete="new-password" required>
+    <button type="submit" class="btn btn--primary" data-locale-text="auth:createPassword.submit">{{auth:createPassword.submit}}</button>
+    <p class="error" role="alert"><!--ERROR--></p>
+  </form>
+</main>
+<script src="/static/i18next.min.js"></script>
+<script src="/static/i18n-shared.js"></script>
+<script src="/static/locale-auth-resources.js"></script>
+<script src="/static/format-shared.js"></script>
+<script src="/static/locale.js"></script>
+<script src="/static/primeira-senha.js"></script>
+</body>
+</html>

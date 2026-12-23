@@ -1,0 +1,12 @@
+{
+  "page": {
+    "empty": {
+      "history": "Nenhuma aplicação no histórico. Ainda não há o que auditar.",
+      "conflicts": "Nenhum conflito corresponde aos filtros. Paz, ao menos neste recorte."
+    },
+    "toast": {
+      "applied": "Propostas aplicadas com backup e auditoria. Do jeito chato, que é o certo.",
+      "decided": "Decisão registrada. Fim da deliberação."
+    }
+  }
+}

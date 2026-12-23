@@ -1,0 +1,79 @@
+{
+  "groups": {
+    "credito": "Interest & credit",
+    "inflacao": "Inflation",
+    "cambio": "Exchange rate",
+    "cripto": "Cryptocurrencies",
+    "criptoNote": "Market price in reais, aggregated from several exchanges. The date and time indicate the quote consulted. It is not an official quote.",
+    "sourcePrefix": "Source: {{label}}."
+  },
+  "series": {
+    "dolar": { "label": "Dollar PTAX" },
+    "euro": { "label": "Euro PTAX" },
+    "guarani": { "label": "Guarani PTAX", "unit": "per thousand guaranis", "inverso": "guaranis per real" },
+    "pesoArgentino": { "label": "Argentine peso PTAX", "unit": "per thousand pesos", "inverso": "pesos per real" },
+    "selic": { "label": "Selic (target)", "unit": "p.a." },
+    "cdi": { "label": "CDI", "unit": "p.a." },
+    "juros": { "label": "Average consumer rate", "unit": "p.a." },
+    "rotativo": { "label": "Average card revolving rate", "unit": "p.m." },
+    "poupanca": { "label": "Savings", "unit": "p.m." },
+    "ipca": { "label": "IPCA · monthly", "unit": "monthly" },
+    "ipca12": { "label": "IPCA · 12 months" },
+    "inpc": { "label": "INPC · monthly", "unit": "monthly" },
+    "inpc12": { "label": "INPC · 12 months" },
+    "tr": { "label": "TR", "unit": "monthly" },
+    "btc": { "label": "Bitcoin (BTC)" },
+    "eth": { "label": "Ethereum (ETH)" },
+    "xmr": { "label": "Monero (XMR)" },
+    "xrp": { "label": "XRP" }
+  },
+  "delta": {
+    "stable": "stable",
+    "noRelease": "no news",
+    "24h": "in 24h",
+    "month": "in 30 days",
+    "day": "in 1 day"
+  },
+  "ref": {
+    "competence": "Reference month {{month}}",
+    "since": "Effective since {{date}}",
+    "reference": "Reference {{date}}",
+    "shortSince": "since {{date}}",
+    "reading": "Reading {{when}}"
+  },
+  "next": {
+    "copom": "Next Copom {{date}}"
+  },
+  "spark": {
+    "period_one": "{{count}} month, from {{from}} to {{to}}",
+    "period_other": "{{count}} months, from {{from}} to {{to}}",
+    "history": "History for {{period}}: {{label}}"
+  },
+  "points": {
+    "summary": "View history points",
+    "caption": "History for {{label}}",
+    "date": "Date",
+    "value": "Value"
+  },
+  "header": {
+    "updated": "Updated {{when}}"
+  },
+  "empty": "No market reading available yet.",
+  "unavailable": "Unavailable",
+  "footer": "Interest, inflation and exchange rates come from official sources: Central Bank of Brazil and IBGE. Each indicator carries its own reference date; inflation and average interest rates are usually published with a lag.",
+  "flip": {
+    "view": "View in {{target}}",
+    "reais": "reais {{unit}}"
+  },
+  "aria": {
+    "scroll": "Market indicators",
+    "board": "Indicators"
+  },
+  "source": {
+    "label": "Indicator source",
+    "tooltip": "Source: {{source}}"
+  },
+  "http": {
+    "dataFailed": "Could not load the indicators."
+  }
+}

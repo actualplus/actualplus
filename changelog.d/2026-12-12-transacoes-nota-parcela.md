@@ -1,0 +1,1 @@
+- Transações: ao aplicar tags ou editar a descrição de uma compra parcelada, a resposta traz a nota realmente gravada depois da sincronização, mantendo a tela alinhada ao servidor.

@@ -1,0 +1,8 @@
+{
+  "save.success": "Settings saved. No forms in triplicate.",
+  "search.empty": "No setting with that name. It may go by another.",
+  "mcp.clients.empty": "No assistants authorized: for now, your numbers have no audience. In Claude or ChatGPT, add a custom connector with the URL above and approve access.",
+  "mcp.log.empty": "No access recorded yet. Nobody has knocked.",
+  "mcp.clients.revoked": "Access for {{name}} revoked. No goodbyes.",
+  "mcp.url.copied": "URL copied. The hard part is over."
+}

@@ -1,0 +1,9 @@
+{
+  "agenda.futureName": "Future entry (already on the ledger)",
+  "agenda.empty": "No pending schedules this month. Nothing waiting in line.",
+  "agenda.emptyFuture": "Nothing scheduled this month. The calendar has some time off.",
+  "agenda.noneUntil": "Nothing due through {{date}}. Dates like that are rare.",
+  "recent.empty": "No recent transactions. Zero traffic, for now.",
+  "alerts.empty": "Nothing pending. The bell rests.",
+  "pending.entrada.tooltip": "Without a category, the entry offsets spending instead of counting as income. Give it a label in Actual and the number explains itself."
+}

@@ -1,0 +1,110 @@
+{
+  "reportName": "Daily agenda",
+  "subject": "Daily agenda — {{date}}",
+  "hero": {
+    "eyebrow": "Due today",
+    "note": "Only today's schedules that are still unpaid. Overdue items and card bills appear in their own blocks and stay out of this amount."
+  },
+  "preheader": "{{priorities}} and {{schedules}} for today.",
+  "context": {
+    "receivable": "+{{amount}} to receive today",
+    "schedules_zero": "0 schedules",
+    "schedules_one": "{{count}} schedule",
+    "schedules_other": "{{count}} schedules",
+    "priorities_zero": "0 priorities",
+    "priorities_one": "{{count}} priority",
+    "priorities_other": "{{count}} priorities",
+    "overdue_zero": "0 overdue",
+    "overdue_one": "{{count}} overdue",
+    "overdue_other": "{{count}} overdue"
+  },
+  "table": {
+    "empty": "No schedules today.",
+    "schedule": "Schedule",
+    "value": "Amount",
+    "status": "Status",
+    "dueDate": "Due date",
+    "situation": "Status"
+  },
+  "status": {
+    "paid": "Paid",
+    "received": "Received",
+    "dueToday": "Due today",
+    "receivable": "To receive"
+  },
+  "daysLate_one": "{{count}} day",
+  "daysLate_other": "{{count}} days",
+  "daysLatePill": "{{days}} overdue",
+  "priority": {
+    "noCapacity": "no capacity",
+    "used": "{{pct}}% used",
+    "envelopeDetail": "{{category}} {{state}}: {{usage}}, projected −{{amount}} balance.",
+    "trackingDetail": "{{category}} on pace to overspend: {{usage}}, projected +{{amount}}.",
+    "envelopeState": {
+      "uncovered": "without coverage",
+      "overrun": "on pace to overspend"
+    },
+    "folgaUnavailable": "Daily allowance unavailable: {{reason}}.",
+    "folgaUnknown": "the month budget could not be read",
+    "folga": {
+      "envelope_pool_not_configured": "choose the daily allowance categories in Settings",
+      "envelope_category_missing": "a daily allowance category no longer exists; fix it in Settings",
+      "envelope_overallocated": "To budget is negative",
+      "mixed_currency_on_budget": "the budget has a dollar account"
+    },
+    "freeNegative": "Guilt-free spending negative today: −{{amount}}.",
+    "noAllowanceUntilSalary": "No allowance until payday ({{date}}): {{amount}} short, excluding income still to receive and overdraft.",
+    "noAllowanceUntil": "No allowance until {{date}}: {{amount}} short, excluding income still to receive and overdraft.",
+    "hiddenEnvelopes_one": "and {{count}} more envelope without coverage: −{{amount}} projected balance.",
+    "hiddenEnvelopes_other": "and {{count}} more envelopes without coverage: −{{amount}} projected balance.",
+    "burstEnvelope_one": "{{count}} envelope is already negative: −{{total}} in total.",
+    "burstEnvelope_other": "{{count}} envelopes are already negative: −{{total}} in total.",
+    "burstTracking_one": "{{count}} category has overspent its budget: +{{total}} in total.",
+    "burstTracking_other": "{{count}} categories have overspent their budget: +{{total}} in total.",
+    "link": {
+      "envelopes": "See negative envelopes",
+      "categories": "See categories over budget",
+      "plan": "See envelopes in Plan"
+    }
+  },
+  "dueBills": {
+    "title": "Closed card bill due",
+    "link": "See bills in Accounts",
+    "line": "{{name}}: {{estimate}}{{amount}} ({{estimated}}by {{date}})",
+    "estimated": "estimated, "
+  },
+  "sections": {
+    "overdue": "Overdue",
+    "schedules": "Today’s schedules",
+    "favorites": "Favorite accounts",
+    "balances": "Balances"
+  },
+  "links": {
+    "agenda": "See full agenda",
+    "balances": "See balances and accounts"
+  },
+  "overdraftLine": "Overdraft in use on {{name}} — balance −{{amount}}.",
+  "text": {
+    "overdueLine": "Overdue — {{name}}: {{signed}} ({{days}} late)",
+    "status": {
+      "paid": "paid",
+      "pending": "pending",
+      "receivable": "to receive"
+    },
+    "overview": "Overview",
+    "priorities": "Priorities",
+    "overdraft": "Overdraft",
+    "schedules": "Schedules",
+    "dueBills": "Closed card bill due",
+    "favorites": "Favorite accounts",
+    "balances": "Balances",
+    "payToday": "Due today: {{amount}}",
+    "receiveToday": "To receive today: {{amount}}",
+    "schedulesToday_zero": "0 schedules for today",
+    "schedulesToday_one": "{{count}} schedule for today",
+    "schedulesToday_other": "{{count}} schedules for today",
+    "overdueCount_zero": "0 overdue",
+    "overdueCount_one": "{{count}} overdue",
+    "overdueCount_other": "{{count}} overdue"
+  }
+}

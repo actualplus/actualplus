@@ -1,0 +1,5 @@
+{
+  "noRecurring": "No recurring payments detected in the available data. No subscriptions lurking, at least in this data.",
+  "noTransactions": "No transactions found with those filters. The filters were stricter than the statement.",
+  "cleared": "Conversation cleared. No history, no hard feelings."
+}

@@ -1,0 +1,1 @@
+- MCP: nova ferramenta `simular_cenario`, que mostra antes e depois da Projeção ao mudar agendamentos, categorias estimadas, compras, entradas ou dívidas, na base Projetado ou Orçado, sem gravar nada.

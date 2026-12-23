@@ -1,0 +1,18 @@
+{
+  "reading": {
+    "factsLabel": "FACTS"
+  },
+  "classify": {
+    "columns": "n | account | date | amount | description",
+    "payeeColumns": "n | account | date | amount | notes",
+    "expenseHeading": "Expense categories:",
+    "incomeHeading": "Income categories (positive amounts only):",
+    "noDescription": "no description",
+    "savingsHint": "- {{name}}: emergency fund contribution — CDB, Tesouro Direto.",
+    "investmentHint": "- {{name}}: growth investment — buying and selling stocks.",
+    "debtHint": "- {{name}}: monthly debt payment."
+  },
+  "payee": {
+    "unknown": "unknown"
+  }
+}

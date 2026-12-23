@@ -1,0 +1,21 @@
+{
+  "note": "Fixture integralmente sintética para equivalência dos gatilhos de autotransferência.",
+  "source": "synthetic",
+  "doc": "11111111111",
+  "total": 12,
+  "selfTransferCount": 4,
+  "rows": [
+    [1, "Same person transfer"],
+    [0, "Transfer - PIX"],
+    [1, "Same person transfer"],
+    [0, "Same person transfer - CASH"],
+    [0, "Groceries"],
+    [1, "Same person transfer"],
+    [0, null],
+    [0, "Services"],
+    [1, "Same person transfer"],
+    [0, "Investments"],
+    [0, "Transfer - TED"],
+    [0, "Same person transfer - CASH"]
+  ]
+}

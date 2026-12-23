@@ -1,0 +1,351 @@
+'use strict';
+// Casos congelados dos contratos MCP. Cada caso é [ferramenta, rótulo, argumentos, fontes];
+// a saída (ou o erro) de cada um fica em tests/fixtures/mcp-contratos.json.
+
+const F = require('./_mcp-contratos-fontes.js');
+
+const JUNHO = { from: '2026-06-01', to: '2026-06-12' };
+const TUDO = ['transferencias', 'fora-do-orcamento', 'usd'];
+
+/** Candidato sintético usado no congelamento do ensaio da automação. */
+const SIMULACAO = { operation: 'add', definition: { conditionsOp: 'and',
+  conditions: [{ field: 'notes', op: 'contains', value: 'nota' }],
+  actions: [{ field: 'category', op: 'set', value: 'c1' }] } };
+
+/** As ferramentas só com os argumentos obrigatórios: o que vale é o default. */
+const DEFAULTS = {
+  indicadores_financeiros: {},
+  buscar_transacoes: {}, agregar: {}, comparar_periodos: {}, listar_categorias: {},
+  listar_favorecidos: { busca: 'pa' }, listar_contas: {}, recorrentes: {}, livre_ate_salario: {},
+  listar_tags: {}, favorecidos_duplicados: {},
+  resumo_mes: {}, previsao_saldo: {}, insights: {}, holerite: {}, agendamentos: {},
+  diagnostico_agendamentos: {},
+  recorrentes_evidencia: {},
+  historico_saldo: {}, fluxo_caixa_diario: {}, pendencias: {},
+  holerite_detalhe: { mes: '2026-09' }, irpf: { ano: '2026' }, plano: {},
+  lancamento_origem: { id: 't1' }, regras: {}, patrimonio: {}, dividas: {},
+  conciliacao_remuneracao: { from: '2026-01', to: '2026-12' },
+  alteracoes_lancamentos: {},
+  completude_importacao: {},
+  automacao_trace: { transactionId: 't1' },
+  automacao_metricas: { de: '2026-06-01', ate: '2026-06-30' },
+  automacao_ia: { de: '2026-06-01', ate: '2026-06-30' },
+  automacao_simular: { de: '2026-06-01', ate: '2026-06-30', candidate: SIMULACAO },
+  auditoria_conciliacao: {},
+  qualidade_dados: {},
+  comparar_orcado_previsto_realizado: {},
+  analise_desvios_orcamentarios: {},
+  simular_cenario: {},
+  irpf_simular: { ano: '2026', scenarios: [{ id: 'a', label: 'Atual' }] },
+  irpf_deducoes: { ano: '2026' },
+  auditoria_fechamento: { mes: '2026-05' },
+};
+
+/** Filtros legados de quem soma lançamentos: transferências, fora do orçamento e USD. */
+const filtrosLegados = ['buscar_transacoes', 'agregar', 'comparar_periodos'].flatMap(tool => [
+  [tool, 'misto: default exclui', JUNHO, F.misto],
+  ...TUDO.map(item => [tool, `misto: incluir ${item}`, { ...JUNHO, incluir: [item] }, F.misto]),
+  [tool, 'misto: incluir tudo', { ...JUNHO, incluir: TUDO, flow: 'ambos' }, F.misto],
+  [tool, 'misto: conta só em USD', { ...JUNHO, accountIds: ['a3'] }, F.misto],
+  [tool, 'misto: receita', { ...JUNHO, flow: 'receita' }, F.misto],
+]);
+
+const FILTROS = [
+  ['analise_desvios_orcamentarios', 'evidências do realizado', { categoria: 'c1', incluirEvidencias: true }, F.desviosEvidencias],
+  ['analise_desvios_orcamentarios', 'diagnósticos por categoria', { categoria: 'c1', incluirDiagnosticos: true, incluirProjecao: true }, F.desviosEvidencias],
+  ['analise_desvios_orcamentarios', 'histórico por categoria no mês aberto', { categoria: 'c1', incluirComparacaoHistorica: true },
+    () => F.desviosEvidencias({ historico: true })],
+  ['analise_desvios_orcamentarios', 'orçado contra o primeiro registro do mês', { incluirRevisao: true }, F.desviosEvidencias],
+  ['analise_desvios_orcamentarios', 'histórico de mudanças do orçamento', { incluirHistorico: true }, F.desviosEvidencias],
+  ['analise_desvios_orcamentarios', 'evidências sem categoria', { incluirEvidencias: true }, F.base],
+  ...filtrosLegados,
+  ['buscar_transacoes', 'por valor, página de 3',
+    { ...JUNHO, sort: 'amount', order: 'asc', limit: 3, minAmount: 10, maxAmount: 11 }, F.base],
+  ['buscar_transacoes', 'segunda página', { ...JUNHO, limit: 3, cursor: 'eyJvIjozfQ' }, F.base],
+  ['buscar_transacoes', 'texto e categoria',
+    { ...JUNHO, text: 'nota 3', categoryIds: ['c1'] }, F.base],
+  ['agregar', 'por categoria', { ...JUNHO, groupBy: 'category' }, F.misto],
+  ['agregar', 'por conta, incluindo tudo',
+    { ...JUNHO, groupBy: 'account', incluir: TUDO }, F.misto],
+  ['agregar', 'por tag', { ...JUNHO, groupBy: 'tag' }, F.comTags],
+  ['agregar', 'por tag filtrado', { ...JUNHO, groupBy: 'tag', tags: ['trabalho'] }, F.comTags],
+  ['comparar_periodos', 'por favorecido', { ...JUNHO, groupBy: 'payee' }, F.misto],
+  ['buscar_transacoes', 'tags: qualquer', { ...JUNHO, tags: ['viagem'] }, F.comTags],
+  ['buscar_transacoes', 'tags: todas',
+    { ...JUNHO, tags: ['viagem', 'trabalho'], tagMatch: 'all' }, F.comTags],
+  ['buscar_transacoes', 'tags: nenhuma',
+    { ...JUNHO, tags: ['viagem'], tagMatch: 'none' }, F.comTags],
+  ['buscar_transacoes', 'tags: exata, nunca trecho', { ...JUNHO, tags: ['noronha-2026'] }, F.comTags],
+  ['buscar_transacoes', 'com tag', { ...JUNHO, hasTags: true }, F.comTags],
+  ['buscar_transacoes', 'sem tag', { ...JUNHO, hasTags: false }, F.comTags],
+  ['buscar_transacoes', 'sem tag aceitando tagMatch none',
+    { ...JUNHO, tags: ['viagem'], tagMatch: 'none', hasTags: false }, F.comTags],
+  ['listar_tags', 'catálogo do período', JUNHO, F.comTags],
+  ['listar_tags', 'busca sem acento', { ...JUNHO, busca: 'FERIAS' }, F.comTags],
+  ['listar_tags', 'sem não cadastradas, com ocultas',
+    { ...JUNHO, incluirNaoCadastradas: false, incluirOcultas: true }, F.comTags],
+  ['listar_tags', 'mês anterior', { from: '2026-05-01', to: '2026-05-31' }, F.comTags],
+  ['listar_contas', 'misto', {}, F.misto],
+  ['listar_contas', 'misto sem cotação', {}, F.mistoSemCotacao],
+  ['listar_contas', 'busca', { busca: 'usd' }, F.misto],
+  ['listar_categorias', 'busca', { busca: 'merc' }, F.base],
+  ['listar_favorecidos', 'limite 1', { busca: 'a', limite: 1 }, F.base],
+  ['resumo_mes', 'mês fechado', { mes: '2026-05' }, F.base],
+  ['agendamentos', 'receita', { flow: 'receita' }, F.base],
+  ['agendamentos', 'janela curta', { from: '2026-06-13', to: '2026-06-20' }, F.base],
+  ['historico_saldo', 'data', { data: '2026-06-05' }, F.misto],
+  ['historico_saldo', 'série semanal',
+    { from: '2026-05-25', to: '2026-06-12', granularidade: 'semana' }, F.misto],
+  ['historico_saldo', 'série mensal, só USD',
+    { from: '2026-05-01', granularidade: 'mes', accountIds: ['a3'] }, F.misto],
+  ['fluxo_caixa_diario', 'até 15/06', { to: '2026-06-15' }, F.misto],
+  ['holerite_detalhe', 'tipo e comparação',
+    { mes: '2026-09', tipo: 'mensal', compararCom: '2026-03' }, () => F.holerites()],
+  ['holerite_detalhe', 'com holerite', { mes: '2026-09' }, () => F.holerites()],
+  ['irpf', 'com holerites e simulação', { ano: '2026', simularBruto: 8000 }, () => F.holerites()],
+  ['conciliacao_remuneracao', 'folhas e créditos', { from: '2026-01', to: '2026-12' },
+    F.conciliacao],
+  ['conciliacao_remuneracao', 'efeitos por rubrica', { from: '2026-01', to: '2026-12', efeitos: true },
+    F.conciliacao],
+  ['conciliacao_remuneracao', 'disponibilidade, extrato ilegível',
+    { from: '2026-03', to: '2026-03', recognition: 'availability' }, F.conciliacaoSemExtrato],
+  ['diagnostico_agendamentos', 'ocorrências de um agendamento',
+    { view: 'ocorrencias', scheduleId: 's-aluguel' }, F.base],
+  ['alteracoes_lancamentos', 'trilha com não confirmados',
+    { de: '2026-06-01', ate: '2026-06-30', incluirNaoConfirmados: true }, F.alteracoes],
+  ['alteracoes_lancamentos', 'pré-captura', {}, F.alteracoesSemCaptura],
+  ['alteracoes_lancamentos', 'janela parcial', { de: '2026-05-01', ate: '2026-06-30' },
+    F.alteracoesParcial],
+  ['completude_importacao', 'só problemas',
+    { de: '2026-06-01', ate: '2026-06-30', somenteProblemas: true }, F.completude],
+  ['completude_importacao', 'por conta e desfecho',
+    { contaId: 'a2', desfecho: 'failed' }, F.completude],
+  ['completude_importacao', 'sem captura', {}, F.completudeSemCaptura],
+  ['completude_importacao', 'janela parcial', { de: '2026-05-01', ate: '2026-06-30' },
+    F.completudeParcial],
+  ['automacao_trace', 'execução pedida', { transactionId: 't1', executionId: 'exec-a0' },
+    F.automacao],
+  ['automacao_trace', 'histórico completo', { transactionId: 't1', includeHistory: true, limit: 10 },
+    F.automacao],
+  ['automacao_trace', 'sem histórico', { transactionId: 't1' }, F.automacaoSemHistorico],
+  ['automacao_trace', 'duas regras no mesmo campo', { transactionId: 't1' }, F.automacaoDuasRegras],
+  ['automacao_metricas', 'por etapa', { de: '2026-06-01', ate: '2026-06-30', groupBy: 'stage' },
+    F.base],
+  ['automacao_metricas', 'por revisão', { de: '2026-06-01', ate: '2026-06-30', groupBy: 'revision',
+    includeInactive: false }, F.base],
+  ['automacao_metricas', 'filtro de regra', { de: '2026-06-01', ate: '2026-06-30',
+    ruleIds: ['r1'], limit: 1 }, F.base],
+  ['automacao_metricas', 'fonte indisponível',
+    { de: '2026-06-01', ate: '2026-06-30' }, F.metricasSemFonte],
+  ['automacao_ia', 'por categoria', { de: '2026-06-01', ate: '2026-06-30',
+    groupBy: 'category' }, F.iaPorCategoria],
+  ['automacao_ia', 'filtro de modelo e dia', { de: '2026-06-01', ate: '2026-06-30',
+    groupBy: 'day', modelIds: ['modelo-b'] }, F.iaFiltroModelo],
+  ['automacao_ia', 'fonte indisponível', { de: '2026-06-01', ate: '2026-06-30' },
+    F.iaSemFonte],
+  ['automacao_simular', 'alteração simulada', { de: '2026-06-01', ate: '2026-06-30',
+    inputMode: 'current_state', sampleLimit: 3, candidate: SIMULACAO }, F.simulacao],
+  ['automacao_simular', 'regra inexistente', { de: '2026-06-01', ate: '2026-06-30',
+    candidate: { operation: 'disable', ruleId: 'sem-regra' } }, F.simulacao],
+  ['auditoria_conciliacao', 'saldo e transações',
+    { de: '2026-06-01', ate: '2026-06-30', asOf: '2026-06-12',
+      checks: ['balances', 'transactions'] }, F.conciliacaoFontes],
+  ['auditoria_conciliacao', 'cards indisponível', { checks: ['cards'] }, F.conciliacaoCartaoSemFonte],
+  ['auditoria_conciliacao', 'holerite conciliado e divergente',
+    { de: '2026-06-01', ate: '2026-06-30', asOf: '2026-06-12', checks: ['payroll'],
+      includeMatched: true }, F.conciliacaoHolerite],
+  ['comparar_orcado_previsto_realizado', 'visão econômica com folha',
+    { de: '2026-03', ate: '2026-03', visao: 'ambas' }, F.caixaEconomica],
+  ['comparar_orcado_previsto_realizado', 'visão econômica com consignado sem composição',
+    { de: '2026-03', ate: '2026-03', visao: 'economica' }, () => F.caixaEconomica(false)],
+  ['plano', 'outro mês', { mes: '2026-05' }, F.base],
+  ['plano', 'receita extraordinária', { mes: '2026-05' }, F.planoExtraordinario],
+  ['plano', 'receita extraordinária com previdência', { mes: '2026-05' }, F.planoExtraordinarioPrevidencia],
+  ['regras', 'busca e teste', { busca: 'padaria', testar: 't1', limite: 1 }, F.base],
+];
+
+/** Entradas inválidas (e as aceitas que se esperaria recusar): o desfecho atual fica fixado. */
+const ENTRADAS = [
+  ...['buscar_transacoes', 'agregar', 'comparar_periodos'].flatMap(tool => [
+    [tool, 'data impossível', { from: '2026-02-30', to: '2026-03-05' }],
+    [tool, 'janela invertida', { from: '2026-06-10', to: '2026-06-01' }],
+    [tool, 'data fora do formato', { from: '2026-6-1', to: '2026-06-12' }],
+    [tool, 'futuro', { from: '2026-06-01', to: '2026-06-13' }],
+  ]),
+  ['buscar_transacoes', 'limite 0', { limit: 0 }],
+  ['buscar_transacoes', 'limite 51', { limit: 51 }],
+  ['buscar_transacoes', 'limite fracionário', { limit: 1.5 }],
+  ['buscar_transacoes', 'valor mínimo acima do máximo', { minAmount: 2, maxAmount: 1 }],
+  ['buscar_transacoes', 'valor negativo', { minAmount: -1 }],
+  ['buscar_transacoes', 'campo desconhecido', { pagina: 2 }],
+  ['buscar_transacoes', 'cursor ilegível', { cursor: 'lixo' }],
+  ['buscar_transacoes', 'cursor além do teto', { cursor: 'eyJvIjoxMDAwMX0' }],
+  ['buscar_transacoes', 'cursor longo demais', { cursor: 'x'.repeat(201) }],
+  ['buscar_transacoes', 'tagMatch sem tags', { tagMatch: 'any' }],
+  ['buscar_transacoes', 'hasTags=false com tags', { hasTags: false, tags: ['viagem'] }],
+  ['buscar_transacoes', 'tagMatch inválido', { tags: ['viagem'], tagMatch: 'talvez' }],
+  ['buscar_transacoes', 'tag vazia', { tags: ['#'] }],
+  ['agregar', 'tag com espaço', { tags: ['a b'] }],
+  ['listar_favorecidos', 'sem busca', {}],
+  ['listar_favorecidos', 'limite 0', { busca: 'a', limite: 0 }],
+  ['listar_favorecidos', 'limite 21', { busca: 'a', limite: 21 }],
+  ['agendamentos', 'data impossível', { from: '2026-02-30' }],
+  ['agendamentos', 'janela invertida', { from: '2026-06-20', to: '2026-06-19' }],
+  ['agendamentos', 'mais de 12 meses', { from: '2026-06-12', to: '2027-06-13' }],
+  ['diagnostico_agendamentos', 'data impossível', { from: '2026-02-30' }],
+  ['diagnostico_agendamentos', 'janela invertida', { from: '2026-06-20', to: '2026-06-19' }],
+  ['diagnostico_agendamentos', 'mais de 24 meses', { from: '2024-06-11', to: '2026-06-12' }],
+  ['diagnostico_agendamentos', 'ocorrências sem agendamento', { view: 'ocorrencias' }],
+  ['diagnostico_agendamentos', 'agendamento inexistente', { scheduleId: 'sem-agendamento' }],
+  ['diagnostico_agendamentos', 'cursor ilegível', { cursor: 'lixo' }],
+  ['recorrentes_evidencia', 'cursor ilegível', { cursor: 'lixo' }],
+  ['historico_saldo', 'data impossível', { data: '2026-02-30' }],
+  ['historico_saldo', 'janela invertida', { from: '2026-06-10', to: '2026-06-01' }],
+  ['historico_saldo', 'data e from', { data: '2026-06-10', from: '2026-06-01' }],
+  ['historico_saldo', 'futuro', { data: '2026-06-13' }],
+  ['fluxo_caixa_diario', 'data impossível', { to: '2026-06-31' }],
+  ['fluxo_caixa_diario', 'antes de hoje', { to: '2026-06-11' }],
+  ['fluxo_caixa_diario', 'além de 90 dias', { to: '2026-09-11' }],
+  ['resumo_mes', 'mês fora do formato', { mes: '2026-13' }],
+  ['resumo_mes', 'mês futuro', { mes: '2026-07' }],
+  ['plano', 'mês fora do formato', { mes: '2026-6' }],
+  ['plano', 'mês além da faixa', { mes: '2027-07' }],
+  ['holerite_detalhe', 'mês fora do formato', { mes: '09/2026' }],
+  ['holerite_detalhe', 'comparação fora do formato', { mes: '2026-09', compararCom: '2026' }],
+  ['holerite_detalhe', 'sem mês', {}],
+  ['irpf', 'ano fora do formato', { ano: '26' }],
+  ['irpf', 'simulação negativa', { ano: '2026', simularBruto: -1 }],
+  ['conciliacao_remuneracao', 'sem período', {}],
+  ['conciliacao_remuneracao', 'período invertido', { from: '2026-05', to: '2026-04' }],
+  ['conciliacao_remuneracao', 'cursor ilegível',
+    { from: '2026-01', to: '2026-04', cursor: 'lixo' }],
+  ['alteracoes_lancamentos', 'período invertido', { de: '2026-06-05', ate: '2026-06-04' }],
+  ['alteracoes_lancamentos', 'data impossível', { de: '2026-02-30' }],
+  ['alteracoes_lancamentos', 'cursor ilegível', { cursor: 'lixo' }],
+  ['alteracoes_lancamentos', 'operação inválida', { operacao: 'merge' }],
+  ['completude_importacao', 'período invertido', { de: '2026-06-05', ate: '2026-06-04' }],
+  ['completude_importacao', 'data impossível', { de: '2026-02-30' }],
+  ['completude_importacao', 'cursor ilegível', { cursor: 'lixo' }],
+  ['completude_importacao', 'gatilho inválido', { gatilho: 'agenda' }],
+  ['completude_importacao', 'desfecho inválido', { desfecho: 'parcial' }],
+  ['automacao_trace', 'sem transactionId', {}],
+  ['automacao_trace', 'limite 0', { transactionId: 't1', limit: 0 }],
+  ['automacao_trace', 'cursor ilegível', { transactionId: 't1', includeHistory: true, cursor: 'lixo' }],
+  ['automacao_metricas', 'sem janela', {}],
+  ['automacao_metricas', 'janela invertida', { de: '2026-06-05', ate: '2026-06-04' }],
+  ['automacao_metricas', 'data impossível', { de: '2026-02-30', ate: '2026-06-30' }],
+  ['automacao_metricas', 'agrupamento inválido',
+    { de: '2026-06-01', ate: '2026-06-30', groupBy: 'regra' }],
+  ['automacao_metricas', 'limite 0', { de: '2026-06-01', ate: '2026-06-30', limit: 0 }],
+  ['automacao_metricas', 'limite 51', { de: '2026-06-01', ate: '2026-06-30', limit: 51 }],
+  ['automacao_metricas', 'cursor ilegível',
+    { de: '2026-06-01', ate: '2026-06-30', cursor: 'lixo' }],
+  ['automacao_ia', 'sem janela', {}],
+  ['automacao_ia', 'agrupamento inválido',
+    { de: '2026-06-01', ate: '2026-06-30', groupBy: 'regra' }],
+  ['automacao_ia', 'limite 51', { de: '2026-06-01', ate: '2026-06-30', limit: 51 }],
+  ['automacao_ia', 'cursor ilegível',
+    { de: '2026-06-01', ate: '2026-06-30', cursor: 'lixo' }],
+  ['automacao_simular', 'sem candidato', { de: '2026-06-01', ate: '2026-06-30' }],
+  ['automacao_simular', 'operação inválida', { de: '2026-06-01', ate: '2026-06-30',
+    candidate: { operation: 'merge' } }],
+  ['automacao_simular', 'operador inválido', { de: '2026-06-01', ate: '2026-06-30',
+    candidate: { operation: 'add', definition: { conditionsOp: 'and',
+      conditions: [{ field: 'payee', op: 'isNot', value: 'p1' }],
+      actions: [{ field: 'category', op: 'set', value: 'c1' }] } } }],
+  ['automacao_simular', 'disable sem regra', { de: '2026-06-01', ate: '2026-06-30',
+    candidate: { operation: 'disable', ruleId: 'sem-regra' } }],
+  ['auditoria_conciliacao', 'período invertido', { de: '2026-06-05', ate: '2026-06-04' }],
+  ['auditoria_conciliacao', 'data impossível', { asOf: '2026-02-30' }],
+  ['auditoria_conciliacao', 'cursor ilegível', { cursor: 'lixo' }],
+  ['auditoria_conciliacao', 'check inválido', { checks: ['saldo'] }],
+  ['regras', 'limite 0', { limite: 0 }],
+  ['regras', 'limite 101', { limite: 101 }],
+].map(([tool, rotulo, args]) => [tool, `entrada: ${rotulo}`, args, F.base]);
+
+const INDICES = [0, 1, 2];
+const NOMES = ['zero', 'nulo', 'ausente'];
+
+/** Zero × null × campo ausente em saldos e totais. */
+const NULOS = [
+  ...[['saldos zero', F.saldoZero], ['saldos 0/null/ausente', F.saldoTrio],
+    ['saldos ilegíveis', F.saldoIlegivel]].flatMap(([rotulo, fontes]) =>
+    ['listar_contas', 'historico_saldo', 'fluxo_caixa_diario']
+      .map(tool => [tool, rotulo, {}, fontes])),
+  ...INDICES.flatMap(i => [
+    ['previsao_saldo', `saldo base ${NOMES[i]}`, {}, F.projecao(i)],
+    ['recorrentes', `total ${NOMES[i]}`, {}, F.totais(i)],
+    ['livre_ate_salario', `total ${NOMES[i]}`, {}, F.totais(i)],
+    ['plano', `receita ${NOMES[i]}`, {}, F.plano(i)],
+    ['lancamento_origem', `valor ${NOMES[i]}`, { id: 't1' }, F.lancamento(i)],
+  ]),
+  ['plano', 'sem despesas calculadas', {}, F.planoSemCalculo],
+  ['resumo_mes', '0/null/ausente', { mes: '2026-05' }, F.orcamentoTrio],
+  ...['buscar_transacoes', 'agregar', 'comparar_periodos', 'agendamentos', 'pendencias']
+    .map(tool => [tool, 'valores 0/null/ausente', {}, F.valoresTrio]),
+  ['holerite', '0/null/ausente', {}, F.holeriteTrio],
+  ['patrimonio', '0/null/ausente', {}, F.contasTrio],
+  ['dividas', '0/null/ausente', {}, F.contasTrio],
+  ['irpf', 'campos manuais 0/null/ausente', { ano: '2026' }, F.holeritesComZeros],
+  ['alteracoes_lancamentos', 'antes/depois 0/null/ausente', {}, F.alteracoesTrio],
+  ['completude_importacao', 'contagens 0/null/ausente', {}, F.completudeTrio],
+  ['automacao_metricas', 'denominador zero', { de: '2026-06-01', ate: '2026-06-30' },
+    F.metricasSemUso],
+];
+
+/** @typedef {[string, string, Record<string, any>, () => any]} Caso */
+
+/** Indicadores financeiros: cenário sintético com mês fechado, denominador zero e mês em andamento. */
+const INDICADORES = [
+  ['indicadores_financeiros', 'três meses, um com denominador zero', { de: '2026-04', ate: '2026-06' }, F.indicadores],
+];
+
+/** Simulação de cenário: as quatro operações nas duas bases e a recusa de alvo inexistente. */
+const OPERACOES = [
+  { tipo: 'agendamento', agendamentoId: 's-alu', vencimento: '2026-10-20', novoValor: 2500 },
+  { tipo: 'categoria', categoriaId: 'rest', modo: 'percentual', valor: -50, de: '2026-11', ate: '2026-11' },
+  { tipo: 'avulso', direcao: 'compra', nome: 'Geladeira', valor: 3000, parcelas: 3, data: '2026-10-20',
+    categoriaId: 'rest', contaId: 'cartao' },
+  { tipo: 'divida', dividaId: 'emp', efeito: 'reduzir_prazo', valor: 2000, data: '2026-10-15' },
+];
+const CENARIOS = [
+  ...['projetado', 'orcado'].map(base => ['simular_cenario', `quatro operações, ${base}`,
+    { base, operacoes: OPERACOES }, F.cenario]),
+  ['simular_cenario', 'entrada: dívida inexistente', { operacoes: [{ ...OPERACOES[3], dividaId: 'x' }] }, F.cenario],
+];
+
+/** Simulação do IRPF: comparação de métodos, modo realizado, ano sem tabela e entrada inválida. */
+const HIPOTESES = { id: 'h', label: 'Hipóteses', filingMethod: 'compare', additionalEligiblePensionContribution: 1000,
+  additionalTaxableIncome: 2000, additionalWithheldTax: 100, additionalEligibleMedicalExpenses: 300,
+  additionalEligibleEducationExpenses: 400, additionalEligibleSocialSecurityContribution: 50 };
+const IRPF_SIMULAR = [
+  ['irpf_simular', 'comparação com hipóteses', { ano: '2026', scenarios: [HIPOTESES] }, () => F.holerites()],
+  ['irpf_simular', 'realizado', { ano: '2026', mode: 'realized', scenarios: [{ id: 'a', label: 'Atual' }] },
+    () => F.holerites()],
+  ['irpf_simular', 'ano sem tabela', { ano: '2030', scenarios: [{ id: 'a', label: 'Atual' }] }, () => F.holerites()],
+  ['irpf_simular', 'entrada: id repetido', { ano: '2026',
+    scenarios: [{ id: 'a', label: 'A' }, { id: 'a', label: 'B' }] }, F.base],
+];
+
+/** Deduções candidatas: filtros, só totais e entrada inválida. */
+const IRPF_DEDUCOES = [
+  ['irpf_deducoes', 'só saúde ambígua', { ano: '2026', types: ['medical'], status: ['ambiguous'] }, F.base],
+  ['irpf_deducoes', 'só totais', { ano: '2026', includeItems: false }, F.base],
+  ['irpf_deducoes', 'entrada: ano inválido', { ano: '26' }, F.base],
+];
+
+/** Auditoria do fechamento: alterações, mês aberto, sem fotografia e entrada inválida. */
+const FECHAMENTO = [
+  ['auditoria_fechamento', 'com alterações', { mes: '2026-05', incluirAlteracoes: true }, F.base],
+  ['auditoria_fechamento', 'mês aberto', { mes: '2026-06' }, F.base],
+  ['auditoria_fechamento', 'sem fotografia', { mes: '2026-04' }, F.base],
+  ['auditoria_fechamento', 'entrada: sem mes', {}, F.base],
+];
+
+/** @type {Caso[]} */
+const CASOS = /** @type {any[]} */ ([
+  ...Object.entries(DEFAULTS).map(([tool, args]) => [tool, 'default', args, F.base]),
+  ...FILTROS, ...ENTRADAS, ...NULOS, ...INDICADORES, ...CENARIOS, ...IRPF_SIMULAR, ...IRPF_DEDUCOES, ...FECHAMENTO,
+]);
+
+module.exports = { CASOS, DEFAULTS };

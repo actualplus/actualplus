@@ -1,0 +1,66 @@
+{
+  "contrato": {
+    "instituicao": "Credora Exemplo",
+    "numero": "CONTRATO-TESTE-CREDORA-ANTERIOR",
+    "amortizacao": "percentual-fixo",
+    "indexador": "INPC",
+    "juros": {
+      "taxa": 0.0091,
+      "periodo": "mensal"
+    },
+    "prestacao": 2400000,
+    "prazoRemanescente": null,
+    "desconto": "folha",
+    "extratoEm": "2026-09-16"
+  },
+  "prestacoes": [
+    {
+      "vencimento": "2026-05-25",
+      "pagamento": "2026-05-25",
+      "saldoAnterior": 150000000,
+      "juros": 1300000,
+      "correcao": 500000,
+      "iof": 250000,
+      "seguro": null,
+      "taxas": 140000,
+      "mora": null,
+      "amortizacao": null,
+      "amortizacaoJuros": null,
+      "fgts": null,
+      "prestacao": 2400000,
+      "saldoApos": 149790000
+    },
+    {
+      "vencimento": "2026-06-25",
+      "pagamento": "2026-06-25",
+      "saldoAnterior": 149790000,
+      "juros": 1290000,
+      "correcao": 400000,
+      "iof": 240000,
+      "seguro": null,
+      "taxas": 140000,
+      "mora": null,
+      "amortizacao": null,
+      "amortizacaoJuros": null,
+      "fgts": null,
+      "prestacao": 2400000,
+      "saldoApos": 149460000
+    },
+    {
+      "vencimento": "2026-07-25",
+      "pagamento": "2026-07-25",
+      "saldoAnterior": 149460000,
+      "juros": 1280000,
+      "correcao": 300000,
+      "iof": 230000,
+      "seguro": null,
+      "taxas": 140000,
+      "mora": null,
+      "amortizacao": null,
+      "amortizacaoJuros": null,
+      "fgts": null,
+      "prestacao": 2400000,
+      "saldoApos": 149010000
+    }
+  ]
+}

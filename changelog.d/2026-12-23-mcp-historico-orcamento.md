@@ -1,0 +1,1 @@
+- MCP: `analise_desvios_orcamentarios` aceita `incluirHistorico` e mostra, por categoria, as mudanças observadas do orçamento do mês.

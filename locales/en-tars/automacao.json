@@ -1,0 +1,12 @@
+{
+  "page": {
+    "empty": {
+      "history": "No applications in history. Nothing to audit yet.",
+      "conflicts": "No conflict matches the filters. Peace, at least in this view."
+    },
+    "toast": {
+      "applied": "Proposals applied with backup and audit. The boring way, which is the right way.",
+      "decided": "Decision recorded. Deliberation over."
+    }
+  }
+}

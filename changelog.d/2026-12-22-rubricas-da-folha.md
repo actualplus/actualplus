@@ -1,0 +1,1 @@
+- Relatórios: em Realizado mês a mês, retido na folha, previdência de folha extraordinária e compensação de adiantamento abrem nas rubricas do holerite, recolhidas por padrão.

@@ -1,0 +1,30 @@
+  <!-- scroll area -->
+  <!-- Focável: a página não tem controle nenhum dentro, e sem isso o teclado não rola. -->
+  <div class="db-scroll" id="mkt-scroll" tabindex="0" role="region" data-locale-aria="mercado:aria.scroll" aria-label="{{mercado:aria.scroll}}">
+    <div class="db-inner">
+
+      <!-- skeleton (shown while loading) -->
+      <div id="mkt-loading">
+        <div class="card skel-card skel-head"><div class="skel" style="height:100%;border-radius:6px"></div></div>
+      </div>
+
+      <div id="mkt-error" class="alert alert--bad db-error" hidden></div>
+
+      <div id="mkt-content" hidden>
+        <!-- Assunto não é um mês: sem month-nav, mas com o .phead canônico.
+             O slot esquerdo traz o título estático da página — mesmo encaixe da
+             Projeção (#fc-period.phead-month). A manchete à direita nomeia o
+             quadro de indicadores. -->
+        <header id="mkt-head" class="phead">
+          <div class="phead-top">
+            <h1 class="phead-month" data-locale="navigation:pages.mercado">{{navigation:pages.mercado}}</h1>
+            <div class="phead-r"></div>
+          </div>
+          <div class="phead-ctx" hidden></div>
+        </header>
+        <section id="mkt-board" data-locale-aria="mercado:aria.board" aria-label="{{mercado:aria.board}}"></section>
+        <p class="mkt-foot text-prose" id="mkt-foot"></p>
+      </div>
+
+    </div>
+  </div>

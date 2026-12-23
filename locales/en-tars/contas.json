@@ -1,0 +1,12 @@
+{
+  "emptyTransactions": "No transactions this month. A discreet account.",
+  "syncMessages": {
+    "queued": "Syncing {{name}}… The bank answers on its own schedule.",
+    "done": "{{name}} synced. No drumroll needed."
+  },
+  "debt": {
+    "upload": {
+      "applied": "Debt balance updated from the statement. Not always good news, but current."
+    }
+  }
+}

@@ -1,0 +1,1 @@
+- MCP: o contrato de `simular_cenario` passa a declarar, por tipo e variante, os campos obrigatórios (incluindo `categoriaId` no avulso, `validaAte` ao quitar e `novaData`/`novoValor` ou `pular` no agendamento), com exemplos válidos; a validação em runtime não mudou.

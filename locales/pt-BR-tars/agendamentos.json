@@ -1,0 +1,5 @@
+{
+  "dates.empty": "Nenhuma data pela frente. O horizonte está limpo.",
+  "empty.all": "Nenhum agendamento ativo no Actual. O futuro segue em aberto.",
+  "empty.month.all": "Nenhum agendamento em {{month}}. Raro, mas acontece."
+}

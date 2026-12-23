@@ -1,0 +1,1 @@
+- MCP: nova ferramenta `recorrentes_evidencia`, somente leitura, com a identidade e os lançamentos de cada série mensal, a relação com os agendamentos (vínculo observado, candidato, ambíguo ou nenhum) e pontos a revisar.

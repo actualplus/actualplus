@@ -1,0 +1,141 @@
+{
+  "subject": "Conscious Plan — {{month}}/{{year}}",
+  "preheader": "Pillars, score and emergency fund evolution.",
+  "reportName": "Conscious Plan",
+  "period": {
+    "year": "year {{year}}"
+  },
+  "target": {
+    "configured": "configured target",
+    "configuredCap": "Configured target",
+    "cap": "cap",
+    "capCap": "Cap",
+    "floor": "target",
+    "floorCap": "Target"
+  },
+  "direction": {
+    "above": "above",
+    "below": "below"
+  },
+  "verdict": {
+    "noData": "No data",
+    "partial": "Partial",
+    "noCommitment": "No scheduled contribution",
+    "noCommitmentCell": "no scheduled contribution",
+    "noCommitmentPeriod": "no scheduled contribution in the period",
+    "onTrack": "on track",
+    "onTrackCap": "On track",
+    "onTrackConfigured": "on track against the configured target",
+    "overCap": "over the cap",
+    "overCapCap": "Over the cap",
+    "underTarget": "below the target",
+    "underTargetCap": "Below the target",
+    "configured": "{{state}} configured",
+    "notEvaluable": "Not evaluable",
+    "countOnTrack": "{{ok}} of {{total}} on track"
+  },
+  "deviation": {
+    "noReference": "No positive base income to evaluate the pillars.",
+    "noIncome": "No income in the period to evaluate the pillars.",
+    "configured": "{{label}} outside the configured target.",
+    "main": "Largest deviation: {{label}}, {{pp}} p.p. {{direction}} the {{target}}."
+  },
+  "comparison": {
+    "average": " · average {{pct}} · {{status}}",
+    "onTrackMonths": "{{state}} in {{rate}}% of months",
+    "since": "{{delta}} since {{period}}",
+    "line": "{{label}}: {{current}} in {{currPeriod}} vs {{previous}} in {{prevPeriod}} ({{delta}}).",
+    "none": "No two comparable periods.",
+    "title": "{{current}} vs {{previous}}",
+    "label": "Comparison"
+  },
+  "ytd": {
+    "partialNote": "* partial data through {{date}} · {{note}}",
+    "month": "Month",
+    "monthsOk": "Months ✓",
+    "onTrack": "On track",
+    "title": "Last 4 periods"
+  },
+  "adherence": {
+    "streak_one": "{{count}} month in a row with the Conscious Plan on track",
+    "streak_other": "{{count}} months in a row with the Conscious Plan on track",
+    "none": "No active streak · {{score}}% adherence in the period"
+  },
+  "evolution": {
+    "adherence": "Adherence in the period: {{score}}% ({{ok}}/{{max}} pillar-months on track).",
+    "periods_zero": "{{period}} · {{count}} complete periods analyzed.",
+    "periods_one": "{{period}} · {{count}} complete period analyzed.",
+    "periods_other": "{{period}} · {{count}} complete periods analyzed.",
+    "pillar": "{{label}}: average {{pct}} · {{target}} {{dir}}{{value}}% · {{status}}.",
+    "pillarStatus": "{{rate}}% of periods {{state}}",
+    "chartAlt": "Income allocation by period",
+    "partialNote": "* month in progress (partial data)",
+    "title": "Annual evolution"
+  },
+  "reserve": {
+    "title": "Emergency fund",
+    "empty": "No emergency fund data for this period.",
+    "ready": "emergency fund complete — you can scale investments",
+    "coveredByBalance": "the balance covers the target; {{liquidity}} — confirm before scaling investments",
+    "unconfirmedLiquidity": "liquidity not confirmed",
+    "liquidityPill": "Liquidity to confirm",
+    "gap": "{{amount}} short ({{months}}) — priority before scaling investments",
+    "emergencyTitle": "Emergency fund (Ramit hierarchy)",
+    "readyPill": "Ready",
+    "buildingPill": "Building",
+    "detail": "{{balance}} of {{target}} · {{pct}}% of target ({{months}}× average spending {{average}}/month) · {{name}}",
+    "text": "Emergency fund: {{coverage}} ({{pct}}% of target).",
+    "textReady": "Emergency fund complete.",
+    "textCoveredByBalance": "The balance covers the target; {{liquidity}}.",
+    "textBuilding": "Emergency fund building — {{amount}} short ({{months}})."
+  },
+  "kpi": {
+    "baseIncome": "Base income",
+    "income": "Income {{period}}",
+    "baseIncomeHint": "{{source}} · received {{amount}}",
+    "median": "median {{months}}m",
+    "provisional": "provisional",
+    "fullMonth": "full month",
+    "previousMonth": "previous month"
+  },
+  "hero": {
+    "eyebrow": "Pillars on track"
+  },
+  "kicker": {
+    "compare": "Conscious Plan — {{current}} · vs {{previous}}",
+    "single": "Conscious Plan — {{current}}"
+  },
+  "footer": {
+    "average_zero": "Average income for complete months: {{amount}}/month · {{count}} complete months",
+    "average_one": "Average income for complete months: {{amount}}/month · {{count}} complete month",
+    "average_other": "Average income for complete months: {{amount}}/month · {{count}} complete months",
+    "partial": "{{period}} · month in progress"
+  },
+  "links": {
+    "plan": "Open Conscious Plan"
+  },
+  "goals": {
+    "noPeriod": "No period available to compare with caps and targets.",
+    "noReference": "No positive base income to evaluate the pillars’ caps and targets.",
+    "noIncome": "No income in the period to evaluate the pillars’ caps and targets.",
+    "unavailable": "{{label}}: {{detail}}.",
+    "unavailableShort": "unavailable",
+    "noCommitment": "{{label}}: {{pct}} — no scheduled contribution.",
+    "line": "{{label}}: {{pct}} ({{target}} {{dir}}{{value}}%) — {{status}}."
+  },
+  "sections": {
+    "goals": "Caps and targets"
+  },
+  "text": {
+    "result": "Result",
+    "onTrackPillars": "Pillars on track: {{value}}.",
+    "adherence": "{{line}}.",
+    "links": "Links",
+    "noLinks": "No link configured."
+  },
+  "log": {
+    "generating": "Generating charts for the Conscious Plan report...",
+    "chartsOk": "✅ Conscious Plan charts generated.",
+    "chartsFailed": "⚠️  Charts failed ({{error}}) — sending without images."
+  }
+}

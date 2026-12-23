@@ -1,0 +1,15 @@
+{
+  "extratoEm": "2026-10-20",
+  "rescisorio": 5000000,
+  "linhas": [
+    { "data": "2025-12-31", "descricao": "SALDO ANTERIOR", "valor": null, "total": 1000000 },
+    { "data": "2026-01-10", "descricao": "CREDITO DE JAM 3,0%", "valor": 2500, "total": 1002500 },
+    { "data": "2026-01-07", "descricao": "115-DEPOSITO DEZEMBRO 2025", "valor": 100000, "total": 1102500 },
+    { "data": "2026-02-10", "descricao": "CREDITO DE JAM 3,0%", "valor": 2600, "total": 1105100 },
+    { "data": "2026-02-07", "descricao": "115-DEPOSITO JANEIRO 2026", "valor": 100000, "total": 1205100 },
+    { "data": "2026-03-10", "descricao": "AC CRED DIST RESULTADO ANO BASE 2025", "valor": 1500, "total": 1206600 },
+    { "data": "2026-09-08", "descricao": "SAQUE JAM COD 99 PAGAMENTO DE TESTE", "valor": -200000, "total": 1006600 },
+    { "data": "2026-09-08", "descricao": "SAQUE DEP COD 99 PAGAMENTO DE TESTE", "valor": -800000, "total": 206600 },
+    { "data": "2026-10-07", "descricao": "115-DEPOSITO SETEMBRO 2026", "valor": 100000, "total": 306600 }
+  ]
+}

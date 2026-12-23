@@ -1,0 +1,55 @@
+{
+  "name": "actual-plus",
+  "version": "1.0.0",
+  "description": "Actual+ — suas finanças no piloto automático: sync bancário, IA, forecast e relatórios sobre um servidor Actual Budget self-hosted.",
+  "license": "MIT",
+  "main": "sync.js",
+  "scripts": {
+    "lint": "oxlint .",
+    "test": "node scripts/test-subset.js all",
+    "test:fast": "node scripts/test-subset.js fast",
+    "test:browser": "node scripts/test-subset.js browser",
+    "coverage": "node scripts/test-subset.js all --experimental-test-coverage",
+    "typecheck": "tsc --project jsconfig.json --noEmit",
+    "typecheck:web": "node scripts/typecheck-web.js",
+    "docs": "node scripts/generate-parameters-doc.js",
+    "changelog:release": "node scripts/changelog-release.js",
+    "email:qa": "node scripts/email-qa.js",
+    "envelope:migrate": "node scripts/envelope-migration.js",
+    "start": "node sync.js",
+    "dry-run": "node sync.js --dry-run",
+    "no-notify": "node sync.js --no-notify",
+    "force": "node sync.js --force",
+    "force-monthly": "node sync.js --force-monthly-email",
+    "force-daily": "node sync.js --force-daily-email",
+    "force-weekly": "node sync.js --force-weekly-email",
+    "force-big4": "node sync.js --force-big4-email",
+    "verbose": "node sync.js --verbose",
+    "automacao:recuperar": "node scripts/automacao-recuperar.js",
+    "i18n:check": "node scripts/check-locales.js",
+    "i18n:inventory": "node scripts/inventory-locales.js",
+    "bancos:atualizar": "node tools/atualizar-bancos-bcb.js"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@actual-app/api": "26.12.0",
+    "adm-zip": "0.6.1",
+    "better-sqlite3": "12.11.1",
+    "i18next": "26.4.2",
+    "nodemailer": "10.6.6",
+    "playwright": "1.63.0"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.13.0",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "@types/node": "22.20.1",
+    "oxlint": "1.74.0",
+    "typescript": "5.9.3"
+  },
+  "allowScripts": {
+    "better-sqlite3@12.11.1": true,
+    "better-sqlite3@13.0.3": false
+  }
+}

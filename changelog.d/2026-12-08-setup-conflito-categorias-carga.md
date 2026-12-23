@@ -1,0 +1,3 @@
+- Configuração inicial: salvar envia só os campos do assistente e é recusado se eles mudaram desde a abertura (outra aba), sem sobrescrever o resto da configuração.
+- Configuração inicial: categoria de investimento ou reserva que não existe no orçamento recebe aviso e impede avançar.
+- Configuração inicial: a página carrega só o que usa; as demais telas são pré-carregadas quando o app principal abre.

@@ -1,0 +1,1 @@
+- MCP: `incluirRevisao` em `analise_desvios_orcamentarios` funciona com o orçamento configurado só pelo nome; o registro do mês é identificado pelo grupo do orçamento, e o antigo, sem id, só vale quando as categorias provam o orçamento.

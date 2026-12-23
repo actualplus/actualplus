@@ -1,0 +1,115 @@
+name: Problema
+description: Algo não funciona como o README descreve
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Não cole dado financeiro real** — nome de conta, valor, extrato, CPF,
+        print de tela com saldos. Um exemplo com números inventados basta.
+        Vulnerabilidade de segurança vai pelo relato privado da aba Security (veja SECURITY.md).
+  - type: checkboxes
+    id: confirmacoes
+    attributes:
+      label: Antes de enviar
+      options:
+        - label: Procurei uma issue existente (abertas e fechadas) sobre o mesmo problema.
+          required: true
+        - label: Removi dados pessoais e financeiros reais do texto, dos logs e das capturas.
+          required: true
+  - type: input
+    id: versao
+    attributes:
+      label: Versão do Actual+
+      description: O número que `/api/health` devolve, ou o rodapé da página Sobre.
+    validations:
+      required: true
+  - type: input
+    id: actual
+    attributes:
+      label: Versão do Actual Budget (servidor)
+    validations:
+      required: true
+  - type: dropdown
+    id: instalacao
+    attributes:
+      label: Instalação
+      options:
+        - Docker, imagem completa (compose.completo.yaml)
+        - Docker, só o Actual+ (compose.simples.yaml)
+        - Docker, dois containers (compose.yaml)
+        - systemd / Node direto
+    validations:
+      required: true
+  - type: textarea
+    id: passos
+    attributes:
+      label: Passos para reproduzir
+      description: Numerados, do início do app até o problema aparecer.
+      placeholder: |
+        1. Abrir a página Contas
+        2. Clicar em ...
+        3. Ver o erro
+    validations:
+      required: true
+  - type: textarea
+    id: esperado
+    attributes:
+      label: Comportamento esperado
+      description: O que deveria acontecer.
+    validations:
+      required: true
+  - type: textarea
+    id: observado
+    attributes:
+      label: Comportamento observado
+      description: O que aconteceu de fato. Use números inventados se precisar de valores.
+    validations:
+      required: true
+  - type: dropdown
+    id: frequencia
+    attributes:
+      label: Frequência
+      options:
+        - Sempre
+        - Às vezes
+        - Uma vez só
+    validations:
+      required: true
+  - type: input
+    id: desde-quando
+    attributes:
+      label: Desde quando ou desde qual versão
+      description: Se funcionava antes, diga a última versão boa (é uma regressão). Se não souber, escreva "não sei".
+    validations:
+      required: true
+  - type: input
+    id: pagina
+    attributes:
+      label: Página ou endpoint afetado
+      description: Por exemplo `/contas`, `/dashboard` ou `/api/health`.
+    validations:
+      required: true
+  - type: input
+    id: navegador
+    attributes:
+      label: Navegador e dispositivo
+      description: Navegador com versão e aparelho (por exemplo, Safari 18 no iPhone 15). Em problema de layout, informe também a largura da tela em px.
+  - type: dropdown
+    id: integracao
+    attributes:
+      label: Integração envolvida
+      options:
+        - Nenhuma
+        - Pluggy
+        - Open Finance
+        - Actual Budget
+        - E-mail
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log relevante
+      description: "`journalctl -u actualplus` ou `docker compose logs actualplus`. Revise antes de colar."
+      render: text

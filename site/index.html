@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0f1420">
+<meta name="description" content="O Actual+ roda em cima do seu Actual Budget: traz os gastos dos bancos brasileiros, mostra quanto você ainda pode gastar e avisa antes de faltar dinheiro.">
+<link rel="canonical" href="https://actualpl.us/">
+<!-- x-default aponta para o inglês (fallback internacional); / preserva a URL histórica pt-BR. -->
+<link rel="alternate" hreflang="pt-BR" href="https://actualpl.us/">
+<link rel="alternate" hreflang="en" href="https://actualpl.us/en/">
+<link rel="alternate" hreflang="x-default" href="https://actualpl.us/en/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://actualpl.us/">
+<meta property="og:site_name" content="Actual+">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:title" content="Actual+ — Um complemento para o Actual Budget">
+<meta property="og:description" content="O Actual+ roda em cima do seu Actual Budget: traz os gastos dos bancos brasileiros, mostra quanto você ainda pode gastar e avisa antes de faltar dinheiro.">
+<meta property="og:image" content="https://actualpl.us/img/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Actual+ e o Dashboard de um orçamento fictício">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Actual+ — Um complemento para o Actual Budget">
+<meta name="twitter:description" content="O Actual+ roda em cima do seu Actual Budget: traz os gastos dos bancos brasileiros, mostra quanto você ainda pode gastar e avisa antes de faltar dinheiro.">
+<meta name="twitter:image" content="https://actualpl.us/img/og.jpg">
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/icon-180.png">
+<link rel="preload" as="image" href="assets/shots/dashboard.jpg" media="(min-width: 701px)" fetchpriority="high">
+<link rel="preload" as="image" href="assets/shots/mobile-dashboard.jpg" media="(max-width: 700px)" fetchpriority="high">
+<link rel="preload" href="fonts/plus-jakarta-sans-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/plus-jakarta-sans-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css?v=20261223-faq">
+<title>Actual+ — Um complemento para o Actual Budget</title>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Actual+","url":"https://actualpl.us/","description":"O Actual+ roda em cima do seu Actual Budget: traz os gastos dos bancos brasileiros, mostra quanto você ainda pode gastar e avisa antes de faltar dinheiro.","applicationCategory":"FinanceApplication","operatingSystem":"Self-hosted (Linux)","inLanguage":"pt-BR","offers":{"@type":"Offer","price":"0","priceCurrency":"BRL"}}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"O Actual+ funciona sozinho?","acceptedAnswer":{"@type":"Answer","text":"Não. Ele roda em cima do Actual Budget, um programa gratuito e de código aberto para organizar o orçamento de casa. O orçamento fica no Actual Budget; o Actual+ acrescenta a conexão com bancos brasileiros, a projeção do saldo, os avisos e os relatórios."}},{"@type":"Question","name":"Preciso entender de tecnologia?","acceptedAnswer":{"@type":"Answer","text":"Para usar no dia a dia, não. Para instalar, sim: é preciso ter um servidor próprio, em casa ou alugado, com o Actual Budget já instalado. Não é necessário programar, mas pode valer a pena pedir ajuda a quem já cuida de um servidor."}},{"@type":"Question","name":"Quais bancos funcionam?","acceptedAnswer":{"@type":"Answer","text":"Os bancos atendidos pela Pluggy, a empresa que faz a conexão pelo Open Finance. Você autoriza o acesso em uma janela da própria Pluggy, e o Actual+ não recebe a senha do banco."}},{"@type":"Question","name":"A inteligência artificial pode mexer no meu dinheiro?","acceptedAnswer":{"@type":"Answer","text":"Não. O Actual+ não faz pagamentos nem transferências. O assistente só consulta o orçamento, depois da sua autorização, e envia ao serviço de IA escolhido por você a pergunta e o resultado da consulta."}},{"@type":"Question","name":"O que é o conector MCP e como eu ligo?","acceptedAnswer":{"@type":"Answer","text":"MCP é um padrão que permite a um assistente de IA consultar outros programas. Com ele, o Claude ou o ChatGPT faz perguntas ao seu Actual+ e usa as respostas na conversa. Para ligar, ative o conector na Configuração do Actual+, adicione o endereço dele no assistente e autorize o acesso. Você pode revogar a autorização quando quiser. Ele usa o seu plano do Claude ou do ChatGPT, sem chave de IA no Actual+."}},{"@type":"Question","name":"O que o assistente consegue consultar pelo MCP?","acceptedAnswer":{"@type":"Answer","text":"São mais de 40 ferramentas de consulta, todas só de leitura, em oito áreas: Gastos e orçamento: busca de lançamentos, comparação entre meses e o que passou do orçado. Saldo futuro: projeção de 12 meses, saldo dia a dia e simulação de compras. Contas, patrimônio e dívidas: saldos, evolução do patrimônio, juros e parcelas. Agendamentos: o que vence, o que atrasou e os pagamentos que se repetem. Salário: holerites, descontos e conferência com o valor que caiu na conta. Imposto de renda: estimativa do ano, cenários e possíveis deduções. A comprovação continua com você. Conferência: pendências, favorecidos duplicados e saldos que não batem com o banco. Automação: as regras em uso, o que cada uma fez e testes que não gravam nada."}},{"@type":"Question","name":"Posso testar antes?","acceptedAnswer":{"@type":"Answer","text":"Sim. Abra demo.actualpl.us e use a senha actualplus. O orçamento é fictício e volta ao início todo dia, então pode mexer à vontade. Bancos, lojas e IA ficam desligados no demo."}},{"@type":"Question","name":"Quanto custa e quando será lançado?","acceptedAnswer":{"@type":"Answer","text":"O Actual+ será gratuito e de código aberto. Hoje está em teste fechado, ainda sem data de lançamento. O servidor, a conexão com os bancos e a IA podem ter custos próprios."}}]}
+</script>
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="#top" aria-label="Actual+, início"><img src="img/logo.svg" alt="Actual+" width="112" height="24"></a>
+    <nav class="site-nav" aria-label="Seções da página">
+      <a class="nav-section" href="#como-funciona">Como funciona</a><a class="nav-section" href="#respostas">O que ele responde</a><a class="nav-section" href="#mcp">Claude e ChatGPT</a><a class="nav-section" href="#telas">Telas</a><a class="nav-section" href="#faq">Dúvidas</a><a class="lang-link" href="/en/" hreflang="en" lang="en">EN</a>
+    </nav>
+    <button class="button button--small" type="button" data-tally-open="VLADa6" data-tally-layout="modal" data-tally-width="420" data-tally-auto-close="4000">Lista de espera</button>
+  </div>
+</header>
+<main id="top">
+  <section class="hero">
+    <div class="wrap hero-layout">
+      <div class="hero-copy">
+        <p class="eyebrow">Um complemento para o Actual Budget</p>
+        <h1>Entenda para onde vai o seu dinheiro.</h1>
+        <p class="lead">O Actual+ roda em cima do <a href="https://actualbudget.org/" rel="noopener">Actual Budget</a>, o programa gratuito de orçamento. Ele traz os gastos dos seus bancos, mostra quanto você ainda pode gastar e avisa antes de faltar dinheiro.</p>
+        <div class="hero-actions">
+          <button class="button" type="button" data-tally-open="VLADa6" data-tally-layout="modal" data-tally-width="420" data-tally-auto-close="4000">Entrar na lista de espera</button>
+          <a class="button button--ghost" href="https://demo.actualpl.us/" rel="noopener">Ver o demo</a>
+        </div>
+        <p class="note">Senha do demo: <code>actualplus</code>. Os dados do demo e das imagens são fictícios.</p>
+      </div>
+      <picture class="product-frame hero-product zoomable-shot" role="button" tabindex="0" aria-label="Ampliar captura: Dashboard do Actual+ com a receita e a despesa do mês, a reserva, o saldo e as despesas por grupo">
+        <source media="(max-width: 700px)" srcset="assets/shots/mobile-dashboard.jpg" width="780" height="1688">
+        <img src="assets/shots/dashboard.jpg" alt="Dashboard do Actual+ com a receita e a despesa do mês, a reserva, o saldo e as despesas por grupo" width="1920" height="1080" fetchpriority="high" decoding="async">
+      </picture>
+    </div>
+  </section>
+  <section class="bank-strip" aria-label="Exemplos de bancos compatíveis">
+    <div class="wrap bank-inner">
+      <p>Alguns dos bancos compatíveis</p>
+      <div class="bank-row">
+        <img loading="lazy" src="img/banks/nubank.png" alt="Nubank" width="80" height="64"><img loading="lazy" src="img/banks/itau.png" alt="Itaú" width="80" height="64"><img loading="lazy" src="img/banks/bb.png" alt="Banco do Brasil" width="80" height="64"><img loading="lazy" src="img/banks/santander.png" alt="Santander" width="80" height="64"><img loading="lazy" src="img/banks/caixa.png" alt="Caixa" width="80" height="64"><img loading="lazy" src="img/banks/bradesco.png" alt="Bradesco" width="80" height="64"><img loading="lazy" src="img/banks/inter.png" alt="Banco Inter" width="80" height="64"><img loading="lazy" src="img/banks/mercadopago.png" alt="Mercado Pago" width="80" height="64"><img loading="lazy" src="img/banks/amex.png" alt="Amex" width="80" height="64">
+      </div>
+    </div>
+  </section>
+  <section class="section" id="como-funciona">
+    <span class="anchor" id="open-finance"></span>
+    <div class="wrap">
+      <h2>Dois programas que trabalham juntos</h2>
+      <ol class="steps">
+        <li><span aria-hidden="true">1</span><h3>O Actual Budget guarda o orçamento</h3><p>Suas contas, categorias e lançamentos ficam nele. É gratuito, e o Actual+ precisa dele para funcionar.</p></li>
+        <li><span aria-hidden="true">2</span><h3>O Actual+ traz os gastos dos bancos</h3><p>Você autoriza pelo Open Finance, o sistema oficial de compartilhamento de dados entre bancos, e os gastos entram no Actual Budget todo dia. Sua senha do banco não passa pelo Actual+.</p></li>
+        <li><span aria-hidden="true">3</span><h3>Você entende o mês</h3><p>O Actual+ lê o orçamento e mostra gráficos, projeções e avisos, no computador, no celular e por e-mail.</p></li>
+      </ol>
+    </div>
+  </section>
+  <section class="section section--alt" id="respostas">
+    <span class="anchor" id="novidades"></span>
+    <div class="wrap">
+      <h2>Respostas para as dúvidas de todo mês</h2>
+      <article class="answer" id="dashboard">
+        <div class="answer-copy"><h3>Quanto ainda posso gastar?</h3><p>O Dashboard mostra quanto dá para gastar por dia até o próximo salário, já descontando o que falta pagar.</p></div>
+        <figure class="product-frame zoomable-shot" role="button" tabindex="0" aria-label="Ampliar captura: Dashboard do Actual+ com o valor que dá para gastar por dia, a reserva e o saldo projetado"><span class="crop"><img loading="lazy" src="assets/shots/dashboard.jpg" alt="Dashboard do Actual+ com o valor que dá para gastar por dia, a reserva e o saldo projetado" width="1920" height="1080" decoding="async"></span></figure>
+      </article>
+      <article class="answer" id="fluxo">
+        <div class="answer-copy"><h3>Para onde foi o dinheiro?</h3><p>Um desenho liga o que entrou ao que saiu: moradia, mercado, lazer, investimentos e o que sobrou.</p></div>
+        <figure class="product-frame zoomable-shot" role="button" tabindex="0" aria-label="Ampliar captura: Fluxo do dinheiro no Actual+: as receitas à esquerda, divididas entre os grupos de despesa, os investimentos e o que ficou no saldo"><img loading="lazy" src="assets/shots/fluxo-dinheiro.jpg" alt="Fluxo do dinheiro no Actual+: as receitas à esquerda, divididas entre os grupos de despesa, os investimentos e o que ficou no saldo" width="1472" height="1240" decoding="async"></figure>
+      </article>
+      <article class="answer" id="projecao">
+        <div class="answer-copy"><h3>Vai faltar dinheiro?</h3><p>Veja como o seu saldo deve ficar nos próximos 12 meses. Vai fazer uma compra grande ou quitar uma dívida? Simule até três alternativas e compare com a situação atual antes de decidir.</p></div>
+        <figure class="product-frame zoomable-shot" role="button" tabindex="0" aria-label="Ampliar captura: Projeção do Actual+ com o caixa projetado para os próximos meses"><span class="crop"><img loading="lazy" src="assets/shots/forecast.jpg" alt="Projeção do Actual+ com o caixa projetado para os próximos meses" width="1920" height="1080" decoding="async"></span></figure>
+      </article>
+      <article class="answer" id="holerite">
+        <div class="answer-copy"><h3>Meu salário veio certo?</h3><p>Envie o PDF do holerite. O Actual+ mostra cada desconto, do bruto ao líquido, e confere se o valor caiu na conta.</p></div>
+        <figure class="product-frame zoomable-shot" role="button" tabindex="0" aria-label="Ampliar captura: Holerite no Actual+ com o caminho do salário bruto ao líquido"><span class="crop"><img loading="lazy" src="assets/shots/holerite.jpg" alt="Holerite no Actual+ com o caminho do salário bruto ao líquido" width="1920" height="1080" decoding="async"></span></figure>
+      </article>
+    </div>
+  </section>
+  <section class="section" id="mcp">
+    <div class="wrap">
+      <h2>Converse com o seu orçamento no Claude ou no ChatGPT</h2>
+      <p class="lead section-lead">O Actual+ se conecta ao assistente que você já usa. Você pergunta com as suas palavras, e ele consulta o orçamento para responder.</p>
+      <div class="assistant">
+        <div>
+          <ul class="points">
+            <li><h3>Pergunte antes de decidir</h3><p>“Posso fazer essa compra?” “Por que gastei mais este mês?” “Quanto ainda devo?”</p></li>
+            <li><h3>Ele só lê</h3><p>O assistente não muda, não apaga e não paga nada.</p></li>
+            <li><h3>Você controla o acesso</h3><p>A conexão só existe se você ligar e autorizar, e pode ser desfeita quando quiser.</p></li>
+          </ul>
+        </div>
+        <div class="chat" role="img" aria-label="Exemplo de conversa: uma geladeira de R$ 3.000 à vista deixa o menor saldo até o salário em R$ 2.140; em três vezes, em R$ 4.140">
+          <div class="chat-head"><strong>Seu assistente</strong><span>Só leitura</span></div>
+          <p class="chat-q">Se eu comprar uma geladeira de R$ 3.000 hoje, falta dinheiro antes do salário?</p>
+          <div class="chat-a">
+            <p>Não falta. O menor saldo até o salário ficaria em <b>R$ 2.140</b>.</p>
+            <ul>
+              <li><span>Saldo de hoje</span><b>R$ 8.900</b></li>
+              <li><span>O que falta pagar até o salário</span><b>−R$ 3.760</b></li>
+              <li><span>Geladeira à vista</span><b>−R$ 3.000</b></li>
+              <li><span>Menor saldo</span><b>R$ 2.140</b></li>
+            </ul>
+          </div>
+          <p class="chat-q">E em três vezes sem juros?</p>
+          <div class="chat-a"><p>O menor saldo sobe para <b>R$ 4.140</b>: só a primeira parcela, de R$ 1.000, cai antes do salário.</p></div>
+          <p class="chat-note">Exemplo com dados fictícios</p>
+        </div>
+      </div>
+      <p class="note assistant-note">Isso funciona por um conector MCP, um padrão que liga assistentes de IA a outros programas. É opcional: exige um endereço seguro na internet para o seu Actual+ e um plano do Claude ou do ChatGPT que aceite conectores. O serviço recebe o resultado das consultas.</p>
+    </div>
+  </section>
+  <section class="section section--alt" id="telas">
+    <span class="anchor" id="sistema"></span>
+    <div class="wrap">
+      <h2>Conheça as telas</h2>
+      <p class="lead section-lead">Quase tudo vem do orçamento no seu Actual Budget. Clique em uma imagem para ampliar.</p>
+      <ul class="screens">
+        <li id="tela-transacoes"><figure class="product-frame zoomable-shot" role="button" tabindex="0" aria-label="Ampliar captura: Transações · Actual+"><span class="crop"><img loading="lazy" src="assets/shots/transacoes.jpg" alt="Transações · Actual+" width="1920" height="1080" decoding="async"></span></figure><h3>Transações</h3><p>Procure qualquer gasto e veja o que falta classificar.</p></li>
+        <li id="tela-contas"><figure class="product-frame zoomable-shot" role="button" tabindex="0" aria-label="Ampliar captura: Contas e dívidas · Actual+"><span class="crop"><img loading="lazy" src="assets/shots/contas.jpg" alt="Contas e dívidas · Actual+" width="1920" height="1080" decoding="async"></span></figure><h3>Contas e dívidas</h3><p>Saldos, faturas, investimentos e dívidas em um só lugar.</p></li>
+        <li id="tela-plano"><figure class="product-frame zoomable-shot" role="button" tabindex="0" aria-label="Ampliar captura: Plano Consciente · Actual+"><span class="crop"><img loading="lazy" src="assets/shots/plano.jpg" alt="Plano Consciente · Actual+" width="1920" height="1080" decoding="async"></span></figure><h3>Plano Consciente</h3><p>Quanto vai para contas fixas, lazer, reserva e investimentos.</p></li>
+        <li id="tela-agendamentos"><figure class="product-frame zoomable-shot" role="button" tabindex="0" aria-label="Ampliar captura: Agendamentos · Actual+"><span class="crop"><img loading="lazy" src="assets/shots/agendamentos.jpg" alt="Agendamentos · Actual+" width="1920" height="1080" decoding="async"></span></figure><h3>Agendamentos</h3><p>Contas que se repetem: o que vence, quando e quanto custa por mês.</p></li>
+        <li id="tela-relatorios"><figure class="product-frame zoomable-shot" role="button" tabindex="0" aria-label="Ampliar captura: Relatórios · Actual+"><span class="crop"><img loading="lazy" src="assets/shots/relatorios.jpg" alt="Relatórios · Actual+" width="1920" height="1080" decoding="async"></span></figure><h3>Relatórios</h3><p>Compare os meses e veja se você está guardando dinheiro.</p></li>
+        <li id="tela-insights"><figure class="product-frame zoomable-shot" role="button" tabindex="0" aria-label="Ampliar captura: Insights · Actual+"><span class="crop"><img loading="lazy" src="assets/shots/insights.jpg" alt="Insights · Actual+" width="1920" height="1080" decoding="async"></span></figure><h3>Insights</h3><p>Descubra hábitos, compras fora do padrão e o custo dos juros.</p></li>
+        <li id="tela-mercado"><figure class="product-frame zoomable-shot" role="button" tabindex="0" aria-label="Ampliar captura: Mercado · Actual+"><span class="crop"><img loading="lazy" src="assets/shots/mercado.jpg" alt="Mercado · Actual+" width="1920" height="1080" decoding="async"></span></figure><h3>Mercado</h3><p>Juros, inflação e dólar, direto das fontes oficiais.</p></li>
+        <li id="tela-automacao"><figure class="product-frame zoomable-shot" role="button" tabindex="0" aria-label="Ampliar captura: Automação · Actual+"><span class="crop"><img loading="lazy" src="assets/shots/automacao.jpg" alt="Automação · Actual+" width="1920" height="1080" decoding="async"></span></figure><h3>Automação</h3><p>Aceite sugestões e deixe os próximos gastos se organizarem sozinhos.</p></li>
+      </ul>
+    </div>
+  </section>
+  <section class="section" id="aparelhos">
+    <span class="anchor" id="ipad"></span><span class="anchor" id="experiencia"></span>
+    <div class="wrap devices">
+      <div><h2>No computador, no iPad e no celular</h2><p class="lead section-lead">As mesmas informações em qualquer aparelho. Na tela de início, o Actual+ abre como um aplicativo, sem loja e sem download.</p></div>
+      <div class="device-pair">
+        <figure class="device device--tablet zoomable-shot" role="button" tabindex="0" aria-label="Ampliar captura: Dashboard do Actual+ no iPad"><img loading="lazy" src="assets/shots/ipad-dashboard-paisagem.jpg" alt="Dashboard do Actual+ no iPad" width="1210" height="834" decoding="async"></figure>
+        <figure class="device device--phone zoomable-shot" role="button" tabindex="0" aria-label="Ampliar captura: Dashboard do Actual+ no celular"><img loading="lazy" src="assets/shots/mobile-dashboard.jpg" alt="Dashboard do Actual+ no celular" width="780" height="1688" decoding="async"></figure>
+      </div>
+    </div>
+  </section>
+  <section class="section section--alt" id="extras">
+    <div class="wrap">
+      <h2>E ele ainda ajuda com</h2>
+      <ul class="extras">
+        <li id="compras"><h3>Compras online</h3><p>Em vez de “AMAZON BR” no extrato, você vê o que comprou. Funciona com Amazon e Mercado Livre.</p></li>
+        <li id="iphone"><h3>Pagamentos com o iPhone</h3><p>Pagou com Apple Pay? A compra aparece no orçamento em segundos.</p></li>
+        <li id="pergunte"><h3>Perguntas por escrito</h3><p>Dentro do Actual+ também dá para perguntar: “Quanto gastei com delivery em outubro?” A resposta vem com a lista para conferir.</p></li>
+        <li id="email"><h3>Avisos e resumos</h3><p>Receba no celular o que precisa de atenção e, por e-mail, o resumo do mês.</p></li>
+      </ul>
+      <div class="privacy">
+        <h2>Seus dados ficam com você.</h2>
+        <p>O orçamento continua no seu Actual Budget, e o Actual+ roda ao lado dele, no seu próprio servidor. Só os serviços que você ativar, como a conexão com os bancos ou a IA, recebem os dados de que precisam.</p>
+      </div>
+    </div>
+  </section>
+  <section class="section" id="faq">
+    <span class="anchor" id="demo"></span><span class="anchor" id="demo-guide"></span>
+    <div class="wrap faq-layout">
+      <h2>Dúvidas frequentes</h2>
+      <div class="faq-list">
+        <details><summary>O Actual+ funciona sozinho?</summary><p>Não. Ele roda em cima do <a href="https://actualbudget.org/" rel="noopener">Actual Budget</a>, um programa gratuito e de código aberto para organizar o orçamento de casa. O orçamento fica no Actual Budget; o Actual+ acrescenta a conexão com bancos brasileiros, a projeção do saldo, os avisos e os relatórios.</p></details>
+        <details><summary>Preciso entender de tecnologia?</summary><p>Para usar no dia a dia, não. Para instalar, sim: é preciso ter um servidor próprio, em casa ou alugado, com o Actual Budget já instalado. Não é necessário programar, mas pode valer a pena pedir ajuda a quem já cuida de um servidor.</p></details>
+        <details><summary>Quais bancos funcionam?</summary><p>Os bancos atendidos pela Pluggy, a empresa que faz a conexão pelo Open Finance. Você autoriza o acesso em uma janela da própria Pluggy, e o Actual+ não recebe a senha do banco.</p></details>
+        <details><summary>A inteligência artificial pode mexer no meu dinheiro?</summary><p>Não. O Actual+ não faz pagamentos nem transferências. O assistente só consulta o orçamento, depois da sua autorização, e envia ao serviço de IA escolhido por você a pergunta e o resultado da consulta.</p></details>
+        <details><summary>O que é o conector MCP e como eu ligo?</summary><p>MCP é um padrão que permite a um assistente de IA consultar outros programas. Com ele, o Claude ou o ChatGPT faz perguntas ao seu Actual+ e usa as respostas na conversa. Para ligar, ative o conector na Configuração do Actual+, adicione o endereço dele no assistente e autorize o acesso. Você pode revogar a autorização quando quiser. Ele usa o seu plano do Claude ou do ChatGPT, sem chave de IA no Actual+.</p></details>
+        <details><summary>O que o assistente consegue consultar pelo MCP?</summary><p>São mais de 40 ferramentas de consulta, todas só de leitura, em oito áreas:</p><ul><li><b>Gastos e orçamento:</b> busca de lançamentos, comparação entre meses e o que passou do orçado.</li><li><b>Saldo futuro:</b> projeção de 12 meses, saldo dia a dia e simulação de compras.</li><li><b>Contas, patrimônio e dívidas:</b> saldos, evolução do patrimônio, juros e parcelas.</li><li><b>Agendamentos:</b> o que vence, o que atrasou e os pagamentos que se repetem.</li><li><b>Salário:</b> holerites, descontos e conferência com o valor que caiu na conta.</li><li><b>Imposto de renda:</b> estimativa do ano, cenários e possíveis deduções. A comprovação continua com você.</li><li><b>Conferência:</b> pendências, favorecidos duplicados e saldos que não batem com o banco.</li><li><b>Automação:</b> as regras em uso, o que cada uma fez e testes que não gravam nada.</li></ul></details>
+        <details><summary>Posso testar antes?</summary><p>Sim. Abra <a href="https://demo.actualpl.us/" rel="noopener">demo.actualpl.us</a> e use a senha <code>actualplus</code>. O orçamento é fictício e volta ao início todo dia, então pode mexer à vontade. Bancos, lojas e IA ficam desligados no demo.</p></details>
+        <details><summary>Quanto custa e quando será lançado?</summary><p>O Actual+ será gratuito e de código aberto. Hoje está em teste fechado, ainda sem data de lançamento. O servidor, a conexão com os bancos e a IA podem ter custos próprios.</p></details>
+      </div>
+    </div>
+  </section>
+  <section class="section section--alt closing">
+    <div class="wrap">
+      <h2>Quer saber quando lançar?</h2>
+      <p class="lead">Deixe seu e-mail. Você recebe um único aviso, sem propaganda.</p>
+      <button class="button" type="button" data-tally-open="VLADa6" data-tally-layout="modal" data-tally-width="420" data-tally-auto-close="4000">Entrar na lista de espera</button>
+    </div>
+  </section>
+</main>
+<footer class="site-footer">
+  <div class="wrap footer-layout">
+    <a class="brand" href="#top"><img src="img/logo.svg" alt="Actual+" width="112" height="24"></a>
+    <p>Requer o Actual Budget. Projeto da comunidade, sem vínculo oficial com ele. Licença MIT. <a class="lang-link" href="/en/" hreflang="en" lang="en">English</a></p>
+    <p>© <span id="year">2026</span> Actual+ · Textos e commits: <a href="https://github.com/actualplus-bot" rel="noopener">@actualplus-bot</a></p>
+  </div>
+</footer>
+<dialog class="shot-lightbox" id="shot-lightbox" aria-labelledby="shot-lightbox-caption">
+  <div class="shot-lightbox__panel">
+    <div class="shot-lightbox__bar">
+      <p id="shot-lightbox-caption"></p>
+      <button class="shot-lightbox__close" type="button" aria-label="Fechar imagem ampliada">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <img id="shot-lightbox-image" alt="">
+  </div>
+</dialog>
+<script src="site.js?v=20261223-faq"></script>
+</body>
+</html>

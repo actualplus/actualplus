@@ -1,0 +1,1 @@
+- Docker: nova imagem `actualplus-completo`, com o Actual Budget e o Actual+ no mesmo container e nas mesmas versões (`compose.completo.yaml`).

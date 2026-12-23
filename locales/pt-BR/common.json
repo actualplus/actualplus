@@ -1,0 +1,169 @@
+{
+  "dateRange": "{{from}} a {{to}}",
+  "actions": {
+    "save": "Salvar",
+    "cancel": "Cancelar",
+    "close": "Fechar",
+    "retry": "Tentar novamente",
+    "showMore": "Ver mais",
+    "back": "Voltar",
+    "clear": "Limpar",
+    "apply": "Aplicar",
+    "expandAll": "Expandir tudo",
+    "collapseAll": "Recolher tudo"
+  },
+  "privacy": {
+    "hiddenValue": "Valor oculto"
+  },
+  "language": {
+    "label": "Idioma",
+    "english": "English",
+    "portuguese": "Português (Brasil)"
+  },
+  "period": {
+    "today": "Hoje",
+    "yesterday": "Ontem",
+    "currentMonth": "Mês em andamento",
+    "closedMonth": "Mês fechado"
+  },
+  "months_one": "{{value}} mês",
+  "months_many": "{{value}} meses",
+  "months_other": "{{value}} meses",
+  "pillars": {
+    "fixed": "Fixos",
+    "guiltFree": "Gasto livre",
+    "investment": "Investimentos",
+    "savings": "Reserva",
+    "noIncome": "Sem receita-base",
+    "accountMissing": "Conta não encontrada",
+    "unsupportedCurrency": "Moeda incompatível",
+    "categoriesMissing": "Categorias não encontradas",
+    "notConfigured": "Não configurado",
+    "netWithdrawal": "Resgate líquido",
+    "noScheduledContribution": "Sem aporte agendado",
+    "atCapCurrent": "No teto até agora",
+    "atCapClosed": "No teto",
+    "belowCapCurrent": "{{amount}} até o teto",
+    "belowCapClosed": "{{amount}} abaixo do teto",
+    "aboveCapCurrent": "Excedeu {{amount}} até agora",
+    "aboveCapClosed": "Excedeu {{amount}}",
+    "targetReachedCurrent": "Alvo atingido até agora",
+    "targetReachedClosed": "Alvo atingido",
+    "belowTargetCurrent": "Faltam {{amount}} para o alvo",
+    "belowTargetClosed": "{{amount}} abaixo do alvo",
+    "short": {
+      "atCap": "No teto",
+      "belowCap": "{{amount}} abaixo",
+      "aboveCap": "{{amount}} acima",
+      "targetReached": "Alvo atingido",
+      "belowTarget": "Faltam {{amount}}"
+    },
+    "plan": {
+      "noBudget": "Sem orçado neste mês",
+      "atCap": "Orçado no teto",
+      "withinCap": "Cabe no teto, folga de {{amount}}",
+      "aboveCap": "Orçado {{amount}} acima do teto",
+      "floorCovered": "Agendado cobre o alvo",
+      "floorShort": "Agendado fica {{amount}} abaixo do alvo"
+    }
+  },
+  "netWorthScope": "Tudo o que você tem menos tudo o que deve: contas, investimentos, previdência, FGTS e imóvel, menos cartões e financiamentos. Contas em dólar só entram quando há cotação oficial (PTAX).",
+  "netWorthUsdSince": "A partir de novembro de 2026 o patrimônio inclui as contas no exterior, convertidas pela PTAX; meses anteriores não foram recalculados, e é daí que vem o salto na variação.",
+  "offline": {
+    "noNetwork": "Offline",
+    "noServer": "Sem conexão com o servidor",
+    "noNetworkWithData": "Offline — dados de {{timestamp}}",
+    "noServerWithData": "Sem conexão com o servidor — dados de {{timestamp}}",
+    "heading": "Sem conexão",
+    "navigation": "Não foi possível abrir {{page}} sem conexão.",
+    "noCache": "Esta tela não tem dados em cache. Navegue pelas seções enquanto estiver online para disponibilizá-las sem conexão."
+  },
+  "number": {
+    "invalid": "Digite um número usando os separadores do idioma selecionado."
+  },
+  "account": {
+    "name": "Conta",
+    "label": "Conta: {{name}}"
+  },
+  "monthPicker": {
+    "select": "Selecionar mês",
+    "selectRange": "Selecionar mês ou intervalo",
+    "previousYear": "Ano anterior",
+    "nextYear": "Próximo ano",
+    "previousMonth": "Mês anterior",
+    "currentMonth": "Mês em andamento",
+    "nextMonth": "Próximo mês",
+    "range": "Intervalo",
+    "from": "de",
+    "to": "até",
+    "errors": {
+      "ausente": "Escolha a data inicial.",
+      "data": "Data inválida.",
+      "ordem": "A data final vem antes da inicial.",
+      "janela": "O intervalo vai até {{value}} dias."
+    }
+  },
+  "states": {
+    "noDataSentence": "Sem dados.",
+    "noData": "sem dados",
+    "reference": "Referência",
+    "loadError": "Não foi possível carregar os dados.",
+    "loadErrorDetail": "Não foi possível carregar os dados. Detalhe técnico: {{detail}}",
+    "networkErrorDetail": "Não foi possível conectar ao servidor. Detalhe técnico: {{detail}}",
+    "loading": "Carregando…"
+  },
+  "transaction": {
+    "from": "de {{name}}",
+    "to": "para {{name}}",
+    "with": "com {{name}}",
+    "uncategorized": "sem categoria",
+    "offBudget": "fora do orçamento",
+    "usdAccount": "Conta em dólar (USD)",
+    "transfer": "Transferência",
+    "future": "futura"
+  },
+  "schedule": {
+    "paid": "pago",
+    "pending": "pendente",
+    "days_one": "{{value}} dia",
+    "days_other": "{{value}} dias",
+    "days_many": "{{value}} dias"
+  },
+  "grade": {
+    "average_zero": "média de {{count}} meses: {{amount}}",
+    "average_one": "média de {{count}} mês: {{amount}}",
+    "average_many": "média de {{count}} meses: {{amount}}",
+    "average_other": "média de {{count}} meses: {{amount}}",
+    "other": "Outros",
+    "unallocated": "Não alocado",
+    "incomeShare": "Parte da receita no período",
+    "incomeShareTip": "{{percent}} da receita no período",
+    "incomeMonthShare": "{{amount}} · {{percent}} da receita de {{month}}",
+    "expenseMonthShare": "{{amount}} · {{percent}} da despesa de {{month}}",
+    "closingBalance": "saldo no fechamento: {{amount}}",
+    "unavailable": "indisponível",
+    "shareMonth": "mês: {{month}}",
+    "shareValue": "valor: {{amount}}",
+    "shareBase": "{{kind}} do mês: {{amount}}",
+    "shareIncome": "receita",
+    "shareExpense": "despesa",
+    "shareResult": "{{percent}} da {{kind}} de {{month}}",
+    "shareBaseUnavailable": "{{kind}} do mês indisponível",
+    "shareNoBase": "{{kind}} do mês não é positiva",
+    "freeMonth": "não alocado em {{month}}",
+    "freeValue": "valor: {{amount}}",
+    "freeReference": "{{label}}: {{amount}}"
+  },
+  "sync": {
+    "busy": "Já há uma ação em andamento…",
+    "collectionRemoved": "A coleta bancária forçada pelo portal foi removida. Use {{replacement}} para atualizar os dados do orçamento.",
+    "exitCode": "código de saída {{code}}",
+    "unknownError": "erro desconhecido",
+    "budgetQueued": "Atualizando dados do orçamento…",
+    "budgetDone": "Dados do orçamento atualizados.",
+    "budgetError": "Erro ao atualizar dados do orçamento: {{detail}}",
+    "budgetPartial": "Orçamento atualizado, mas a importação falhou em: {{accounts}}",
+    "budgetSyncPending": "Alterações ainda não gravadas no servidor; o orçamento não foi baixado. Tente de novo."
+  },
+  "payslip.badge": "Holerite"
+}

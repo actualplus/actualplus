@@ -1,0 +1,85 @@
+# Demonstração pública do Actual+: um Actual Budget e um Actual+ isolados, com
+# dados 100% fictícios (a persona de `tools/screenshots/demo/`), já configurados
+# e redefinidos uma vez por dia.
+#
+#   docker compose -f compose.demo.yaml up -d
+#   docker compose -f compose.demo.yaml exec actualplus node tools/demo/semear.js --reset
+#
+# Portas escutam só em 127.0.0.1 (5106 e 8865 por padrão, para não colidir com
+# uma instalação real). O proxy HTTPS fica com o operador: este arquivo não
+# publica nada além dos dois serviços. Senha `actualplus` nos dois serviços.
+#
+# A versão do actual-server precisa casar com o `@actual-app/api` do
+# package.json (`tests/compose-versoes.test.js` confere as três composições).
+services:
+  actual:
+    image: actualbudget/actual-server:26.12.0
+    restart: unless-stopped
+    environment:
+      # O semeador faz o bootstrap do servidor novo definindo a senha do demo.
+      ACTUAL_LOGIN_METHOD: password
+    ports:
+      - "127.0.0.1:${DEMO_ACTUAL_PORT:-5106}:5006"
+    volumes:
+      - demo-actual:/data
+    networks: [demo]
+    mem_limit: 384m
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5006/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
+
+  # One-shot: semeia o orçamento depois que o servidor responde. Falha aqui
+  # impede o Actual+ de subir, o que é melhor do que servir um demo vazio.
+  semear:
+    build: .
+    entrypoint: ["node", "tools/demo/semear.js"]
+    restart: "no"
+    environment:
+      ACTUALPLUS_DEMO: "1"
+      ACTUALPLUS_CACHE_DIR: /data
+      DEMO_ACTUAL_URL: http://actual:5006
+      # Na 1ª subida o Actual+ ainda não está de pé: o aviso ao daemon falha e
+      # é ignorado — o container já sobe com os parâmetros recém-gravados.
+      DEMO_FRONTEND_URL: http://actualplus:8765
+    depends_on:
+      actual:
+        condition: service_healthy
+    volumes:
+      - demo-actualplus:/data
+    networks: [demo]
+    mem_limit: 512m
+
+  actualplus:
+    build: .
+    init: true
+    restart: unless-stopped
+    environment:
+      ACTUALPLUS_DEMO: "1"
+      ACTUALPLUS_CACHE_DIR: /data
+      # O mesmo semeador roda aqui dentro no reset diário (`compose exec`).
+      DEMO_ACTUAL_URL: http://actual:5006
+      DEMO_FRONTEND_URL: http://127.0.0.1:8765
+      FRONTEND_ENABLE: "1"
+      FRONTEND_HOST: 0.0.0.0
+      FRONTEND_PORT: "8765"
+      # Toda conexão chega pelo docker-proxy ou por um proxy reverso do
+      # operador: sem isto o limite de login seria uma janela só para todos.
+      FRONTEND_TRUST_PROXY: "1"
+    ports:
+      - "127.0.0.1:${DEMO_ACTUALPLUS_PORT:-8865}:8765"
+    volumes:
+      - demo-actualplus:/data
+    networks: [demo]
+    mem_limit: 768m
+    depends_on:
+      semear:
+        condition: service_completed_successfully
+
+networks:
+  demo:
+
+volumes:
+  demo-actual:
+  demo-actualplus:

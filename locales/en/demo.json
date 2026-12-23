@@ -1,0 +1,11 @@
+{
+  "banner": "Demo — fictional data, reset daily",
+  "noticeTitle": "Unavailable in the demo",
+  "noticeBody": "Open Finance, AI, email, Web Push, Amazon and Mercado Livre are off in this demo. The Actual Budget address and the password are fixed.",
+  "configLocked": "The Actual Budget connection cannot be changed in the demo.",
+  "passwordLocked": "The demo password is fixed.",
+  "serviceUnavailable": "Unavailable in the demo",
+  "loginTitle": "Demo with fictional data",
+  "loginHint": "Access password",
+  "loginFill": "Fill in"
+}

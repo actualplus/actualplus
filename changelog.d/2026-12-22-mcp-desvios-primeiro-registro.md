@@ -1,0 +1,1 @@
+- MCP: `analise_desvios_orcamentarios` aceita `incluirRevisao` e compara, por categoria, o orçado atual com o do primeiro registro do mês, separando a revisão do orçamento do desvio; o que não se compara sai `null` com motivo.

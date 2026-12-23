@@ -1,0 +1,1 @@
+- `check-publicavel --arvore <diretório>`: confere todos os arquivos de uma pasta exportada; links do projeto apontam para `actualplus/actualplus`.

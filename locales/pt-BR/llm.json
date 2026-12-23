@@ -1,0 +1,18 @@
+{
+  "reading": {
+    "factsLabel": "FATOS"
+  },
+  "classify": {
+    "columns": "n | conta | data | valor | descrição",
+    "payeeColumns": "n | conta | data | valor | notes",
+    "expenseHeading": "Categorias de despesa:",
+    "incomeHeading": "Categorias de receita (só para valor positivo):",
+    "noDescription": "sem descrição",
+    "savingsHint": "- {{name}}: aplicação da reserva de emergência — CDB, Tesouro Direto.",
+    "investmentHint": "- {{name}}: investimento de crescimento — compra e venda de ações.",
+    "debtHint": "- {{name}}: prestação mensal de dívida."
+  },
+  "payee": {
+    "unknown": "desconhecido"
+  }
+}

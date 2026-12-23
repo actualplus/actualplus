@@ -1,0 +1,11 @@
+{
+  "notes": {
+    "wallet": "Wallet",
+    "cafe": "Coffee",
+    "almoco": "Lunch",
+    "lanche": "Snack",
+    "jantar": "Dinner",
+    "padrao": "Wallet · {{hora}}",
+    "padraoCartao": "Wallet · {{cartao}} · {{hora}}"
+  }
+}

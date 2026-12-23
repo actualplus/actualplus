@@ -1,0 +1,73 @@
+name: Melhoria
+description: Propor uma melhoria ou um recurso novo
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Descreva primeiro o **problema**, depois a proposta. Assim dá para discutir outras soluções.
+        **Não cole dado financeiro real**; use números inventados.
+  - type: checkboxes
+    id: confirmacoes
+    attributes:
+      label: Antes de enviar
+      options:
+        - label: Procurei uma issue existente (abertas e fechadas) com a mesma ideia.
+          required: true
+        - label: Removi dados pessoais e financeiros reais do texto e das capturas.
+          required: true
+  - type: textarea
+    id: problema
+    attributes:
+      label: Problema que isto resolve
+      description: A dificuldade de quem usa, sem falar da solução.
+    validations:
+      required: true
+  - type: textarea
+    id: proposta
+    attributes:
+      label: Proposta
+      description: O que mudaria, do ponto de vista de quem usa.
+    validations:
+      required: true
+  - type: textarea
+    id: alternativas
+    attributes:
+      label: Alternativas consideradas
+      description: Outras formas de resolver e por que esta é melhor. "Nenhuma" é resposta válida.
+    validations:
+      required: true
+  - type: textarea
+    id: criterios
+    attributes:
+      label: Critérios de aceitação
+      description: No formato Dado / Quando / Então, um cenário por bloco.
+      placeholder: |
+        Dado um mês sem lançamentos
+        Quando abro o Dashboard
+        Então vejo o estado vazio, sem valores zerados soltos
+    validations:
+      required: true
+  - type: dropdown
+    id: telas
+    attributes:
+      label: Impacto em telas
+      description: |
+        Se sim, os critérios devem cobrir o mês vazio, meio e cheio, nas larguras 360, 390, 412, 440 e 1440 px.
+      options:
+        - Não muda nenhuma tela
+        - Sim, muda telas
+    validations:
+      required: true
+  - type: textarea
+    id: telas-detalhe
+    attributes:
+      label: Telas e cenários afetados
+      description: Quais páginas mudam, em quais cenários (vazio, meio, cheio) e larguras (360, 390, 412, 440, 1440).
+  - type: textarea
+    id: dados
+    attributes:
+      label: Dados e cálculos afetados
+      description: Quais valores, fórmulas, integrações ou parâmetros mudam. "Nenhum" se for só apresentação.
+    validations:
+      required: true

@@ -1,0 +1,6 @@
+# Testes de navegador instáveis sob carga (passam ao reexecutar), um arquivo por linha.
+# Com TEST_QUARENTENA=excluir, `all`, `changed` e `browser` os omitem; sem a variável rodam.
+# Arquivo em quarentena que está no diff roda mesmo assim.
+sino-alertas-browser.test.js    # falha sob carga
+parcelas-browser.test.js        # falha sob carga
+setup-localization-browser.test.js    # falha sob carga

@@ -1,0 +1,114 @@
+{
+  "preheader": {
+    "tracking": "Where the budget worked and where it deviated.",
+    "envelope": "How much capacity the month had, what remains and where envelopes are negative.",
+    "preEnvelope": "Month before the Envelope: income, spending and pillars, with no capacity to compare."
+  },
+  "preEnvelope": {
+    "note": "Month before the Envelope: actuals only, no capacity to compare."
+  },
+  "subject": {
+    "tracking": "Budgeted vs Actual — {{month}}/{{year}}",
+    "envelope": "Capacity and spending — {{month}}/{{year}}"
+  },
+  "reportName": {
+    "tracking": "Budgeted vs Actual",
+    "envelope": "Capacity and spending"
+  },
+  "alertsTitle": {
+    "tracking": "Also over budget",
+    "envelope": "Alerts"
+  },
+  "gap": {
+    "expense": "Monthly spending",
+    "noBudget": "no budget set for the month",
+    "realizedNoBudget": "Actual: {{spent}}; no budget set for the month.",
+    "above": "Over budget",
+    "on": "On budget",
+    "remaining": "Remaining budget",
+    "below": "Under budget",
+    "context": "Actual {{spent}} of {{budgeted}} budgeted ({{pct}}%)",
+    "realized": "Actual: {{spent}} of {{budgeted}} budgeted ({{pct}}%)."
+  },
+  "kpi": {
+    "incomeReceived": "Income received",
+    "incomeHint": "money received",
+    "totalExpense": "Total spending",
+    "totalExpenseHint": "spending this month",
+    "envelopeBalance": "Envelope balance",
+    "snapshotUnavailable": "snapshot unavailable",
+    "capacity": "Capacity {{capacity}} · To budget {{toBudget}}"
+  },
+  "hero": {
+    "envelopeBalance": "Envelope balance"
+  },
+  "income": {
+    "envelopeTitle": "Income received and scheduled",
+    "received": "Received",
+    "pending": "Scheduled pending",
+    "title": "Income — budgeted vs received",
+    "empty": "No income breakdown in this period.",
+    "toReceive": "{{amount}} to receive",
+    "shortfall": "{{amount}} short",
+    "budgeted": "budgeted",
+    "receivedPct": "{{pct}}% received",
+    "moreSources_one": "+{{count}} more source",
+    "moreSources_other": "+{{count}} more sources",
+    "textReceived": "Income received: {{received}} of {{budgeted}} budgeted.",
+    "textSource": "{{name}}: {{received}} of {{budgeted}} budgeted."
+  },
+  "plan": {
+    "title": "Conscious Plan",
+    "empty": "No budget data for the pillars.",
+    "ofTarget": "of target",
+    "budgeted": "budgeted",
+    "target": "target",
+    "textLine": "{{label}}: {{reference}} {{budgeted}}; actual {{spent}}; difference {{difference}}."
+  },
+  "category": {
+    "other": "Other",
+    "above": "{{amount}} over",
+    "onBudget": "on budget",
+    "remaining": "{{amount}} remaining",
+    "below": "{{amount}} under budget",
+    "negativeEnvelope": "negative envelope {{amount}}",
+    "remainingBalance": "remaining balance {{amount}}",
+    "noBalance": "no remaining balance",
+    "capacityReference": "{{spent}} of {{budgeted}} of capacity",
+    "budgetReference": "{{spent}} of {{budgeted}} budgeted",
+    "textEnvelope": "{{pillar}} — {{name}}: spent {{spent}}; capacity {{budgeted}}; balance {{balance}}.",
+    "textTracking": "{{pillar}} — {{name}}: actual {{spent}} of {{budgeted}} budgeted; {{gap}}."
+  },
+  "deviations": {
+    "title": "Largest deviations",
+    "envelopeTitle": "Envelope states",
+    "empty": "No category deviations in this period."
+  },
+  "alerts": {
+    "capacityUnavailable": "Capacity unavailable: {{reason}}.",
+    "snapshotMissing": "snapshot missing",
+    "negativeEnvelope": "Negative envelope — {{name}}: {{amount}}.",
+    "aboveBudget": "+{{pct}}% over budget.",
+    "unbudgeted_one": "{{count}} category without a budget: {{total}} in total.",
+    "unbudgeted_other": "{{count}} categories without a budget: {{total}} in total."
+  },
+  "links": {
+    "envelopes": "See envelopes in Plan",
+    "plan": "Open Conscious Plan"
+  },
+  "text": {
+    "result": "Result",
+    "income": "Income",
+    "unavailable": "unavailable",
+    "incomeReceived": "Income received: {{amount}}.",
+    "totalExpense": "Total spending: {{amount}}.",
+    "envelopeBalance": "Envelope balance: {{amount}}.",
+    "capacity": "Capacity: {{amount}}.",
+    "toBudget": "To budget: {{amount}}.",
+    "links": "Links",
+    "noLinks": "No link configured."
+  },
+  "log": {
+    "sending": "📧 Sending report \"{{subject}}\"..."
+  }
+}

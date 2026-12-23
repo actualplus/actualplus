@@ -1,0 +1,88 @@
+{
+  "pages": {
+    "dashboard": "Dashboard",
+    "contas": "Accounts",
+    "transacoes": "Transactions",
+    "automacao": "Import automation",
+    "plano": "Conscious Spending Plan",
+    "agendamentos": "Schedules",
+    "holerite": "Payslips",
+    "forecast": "Forecast",
+    "relatorios": "Reports",
+    "tags": "Tags",
+    "insights": "Insights",
+    "mercado": "Market",
+    "configuracao": "Settings",
+    "sobre": "About",
+    "mais": "More",
+    "setup": "Initial setup"
+  },
+  "labels": {
+    "automacao": "Automation"
+  },
+  "tabs": {
+    "dashboard": "Dashboard",
+    "plano": "Plan"
+  },
+  "sections": {
+    "daily": "Day to day",
+    "planning": "Planning",
+    "analysis": "Analysis",
+    "system": "System"
+  },
+  "navTitles": {
+    "dashboard": "Dashboard — Daily allowance, cash flow and the month's calendar",
+    "contas": "Accounts — Balances, statements, limits, debt and investments",
+    "transacoes": "Transactions — The month's ledger and what still needs a category",
+    "automacao": "Automation — Rule proposals, conflicts and import integrity",
+    "plano": "Conscious Spending Plan — The four pillars against their caps and targets",
+    "agendamentos": "Schedules — Everything scheduled in Actual and its monthly cost",
+    "holerite": "Payslips — Salary, deductions and payslip history",
+    "forecast": "Forecast — Cash for the coming months, budgeted or projected",
+    "relatorios": "Reports — Closed months, month by month",
+    "tags": "Tags — Note hashtags, with net cost and the tag list",
+    "insights": "Insights — Unusual purchases, recurring payments and the cost of money",
+    "mercado": "Market — Brazilian indicators next to the data they affect",
+    "configuracao": "Settings — My money, notifications and connections",
+    "sobre": "About — Service status, sent emails and technical details",
+    "mais": "More"
+  },
+  "descriptions": {
+    "dashboard": "Daily allowance, cash flow and the month's calendar",
+    "contas": "Balances, statements, limits, debt and investments",
+    "transacoes": "The month's ledger and what still needs a category",
+    "automacao": "Rule proposals, conflicts and import integrity",
+    "plano": "The four pillars against their caps and targets",
+    "agendamentos": "Everything scheduled in Actual and its monthly cost",
+    "holerite": "Salary, deductions and payslip history",
+    "forecast": "Cash for the coming months, budgeted or projected",
+    "relatorios": "Closed months, month by month",
+    "tags": "Note hashtags, with net cost and the tag list",
+    "insights": "Unusual purchases, recurring payments and the cost of money",
+    "mercado": "Brazilian indicators next to the data they affect",
+    "configuracao": "My money, notifications and connections",
+    "sobre": "Service status, sent emails and technical details",
+    "mais": "More"
+  },
+  "otherAreas": "Other Actual+ areas",
+  "description": "Actual+ — your finances on autopilot, powered by a self-hosted Actual Budget server.",
+  "collapseSidebar": "Collapse sidebar",
+  "expandSidebar": "Expand sidebar",
+  "about": "About Actual+",
+  "hideValues": "Hide amounts",
+  "showValues": "Show amounts",
+  "openActual": "Open Actual Budget",
+  "openActualHint": "Open your Actual Budget instance in another tab",
+  "refreshBudget": {
+    "label": "Budget data",
+    "tooltip": "Budget data: fetches the transactions already available for Pluggy accounts and downloads the updated budget"
+  },
+  "mainNavigation": "Main navigation",
+  "notFoundTitle": "Page not found — Actual+",
+  "notFoundHeading": "Page not found.",
+  "notFoundBody": "The address you tried to open does not exist.",
+  "backDashboard": "← Back to dashboard",
+  "alerts": {
+    "bell": "Alerts"
+  }
+}

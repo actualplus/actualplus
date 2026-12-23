@@ -1,0 +1,166 @@
+{
+  "dateRange": "{{from}} to {{to}}",
+  "actions": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "close": "Close",
+    "retry": "Try again",
+    "showMore": "Show more",
+    "back": "Back",
+    "clear": "Clear",
+    "apply": "Apply",
+    "expandAll": "Expand all",
+    "collapseAll": "Collapse all"
+  },
+  "privacy": {
+    "hiddenValue": "Hidden value"
+  },
+  "language": {
+    "label": "Language",
+    "english": "English",
+    "portuguese": "Português (Brasil)"
+  },
+  "period": {
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "currentMonth": "Month in progress",
+    "closedMonth": "Closed month"
+  },
+  "months_one": "{{value}} month",
+  "months_other": "{{value}} months",
+  "pillars": {
+    "fixed": "Fixed costs",
+    "guiltFree": "Guilt-free spending",
+    "investment": "Investments",
+    "savings": "Emergency fund",
+    "noIncome": "No base income",
+    "accountMissing": "Account not found",
+    "unsupportedCurrency": "Incompatible currency",
+    "categoriesMissing": "Categories not found",
+    "notConfigured": "Not configured",
+    "netWithdrawal": "Net withdrawal",
+    "noScheduledContribution": "No scheduled contribution",
+    "atCapCurrent": "At the cap so far",
+    "atCapClosed": "At the cap",
+    "belowCapCurrent": "{{amount}} left before the cap",
+    "belowCapClosed": "{{amount}} below the cap",
+    "aboveCapCurrent": "Exceeded by {{amount}} so far",
+    "aboveCapClosed": "Exceeded by {{amount}}",
+    "targetReachedCurrent": "Target reached so far",
+    "targetReachedClosed": "Target reached",
+    "belowTargetCurrent": "{{amount}} left to reach the target",
+    "belowTargetClosed": "{{amount}} below the target",
+    "short": {
+      "atCap": "At the cap",
+      "belowCap": "{{amount}} below",
+      "aboveCap": "{{amount}} above",
+      "targetReached": "Target reached",
+      "belowTarget": "Short by {{amount}}"
+    },
+    "plan": {
+      "noBudget": "No budgeted amount this month",
+      "atCap": "Budgeted at the cap",
+      "withinCap": "Fits the cap, {{amount}} of room",
+      "aboveCap": "Budgeted {{amount}} above the cap",
+      "floorCovered": "Scheduled covers the target",
+      "floorShort": "Scheduled stays {{amount}} below the target"
+    }
+  },
+  "netWorthScope": "Everything you own minus everything you owe: accounts, investments, pension, FGTS and property, minus cards and loans. Dollar accounts only enter when there is an official rate (PTAX).",
+  "netWorthUsdSince": "From November 2026 net worth includes accounts abroad, converted at the PTAX rate; earlier months were not recalculated, which is where the jump in the variation comes from.",
+  "offline": {
+    "noNetwork": "Offline",
+    "noServer": "No connection to the server",
+    "noNetworkWithData": "Offline — data from {{timestamp}}",
+    "noServerWithData": "No connection to the server — data from {{timestamp}}",
+    "heading": "No connection",
+    "navigation": "Could not open {{page}} while offline.",
+    "noCache": "This screen has no cached data. Visit the sections while online to make them available without a connection."
+  },
+  "number": {
+    "invalid": "Enter a number using the separators for the selected language."
+  },
+  "account": {
+    "name": "Account",
+    "label": "Account: {{name}}"
+  },
+  "monthPicker": {
+    "select": "Select month",
+    "selectRange": "Select month or date range",
+    "previousYear": "Previous year",
+    "nextYear": "Next year",
+    "previousMonth": "Previous month",
+    "currentMonth": "Month in progress",
+    "nextMonth": "Next month",
+    "range": "Date range",
+    "from": "from",
+    "to": "to",
+    "errors": {
+      "ausente": "Choose a start date.",
+      "data": "Invalid date.",
+      "ordem": "The end date is before the start date.",
+      "janela": "The date range can span up to {{value}} days."
+    }
+  },
+  "states": {
+    "noDataSentence": "No data.",
+    "noData": "no data",
+    "reference": "Reference",
+    "loadError": "Could not load data.",
+    "loadErrorDetail": "Could not load data. Technical detail: {{detail}}",
+    "networkErrorDetail": "Could not connect to the server. Technical detail: {{detail}}",
+    "loading": "Loading…"
+  },
+  "transaction": {
+    "from": "from {{name}}",
+    "to": "to {{name}}",
+    "with": "with {{name}}",
+    "uncategorized": "uncategorized",
+    "offBudget": "off budget",
+    "usdAccount": "US dollar account (USD)",
+    "transfer": "Transfer",
+    "future": "future"
+  },
+  "schedule": {
+    "paid": "paid",
+    "pending": "pending",
+    "days_one": "{{value}} day",
+    "days_other": "{{value}} days"
+  },
+  "grade": {
+    "average_zero": "average over {{count}} months: {{amount}}",
+    "average_one": "average over {{count}} month: {{amount}}",
+    "average_other": "average over {{count}} months: {{amount}}",
+    "other": "Other",
+    "unallocated": "Unallocated",
+    "incomeShare": "Share of income in the period",
+    "incomeShareTip": "{{percent}} of income in the period",
+    "incomeMonthShare": "{{amount}} · {{percent}} of income in {{month}}",
+    "expenseMonthShare": "{{amount}} · {{percent}} of expenses in {{month}}",
+    "closingBalance": "closing balance: {{amount}}",
+    "unavailable": "unavailable",
+    "shareMonth": "month: {{month}}",
+    "shareValue": "value: {{amount}}",
+    "shareBase": "month {{kind}}: {{amount}}",
+    "shareIncome": "income",
+    "shareExpense": "expenses",
+    "shareResult": "{{percent}} of {{month}} {{kind}}",
+    "shareBaseUnavailable": "month {{kind}} unavailable",
+    "shareNoBase": "month {{kind}} is not positive",
+    "freeMonth": "unallocated in {{month}}",
+    "freeValue": "value: {{amount}}",
+    "freeReference": "{{label}}: {{amount}}"
+  },
+  "sync": {
+    "busy": "An action is already in progress…",
+    "collectionRemoved": "Forced bank collection through the portal was removed. Use {{replacement}} to update the budget data.",
+    "exitCode": "exit code {{code}}",
+    "unknownError": "unknown error",
+    "budgetQueued": "Updating budget data…",
+    "budgetDone": "Budget data updated.",
+    "budgetError": "Could not update budget data: {{detail}}",
+    "budgetPartial": "Budget updated, but the import failed for: {{accounts}}",
+    "budgetSyncPending": "Changes not yet saved to the server; the budget was not downloaded. Try again."
+  },
+  "payslip.badge": "Payslip"
+}

@@ -1,0 +1,83 @@
+  <!-- scroll area -->
+  <div class="db-scroll" id="db-scroll">
+    <div class="db-inner">
+
+      <!-- skeleton (shown while loading) -->
+      <div id="cfg-loading">
+        <div class="card skel-card skel-head"><div class="skel" style="height:100%;border-radius:6px"></div></div>
+      </div>
+
+      <div id="cfg-error" class="alert alert--bad db-error" hidden></div>
+
+      <div id="cfg-content" hidden>
+        <!-- Sem número para manchete: o encaixe do Mercado (título no slot esquerdo)
+             com as ferramentas da página no slot direito. Sem contexto: o estado
+             das conexões é a faixa logo abaixo. -->
+        <header id="cfg-head" class="phead">
+          <div class="phead-top">
+            <h1 class="phead-month">{{config:page.title}}</h1>
+            <div class="phead-r phead-r--acoes">
+              <!-- Busca: acha qualquer um dos ajustes, inclusive os avançados, pelo
+                   rótulo, pela explicação ou pelo caminho no parameters.json. -->
+              <button type="button" class="btn cfg-search-btn" id="cfg-search-btn" aria-haspopup="dialog"
+                      aria-keyshortcuts="Control+K Meta+K"><svg class="cfg-search-ico" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M11 11l3.5 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span class="cfg-search-lbl">{{config:search.button}}</span><kbd class="cfg-kbd">⌘K</kbd></button>
+              <!-- Atalho para reiniciar o daemon. -->
+              <div class="more-wrap">
+                <button type="button" class="btn more-btn" id="cfg-more" aria-label="{{config:actions.more}}"
+                        aria-haspopup="menu" aria-expanded="false" aria-controls="cfg-menu"><span aria-hidden="true">⋯</span></button>
+                <div class="more-menu" id="cfg-menu" role="menu" hidden>
+                  <button type="button" class="more-menu-item" role="menuitem" data-menu="restart">{{config:restart.menu}}</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="phead-ctx" hidden></div>
+        </header>
+
+        <!-- Banner de setup: só aparece quando a config está inutilizável, que é
+             o estado em que o daemon sobe sem rodar tick nenhum. -->
+        <div id="cfg-setup" class="alert alert--bad cfg-setup" hidden></div>
+
+        <!-- Aviso de que o orçamento não pôde ser lido: os campos que ofereciam
+             escolha viram texto livre, e o usuário precisa saber disso. -->
+        <div id="cfg-sources-warn" class="alert alert--warn cfg-warn" hidden></div>
+
+        <!-- Faixa de estado: a página responde "está funcionando?" antes de
+             pedir qualquer coisa. -->
+        <section id="cfg-state" class="state-strip" aria-label="{{config:connections.stateLabel}}" hidden></section>
+
+        <!-- Próximos passos: lista consultiva do que falta configurar, avaliada
+             contra o orçamento vivo. Vazia na maioria das instalações. -->
+        <section id="cfg-steps" class="cfg-steps" hidden></section>
+
+        <nav id="cfg-tabs" class="cfg-tabs" aria-label="{{config:page.tabsLabel}}"></nav>
+
+        <form id="cfg-form" class="cfg-form" novalidate></form>
+
+        <!-- Paleta da busca (⌘K / Ctrl+K). -->
+        <div class="cfg-pal-scrim" id="cfg-pal" hidden>
+          <div class="cfg-pal" role="dialog" aria-modal="true" aria-label="{{config:search.label}}">
+            <div class="cfg-pal-bar">
+              <svg class="cfg-search-ico" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M11 11l3.5 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+              <input type="text" class="cfg-pal-q" id="cfg-pal-q" role="combobox" aria-expanded="true"
+                     aria-controls="cfg-pal-list" aria-autocomplete="list" autocomplete="off" spellcheck="false"
+                     placeholder="{{config:search.placeholder}}">
+            </div>
+            <ul class="cfg-pal-list" id="cfg-pal-list" role="listbox" aria-label="{{config:search.results}}"></ul>
+            <p class="cfg-pal-foot"><kbd class="cfg-kbd">↑</kbd><kbd class="cfg-kbd">↓</kbd> {{config:search.navigate}} · <kbd class="cfg-kbd">↵</kbd> {{config:search.open}} · <kbd class="cfg-kbd">esc</kbd> {{config:search.close}}</p>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Barra de ação fixa: some quando não há nada a salvar, para não ocupar
+       espaço permanente numa página que é quase toda leitura. -->
+  <div id="cfg-actions" class="cfg-actions" hidden>
+    <div class="cfg-actions-info" id="cfg-actions-info"></div>
+    <div class="cfg-actions-btns">
+      <button type="button" class="btn" id="cfg-reset">{{config:actions.discard}}</button>
+      <button type="button" class="btn btn--primary" id="cfg-save">{{config:actions.save}}</button>
+    </div>
+  </div>

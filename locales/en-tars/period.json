@@ -1,0 +1,8 @@
+{
+  "weekly": {
+    "noSpending": "No spending recorded this week. Either a rare week or a late import."
+  },
+  "text": {
+    "noTransactions": "No transactions in this period. Nothing to report, literally."
+  }
+}

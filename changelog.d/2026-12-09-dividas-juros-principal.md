@@ -1,0 +1,1 @@
+- Dívidas: pagamento de empréstimo com condições cadastradas é dividido em juros (categoria "💸 Juros e encargos de crédito") e principal; opção por conta, ligada por padrão no prefixado.

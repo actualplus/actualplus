@@ -1,0 +1,29 @@
+  <!-- scroll area -->
+  <div class="db-scroll" id="db-scroll">
+    <div class="db-inner">
+
+      <!-- skeleton (shown while loading) -->
+      <div id="cnt-loading">
+        <div class="card skel-card skel-head"><div class="skel" style="height:100%;border-radius:6px"></div></div>
+      </div>
+
+      <div id="cnt-error" class="alert alert--bad db-error" hidden></div>
+
+      <div id="cnt-content" hidden>
+        <h1 class="sr-only">{{navigation:pages.contas}}</h1>
+        <header id="cnt-head" class="phead">
+          <div class="phead-top">
+            <div id="cnt-nav-mount" class="phead-month month-group"></div>
+            <div class="phead-r"></div>
+          </div>
+          <div class="phead-ctx" hidden></div>
+        </header>
+        <div id="cnt-attention"></div>
+        <div id="cnt-accounts"></div>
+        <div id="cnt-fgts"></div>
+        <div id="cnt-debts"></div>
+        <div id="cnt-investments"></div>
+      </div>
+
+    </div>
+  </div>

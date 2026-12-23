@@ -1,0 +1,152 @@
+body {
+  margin: 0;
+  min-height: 100vh;    /* PWA iOS: 100vh = window.innerHeight em standalone; 100dvh quebra no cold start com viewport-fit=cover */
+  padding-bottom: var(--safe-bottom-pad);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: auto;
+  box-sizing: border-box;
+}
+
+.card {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 2rem;
+  width: 100%;
+  max-width: 360px;
+  position: relative;
+  text-align: center;
+}
+
+.login-logo {
+  display: block;
+  height: 26px;
+  width: auto;
+  margin: 0 auto 1.75rem;
+}
+
+label {
+  display: block;
+  font-size: var(--type-secondary);
+  font-weight: var(--fw-semibold);
+  color: var(--muted);
+  margin-bottom: .4rem;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  text-align: left;
+}
+
+/* Campo + botão Mostrar/Ocultar (D7). `#password` e não `[type=password]`: o
+   campo vira `type=text` quando a senha está à mostra e não pode perder o estilo. */
+.pw-field {
+  position: relative;
+  margin-bottom: 1rem;
+}
+
+#password {
+  display: block;
+  width: 100%;
+  padding: .6rem 2.75rem .6rem .75rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  color: var(--text);
+  font-size: 1rem; /* Senha mantém 16px também no desktop. */
+}
+
+#password:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+.pw-toggle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 2.75rem;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.pw-toggle[hidden] { display: none; }
+.pw-toggle:hover { color: var(--text); }
+.pw-toggle:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-ring); }
+
+.error {
+  margin-top: .75rem;
+  color: var(--red-txt);
+  font-size: var(--type-help);
+  text-align: center;
+}
+
+/* ─── ACESSO DO DEMO ───────────────────────────────────────────────────────
+   Só existe no `/login` do modo demonstração (o servidor injeta o bloco em
+   `<!--DEMO_ACCESS-->`): a senha fixa fica à vista para o visitante não ter de
+   procurá-la. Fora do demo o marcador sai vazio e estas regras não encontram
+   nenhum nó. */
+.demo-access {
+  margin: 0 0 1.25rem;
+  padding: var(--space-3);
+  border: 1px solid var(--accent-bord);
+  border-radius: var(--radius-md);
+  background: var(--accent-bg);
+  text-align: left;
+}
+
+.demo-access-title {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--type-control);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-snug);
+}
+
+.demo-access-hint {
+  margin: var(--space-1) 0 var(--space-2);
+  color: var(--text2);
+  font-size: var(--type-secondary);
+}
+
+.demo-access-key {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.demo-access-password {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-2-5) var(--space-3);
+  border: 1px solid var(--accent-bord);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+  color: var(--accent-h);
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: var(--type-control);
+  font-weight: var(--fw-semibold);
+  letter-spacing: .02em;
+  text-align: center;
+}
+
+.demo-access-fill {
+  flex: none;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-control);
+  color: var(--accent-h);
+  font-family: inherit;
+  font-size: var(--type-control);
+  font-weight: var(--fw-semibold);
+}
+
+.demo-access-fill:hover { background: var(--accent-bg); }

@@ -1,0 +1,1 @@
+- Dívidas: empréstimo com extrato de contrato divide o pagamento em juros e principal pelos juros de cada prestação, projeta as parcelas futuras do mesmo jeito e permite dividir pagamentos antigos com pré-visualização.

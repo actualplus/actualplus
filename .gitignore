@@ -1,0 +1,67 @@
+node_modules
+.superpowers/
+
+# Marcadores gravados pela publicação (não fazem parte do repositório).
+.deployed-revision
+.deployed-version
+
+# Segredos. O deploy já excluía .env no rsync, mas nada impedia um `git add -A`
+# de commitá-lo — a única proteção era ninguém ter feito isso ainda.
+.env
+.env.*
+!.env.example
+!.env.example.en
+
+# Git worktrees — os dois caminhos, versionados aqui de propósito.
+# `.claude/worktrees/` estava só em `.git/info/exclude`, que é local da máquina:
+# em outra checkout a regra não valeria e um worktree inteiro poderia ser
+# commitado. Worktrees locais não pertencem aos artefatos do projeto.
+# e já commitou um symlink de worktree (#654, que destruiu o node_modules local).
+.worktrees/
+
+# Dados scratch de análise do dashboard (sqlite/html/json baixados para estudo) —
+# 24MB que não são do projeto e não devem ir nem no repo nem no rsync de deploy.
+tools/actual-dashboard/
+
+# Cópias locais de banco para análise/migração (nunca versionar — carregam
+# dados reais). `scripts/db.sqlite` já apareceu solto na raiz de scripts/, que
+# o rsync de deploy copia para o servidor.
+*.sqlite
+*.db
+*.bundle
+scripts/db.sqlite
+
+# Backups dos volumes feitos pelos comandos do README: senhas e dados
+# financeiros. O .dockerignore (allowlist) já os deixa fora do contexto.
+/backup-*/
+
+# Process artifacts (not part of the project)
+PLAN.md
+PLAN.*.md
+PLAN.*.bkp
+TODO.md
+scratchpad/
+.qa-scratch/
+.playwright-mcp/
+
+# Documentação operacional privada. Estes arquivos ficam disponíveis apenas
+# no checkout local e são excluídos novamente do snapshot público limpo.
+CLAUDE.md
+
+# Material local entra no clone por symlink, inclusive toda a documentação
+# (`docs`). Sem barra final: `dir/` só casa diretório, e um
+# symlink não é diretório para o git.
+/docs
+/privado
+/limpeza.md
+
+# Estado local de agentes e ferramentas
+.claude
+.opencode
+.agents
+.codex
+coverage
+
+# Extratos brutos da Pluggy (pluggy/extract.js grava aqui): dado financeiro real.
+openfinance/*
+!openfinance/.gitattributes

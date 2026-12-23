@@ -1,0 +1,33 @@
+  <!-- scroll area -->
+  <div class="db-scroll" id="ag-scroll">
+    <div class="db-inner">
+
+      <!-- skeleton (shown while loading) -->
+      <div id="ag-loading">
+        <div class="card skel-card skel-head"><div class="skel" style="height:100%;border-radius:6px"></div></div>
+      </div>
+
+      <div id="ag-error" class="alert alert--bad db-error" hidden></div>
+
+      <!-- Assunto não é um mês: título estático no slot esquerdo (encaixe do
+           Mercado e da Projeção) e o custo mensal agendado como manchete. -->
+      <div id="ag-content" hidden>
+        <header id="ag-head" class="phead">
+          <div class="phead-top">
+            <h1 class="phead-month" data-locale="agendamentos:page.title">{{agendamentos:page.title}}</h1>
+            <div class="phead-r"></div>
+          </div>
+          <div class="phead-ctx" hidden></div>
+        </header>
+        <h2 class="sec-title" data-locale="agendamentos:cost.title">{{agendamentos:cost.title}}</h2>
+        <section id="ag-cost" class="card rpt-card ag-cost-card" data-locale-aria="agendamentos:cost.title" aria-label="{{agendamentos:cost.title}}"></section>
+        <div class="ag-section">
+          <h2 id="ag-section-title" class="sec-title" data-locale="agendamentos:page.title">{{agendamentos:page.title}}</h2>
+          <button id="ag-month-clear" class="trx-range-clear" type="button" hidden><span data-locale="agendamentos:months.clear">{{agendamentos:months.clear}}</span> <span aria-hidden="true">×</span></button>
+        </div>
+        <div id="ag-filter" class="ag-toolbar" role="group" data-locale-aria="agendamentos:filter.aria" aria-label="{{agendamentos:filter.aria}}"></div>
+        <div id="ag-groups" class="ag-stack"></div>
+      </div>
+
+    </div>
+  </div>

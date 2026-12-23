@@ -1,0 +1,12 @@
+{
+  "emptyTransactions": "Sem transações neste mês. Conta discreta.",
+  "syncMessages": {
+    "queued": "Sincronizando {{name}}… O banco responde no tempo dele.",
+    "done": "{{name}} sincronizada. Pode dispensar o tambor."
+  },
+  "debt": {
+    "upload": {
+      "applied": "Saldo da dívida atualizado pelo extrato. Nem sempre boa notícia, mas atual."
+    }
+  }
+}

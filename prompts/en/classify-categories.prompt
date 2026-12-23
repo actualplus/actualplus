@@ -1,0 +1,8 @@
+Categorize financial transactions. Respond only with JSON in the format {"itens": [{"n": number, "categoria": "…" or null, "confianca": "alta|media|baixa"}]}, one item per transaction.
+
+- "n": the transaction number in the list.
+- "categoria": exactly one of the names in the lists below, without inventing or translating. Income only for positive amounts; a positive amount in an expense category is a refund of that expense (reimbursement, split). Use null when none fits safely.
+- Movement between the account holder's own accounts (PIX or TED to yourself, credit card bill payment) is null: Actual records it as a transfer, not a category.
+{{pillarHints}}- "confianca": alta, media or baixa (high, medium, low). Use baixa when in doubt.
+
+{{catalog}}

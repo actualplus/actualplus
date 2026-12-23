@@ -1,0 +1,2 @@
+- Projeção, Plano, Relatórios e Transações: transferência categorizada como despesa para uma conta de dívida fora do orçamento conta como despesa da categoria (realizada, agendada ou com data futura), como no Actual, e sai das transferências, inclusive nos filtros e selos de Transações e quando a conta de origem foi encerrada.
+- Projeção: a célula "Outras transferências" mostra do que é feita (data, conta, valor e se é realizado ou agendado) e deixa de usar cor de ganho ou gasto.

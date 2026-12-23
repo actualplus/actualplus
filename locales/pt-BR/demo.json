@@ -1,0 +1,11 @@
+{
+  "banner": "Demonstração — dados fictícios, redefinidos diariamente",
+  "noticeTitle": "Indisponível na demonstração",
+  "noticeBody": "Open Finance, IA, e-mail, Web Push, Amazon e Mercado Livre estão desligados nesta demonstração. O endereço do Actual Budget e a senha são fixos.",
+  "configLocked": "A conexão com o Actual Budget não pode ser alterada na demonstração.",
+  "passwordLocked": "A senha da demonstração é fixa.",
+  "serviceUnavailable": "Indisponível na demonstração",
+  "loginTitle": "Demonstração com dados fictícios",
+  "loginHint": "Senha de acesso",
+  "loginFill": "Preencher"
+}
