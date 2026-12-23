@@ -1,0 +1,1 @@
+- Docker: a restauração do backup descrita no README para quando a pasta do backup não foi informada, em vez de usar a pasta atual.

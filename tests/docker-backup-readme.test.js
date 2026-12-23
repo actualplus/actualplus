@@ -92,6 +92,22 @@ test('restauração com a pasta errada falha antes de parar os containers', () =
   }
 });
 
+test('restauração sem a pasta informada não usa a pasta atual', () => {
+  const dirs = sandbox();
+  fs.cpSync(path.join(dirs.install, 'backup-x'), dirs.install, { recursive: true });
+  const { status, calls } = run(dirs, 'restore', [SERVICES, "backup=''"]);
+  assert.notEqual(status, 0);
+  assert.equal(calls, '');
+});
+
+test('CDPATH do usuário não altera a pasta restaurada', () => {
+  const dirs = sandbox();
+  const { status, stderr, calls } = run(dirs, 'restore',
+    [SERVICES, `export CDPATH='${dirs.outside}'`, 'backup=backup-x']);
+  assert.equal(status, 0, stderr);
+  assert.ok(calls.includes(`-v ${dirs.install}/backup-x/actual:/backup:ro `), calls);
+});
+
 /** O comando que a restauração roda no container, sobre pastas temporárias. */
 function inContainer(/** @type {Record<string, string>} */ source) {
   const dirs = sandbox();

@@ -250,7 +250,8 @@ O comando abaixo para os containers, guarda o estado atual em `backup-before-res
   set -e
   umask 077
   test "${#services[@]}" -gt 0
-  backup="$(cd "$backup" && pwd)"
+  test -n "$backup"
+  backup="$(CDPATH= cd -- "$backup" >/dev/null && pwd)"
   for service in "${services[@]}"; do test -n "$(ls -A "$backup/$service")"; done
   docker compose stop
   current="backup-before-restore-$(date +%Y%m%d-%H%M%S)"
