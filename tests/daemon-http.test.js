@@ -636,6 +636,21 @@ test('GET /api/page/:key retorna html+meta para key válida (dashboard)', async 
   } finally { await stop(); }
 });
 
+test('GET /api/page/:key traz o build do shell, que cobre os parciais', async () => {
+  const { _assetToken, _assetFiles } = require('../daemon/http.js');
+  const served = _assetFiles().map(([name]) => name);
+  assert.ok(served.includes('partials/sobre.html') && served.includes('partials/dashboard.html'),
+    'mudança só no parcial precisa trocar o build');
+  const { port, stop } = await startTestServer();
+  try {
+    const Cookie = await login(port);
+    const r = await req(port, '/api/page/sobre', { headers: { Cookie } });
+    assert.equal(JSON.parse(r.body).build, _assetToken());
+    const shell = await req(port, '/sobre', { headers: { Cookie } });
+    assert.ok(shell.body.includes(`<meta name="app-build" content="${_assetToken()}">`));
+  } finally { await stop(); }
+});
+
 test('GET /api/page/:key responde ETag e 304 sem corpo para quem já tem a versão', async () => {
   const { port, stop } = await startTestServer();
   try {

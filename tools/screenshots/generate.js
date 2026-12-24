@@ -397,6 +397,7 @@ function createFakeServer(fixtureSet = fixtures, transform = v => v, locale = 'p
       const template = chrome.readContent(key, healthData.abServerUrl);
       return _json(res, 200, {
         ok: true,
+        build: appVersion,
         ...(req.headers['x-page-template'] === '1' ? {} : { html: template }),
         template,
         locale,

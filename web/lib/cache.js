@@ -625,6 +625,27 @@ async function invalidateFinancialCache() {
   }
 }
 
+/**
+ * Apaga os parciais de páginas que esta versão não tem mais. As que existem são
+ * uma entrada por URL, sobrescrita pela versão nova.
+ * @param {string[]} keys páginas registradas em `window.Pages`
+ * @returns {Promise<void>}
+ */
+// eslint-disable-next-line no-unused-vars -- global de classic script: chamado por lib/router.js
+async function prunePageCache(keys) {
+  const atuais = new Set(keys.map(key => '/api/page/' + key));
+  try {
+    const db = await _openDB();
+    const store = db.transaction(STORE_NAME, 'readwrite').objectStore(STORE_NAME);
+    const req = store.getAllKeys();
+    req.onsuccess = () => {
+      for (const url of req.result) {
+        if (String(url).startsWith('/api/page/') && !atuais.has(String(url))) store.delete(url);
+      }
+    };
+  } catch { /* Sem IDB não há o que limpar. */ }
+}
+
 /** @param {(() => void)} [onBlocked] */
 function _deleteCacheDB(onBlocked) {
   return new Promise(function (resolve, reject) {

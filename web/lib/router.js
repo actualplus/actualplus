@@ -1,7 +1,7 @@
 'use strict';
 // @ts-check
 /* global window, document, history, location, fetch, requestAnimationFrame, CustomEvent,
-          cachedFetch, serverReachable, fitMoney, refreshVisiblePage, navigator */
+          cachedFetch, prunePageCache, serverReachable, fitMoney, refreshVisiblePage, navigator */
 
 /**
  * window.Pages registry — each page script registers itself here. `init` may
@@ -137,9 +137,10 @@ function warmCache(opts) {
   if (_warming || !serverReachable()) return _warming || Promise.resolve();
   if (!(opts && opts.force) && Date.now() - _warmedAt < WARM_MIN_INTERVAL_MS) return Promise.resolve();
   _warmedAt = Date.now();
+  prunePageCache(Object.keys(window.Pages));
   const tarefas = Object.keys(window.Pages).flatMap(function (k) {
     const page = window.Pages[k];
-    return [cachedFetch('/api/page/' + k), page.prefetch ? page.prefetch() : null];
+    return [cachedFetch('/api/page/' + k, { usable: _usablePage }), page.prefetch ? page.prefetch() : null];
   });
   _warming = Promise.allSettled(tarefas).finally(function () { _warming = null; });
   return _warming;
@@ -261,7 +262,7 @@ async function _loadPage(key, href, seq) {
   try {
     // cachedFetch stores responses in IndexedDB so navigation works offline
     // (SW passes /api/ through without caching, so bare fetch always fails offline)
-    const result = await cachedFetch(`/api/page/${key}`, { usable: _usablePageLocale });
+    const result = await cachedFetch(`/api/page/${key}`, { usable: _usablePage });
     if (seq !== _navSeq) return;
     json = result.data;
     // null é sessão vencida: cachedFetch já mandou para o login.
@@ -344,10 +345,7 @@ async function _navigate(key, href, push, idx, refresh = false) {
   // adiado porque a aba estava visível — ver registerSW em web/app.js. Fazer a
   // navegação como carga completa em vez de swap SPA, para não seguir servindo
   // HTML de uma versão com JS/CSS de outra.
-  if (window.__swUpdatePending || _needsDocumentLoad(key)) {
-    if (push) location.assign(href); else location.reload();
-    return;
-  }
+  if (window.__swUpdatePending || _needsDocumentLoad(key)) return _loadDocument(href, push);
   const seq = ++_navSeq;
   _navLoading = !refresh;
   let json;
@@ -359,6 +357,8 @@ async function _navigate(key, href, push, idx, refresh = false) {
     if (!json && seq === _navSeq) _navLoading = false;
   }
   if (!json) return;
+  // O servidor já é de outra versão que o JS desta aba: o documento novo traz os dois juntos.
+  if (_isOtherBuild(json) && serverReachable()) return _loadDocument(href, push);
 
   // Encapsulate all DOM mutations for the View Transitions API. Async: when
   // run through startViewTransition, the "new" snapshot isn't captured until
@@ -439,8 +439,21 @@ async function _navigate(key, href, push, idx, refresh = false) {
   }
 }
 
-/** Cache antigo pode revalidar online, mas não pode passar por outro idioma. */
-function _usablePageLocale(data) {
+/** Carga completa de `href`, no lugar da troca SPA. @param {string} href @param {boolean} push */
+function _loadDocument(href, push) {
+  if (push) location.assign(href); else location.reload();
+}
+
+/** O parcial é de outra versão que o shell (`window.ActualShellBuild`, web/boot.js).
+ * @param {{ build?: string }} data */
+function _isOtherBuild(data) {
+  const shell = /** @type {any} */ (window).ActualShellBuild;
+  return Boolean(shell) && data.build !== shell;
+}
+
+/** Com o servidor ao alcance, o guardado não passa por outra versão nem outro idioma. */
+function _usablePage(data) {
+  if (_isOtherBuild(data)) return false;
   return typeof Locale === 'undefined' || typeof data.template === 'string' || (data.locale || 'pt-BR') === Locale.locale;
 }
 

@@ -133,6 +133,8 @@ function createStore(/** @type {string} */ keyPath) {
         get: (/** @type {unknown} */ key) => settleRequest({}, () => structuredClone(records.get(key)), done),
         put: (/** @type {any} */ record) => settleRequest({}, () => { records.set(record[keyPath], structuredClone(record)); }, done),
         clear: () => settleRequest({}, () => { records.clear(); }, done),
+        getAllKeys: () => settleRequest({}, () => [...records.keys()], done),
+        delete: (/** @type {unknown} */ key) => settleRequest({}, () => { records.delete(key); }, done),
       };
     },
   };

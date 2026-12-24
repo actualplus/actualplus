@@ -1260,6 +1260,8 @@ declare function cachedFetch(url: string, opts?: { onUpdate?: (fresh: any) => vo
   Promise<{ data: any; fromCache?: boolean }>;
 /** Garante a resposta no aparelho; o que já está guardado não gera pedido (web/lib/cache.js). */
 declare function ensureCached(url: string): Promise<void>;
+/** Apaga os parciais guardados de páginas fora de `keys`. */
+declare function prunePageCache(keys: string[]): Promise<void>;
 declare function mountErrorState(el: HTMLElement | null, msg: string, onRetry: () => void): void;
 declare function offlineEmptyState(msg?: string, context?: import('./lib/i18n-shared.js').LocaleContext): string;
 /** Estado de alcance do servidor (web/app.js): só uma resposta dele prova. */

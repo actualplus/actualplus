@@ -40,6 +40,8 @@
   // Placeholder não substituído (shell de fixture/espelho) não é build: comparar
   // com ele recarregaria em laço.
   var b = buildMeta && !buildMeta.content.includes('__') ? buildMeta.content : '';
+  // lib/router.js só monta parcial desta mesma versão.
+  /** @type {any} */ (window).ActualShellBuild = b;
   /** Contorna o shell antigo uma vez; não apaga caches financeiros, sessão nem
    * destino de push. */
   function freshReload() {

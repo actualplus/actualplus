@@ -73,6 +73,8 @@ declare function prefetchMonths(
 ): Promise<unknown[]>;
 declare function clearLocalData(opts?: { onBlocked?: () => void, afterClear?: () => Promise<void> }): Promise<void>;
 declare function ensureCached(url: string): Promise<void>;
+/** Apaga os parciais guardados de páginas fora de `keys`. */
+declare function prunePageCache(keys: string[]): Promise<void>;
 declare function confirmDialog(opts: {
   title: string, body?: string | Node, confirmLabel?: string, cancelLabel?: string, danger?: boolean,
 }): Promise<boolean>;

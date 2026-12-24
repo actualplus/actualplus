@@ -680,19 +680,32 @@ let _assetTokenCache = null;
 /**
  * Token de cache dos assets: `<versão>-<hash do conteúdo>`. Os `/static/*?v=`
  * são servidos como imutáveis, então o token precisa mudar sempre que QUALQUER
- * arquivo servido muda — com ou sem bump no package.json. O hash cobre todo o
- * `_STATIC_MAP` e o `web/sw.js`, e é calculado uma vez por processo: arquivo
- * novo só é servido depois do restart que todo deploy já faz.
+ * arquivo servido muda — com ou sem bump no package.json. Ele também é o `build`
+ * que o cliente compara antes de montar um parcial guardado. É calculado uma
+ * vez por processo: arquivo novo só é servido depois do restart que todo deploy
+ * já faz.
  * @returns {string}
  */
 function _assetToken() {
   if (_assetTokenCache) return _assetTokenCache;
+  _assetTokenCache = _computeAssetToken(appVersion(), _assetFiles(), fs.readFileSync);
+  return _assetTokenCache;
+}
+
+/**
+ * O que o token cobre: `_STATIC_MAP`, `web/sw.js`, os parciais e os catálogos.
+ * @returns {Array<[string, string]>}  [nome servido, caminho no disco]
+ */
+function _assetFiles() {
   /** @type {Array<[string, string]>} */
   const files = Object.keys(_STATIC_MAP).sort().map(name => [name, _STATIC_MAP[name][1]]);
   files.push(['sw.js', path.join(WEB_DIR, 'sw.js')]);
+  const partials = path.join(WEB_DIR, 'partials');
+  for (const name of fs.readdirSync(partials).sort()) {
+    files.push([`partials/${name}`, path.join(partials, name)]);
+  }
   files.push(...require('../lib/i18n.js').catalogFiles());
-  _assetTokenCache = _computeAssetToken(appVersion(), files, fs.readFileSync);
-  return _assetTokenCache;
+  return files;
 }
 
 /**
@@ -762,13 +775,13 @@ function _bootstrapData() {
  * só o template e traduzem no aparelho; os demais continuam recebendo o `html`
  * — cópias antigas no cache dependem dele.
  * @param {string} key @param {ReturnType<typeof requestLocaleContext>} context @param {boolean} [templateOnly]
- * @returns {{ok: boolean, html?: string, template: string, locale: string, meta: object}}
+ * @returns {{ok: boolean, build: string, html?: string, template: string, locale: string, meta: object}}
  */
 function _pageData(key, context, templateOnly = false) {
   const p = chrome.PAGES[key];
   const template = chrome.readContent(key, _actualBudgetUrl());
   return {
-    ok: true, ...(templateOnly ? {} : { html: localizeTemplate(template, context) }), template, locale: context.locale,
+    ok: true, build: _assetToken(), ...(templateOnly ? {} : { html: localizeTemplate(template, context) }), template, locale: context.locale,
     meta: { title: p.title, pageTitle: p.pageTitle ?? null, syncTag: p.syncTag, navKey: key },
   };
 }
@@ -3487,4 +3500,4 @@ function startHttpServer(opts) {
 }
 
 module.exports = { startHttpServer, _llmDraftFrom, setNextWake, setActualProbe, dataChanged,
-  _checkRateLimit, _resetRateLimit, createLoginLimiter, _verifyLoginPassword, _clientIp, _allowedOrigin, ROUTES, _monthParam, _exitForRestart, _STATIC_MAP, _bustStaticUrls, _assetToken, _computeAssetToken };
+  _checkRateLimit, _resetRateLimit, createLoginLimiter, _verifyLoginPassword, _clientIp, _allowedOrigin, ROUTES, _monthParam, _exitForRestart, _STATIC_MAP, _bustStaticUrls, _assetToken, _assetFiles, _computeAssetToken };

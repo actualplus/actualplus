@@ -52,5 +52,6 @@ test('web/lib/router.js: _navigate faz carga completa com SW novo pendente', () 
   const block = src.slice(start, start + 600);
   assert.ok(block.includes('window.__swUpdatePending'),
     'sessão longa e visível continuaria servindo HTML velho com JS/CSS novo');
-  assert.ok(/location\.(assign|reload)/.test(block), 'a saída é carga completa, não swap SPA');
+  assert.ok(block.includes('_loadDocument(href, push)'), 'a saída é carga completa, não swap SPA');
+  assert.match(src, /function _loadDocument\([^)]*\) \{\s*if \(push\) location\.assign\(href\); else location\.reload\(\);/);
 });
