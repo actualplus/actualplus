@@ -1,0 +1,89 @@
+# Princípios de produto
+
+O que decide uma mudança de código. O nome de cada conceito está no [CONTEXT.md](../CONTEXT.md);
+o visual, no [DESIGN.md](DESIGN.md); a segurança, no [THREAT-MODEL.md](THREAT-MODEL.md).
+
+## Para quem é
+
+- **Uma pessoa por instalação**, com conta em banco brasileiro, no próprio servidor. Não há
+  multiusuário nem papéis.
+- **Complemento do Actual Budget**, que continua dono do orçamento. O que o Actual decide
+  (pago, transferência, categoria, agendamento), o app lê do jeito dele em vez de inferir.
+
+## O que promete e o que não faz
+
+- Promete: trazer e conferir os lançamentos, dizer quanto dá para gastar e avisar antes de faltar
+  dinheiro.
+- Não paga nem transfere dinheiro e não substitui o Actual.
+- Não dá número sem base: o que os dados não sustentam fica em texto ou de fora.
+
+## Verdade do número
+
+- **Ausência não é zero.** Fonte que falhou, mês sem dado, campo ausente ou cobertura parcial
+  aparecem como indisponível ou parcial, nunca como `0`, lista vazia ou total completo.
+- **Um assunto, um número.** Receita, despesa, transferência e aporte saem de
+  `actual/fluxo.js`; agendado sai de `actual/cash-events.js`. Consumidor novo usa essas fontes, não
+  escreve o próprio SQL (`tests/um-assunto-um-numero.test.js`).
+- **Saldo preserva o sinal.** Sem `Math.abs()`: negativo é cheque especial, fatura ou drawdown.
+- **Conta e categoria se identificam por ID** (`actual/accounts.js`, `actual/categories.js`),
+  porque o nome muda no Actual. Referência perdida não cai em outra por semelhança.
+- **Relatório usa o valor pago**, não o agendado.
+
+## Tempo
+
+- **Mês em andamento não é mês fechado.** O realizado termina hoje; `desvio`, `déficit` e
+  `alvo atingido` só julgam período terminado.
+- **Mês futuro não tem realizado nem veredito**: só agendado, lançamento futuro e orçado. O regime
+  vem de `monthRegime` (`lib/format-shared.js`).
+- **Regra temporal se testa** no dia 1, no 15, no 25, no último dia e no mês fechado (e no futuro,
+  se a página navega até lá): salário e faturas mudam o resultado dentro do mês.
+- **Pago é lançamento vinculado ao agendamento ou marcação manual**, nunca proximidade,
+  favorecido ou valor. Ocorrência inferida é sempre pendente (`actual/schedule-occurrences.js`).
+
+## Dinheiro
+
+- **Transferência não é despesa e empréstimo não é receita**: mudam o caixa, não o resultado.
+- **Caixa e resultado são perguntas diferentes.** Todo número diz qual dos dois é.
+- **Crédito em categoria de despesa é abatimento**, não receita, e o total da categoria pode ficar
+  negativo (no Envelope, só a célula do envelope fica sem negativo).
+- **`Xfers` é grupo técnico**: fora da despesa operacional. Investimentos e Reserva moram nele:
+  quem exclui o grupo precisa somar os dois explicitamente.
+- **Parcela de empréstimo é split**: capital é transferência para a conta de dívida, juros é
+  despesa. Saldo para liquidação informado pelo banco não é o principal restante.
+- **Taxa do Open Finance é razão anual** (`0.112` = 11,2% ao ano).
+
+## Orçamento
+
+- **Tracking e Envelope não se misturam.** No Tracking, `balance` é o que resta da meta do mês; no
+  Envelope, capacidade é saldo trazido + alocado e `balance` é o disponível. Alocação não é
+  previsão.
+- **Modo de orçamento nunca muda por SQL** (`preferences`, `reflect_budgets`, `zero_budgets`): só
+  pela interface do Actual ou por `scripts/envelope-migration.js`, numa cópia.
+
+## Cartão e caixa
+
+- **A compra fica no cartão; o banco só vê a fatura.** Pagamento agendado para o cartão substitui
+  a fatura estimada, nunca soma.
+- **Limite em uso não é fatura em aberto**: o primeiro é o razão inteiro do cartão.
+- **A folga não conta receita não recebida nem cheque especial.** Sem folga não há teto diário.
+- **Projeção não inventa receita esporádica**: ela entra só se agendada, orçada ou com cadência
+  ligada (`actual/forecast.js`).
+
+## Plano
+
+- A base é a ideia de Morgan Housel (sobreviver antes de crescer, margem de erro) com os pilares
+  de Ramit Sethi. Gasto livre dentro do teto não se julga.
+- **Alvo de Investimentos e Reserva** é o maior entre o piso configurado e o aporte agendado
+  (`aporteTargets`, `actual/aportes.js`).
+- **Reserva vem antes de Investimentos**: enquanto incompleta, não se sugere aumentar
+  Investimentos.
+- **Não se cria indicador** para sorte e risco, mudança de gostos, status, pessimismo,
+  "suficiente" ou taxa de retirada segura: o dado coletado não sustenta o número.
+- **Nunca se sugere antecipar recebimento**: salário tem data.
+
+## Escrita no orçamento
+
+- Grava-se pela API do Actual, por ação da pessoa ou por automação que ela ligou.
+- Categorização automática por IA nasce desligada e só aceita categoria existente, sem
+  ambiguidade, acima da confiança configurada.
+- MCP e Pergunte são **somente leitura**.

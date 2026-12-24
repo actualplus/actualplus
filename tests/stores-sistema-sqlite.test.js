@@ -63,7 +63,9 @@ test('state: o backup datado dos scripts sai do banco, não do JSON legado', () 
 test('preferences: importa o legado normalizado e grava no banco', () => {
   const text = writeLegacy('preferences', { favoriteAccounts: ['abc123', 7], sarcasmo: 'outro' });
   const { loadPreferences, setSarcasm } = require('../lib/preferences.js');
-  assert.deepEqual(loadPreferences(), { favoriteAccounts: ['abc123'], dismissedNextSteps: [], sarcasmo: 'desativado' });
+  assert.deepEqual(loadPreferences(), {
+    favoriteAccounts: ['abc123'], dismissedNextSteps: [], sarcasmo: 'desativado', avisarVersaoNova: true,
+  });
   setSarcasm('tars');
   assert.equal(stored('preferences').sarcasmo, 'tars');
   assert.deepEqual(stored('preferences').favoriteAccounts, ['abc123']);

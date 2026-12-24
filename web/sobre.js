@@ -24,6 +24,13 @@ let _pollGen = 0;
 // sem ela o primeiro erro só pode dizer "não consegui ler"; com ela, a página
 // mostra desde quando os números que continuam na tela são verdadeiros.
 /** @type {Date|null} */ let _lastDiagOk = null;
+// Falhas SEGUIDAS da sondagem automática. A página e o sino só avisam a partir
+// da 2ª; um sucesso zera a contagem. O sino tem regra própria de dedup por
+// texto (30 min), então precisa de um texto estável, sem hora relativa.
+let _diagFailCount = 0;
+// Último estado de visibilidade observado: um evento repetido no mesmo estado
+// não pode disparar outra leitura nem abrir uma segunda cadeia de sondagem.
+let _wasHidden = false;
 
 /** @type {'home'|'adv'} */ let _view = 'home';
 /** @type {HTMLElement|null} */ let sbLogout    = null;
@@ -153,6 +160,22 @@ function _renderSchedule(d) {
     + '<div class="sobre-tl-desc">' + esc(w.long) + '</div></div></div>').join('');
 }
 
+/** Versão em execução e o que se sabe da publicada. @param {any} d */
+function _renderUpdate(d) {
+  const view = M.updateView(d.update);
+  const version = d.update?.current || d.version;
+  _e('sb-version').textContent = version ? 'v' + version : '—';
+  _e('sb-update').textContent = view ? view.text : '';
+  _e('sb-update-detail').textContent = view ? view.detail : '';
+  const notes = /** @type {HTMLAnchorElement} */ (_e('sb-update-notes'));
+  const howTo = /** @type {HTMLAnchorElement} */ (_e('sb-update-howto'));
+  notes.hidden = !view?.notesUrl;
+  if (view?.notesUrl) notes.href = view.notesUrl;
+  howTo.hidden = !view?.howTo;
+  howTo.href = t('update.howToUrl');
+  _e('sb-update-links').hidden = notes.hidden && howTo.hidden;
+}
+
 /** @param {any} d */
 function _render(d) {
   _e('sb-h-version').textContent = d.version ? 'v' + d.version : '—';
@@ -164,6 +187,7 @@ function _render(d) {
   else delete _e('sb-wake').dataset.tooltip;
 
   _renderState(d);
+  _renderUpdate(d);
   _renderSchedule(d);
 
   _setRow('sb-pluggy', M.stampStatus(d.lastPluggyImport, M.PLUGGY));
@@ -183,17 +207,53 @@ function _render(d) {
 
 // ── Poll ──────────────────────────────────────────────────────────────────────
 
-/** Aviso de leitura falha; se houve uma válida antes, diz desde quando. */
-function _showDiagError() {
+/**
+ * @typedef {{kind: 'network'|'server'|'data', status?: number}} DiagFailure
+ */
+
+/** Motivo da falha em linguagem simples; o código HTTP só aparece na página. */
+/** @param {DiagFailure} reason @param {boolean} withStatus @returns {string} */
+function _diagReasonText(reason, withStatus) {
+  if (reason.kind === 'server') {
+    return withStatus && reason.status != null
+      ? t('diag.reason.serverHttp', { status: reason.status })
+      : t('diag.reason.server');
+  }
+  if (reason.kind === 'data') return t('diag.reason.data');
+  return t('diag.reason.network');
+}
+
+/** Mensagem da página: cita desde quando os números em tela são válidos. @param {DiagFailure} reason */
+function _diagPageText(reason) {
+  const motivo = _diagReasonText(reason, true);
+  return _lastDiagOk
+    ? t('diag.stale', { reason: motivo, when: M.fmtRel(_lastDiagOk.toISOString()).text })
+    : t('diag.readError', { reason: motivo });
+}
+
+/** Mensagem do sino: estável (sem hora relativa nem código HTTP) para deduplicar. @param {DiagFailure} reason */
+function _diagNotifyText(reason) {
+  const motivo = _diagReasonText(reason, false);
+  return _lastDiagOk
+    ? t('diag.notifyStale', { reason: motivo })
+    : t('diag.notifyRead', { reason: motivo });
+}
+
+/** Aviso de leitura falha na página; se houve uma válida antes, diz desde quando. */
+/** @param {DiagFailure} reason */
+function _showDiagError(reason) {
   const el = _e('sb-diag-status');
   if (!el) return;
-  el.textContent = _lastDiagOk
-    ? t('diag.stale', { when: M.fmtRel(_lastDiagOk.toISOString()).text })
-    : t('diag.readError');
+  el.textContent = _diagPageText(reason);
   el.hidden = false;
+}
+
+/** Registra no sino somente a partir da 2ª falha seguida; o texto é estável. */
+/** @param {DiagFailure} reason */
+function _notifyDiagError(reason) {
   // Diagnóstico exibido ao usuário também entra no histórico do sino; a mesma
   // mensagem repetida pela sondagem é deduplicada no cliente e no servidor.
-  try { /** @type {any} */ (globalThis).NotificationHistory?.captureLocal?.({ tone: 'warn', text: el.textContent }); } catch {}
+  try { /** @type {any} */ (globalThis).NotificationHistory?.captureLocal?.({ tone: 'warn', text: _diagNotifyText(reason) }); } catch {}
 }
 
 function _clearDiagError() {
@@ -203,20 +263,64 @@ function _clearDiagError() {
   el.textContent = '';
 }
 
-async function pollSobre(gen) {
+/**
+ * Conta a falha e decide o que aparece: página a partir da 2ª (ou na 1ª sem
+ * leitura válida anterior, ou em atualização manual); sino sempre a partir da 2ª.
+ * @param {DiagFailure} reason @param {unknown} err @param {{manual?: boolean}} [opts]
+ */
+function _noteDiagFailure(reason, err, opts = {}) {
+  console.warn('Sobre: falha ao atualizar o estado do sistema', err);
+  _diagFailCount += 1;
+  if (_diagFailCount >= 2 || _lastDiagOk == null || opts.manual) _showDiagError(reason);
+  if (_diagFailCount >= 2) _notifyDiagError(reason);
+}
+
+/** @param {number} gen @param {{manual?: boolean}} [opts] */
+async function pollSobre(gen, opts = {}) {
+  if (gen !== _pollGen || document.hidden) return;
+  /** @type {DiagFailure|null} */
+  let reason = null;
+  /** @type {unknown} */
+  let failure = null;
   try {
     const r = await _diagRequest();
     if (!r) { return; }
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    const d = await r.json();
-    if (gen !== _pollGen) return;
-    _render(d);
-    _lastDiagOk = new Date();
-    _clearDiagError();
-  } catch {
-    // O estado anterior continua na tela, mas nunca sem aviso: um 500 mudo
-    // deixaria números velhos passando por atuais.
-    if (gen === _pollGen) _showDiagError();
+    if (gen !== _pollGen || document.hidden) return;
+    if (!r.ok) {
+      reason = { kind: 'server', status: r.status };
+      failure = new Error('HTTP ' + r.status);
+    } else {
+      /** @type {any} */
+      let d = null;
+      try {
+        d = await r.json();
+      } catch (e) {
+        reason = { kind: 'data' };
+        failure = e;
+      }
+      if (!reason) {
+        if (gen !== _pollGen || document.hidden) return;
+        try {
+          _render(d);
+          _lastDiagOk = new Date();
+          _diagFailCount = 0;
+          _clearDiagError();
+        } catch (e) {
+          reason = { kind: 'data' };
+          failure = e;
+        }
+      }
+    }
+  } catch (e) {
+    if (gen !== _pollGen || document.hidden) return;
+    reason = { kind: 'network' };
+    failure = e;
+  }
+  if (gen !== _pollGen || document.hidden) return;
+  if (reason) {
+    // O estado anterior continua na tela, mas nunca sem aviso quando a falha
+    // persiste: um 500 mudo deixaria números velhos passando por atuais.
+    _noteDiagFailure(reason, failure, opts);
   }
   _reschedule(gen);
 }
@@ -281,16 +385,38 @@ async function _refreshRtt() {
 }
 
 function _reschedule(gen) {
-  if (gen !== _pollGen) return;
+  if (gen !== _pollGen || document.hidden) return;
   _pollTimeout = setTimeout(() => pollSobre(gen), 30000);
+}
+
+/** Aba oculta não sonda; ao voltar, lê imediatamente e retoma a cadeia única. */
+function _onVisibilityChange() {
+  if (document.hidden === _wasHidden) return;
+  _wasHidden = document.hidden;
+  if (document.hidden) {
+    // Invalida a geração em voo (a falha que estava pendente não conta) e
+    // cancela a próxima sonda agendada.
+    _pollGen += 1;
+    clearTimeout(_pollTimeout);
+    return;
+  }
+  clearTimeout(_pollTimeout);
+  pollSobre(_pollGen);
 }
 
 /** Puxar para atualizar: lê o estado agora e recomeça a contagem do poll. */
 function _refreshSobre() {
   _pollGen += 1;
   clearTimeout(_pollTimeout);
+  return Promise.all([pollSobre(_pollGen, { manual: true }), _refreshExtras()]);
+}
+
+/**
+ * O que se relê além do diagnóstico. Sozinho, é a atualização da volta ao app:
+ * ali a sondagem é do `_onVisibilityChange`, que cobre qualquer tempo oculto.
+ */
+function _refreshExtras() {
   return Promise.all([
-    pollSobre(_pollGen),
     _view === 'adv' ? Promise.all([_loadPerf(), _refreshRtt()]) : null,
     sbPushToggle ? _refreshPush() : null,
   ]);
@@ -1060,6 +1186,7 @@ function _teardownLogs() {
 function initSobre(_root) {
   _view = 'home';
   _lastDiagOk = null;
+  _diagFailCount = 0;
   _clearDiagError();
   _renderEmailRows();
 
@@ -1094,9 +1221,12 @@ function initSobre(_root) {
 
   _initLogs();
   _setView('home');
-  initPullToRefresh(_e('sb-scroll'), _refreshSobre);
+  initPullToRefresh(_e('sb-scroll'), _refreshSobre, _refreshExtras);
+  _wasHidden = document.hidden;
+  document.addEventListener('visibilitychange', _onVisibilityChange);
 
   _pollGen += 1;
+  if (document.hidden) return Promise.resolve();
   return pollSobre(_pollGen);
 }
 
@@ -1104,7 +1234,9 @@ function teardownSobre() {
   _teardownLogs();
   _pollGen += 1;
   _lastDiagOk = null;
+  _diagFailCount = 0;
   clearTimeout(_pollTimeout);
+  document.removeEventListener('visibilitychange', _onVisibilityChange);
   document.removeEventListener('click', _onDocClick);
   document.removeEventListener('keydown', _onKeydown);
   _e('sb-more')?.removeEventListener('click', _onMoreClick);

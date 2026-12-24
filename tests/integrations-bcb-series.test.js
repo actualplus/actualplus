@@ -24,11 +24,11 @@ test('SERIES cobre os indicadores mensais e acumulados com código/rotulo/fonte'
   }
 });
 
-test('câmbio: euro no SGS; guarani e peso pelo CSV do BCB, cotados por mil unidades', () => {
+test('câmbio: euro no SGS; guarani e peso pela PTAX_Site do BCB, cotados por mil unidades', () => {
   const { SERIES, catalog } = require('../integrations/bcb/series.js');
   assert.equal(SERIES.euro.code, 21619);
-  assert.deepEqual([SERIES.guarani.code, SERIES.guarani.moeda], [99, 'PYG']);
-  assert.deepEqual([SERIES.pesoArgentino.code, SERIES.pesoArgentino.moeda], [156, 'ARS']);
+  assert.deepEqual([SERIES.guarani.code, SERIES.guarani.moeda], [450, 'PYG']);
+  assert.deepEqual([SERIES.pesoArgentino.code, SERIES.pesoArgentino.moeda], [706, 'ARS']);
   const byKey = Object.fromEntries(catalog().map(c => [c.key, c]));
   assert.deepEqual([byKey.guarani.lote, byKey.guarani.unit, byKey.guarani.inverso], [1000, 'por mil guaranis', 'guaranis por real']);
   assert.deepEqual([byKey.pesoArgentino.lote, byKey.pesoArgentino.inverso], [1000, 'pesos por real']);

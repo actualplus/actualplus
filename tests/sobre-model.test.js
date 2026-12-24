@@ -217,3 +217,46 @@ test('systemState: o chip do Actual segue a mesma regra da linha', () => {
   assert.equal(chip.text, 'sem resposta no último ciclo');
   assert.deepEqual(fora.attention.map(s => s.id), ['actual']);
 });
+
+// ─── Versão nova publicada ───────────────────────────────────────────────────
+
+const RELEASE = 'https://github.com/actualplus/actualplus/releases/tag/v2026.12.24';
+const UPDATE = {
+  enabled: true, current: '2026.12.23', latest: '2026.12.24', url: RELEASE,
+  checkedAt: '2026-08-12T07:04:00-03:00', available: true,
+};
+
+test('updateView: versão nova traz o número e o link das notas', () => {
+  assert.deepEqual(M.updateView(UPDATE, NOW),
+    { text: 'Versão nova: v2026.12.24', detail: '', notesUrl: RELEASE, howTo: true });
+});
+
+test('updateView: atualizado diz quando foi a última consulta', () => {
+  const view = M.updateView({ ...UPDATE, latest: '2026.12.23', available: false }, NOW);
+  assert.deepEqual(view,
+    { text: 'Atualizado', detail: 'consultado hoje 07:04', notesUrl: null, howTo: false });
+});
+
+test('updateView: consulta desligada não afirma que está atualizado', () => {
+  const off = { ...UPDATE, enabled: false, latest: null, url: null, checkedAt: null, available: null };
+  assert.deepEqual(M.updateView(off, NOW),
+    { text: 'Consulta de versão nova desligada', detail: '', notesUrl: null, howTo: false });
+});
+
+test('updateView: sem resposta ainda é ausência, não "atualizado"', () => {
+  const pending = { ...UPDATE, latest: null, url: null, checkedAt: null, available: null };
+  assert.deepEqual(M.updateView(pending, NOW),
+    { text: 'Consulta de versão ainda sem resposta', detail: '', notesUrl: null, howTo: false });
+});
+
+test('updateView: versão instalada fora do formato mostra a publicada sem comparar', () => {
+  const view = M.updateView({ ...UPDATE, current: '1.0.0', available: null }, NOW);
+  assert.deepEqual(view, {
+    text: 'Versão publicada: v2026.12.24',
+    detail: 'sem comparação com a instalada', notesUrl: RELEASE, howTo: false,
+  });
+});
+
+test('updateView: servidor sem o dado não gera estado nenhum', () => {
+  assert.equal(M.updateView(undefined, NOW), null);
+});

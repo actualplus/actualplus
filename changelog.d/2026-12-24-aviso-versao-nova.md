@@ -1,0 +1,1 @@
+- O sino avisa quando sai uma versão nova. O servidor consulta o GitHub no máximo uma vez por dia; Para desligar a consulta: Configuração, aba Sistema.

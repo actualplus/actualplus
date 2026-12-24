@@ -5,7 +5,7 @@ const { request } = require('../../lib/utils.js');
 
 const SGS_BASE   = 'https://api.bcb.gov.br/dados/serie/bcdata.sgs';
 const PTAX_BASE  = 'https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata';
-const PTAX_SITE  = 'https://ptax.bcb.gov.br/ptax_internet/consultaBoletim.do';
+const PTAX_MOEDAS = 'https://olinda.bcb.gov.br/olinda/servico/PTAX_Site/versao/v1/odata';
 const TIMEOUT_MS = 20000;
 
 /** @param {string} iso @returns {string} dd/mm/yyyy */
@@ -45,26 +45,22 @@ function _parsePtaxPeriodo(body) {
 }
 
 /**
- * CSV de fechamento de UMA moeda no período, do site de cotações do BCB:
- * `ddmmaaaa;código;tipo;símbolo;compra;venda;paridade compra;paridade venda`.
- * O valor é a cotação de VENDA em reais, como a PTAX do dólar. Sem dado o site
- * responde uma página HTML com status 200, e um identificador errado devolve
- * outra moeda: toda linha tem de ser do símbolo pedido, senão lança — nunca
- * uma série vazia nem a moeda vizinha.
- * @param {unknown} body @param {string} symbol
- * @returns {Array<{refDate:string, value:number}>}
+ * Paridade de compra por dia de UMA moeda na PTAX_Site. Só vale moeda tipo A
+ * (paridade = unidades por dólar). Lista vazia (período sem pregão, HTTP 200) e
+ * linha de outra moeda ou fora do formato lançam: nunca uma série vazia.
+ * @param {any} body @param {{code:number, moeda:string}} source
+ * @returns {Array<{refDate:string, parity:number}>}
  */
-function _parsePtaxCsv(body, symbol) {
-  if (typeof body !== 'string') throw new TypeError('PTAX CSV: resposta inesperada');
-  const lines = body.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
-  if (!lines.length) throw new TypeError(`PTAX CSV: sem cotação de ${symbol} no período`);
-  return lines.map(line => {
-    const cols = line.split(';');
-    if (cols.length !== 8 || !/^\d{8}$/.test(cols[0]) || cols[3] !== symbol) {
-      throw new TypeError(`PTAX CSV: linha inesperada para ${symbol}`);
-    }
-    const day = cols[0];
-    return { refDate: `${day.slice(4)}-${day.slice(2, 4)}-${day.slice(0, 2)}`, value: _num(cols[5]) };
+function _parsePtaxParidade(body, { code, moeda }) {
+  const rows = body?.value;
+  if (!Array.isArray(rows)) throw new TypeError(`PTAX ${moeda}: resposta inesperada`);
+  if (!rows.length) throw new TypeError(`PTAX: sem cotação de ${moeda} no período`);
+  return rows.map(r => {
+    const valid = r?.codigoMoeda === code && r.tipoMoeda === 'A'
+      && /^\d{4}-\d{2}-\d{2}$/.test(r.dataCotacao)
+      && Number.isFinite(r.paridadeCompra) && r.paridadeCompra > 0;
+    if (!valid) throw new TypeError(`PTAX: linha inesperada para ${moeda}`);
+    return { refDate: r.dataCotacao, parity: r.paridadeCompra };
   });
 }
 
@@ -91,20 +87,26 @@ async function fetchPtaxPeriod(startIso, endIso) {
 }
 
 /**
- * Fechamento PTAX de moeda que o Olinda não cota (ele só tem dez). `code` é o
- * identificador da moeda no formulário do site, não o código de três dígitos
- * que vem dentro do CSV.
- * @param {{code:number, moeda:string}} source @param {string} startIso @param {string} endIso
+ * Fechamento PTAX de venda, em reais, de moeda que o serviço PTAX não cota.
+ * A `taxaVenda` da PTAX_Site vem arredondada a 5 casas (0,00087 no lugar de
+ * 0,0008732), então a taxa é refeita como o BCB a calcula para moeda tipo A:
+ * PTAX de venda do dólar do mesmo dia / paridade de compra da moeda.
+ * @param {{code:number, moeda:string}} source `code` é o código BCB da moeda
+ * @param {string} startIso @param {string} endIso
  * @returns {Promise<Array<{refDate:string, value:number}>>}
  */
 async function fetchPtaxCurrencyPeriod(source, startIso, endIso) {
-  const params = new URLSearchParams({
-    method: 'gerarCSVFechamentoMoedaNoPeriodo', ChkMoeda: String(source.code),
-    DATAINI: _br(startIso), DATAFIM: _br(endIso),
+  const url = `${PTAX_MOEDAS}/CotacaoPeridoMoeda(inicioPeriodo='${_ptax(startIso)}',`
+    + `fimPeriodo='${_ptax(endIso)}',codigoMoeda=${source.code})?$format=json`;
+  const parities = _parsePtaxParidade(await _getJson(url), source);
+  const dollar = new Map((await fetchPtaxPeriod(startIso, endIso)).map(p => [p.refDate, p.value]));
+  return parities.map(({ refDate, parity }) => {
+    const usd = dollar.get(refDate);
+    if (usd === undefined) throw new Error(`PTAX ${source.moeda}: sem PTAX do dólar em ${refDate}`);
+    return { refDate, value: usd / parity };
   });
-  return _parsePtaxCsv(await _getJson(`${PTAX_SITE}?${params.toString()}`), source.moeda);
 }
 
 module.exports = {
-  fetchSgsSeries, fetchPtaxPeriod, fetchPtaxCurrencyPeriod, _parseSgs, _parsePtaxPeriodo, _parsePtaxCsv,
+  fetchSgsSeries, fetchPtaxPeriod, fetchPtaxCurrencyPeriod, _parseSgs, _parsePtaxPeriodo,
 };

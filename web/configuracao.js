@@ -1864,6 +1864,26 @@ function _sarcasmCardHtml() {
   </section>`;
 }
 
+/** Também mora em preferences.json: grava na hora, fora do Salvar. */
+function _updateNoticeCardHtml() {
+  const ligado = _payload.avisarVersaoNova !== false;
+  return `<section class="card cfg-q" data-q="versao-nova">
+    <div class="cfg-q-hd">
+      <h2 class="cfg-q-title rpt-title">${h('updateNotice.title')}</h2>
+    </div>
+    <div class="cfg-rows">
+      <div class="cfg-row cfg-row--switch">
+        <div class="cfg-row-lbl"><label class="cfg-label" for="cfg-update-notice">${h('updateNotice.label')}</label></div>
+        <div class="cfg-row-ctl">
+          <label class="cfg-switch"><input type="checkbox" id="cfg-update-notice" data-update-notice${ligado ? ' checked' : ''}>
+            <span class="cfg-switch-track"></span></label>
+        </div>
+      </div>
+    </div>
+    <p class="cfg-note">${h('updateNotice.note')}</p>
+  </section>`;
+}
+
 /** Rascunho ou segredo em claro que ainda exige atenção. */
 function _integrationsDirty() {
   return Boolean(window.MercadoLivreConfig?.dirty() || window.AmazonConfig?.dirty() || window.CapturaConfig?.dirty());
@@ -1892,7 +1912,8 @@ function _renderForm() {
   window.CapturaConfig?.unmount();
   window.McpConfig?.unmount();
 
-  const preferencias = _abaAtiva === 'sistema' ? _sarcasmCardHtml() + _maintenanceHtml() : '';
+  const preferencias = _abaAtiva === 'sistema' 
+    ? _sarcasmCardHtml() + _updateNoticeCardHtml() + _maintenanceHtml() : '';
   const cartoes = M.cardsFor(_payload.schema, _abaAtiva, _mostrar, _payload.values).map(_cardHtml).join('');
   _form.innerHTML = `<div class="cfg-cards" data-view="${esc(_abaAtiva)}">${cartoes}${preferencias}</div>`;
   if (_abaAtiva === 'integracoes' && window.MercadoLivreConfig) {
@@ -2163,6 +2184,27 @@ async function _onSarcasmChange(input) {
   }
 }
 
+/** @param {HTMLInputElement} input */
+async function _onUpdateNoticeChange(input) {
+  const value = input.checked;
+  input.disabled = true;
+  try {
+    const r = await apiFetch('/api/update-notice', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ value }),
+    });
+    if (!r) return;
+    const data = await r.json();
+    if (!r.ok || !data.ok) throw new Error(data.error || t('errors.update'));
+    _payload.avisarVersaoNova = data.avisarVersaoNova;
+    showToast(t('updateNotice.saved'), 'ok');
+  } catch (e) {
+    input.checked = !value;
+    showToast(t('errors.updateDetail', { detail: e && e.message ? e.message : String(e) }), 'error');
+  } finally {
+    input.disabled = false;
+  }
+}
+
 function _onFormInput(ev) {
   const alvo = /** @type {HTMLElement} */ (ev.target);
   // Credencial ou provedor mudou: a prova anterior deixou de valer. Só o
@@ -2175,6 +2217,10 @@ function _onFormInput(ev) {
   }
   if (alvo.matches?.('[data-sarcasm]') && ev.type === 'change') {
     _onSarcasmChange(/** @type {HTMLInputElement} */ (alvo));
+    return;
+  }
+  if (alvo.matches?.('[data-update-notice]')) {
+    if (ev.type === 'change') _onUpdateNoticeChange(/** @type {HTMLInputElement} */ (alvo));
     return;
   }
   if (alvo.matches?.('.cfg-range')) _onSliderInput(/** @type {HTMLInputElement} */ (alvo));

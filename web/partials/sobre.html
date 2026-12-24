@@ -31,6 +31,22 @@
         <!-- Faixa de estado: responde "está funcionando?" antes de qualquer detalhe. -->
         <section id="sb-state" class="state-strip" aria-label="{{sobre:state.aria}}" hidden></section>
 
+        <!-- Versão em execução e aviso de versão nova: no topo, é o destino do aviso do sino. -->
+        <section class="card card--flush sobre-version" aria-label="{{sobre:update.aria}}">
+          <div class="sobre-row">
+            <span class="sobre-label">{{sobre:update.label}} <span class="num" id="sb-version">—</span></span>
+            <div class="sobre-rhs" role="status">
+              <span class="sobre-val" id="sb-update">—</span>
+              <span class="sobre-dim" id="sb-update-detail"></span>
+            </div>
+          </div>
+          <div class="sobre-version-links" id="sb-update-links" hidden>
+            <a id="sb-update-notes" target="_blank" rel="noopener noreferrer">{{sobre:update.notes}}</a>
+            <a id="sb-update-howto" target="_blank" rel="noopener noreferrer">{{sobre:update.howTo}}</a>
+          </div>
+          <p class="sobre-hint">{{sobre:update.aiNote}}</p>
+        </section>
+
         <div class="sobre-cards">
           <section class="sobre-q" aria-labelledby="sb-q-hoje">
             <h2 class="sobre-q-title rpt-title" id="sb-q-hoje">{{sobre:home.todayTitle}}</h2>

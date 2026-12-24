@@ -353,6 +353,32 @@
   }
 
   /**
+   * Estado da consulta de versão nova (`update` de GET /api/diagnostics).
+   * `available: null` é "não sabemos", nunca "atualizado". `null` quando o
+   * servidor não manda o dado.
+   * @param {{enabled: boolean, current?: string, latest: string|null, url: string|null,
+   *   checkedAt: string|null, available: boolean|null}|undefined} update @param {Date} [now]
+   * @returns {{text: string, detail: string, notesUrl: string|null, howTo: boolean}|null}
+   */
+  function updateView(update, now = new Date()) {
+    if (!update) return null;
+    const quiet = { detail: '', notesUrl: null, howTo: false };
+    if (!update.enabled) return { ...quiet, text: t('update.disabled') };
+    if (!update.latest) return { ...quiet, text: t('update.pending') };
+    const version = update.latest;
+    if (update.available) {
+      return { ...quiet, text: t('update.available', { version }), notesUrl: update.url, howTo: true };
+    }
+    if (update.available == null) {
+      return { ...quiet, text: t('update.published', { version }),
+        detail: t('update.notCompared'), notesUrl: update.url };
+    }
+    const checked = update.checkedAt
+      ? t('update.checked', { when: fmtRel(update.checkedAt, now).text }) : '';
+    return { ...quiet, text: t('update.current'), detail: checked };
+  }
+
+  /**
    * @param {{abApiVersion?: string|null, abServerVersion?: string|null, sdkCompat?: boolean|null}} d
    * @returns {{text: string, level: Level}}
    */
@@ -511,7 +537,7 @@
     TZ, PLUGGY, EMAILS,
     routeLabel, reachLine, protocolLine, probeLine, performanceView,
     fmtUptime, fmtRel, level, stampStatus, fmtOpenFinance, llmStatus,
-    windowPlan, lightSyncNote, systemState, budgetLine, appVersionLine, sdkLine,
+    windowPlan, lightSyncNote, systemState, budgetLine, appVersionLine, updateView, sdkLine,
     fmtLatency, fmtDuration, medianMs, hostLine, actualStatus, actualHostLine,
     createForLocale: localeContext => factory(localeContext.fmt || baseFmt.createForLocale(localeContext), localeContext),
   };

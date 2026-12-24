@@ -21,6 +21,15 @@ RUN mkdir -p /data/openfinance \
  && chown -R node:node /data \
  && ln -s /data/openfinance /app/openfinance
 
+# Versão publicada: o workflow passa a tag sem o `v` e lib/server-build.js lê
+# este marcador. Build local sem APP_VERSION mantém a versão do package.json.
+ARG APP_VERSION=
+RUN if [ -n "$APP_VERSION" ]; then \
+      printf '%s\n' "$APP_VERSION" | grep -Eq '^[0-9]{4}\.[0-9]{2}\.[0-9]{2}(\.[0-9]+)?$' \
+        || { echo "APP_VERSION fora do formato aceito: $APP_VERSION" >&2; exit 1; }; \
+      printf '%s\n' "$APP_VERSION" > /app/.deployed-version; \
+    fi
+
 USER node
 VOLUME /data
 EXPOSE 8765

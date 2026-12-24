@@ -384,6 +384,7 @@ if (HASH_PASSWORD) {
   // o prompt acima é o único trabalho deste processo
 } else if (DAEMON) {
   const { runDaemon, runDemoDaemon } = require('./daemon/daemon.js');
+  require('./lib/update-check.js').startUpdateChecks();
   (require('./lib/demo.js').enabled() ? runDemoDaemon : runDaemon)().catch(_handleFatalError);
 } else if (!STANDALONE && daemonLockExists() && _anyForceFlag()) {
   _writeTriggerForCurrentFlags();

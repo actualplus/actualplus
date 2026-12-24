@@ -59,6 +59,14 @@ code{padding:1px 6px;border:1px solid var(--line-bright);border-radius:6px;backg
 .steps{grid-template-columns:repeat(3,1fr)}
 .steps span:not(.anchor){display:grid;place-items:center;width:44px;height:44px;margin-bottom:20px;border:1px solid var(--accent);border-radius:50%;color:var(--accent-soft);font-weight:700}
 .steps p,.extras p{margin-top:8px;color:var(--soft)}
+.roles{margin-top:72px}
+.roles h3{font-size:clamp(1.4rem,2vw,1.7rem)}
+.roles>p{margin-top:8px;color:var(--soft)}
+.roles table{width:100%;margin-top:24px;border-collapse:collapse;text-align:left}
+.roles th,.roles td{padding:16px 24px 16px 0;border-bottom:1px solid var(--line-bright);vertical-align:top}
+.roles thead th{color:var(--accent-soft);font-size:15px}
+.roles tbody th{width:22%;font-weight:600}
+.roles td{width:39%;color:var(--soft)}
 
 .answer{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);align-items:center;gap:64px;margin-top:80px}
 .answer:nth-of-type(even){grid-template-columns:minmax(0,7fr) minmax(0,4fr)}
@@ -168,6 +176,14 @@ code{padding:1px 6px;border:1px solid var(--line-bright);border-radius:6px;backg
   .privacy{margin-top:64px}
   .chat{padding:16px}
   .chat-q,.chat-a{max-width:100%;font-size:15px}
+  /* Cada assunto vira um bloco, com o nome do programa acima do que ele faz. */
+  .roles{margin-top:56px}
+  .roles thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .roles table,.roles tbody,.roles tr,.roles tbody th,.roles td{display:block;width:auto}
+  .roles tr{padding:18px 0;border-bottom:1px solid var(--line-bright)}
+  .roles tbody th,.roles td{padding:0;border:0}
+  .roles td{margin-top:10px}
+  .roles td::before{content:attr(data-label);display:block;color:var(--accent-soft);font-size:13px;font-weight:600}
   /* Carrossel nativo: a borda do próximo cartão mostra que há mais. */
   .screens{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:86%;gap:16px;margin:32px -16px 0;padding:0 16px 12px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:16px}
   .screens li{scroll-snap-align:start}

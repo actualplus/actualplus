@@ -1,0 +1,1 @@
+- A página Sobre mostra se há versão nova publicada, com o link das notas e de como atualizar.

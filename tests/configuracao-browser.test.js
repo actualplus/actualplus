@@ -338,6 +338,28 @@ test('com TARS gravado o interruptor abre ligado', async () => {
   }, { sarcasmo: 'tars' });
 });
 
+test('o aviso de versão nova vem ligado e desligar grava na hora', async () => {
+  await comPagina(async (page) => {
+    await abrirAba(page, 'Sistema');
+    const interruptor = page.locator('[data-update-notice]');
+    assert.equal(await interruptor.isChecked(), true);
+    await page.locator('[data-update-notice] + .cfg-switch-track').click();
+    await page.waitForFunction(() => /** @type {any} */ (window).__updateNoticeCalls?.length === 1);
+    assert.deepEqual(await page.evaluate(() => /** @type {any} */ (window).__updateNoticeCalls),
+      [{ value: false }]);
+    await abrirAba(page, 'Automação');
+    await abrirAba(page, 'Sistema');
+    assert.equal(await interruptor.isChecked(), false);
+  });
+});
+
+test('com o aviso desligado o interruptor abre desligado', async () => {
+  await comPagina(async (page) => {
+    await abrirAba(page, 'Sistema');
+    assert.equal(await page.locator('[data-update-notice]').isChecked(), false);
+  }, { avisarVersaoNova: false });
+});
+
 test('as contas novas do orçamento ficam no rodapé, com a contagem', async () => {
   await comPagina(async (page) => {
     await abrirAba(page, 'Contas e categorias');

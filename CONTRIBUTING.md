@@ -13,6 +13,16 @@ numa versão, com o link da versão correspondente. Por isso o PR aceito não é
 mesclado diretamente aqui: o código entra na versão seguinte e aparece no
 histórico dela.
 
+Contribuições escritas por pessoas ou com IA são bem-vindas. Se usou IA, diga no PR.
+
+## Princípios
+
+Antes de mudar comportamento, leia:
+
+- [Produto](docs/PRODUCT.md): para quem é, o que não faz e as regras de domínio;
+- [Design](docs/DESIGN.md): larguras, dinheiro, tooltip, tabelas e gráficos;
+- [Modelo de ameaças](docs/THREAT-MODEL.md): o que se protege, de quem e o risco aceito.
+
 ## Ambiente
 
 ```bash
@@ -35,6 +45,7 @@ Node 24, o mesmo da imagem Docker. Não há build: o código roda como está.
 | `npm run i18n:check` | Confere namespaces, mensagens, plurais e parâmetros de inglês e pt-BR |
 | `npm run i18n:inventory` | Levanta candidatos a mensagens nas superfícies do produto |
 | `npm run docs` | Regenera `PARAMETERS.md` e `PARAMETERS.en.md` a partir do schema |
+| `node tools/demo/servir.js` | Sobe o app com dados fictícios, sem Docker (`--vazio`, `--tela=`, `--rota=`) |
 | `npm run changelog:release` | Junta os fragmentos de `changelog.d/` no `CHANGELOG.md` (no release) |
 | `node tools/screenshots/generate.js` | Regenera as capturas pt-BR do README, do site e dos e-mails (dados sintéticos) |
 | `node tools/screenshots/generate.js --locale=en` | Regenera as capturas inglesas (`assets/screenshots/en/`, `site/assets/shots/en/`) |

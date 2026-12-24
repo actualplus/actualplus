@@ -1956,6 +1956,7 @@ const ROUTES = {
       host:                   os.hostname(),
       actualProbe:            _actualProbe,
       ..._bootstrapData(),
+      update:                 require('../lib/update-check.js').updateStatus(),
       abServerUrl:            config.actualBudget.serverURL,
       budgetName:             config.actualBudget.budgetName || null,
       abApiVersion:           state.sdkCompat?.apiVersion    ?? null,
@@ -2027,7 +2028,7 @@ const ROUTES = {
       const { buildIdentityCandidatesView } = require('../actual/identity.js');
       const identityCandidates = buildIdentityCandidatesView(identityStore.read());
       const { loadPreferences } = require('../lib/utils.js');
-      _json(res, 200, { ok: true, ...editor, localization, financialProfiles, pendingAccounts, consentHealth, pluggyConexoes, pluggySecret, identityCandidates, categoryIssues, nextSteps, sarcasmo: loadPreferences().sarcasmo });
+      _json(res, 200, { ok: true, ...editor, localization, financialProfiles, pendingAccounts, consentHealth, pluggyConexoes, pluggySecret, identityCandidates, categoryIssues, nextSteps, sarcasmo: loadPreferences().sarcasmo, avisarVersaoNova: loadPreferences().avisarVersaoNova });
     } catch (e) {
       warn(`⚠️  /api/config erro: ${errMsg(e)}`);
       _json(res, 500, { ok: false, code: 'operationFailed', error: context.t('config:http.operationFailed') });
@@ -2475,6 +2476,24 @@ const ROUTES = {
       _json(res, 200, { ok: true, sarcasmo });
     } catch (e) {
       warn(`⚠️  /api/sarcasm erro: ${errMsg(e)}`);
+      _json(res, 500, { ok: false, code: 'operationFailed', error: context.t('config:http.operationFailed') });
+    }
+    return;
+  } },
+
+  // Aviso de versão nova: preferência lida pelo daemon a cada consulta.
+  'POST /api/update-notice': { auth: true, handler: async (req, res) => {
+    const context = requestLocaleContext(config.localization, req.headers['accept-language'] || []);
+    const body = await _readJson(req);
+    try {
+      const avisarVersaoNova = require('../lib/preferences.js').setUpdateNotice(body.value);
+      if (avisarVersaoNova === null) {
+        _json(res, 400, { ok: false, code: 'invalidUpdateNoticeBody', error: context.t('config:http.invalidUpdateNoticeBody') });
+        return;
+      }
+      _json(res, 200, { ok: true, avisarVersaoNova });
+    } catch (e) {
+      warn(`⚠️  /api/update-notice erro: ${errMsg(e)}`);
       _json(res, 500, { ok: false, code: 'operationFailed', error: context.t('config:http.operationFailed') });
     }
     return;

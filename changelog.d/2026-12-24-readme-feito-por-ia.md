@@ -1,0 +1,1 @@
+- README (pt e en): informa que todo o código foi escrito por IA, como ele é conferido e os cuidados antes de usar; SECURITY e CONTRIBUTING registram a autoria por IA e o pedido de aviso no PR.

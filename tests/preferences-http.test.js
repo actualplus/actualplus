@@ -203,3 +203,29 @@ test('conta on-budget aberta do orçamento, fora da configuração, pode ser fav
     assert.equal((await post({ id, favorite: true })).status, 400, id);
   }
 });
+
+// POST /api/update-notice — interruptor do aviso de versão nova.
+/** @param {object} body */
+const postNotice = (body, cookieHeader = cookie) => req(server.port, '/api/update-notice', {
+  method: 'POST',
+  headers: { cookie: cookieHeader, 'Content-Type': 'application/json' },
+  body: JSON.stringify(body),
+});
+
+test('update-notice exige sessão', async () => {
+  assert.equal((await postNotice({ value: false }, '')).status, 401);
+});
+
+test('update-notice grava o booleano e a Configuração devolve o valor', async () => {
+  const res = await postNotice({ value: false });
+  assert.equal(res.status, 200);
+  assert.deepEqual(JSON.parse(res.body), { ok: true, avisarVersaoNova: false });
+  assert.equal(loadPreferences().avisarVersaoNova, false);
+});
+
+test('update-notice com valor não booleano é 400', async () => {
+  for (const body of [{}, { value: 'false' }, { value: 0 }]) {
+    assert.equal((await postNotice(body)).status, 400, JSON.stringify(body));
+  }
+  assert.equal(loadPreferences().avisarVersaoNova, true);
+});

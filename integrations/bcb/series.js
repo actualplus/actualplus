@@ -29,10 +29,10 @@
 // mesma PTAX de venda (conferido valor a valor), servida por outro host do BCB.
 //
 // Câmbio além do dólar (medido em 13/10/2026): o euro tem série no SGS (21619,
-// PTAX de venda). Guarani e peso argentino não estão no SGS nem no Olinda, que
-// só cota dez moedas — saem do CSV por período do site de cotações do BCB
-// (`tipo: 'ptaxMoeda'`; `code` é o identificador da moeda no formulário,
-// `moeda` o símbolo que cada linha tem de trazer). Uma unidade delas vale
+// PTAX de venda). Guarani e peso argentino não estão no SGS nem no serviço
+// PTAX do Olinda, que só cota dez moedas — saem do serviço PTAX_Site, o mesmo
+// da página de cotações do BCB (`tipo: 'ptaxMoeda'`; `code` é o código BCB da
+// moeda, `moeda` o símbolo dela). Uma unidade delas vale
 // frações de centavo: `lote` é quantas unidades o valor exibido cota (reais por
 // MIL guaranis), e `inverso` é a unidade da leitura ao contrário, que o cartão
 // mostra ao ser clicado (guaranis por real).
@@ -46,8 +46,8 @@ const IBGE = Object.freeze({ tipo: 'mensal', defasagem: 1, de: 5, ate: 15 });
 const SERIES = Object.freeze({
   dolar:    Object.freeze({ label: 'Dólar PTAX',      short: 'Dólar',    unit: '',        money: true,  tipo: 'ptax',   fonte: 'BCB PTAX', cadencia: DIARIA, reserva: Object.freeze({ tipo: 'sgs', code: 1 }) }),
   euro:     Object.freeze({ label: 'Euro PTAX',       short: 'Euro',     unit: '',        money: true,  tipo: 'sgs',    code: 21619, fonte: 'BCB SGS 21619', cadencia: DIARIA }),
-  guarani:  Object.freeze({ label: 'Guarani PTAX',    short: 'Guarani',  unit: 'por mil guaranis', money: true, lote: 1000, inverso: 'guaranis por real', tipo: 'ptaxMoeda', code: 99, moeda: 'PYG', fonte: 'BCB PTAX', cadencia: DIARIA }),
-  pesoArgentino: Object.freeze({ label: 'Peso argentino PTAX', short: 'Peso arg.', unit: 'por mil pesos', money: true, lote: 1000, inverso: 'pesos por real', tipo: 'ptaxMoeda', code: 156, moeda: 'ARS', fonte: 'BCB PTAX', cadencia: DIARIA }),
+  guarani:  Object.freeze({ label: 'Guarani PTAX',    short: 'Guarani',  unit: 'por mil guaranis', money: true, lote: 1000, inverso: 'guaranis por real', tipo: 'ptaxMoeda', code: 450, moeda: 'PYG', fonte: 'BCB PTAX', cadencia: DIARIA }),
+  pesoArgentino: Object.freeze({ label: 'Peso argentino PTAX', short: 'Peso arg.', unit: 'por mil pesos', money: true, lote: 1000, inverso: 'pesos por real', tipo: 'ptaxMoeda', code: 706, moeda: 'ARS', fonte: 'BCB PTAX', cadencia: DIARIA }),
   selic:    Object.freeze({ label: 'Selic (meta)',    short: 'Selic',    unit: 'a.a.',    money: false, distinct: true, tipo: 'sgs',    code: 432,   fonte: 'BCB SGS 432', cadencia: Object.freeze({ tipo: 'copom' }) }),
   cdi:      Object.freeze({ label: 'CDI',             short: 'CDI',      unit: 'a.a.',    money: false, distinct: true, tipo: 'sgs',    code: 4389,  fonte: 'BCB SGS 4389', cadencia: DIARIA }),
   juros:    Object.freeze({ label: 'Juros médios PF', short: 'Juros',    unit: 'a.a.',    money: false, tipo: 'sgs',    code: 29034, fonte: 'BCB SGS 29034', cadencia: Object.freeze({ tipo: 'mensal', defasagem: 2, de: 20, ate: 35 }) }),

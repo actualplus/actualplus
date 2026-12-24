@@ -6,6 +6,7 @@ Actual+ runs alongside your Actual Budget. It brings in bank transactions, check
 
 [![Release](https://img.shields.io/github/v/release/actualplus/actualplus?label=release)](https://github.com/actualplus/actualplus/releases/latest)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![Code 100% AI](https://img.shields.io/badge/code-100%25%20AI-blueviolet)](#built-by-ai)
 
 **English** · [Português](README.md) · [Website](https://actualpl.us/en/) · [Demo](https://demo.actualpl.us) (password `actualplus`) · [Installation](#installation)
 
@@ -166,7 +167,7 @@ Set the Actual Budget password and create the budget before opening Actual+. In 
 3. Under **Actual Budget address in the browser**, enter the address you use to open it.
 4. Save. The first sync starts right after.
 
-Everything else is optional and lives on the **Configuration** page: email, notifications, AI, targets and the connector for Claude and ChatGPT.
+Everything else is optional and lives on the **Configuration** page: Pluggy API credentials (to check balances against the bank), email, notifications, AI, targets and the connector for Claude and ChatGPT.
 
 ### Connecting your banks
 
@@ -315,6 +316,21 @@ ACTUALPLUS_COMPLETO_IMAGE=actualplus-completo docker compose -f compose.completo
 
 </details>
 
+## Built by AI
+
+**All of the Actual+ code was written by AI**, mainly Claude (Anthropic), with contributions from Codex (OpenAI) and DeepSeek. A person decides what the product does, sets the rules and uses it for their own budget, but does not write the code.
+
+**How the code is checked:** changes go through automated tests, and the larger or more sensitive ones are reviewed by a different model from the one that wrote them. This reduces errors, but it is not equivalent to a human audit.
+
+**Before you use it:**
+
+- Check important numbers against your bank. Balances, projections and income tax may be wrong.
+- Back up Actual Budget: Actual+ also writes to it.
+- Do not expose the system directly to the internet. See [SECURITY.md](SECURITY.md) (in Portuguese).
+- Nothing here is financial, accounting or tax advice.
+
+The software is provided as is, without warranty, under the [MIT license](LICENSE). If that bothers you, the code is open for you to read. If you find a mistake, [let us know](https://github.com/actualplus/actualplus/issues).
+
 ## Where your data goes
 
 Actual+ has no server of its own and no telemetry. Everything that leaves your machine goes to a
@@ -324,7 +340,7 @@ service you configured, with your credential:
 |---|---|---|---|
 | Actual Budget (your server) | Read and write access to the budget | Every tick | — |
 | Official Pluggy API (optional) | Balance, statements, debt, investments, identity, consents and archive lookups for configured item IDs | Full windows | Leave Client ID/Secret blank; Actual's bank sync keeps working |
-| LLM (Anthropic, OpenAI, DeepSeek or a local OpenAI-compatible server) | The contents of the Weekly Summary and Monthly Executive (values, categories, largest transactions, schedule) for the readings; description, amount, date and account of transactions without a category or payee for suggestions | Weekly, monthly and full windows | Leave the API key blank (for a local LLM, the URL and model) |
+| LLM (Anthropic, OpenAI, DeepSeek or a local OpenAI-compatible server) | The contents of the Weekly Summary and Monthly Executive (values, categories, largest transactions, schedule) for the readings; description, amount, date and account of transactions without a category or payee for suggestions; the PDFs you upload (payslip, debt and FGTS statements), read only by Anthropic | Weekly, monthly, full windows and when you upload a PDF | Leave the API key blank (for a local LLM, the URL and model) |
 | Pushover | Failures and, without Web Push, alerts, including values | Per `notify.*` | `notify.*` = `email` or `off` |
 | SMTP server | The email reports, including values | Per `notify.*` | `notify.*` = `pushover` or `off` |
 | Device push service (Apple/Google) | An end-to-end encrypted notification (RFC 8291); the service only sees the size and time | New transactions and alerts | `webpush.enable` off |
@@ -332,6 +348,7 @@ service you configured, with your credential:
 | Mercado Livre and Mercado Pago (optional) | Lookup of your purchases and payments, with the authorization you gave | After connecting | Disconnect on the Configuration page |
 | Amazon Brazil (optional, experimental) | Lookup of your orders and payments, with the session you pasted | After connecting | Disconnect on the Configuration page |
 | Claude or ChatGPT (MCP connector) | The result of the tools the assistant calls: amounts, dates, categories, accounts, payees and notes | Only while you chat, after you authorize it | `mcp.enabled` off (default) or revoke on About |
+| GitHub | None of your data, only the server IP in the public lookup of the latest release, for the bell notice | At most once a day | Turn the notice off in Configuration, System tab |
 | npm registry | The Actual server version, to check whether the SDK exists | Only with `actual.sdkAutoRepair` on | Off by default |
 
 ## Documentation
@@ -340,6 +357,7 @@ service you configured, with your credential:
 - [Reference](docs/reference.en.md): commands, configuration, schedule, security, backup and architecture
 - [PARAMETERS.en.md](PARAMETERS.en.md): every Configuration parameter
 - [MCP.md](MCP.md): connector for Claude and ChatGPT (in Portuguese)
+- "Actual+ por dentro" presentation, on architecture and process (in Portuguese): [PDF](site/apresentacao/actualplus-por-dentro.pdf) and [PowerPoint](site/apresentacao/actualplus-por-dentro.pptx)
 - [CHANGELOG.md](CHANGELOG.md) and [releases](https://github.com/actualplus/actualplus/releases): what changed
 
 ## Contributing and reporting problems

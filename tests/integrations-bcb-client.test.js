@@ -21,47 +21,67 @@ test('parsePtaxPeriodo lê cada boletim com sua data', () => {
   assert.ok(points.length >= 2);
 });
 
-// Linhas reais do CSV por período do site de cotações do BCB (fechamentos de
-// 08 e 09/10/2026): data ddmmaaaa, código, tipo, símbolo, compra, venda, paridades.
-const PYG_CSV = '08102026;450;A;PYG;0,0008684;0,0008732;5739,4000;5770,7900\n'
-  + '09102026;450;A;PYG;0,0008752;0,000879;5675,8700;5700,2400\n';
+// Respostas gravadas do serviço PTAX_Site e da PTAX do dólar (08 e 09/10/2026).
+const PYG = () => FIX('ptax-moeda-pyg.json');
+const USD = () => FIX('ptax-dolar-moedas.json');
 
-test('parsePtaxCsv lê a cotação de venda de cada fechamento', () => {
-  const { _parsePtaxCsv } = require('../integrations/bcb/client.js');
-  assert.deepEqual(_parsePtaxCsv(PYG_CSV, 'PYG'), [
-    { refDate: '2026-10-08', value: 0.0008732 },
-    { refDate: '2026-10-09', value: 0.000879 },
-  ]);
-  assert.deepEqual(_parsePtaxCsv(PYG_CSV.replace(/\n/g, '\r\n'), 'PYG').length, 2, 'fim de linha do Windows');
-});
-
-test('parsePtaxCsv lança em vez de devolver série vazia ou a moeda errada', () => {
-  const { _parsePtaxCsv } = require('../integrations/bcb/client.js');
-  // Sem dado, o site responde uma página HTML com status 200.
-  assert.throws(() => _parsePtaxCsv('\n\n<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">\n<html>', 'ARS'), TypeError);
-  assert.throws(() => _parsePtaxCsv('', 'PYG'), /sem cotação de PYG/);
-  // Identificador errado no formulário devolve outra moeda, com o mesmo formato.
-  assert.throws(() => _parsePtaxCsv(PYG_CSV, 'ARS'), /linha inesperada para ARS/);
-  assert.throws(() => _parsePtaxCsv('09102026;450;A;PYG;0,0008752;abc;1;1', 'PYG'), /valor inválido/);
-  assert.throws(() => _parsePtaxCsv(/** @type {any} */ ({ value: [] }), 'PYG'), TypeError);
-});
-
-test('fetchPtaxCurrencyPeriod pede o período no formato do formulário', async () => {
+/** Cliente carregado com a rede trocada pelas respostas gravadas. */
+async function withBcb({ moeda = PYG(), dolar = USD() }, fn) {
   const utils = require('../lib/utils.js');
   const original = utils.request;
   /** @type {string[]} */ const urls = [];
-  utils.request = async url => { urls.push(String(url)); return { status: 200, body: PYG_CSV }; };
+  utils.request = async url => {
+    urls.push(String(url));
+    return { status: 200, body: String(url).includes('CotacaoDolarPeriodo') ? dolar : moeda };
+  };
   try {
     delete require.cache[require.resolve('../integrations/bcb/client.js')];
-    const { fetchPtaxCurrencyPeriod } = require('../integrations/bcb/client.js');
-    const points = await fetchPtaxCurrencyPeriod({ code: 99, moeda: 'PYG' }, '2026-10-08', '2026-10-09');
-    assert.equal(points.length, 2);
-    const url = new URL(urls[0]);
-    assert.equal(url.hostname, 'ptax.bcb.gov.br');
-    assert.deepEqual([url.searchParams.get('ChkMoeda'), url.searchParams.get('DATAINI'), url.searchParams.get('DATAFIM')],
-      ['99', '08/10/2026', '09/10/2026']);
+    return await fn(require('../integrations/bcb/client.js'), urls);
   } finally {
     utils.request = original;
     delete require.cache[require.resolve('../integrations/bcb/client.js')];
+  }
+}
+
+const fetchPyg = client => client.fetchPtaxCurrencyPeriod({ code: 450, moeda: 'PYG' }, '2026-10-08', '2026-10-09');
+
+test('moeda por paridade reproduz os fechamentos de venda antigos (erro relativo < 1e-4)', async () => {
+  await withBcb({}, async client => {
+    const points = await fetchPyg(client);
+    assert.deepEqual(points.map(p => p.refDate), ['2026-10-08', '2026-10-09']);
+    // Cotações de venda publicadas pelo formulário antigo do BCB.
+    [0.0008732, 0.000879].forEach((old, i) => {
+      assert.ok(Math.abs(points[i].value / old - 1) < 1e-4, `${points[i].value} x ${old}`);
+    });
+  });
+});
+
+test('fetchPtaxCurrencyPeriod pede a moeda pelo código e o dólar do mesmo período', async () => {
+  await withBcb({}, async (client, urls) => {
+    await fetchPyg(client);
+    const moeda = urls.find(url => url.includes('CotacaoPeridoMoeda'));
+    assert.match(String(moeda), /PTAX_Site.*inicioPeriodo='10-08-2026',fimPeriodo='10-09-2026',codigoMoeda=450\)/);
+    assert.ok(urls.some(url => url.includes('CotacaoDolarPeriodo') && url.includes("'10-09-2026'")));
+  });
+});
+
+test('casa o dólar pela data, não pela posição', async () => {
+  const dolar = USD();
+  dolar.value.reverse();
+  const invertido = await withBcb({ dolar }, fetchPyg);
+  assert.deepEqual(invertido, await withBcb({}, fetchPyg));
+});
+
+test('lança em vez de devolver série vazia, parcial ou de outra moeda', async () => {
+  const rejects = (responses, pattern) => assert.rejects(() => withBcb(responses, fetchPyg), pattern);
+  await rejects({ moeda: FIX('ptax-moeda-vazia.json') }, /sem cotação de PYG/);
+  await rejects({ moeda: FIX('ptax-moeda-ars.json') }, /linha inesperada para PYG/);
+  await rejects({ moeda: '<html>aviso</html>' }, /resposta inesperada/);
+  await rejects({ dolar: { value: [] } }, /sem PTAX do dólar em 2026-10-08/);
+  await rejects({ dolar: { value: USD().value.slice(0, 1) } }, /sem PTAX do dólar em 2026-10-09/);
+  for (const patch of [{ paridadeCompra: null }, { paridadeCompra: 0 }, { tipoMoeda: 'B' }, { dataCotacao: '08/10/2026' }]) {
+    const moeda = PYG();
+    Object.assign(moeda.value[0], patch);
+    await rejects({ moeda }, /linha inesperada para PYG/);
   }
 });

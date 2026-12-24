@@ -1820,12 +1820,14 @@ if (window.matchMedia('(hover: none)').matches) {
  * retorno + haptic ao cruzar o limite (Android).
  * @param {HTMLElement|null} scrollEl
  * @param {() => Promise<any>} onRefresh
+ * @param {() => Promise<any>} [onReturn] o que `refreshVisiblePage` roda na volta
+ *   ao app, para a página em que a volta não é o mesmo que o gesto
  */
 // eslint-disable-next-line no-unused-vars -- called from per-page classic scripts (dashboard.js, contas.js, etc.)
-function initPullToRefresh(scrollEl, onRefresh) {
+function initPullToRefresh(scrollEl, onRefresh, onReturn = onRefresh) {
   const inner = scrollEl && scrollEl.querySelector('.db-inner');
   if (!scrollEl || !inner || typeof onRefresh !== 'function') return;
-  _visibleRefresh = { scrollEl, onRefresh };
+  _visibleRefresh = { scrollEl, onRefresh: onReturn };
 
   const indicator = _pullIndicator(scrollEl, inner);
 
@@ -1986,8 +1988,8 @@ function _pullIndicator(scrollEl, inner) {
 }
 
 /**
- * Atualização da página montada — a mesma do gesto —, que `refreshVisiblePage`
- * repete quando o app volta a ficar visível.
+ * Atualização da página montada que `refreshVisiblePage` roda quando o app volta
+ * a ficar visível: a do gesto, salvo quando a página dá um `onReturn`.
  * @type {{ scrollEl: HTMLElement, onRefresh: () => Promise<any> } | null}
  */
 let _visibleRefresh = null;

@@ -39,7 +39,7 @@ function comSegredos() {
  * devolve. Um payload fabricado no teste provaria só que a página concorda
  * consigo mesma.
  * @param {import('playwright').Page} page
- * @param {{parametros?: any, sources?: any, financialProfiles?: any, pendingAccounts?: any, consentHealth?: any, pluggySecret?: any, identityCandidates?: any, nextSteps?: any, llmModels?: any, llmModelsDraft?: any, llmDeferred?: boolean, llmTest?: any, llmTestDeferred?: boolean, llmTestError?: { status: number, body: any }, llmModelsError?: { provider: string, status: number, body: any }, pluggy?: any, pluggyConexoes?: any, sarcasmo?: 'tars'|'desativado', hash?: string, url?: string, captura?: any, mcp?: any}} [opts]
+ * @param {{parametros?: any, sources?: any, financialProfiles?: any, pendingAccounts?: any, consentHealth?: any, pluggySecret?: any, identityCandidates?: any, nextSteps?: any, llmModels?: any, llmModelsDraft?: any, llmDeferred?: boolean, llmTest?: any, llmTestDeferred?: boolean, llmTestError?: { status: number, body: any }, llmModelsError?: { provider: string, status: number, body: any }, pluggy?: any, pluggyConexoes?: any, sarcasmo?: 'tars'|'desativado', avisarVersaoNova?: boolean, hash?: string, url?: string, captura?: any, mcp?: any}} [opts]
  */
 async function renderConfig(page, opts = {}) {
   writeParameters(opts.parametros || comSegredos());
@@ -55,6 +55,7 @@ async function renderConfig(page, opts = {}) {
     identityCandidates: opts.identityCandidates || [],
     nextSteps: 'nextSteps' in opts ? opts.nextSteps : null,
     sarcasmo: opts.sarcasmo || 'desativado',
+    avisarVersaoNova: opts.avisarVersaoNova !== false,
   };
 
   await page.route('**/static/fonts/*.woff2', route => route.fulfill({
@@ -253,6 +254,13 @@ async function renderConfig(page, opts = {}) {
         }
         w.__cfg.sarcasmo = body.value;
         return { ok: true, status: 200, json: async () => ({ ok: true, sarcasmo: body.value }) };
+      }
+      if (String(url).includes('/api/update-notice')) {
+        const body = JSON.parse(init.body);
+        w.__updateNoticeCalls = w.__updateNoticeCalls || [];
+        w.__updateNoticeCalls.push(body);
+        w.__cfg.avisarVersaoNova = body.value;
+        return { ok: true, status: 200, json: async () => ({ ok: true, avisarVersaoNova: body.value }) };
       }
       if (String(url).includes('/api/next-step-dismiss')) {
         const body = JSON.parse(init.body);

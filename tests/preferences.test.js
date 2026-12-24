@@ -7,6 +7,7 @@ const fs       = require('fs');
 
 const {
   PREFERENCES_FILE, loadPreferences, setFavoriteAccount, setNextStepDismissed, setSarcasm,
+  setUpdateNotice,
 } = require('../lib/preferences.js');
 const { NEXT_STEP_IDS } = require('../actual/proximos-passos.js');
 const { forget, tamper } = require('./_documentos');
@@ -25,14 +26,14 @@ function reset() {
 
 test('arquivo ausente devolve preferências vazias', () => {
   reset();
-  assert.deepEqual(loadPreferences(), { favoriteAccounts: [], dismissedNextSteps: [], sarcasmo: 'desativado' });
+  assert.deepEqual(loadPreferences(), { favoriteAccounts: [], dismissedNextSteps: [], sarcasmo: 'desativado', avisarVersaoNova: true });
 });
 
 test('arquivo corrompido devolve vazio em vez de derrubar a página', () => {
   // Preferência é acessório: JSON quebrado não pode custar a página Contas.
   reset();
   fs.writeFileSync(PREFERENCES_FILE, '{isso não é json');
-  assert.deepEqual(loadPreferences(), { favoriteAccounts: [], dismissedNextSteps: [], sarcasmo: 'desativado' });
+  assert.deepEqual(loadPreferences(), { favoriteAccounts: [], dismissedNextSteps: [], sarcasmo: 'desativado', avisarVersaoNova: true });
 });
 
 test('entrada não-string é descartada na leitura', () => {
@@ -130,6 +131,7 @@ test('favoritar não apaga dispensa, e dispensar não apaga favorita', () => {
     favoriteAccounts: [KNOWN_ID],
     dismissedNextSteps: [stepId],
     sarcasmo: 'desativado',
+    avisarVersaoNova: true,
   });
 });
 
@@ -142,6 +144,7 @@ test('a mesma regressão, na ordem inversa de escrita', () => {
     favoriteAccounts: [KNOWN_ID],
     dismissedNextSteps: [stepId],
     sarcasmo: 'desativado',
+    avisarVersaoNova: true,
   });
 });
 
@@ -188,5 +191,25 @@ test('trocar o sarcasmo não apaga favoritas nem dispensas', () => {
     favoriteAccounts: [KNOWN_ID],
     dismissedNextSteps: [stepId],
     sarcasmo: 'tars',
+    avisarVersaoNova: true,
   });
+});
+
+// ─── Aviso de versão nova ────────────────────────────────────────────────────
+
+test('desligar o aviso de versão nova persiste e religar volta', () => {
+  reset();
+  assert.equal(setUpdateNotice(false), false);
+  assert.equal(loadPreferences().avisarVersaoNova, false);
+  assert.equal(setUpdateNotice(true), true);
+  assert.equal(loadPreferences().avisarVersaoNova, true);
+});
+
+test('aviso de versão nova recusa valor não booleano sem alterar o gravado', () => {
+  reset();
+  setUpdateNotice(false);
+  for (const value of ['false', 'true', 0, 1, null, undefined]) {
+    assert.equal(setUpdateNotice(value), null, `valor ${JSON.stringify(value)}`);
+  }
+  assert.equal(loadPreferences().avisarVersaoNova, false);
 });

@@ -1,0 +1,1 @@
+- Imagens Docker publicadas mostram a própria versão em `/api/health` e na página Sobre.

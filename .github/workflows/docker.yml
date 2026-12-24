@@ -36,6 +36,8 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: read # actions/checkout
+    env:
+      TEST_VERSION: 2026.12.23.999
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -44,7 +46,7 @@ jobs:
           fetch-depth: 0 # o teste de atualização constrói a versão anterior
 
       - name: Build
-        run: docker build -t actualplus:ci .
+        run: docker build --build-arg "APP_VERSION=$TEST_VERSION" -t actualplus:ci .
 
       # A versão do Actual Budget embutido tem uma fonte só: o package.json.
       - name: Build da imagem completa
@@ -167,6 +169,7 @@ jobs:
             sleep 2
           done
           grep -q '"budgetReady":true' /tmp/completo.json
+          grep -q "\"version\":\"$TEST_VERSION\"" /tmp/completo.json
           jar="$(mktemp)"
           curl -s -c "$jar" -o /dev/null -d password=actualplus http://127.0.0.1:8765/login
           month="$(TZ=America/Sao_Paulo date +%Y-%m)"
@@ -295,6 +298,8 @@ jobs:
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
+          build-args: |
+            APP_VERSION=${{ steps.version.outputs.value }}
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}

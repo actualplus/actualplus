@@ -30,3 +30,8 @@ O Actual+ é feito para **uma pessoa, numa rede privada** (LAN ou Tailscale),
 atrás de HTTPS quando acessado de outros aparelhos. Veja no README a seção
 [Para onde vão seus dados](README.md#para-onde-vão-seus-dados) e, antes de
 expor a porta 8765, a [configuração de proxy](README.md#acessar-pelo-celular).
+
+O que se protege, de quem e o que é risco aceito está no
+[modelo de ameaças](docs/THREAT-MODEL.md).
+
+O código foi escrito por IA e não passou por auditoria de segurança independente.

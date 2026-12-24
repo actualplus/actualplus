@@ -410,7 +410,7 @@ async function withClient(impl, fn) {
   const calls = [];
   client.fetchSgsSeries = async code => { calls.push(`sgs:${code}`); return impl.sgs(code); };
   client.fetchPtaxPeriod = async () => { calls.push('ptax'); return impl.ptax(); };
-  // Moeda fora do Olinda (CSV do site do BCB): sem `impl.moeda`, falha como a rede fora.
+  // Moeda pela PTAX_Site: sem `impl.moeda`, falha como a rede fora.
   client.fetchPtaxCurrencyPeriod = async source => {
     calls.push(`moeda:${source.moeda}`);
     if (!impl.moeda) throw new Error('offline');
@@ -468,6 +468,35 @@ test('fetchIndicators: busca que falha dentro da validade mantém a leitura disp
     assert.equal(out.series.tr.value, 0.16);
     assert.equal(out.series.cdi.available, false, 'CDI parado desde 01/10: venceu, a página mostra —');
     assert.equal(out.series.cdi.value, 13.65, 'o valor fica guardado; só deixa de passar por atual');
+  });
+});
+
+test('fetchIndicators: período sem cotação da moeda mantém a última leitura', async () => {
+  const { fetchIndicators } = require('../actual/indicadores.js');
+  const utils = require('../lib/utils.js');
+  const path = require.resolve('../integrations/bcb/client.js');
+  const cached = require.cache[path];
+  const original = utils.request;
+  // Cliente à parte, com a resposta vazia do serviço no lugar da rede.
+  utils.request = async () => ({ status: 200, body: { value: [] } });
+  delete require.cache[path];
+  const vazio = require(path);
+  require.cache[path] = cached;
+  utils.request = original;
+  const kept = CACHED({
+    value: 0.00092, refDate: '2026-10-06', since: null, nextUpdate: '2026-10-07', staleAfter: '2026-10-08',
+    history: [{ refDate: '2026-09-30', value: 0.00089 }],
+  });
+  /** @type {any} */
+  const prev = doc({ guarani: kept });
+  await withClient({
+    sgs: () => { throw new Error('502'); }, ptax: () => { throw new Error('500'); },
+    moeda: source => vazio.fetchPtaxCurrencyPeriod(source, '2026-10-07', '2026-10-07'),
+  }, async () => {
+    const out = await fetchIndicators(prev, { today: '2026-10-07' });
+    assert.equal(out.series.guarani.value, 0.00092);
+    assert.equal(out.series.guarani.refDate, '2026-10-06');
+    assert.deepEqual(out.series.guarani.history, kept.history);
   });
 });
 
@@ -586,7 +615,7 @@ test('buildMercadoData leva o dia do servidor, contra o qual a página lê o dia
   assert.ok(out.catalog.find(item => item.key === 'tr').cadencia === 'diaria', 'a TR é diária');
 });
 
-test('fetchIndicators: euro pelo SGS 21619, guarani e peso pelo CSV do site do BCB', async () => {
+test('fetchIndicators: euro pelo SGS 21619, guarani e peso pela PTAX_Site', async () => {
   const { fetchIndicators } = require('../actual/indicadores.js');
   const pontos = (a, b) => [{ refDate: '2026-10-08', value: a }, { refDate: '2026-10-09', value: b }];
   /** @type {any} */
@@ -595,7 +624,7 @@ test('fetchIndicators: euro pelo SGS 21619, guarani e peso pelo CSV do site do B
     sgs: code => { if (code === 21619) return pontos(5.6093, 5.5844); throw new Error('502'); },
     ptax: () => { throw new Error('500'); },
     moeda: source => {
-      assert.ok(source.code === 99 || source.code === 156, 'identificador do formulário do BCB');
+      assert.ok(source.code === 450 || source.code === 706, 'código BCB da moeda');
       return source.moeda === 'PYG' ? pontos(0.0008732, 0.000879) : pontos(0.003302, 0.003292);
     },
   }, async calls => {

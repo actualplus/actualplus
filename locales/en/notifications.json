@@ -67,6 +67,9 @@
     "titleAvailable": "Update available",
     "body": "Reload the app to update."
   },
+  "update": {
+    "title": "New version available: v{{version}}"
+  },
   "macro": {
     "selic": "Selic {{value}}% p.a. ({{sign}}{{points}} p.p.)",
     "inflation": "{{name}} 12m at {{value}}% (cap {{ceiling}}%)",

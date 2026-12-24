@@ -6,6 +6,7 @@ O Actual+ roda ao lado do seu Actual Budget. Traz os lançamentos dos bancos, co
 
 [![Versão](https://img.shields.io/github/v/release/actualplus/actualplus?label=vers%C3%A3o)](https://github.com/actualplus/actualplus/releases/latest)
 [![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-blue)](LICENSE)
+[![Código 100% IA](https://img.shields.io/badge/c%C3%B3digo-100%25%20IA-blueviolet)](#feito-por-ia)
 
 **Português** · [English](README.en.md) · [Site](https://actualpl.us) · [Demo](https://demo.actualpl.us) (senha `actualplus`) · [Instalação](#instalação)
 
@@ -168,7 +169,7 @@ Crie a senha e o orçamento do Actual Budget antes de abrir o Actual+. Na config
 3. Em **Endereço do Actual Budget no navegador**, ponha o endereço que você usa para abri-lo.
 4. Salve. A primeira sincronização começa em seguida.
 
-O resto é opcional e fica na página **Configuração**: e-mail, notificações, IA, metas e o conector para Claude e ChatGPT.
+O resto é opcional e fica na página **Configuração**: credenciais da API da Pluggy (para conferir os saldos com o banco), e-mail, notificações, IA, metas e o conector para Claude e ChatGPT.
 
 ### Conectar os bancos
 
@@ -317,6 +318,21 @@ ACTUALPLUS_COMPLETO_IMAGE=actualplus-completo docker compose -f compose.completo
 
 </details>
 
+## Feito por IA
+
+**Todo o código do Actual+ foi escrito por IA**, principalmente Claude (Anthropic), com participação de Codex (OpenAI) e DeepSeek. Uma pessoa decide o que o produto faz, define as regras e usa o sistema no próprio orçamento, mas não escreve o código.
+
+**Como o código é conferido:** as mudanças passam por testes automatizados e as maiores ou mais delicadas são revisadas por um modelo diferente do que as escreveu. Isso reduz erros, mas não equivale a uma auditoria humana.
+
+**Antes de usar:**
+
+- Confira os números importantes com o banco. Saldos, projeções e imposto de renda podem estar errados.
+- Faça backup do Actual Budget: o Actual+ também grava nele.
+- Não exponha o sistema direto na internet. Veja o [SECURITY.md](SECURITY.md).
+- Nada aqui é recomendação financeira, contábil ou tributária.
+
+O software é fornecido como está, sem garantia, nos termos da [licença MIT](LICENSE). Se isso incomoda, o código está aberto para você ler. Se achar um erro, [conte para a gente](https://github.com/actualplus/actualplus/issues).
+
 ## Para onde vão seus dados
 
 O Actual+ não tem servidor próprio nem telemetria. Tudo o que sai da sua máquina
@@ -326,7 +342,7 @@ vai para um serviço que você configurou, com a sua credencial:
 |---|---|---|---|
 | Actual Budget (seu servidor) | Leitura e escrita do orçamento | Todo tick | — |
 | API oficial da Pluggy (opcional) | Consulta de saldo, faturas, dívidas, investimentos, identidade, consentimentos e arquivo pelos IDs de item configurados | Janelas completas | Deixe Client ID/Secret em branco; o bank sync do Actual continua |
-| LLM (Anthropic, OpenAI, DeepSeek ou LLM local compatível com OpenAI) | O conteúdo do Resumo semanal e do Executivo mensal (valores, categorias, maiores transações, agenda) para as leituras; descrição, valor, data e conta das transações sem categoria ou sem favorecido para as sugestões | Semanal, mensal e janelas completas | Deixe a API key em branco (no LLM local, a URL e o modelo) |
+| LLM (Anthropic, OpenAI, DeepSeek ou LLM local compatível com OpenAI) | O conteúdo do Resumo semanal e do Executivo mensal (valores, categorias, maiores transações, agenda) para as leituras; descrição, valor, data e conta das transações sem categoria ou sem favorecido para as sugestões; os PDFs que você enviar (holerite, extratos de dívida e de FGTS), lidos só pela Anthropic | Semanal, mensal, janelas completas e no envio de um PDF | Deixe a API key em branco (no LLM local, a URL e o modelo) |
 | Pushover | Falhas e, na falta do Web Push, alertas, com valores | Conforme `notify.*` | `notify.*` = `email` ou `off` |
 | Servidor SMTP | Os relatórios por e-mail, com valores | Conforme `notify.*` | `notify.*` = `pushover` ou `off` |
 | Serviço de push do aparelho (Apple/Google) | Notificação cifrada de ponta a ponta (RFC 8291); o serviço só vê o tamanho e a hora | Transações novas e alertas | `webpush.enable` desligado |
@@ -334,6 +350,7 @@ vai para um serviço que você configurou, com a sua credencial:
 | Mercado Livre e Mercado Pago (opcional) | Consulta das suas compras e pagamentos, com a autorização que você deu | Depois de conectar | Desconecte na Configuração |
 | Amazon Brasil (opcional, experimental) | Consulta dos seus pedidos e pagamentos, com a sessão que você colou | Depois de conectar | Desconecte na Configuração |
 | Claude ou ChatGPT (conector MCP) | O resultado das ferramentas que o assistente chamar: valores, datas, categorias, contas, favorecidos e notas | Só quando você conversa e depois de autorizar | `mcp.enabled` desligado (padrão) ou revogar em Sobre |
+| GitHub | Nenhum dado seu, só o IP do servidor na consulta pública da release mais recente, para avisar no sino | No máximo uma vez por dia | Desligue o aviso em Configuração, aba Sistema |
 | Registry do npm | A versão do servidor Actual, para conferir se o SDK existe | Só com `actual.sdkAutoRepair` ligado | Padrão desligado |
 
 ## Documentação
@@ -342,6 +359,7 @@ vai para um serviço que você configurou, com a sua credencial:
 - [Referência](docs/referencia.md): comandos, configuração, horários, segurança, backup e arquitetura
 - [PARAMETERS.md](PARAMETERS.md): cada parâmetro da Configuração
 - [MCP.md](MCP.md): conector para Claude e ChatGPT
+- Apresentação "Actual+ por dentro", com a arquitetura e o processo: [PDF](site/apresentacao/actualplus-por-dentro.pdf) e [PowerPoint](site/apresentacao/actualplus-por-dentro.pptx)
 - [CHANGELOG.md](CHANGELOG.md) e [releases](https://github.com/actualplus/actualplus/releases): o que mudou
 
 ## Contribuir e relatar problemas

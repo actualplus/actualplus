@@ -1,0 +1,1 @@
+- Site: as dúvidas frequentes dizem que o código foi escrito por IA e não passou por auditoria humana.
