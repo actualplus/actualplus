@@ -84,7 +84,7 @@ function createMercadoLivreHandler(getService, settings, getPublicUrl = () => ''
       const code = Object.hasOwn(ERRORS, error?.message) ? error.message : 'MELI_INTERNAL_ERROR';
       logFailure(suffix, code, error);
       if (suffix === '/callback') {
-        res.writeHead(303, { Location: `/configuracao?meli_error=${encodeURIComponent(code)}#integracoes` });
+        res.writeHead(303, { Location: `/configuracao?meli_error=${encodeURIComponent(code)}#conexoes` });
         res.end();
       } else helpers.json(res, ERRORS[code] || 500, { ok: false, error: code });
     }
@@ -125,7 +125,7 @@ async function respond(req, res, url, helpers, suffix, { service, getProposals, 
     helpers.json(res, 200, { ok: true, authorizationUrl: service.start(ownerSession(req, helpers)) });
   } else if (suffix === '/callback') {
     await service.complete(ownerSession(req, helpers), url.searchParams);
-    res.writeHead(303, { Location: '/configuracao#integracoes' });
+    res.writeHead(303, { Location: '/configuracao?meli=ok#conexoes' });
     res.end();
   } else if (suffix === '/probe') {
     helpers.json(res, 200, { ok: true, ...await service.probe() });

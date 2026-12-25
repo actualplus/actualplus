@@ -9,6 +9,7 @@ const {
   buildBig4ReportDocument,
 } = require('../email/big4.js');
 const { getTheme } = require('../email/theme.js');
+const { createLocaleContext } = require('../lib/i18n.js');
 
 // Formato plano — espelha o retorno real de actual/big4.js `_computeMonthResult`
 // (fixed/investment/savings/guiltFree são irmãos de month/year/income, não
@@ -852,4 +853,17 @@ test('Plano Consciente: Reserva com saldo que cobre e liquidez por confirmar nã
     complete: false, coveredByBalance: false, liquidity: { state: 'unknown', reason: 'no-link' } });
   assert.match(construcao, /Em construção/);
   assert.match(construcao, /falta R\$ 3\.000,00/);
+});
+
+test('Plano Consciente: nome da reserva com <, > e & sai escapado uma única vez, sem e com tradução', () => {
+  const name = 'Reserva <casa> & cia';
+  const data = reportData({ reserveHealth: { ...reportData().reserveHealth, name } });
+  for (const context of [null, createLocaleContext('pt-BR'), createLocaleContext('en')]) {
+    const html = buildBig4ReportHtml(data, {}, getTheme(), { context });
+    const label = context ? context.locale : 'legado';
+    assert.equal((html.match(/Reserva &lt;casa&gt; &amp; cia/g) || []).length, 1,
+      `${label}: nome escapado aparece uma vez no HTML`);
+    assert.ok(!html.includes(name), `${label}: nome cru não aparece no HTML`);
+    assert.ok(!html.includes('&amp;lt;'), `${label}: nome não é escapado duas vezes`);
+  }
 });

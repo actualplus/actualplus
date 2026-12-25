@@ -195,10 +195,13 @@ const _STATIC_MAP = {
   'liquidez-model.js': ['text/javascript', path.join(WEB_DIR, 'liquidez-model.js')],
   'cenario-model.js': ['text/javascript', path.join(WEB_DIR, 'cenario-model.js')],
   'cenario-alternativas.js': ['text/javascript', path.join(WEB_DIR, 'cenario-alternativas.js')],
+  'cenario-comparacao-model.js': ['text/javascript', path.join(WEB_DIR, 'cenario-comparacao-model.js')],
+  'cenario-comparacao.js': ['text/javascript', path.join(WEB_DIR, 'cenario-comparacao.js')],
   'mercado-livre-config-model.js': ['text/javascript', path.join(WEB_DIR, 'mercado-livre-config-model.js')],
   'mercado-livre-config.js': ['text/javascript', path.join(WEB_DIR, 'mercado-livre-config.js')],
   'amazon-config-model.js': ['text/javascript', path.join(WEB_DIR, 'amazon-config-model.js')],
   'amazon-config.js': ['text/javascript', path.join(WEB_DIR, 'amazon-config.js')],
+  'compras-config.js': ['text/javascript', path.join(WEB_DIR, 'compras-config.js')],
   'captura-config-model.js': ['text/javascript', path.join(WEB_DIR, 'captura-config-model.js')],
   'captura-config.js': ['text/javascript', path.join(WEB_DIR, 'captura-config.js')],
   'mcp-config-model.js': ['text/javascript', path.join(WEB_DIR, 'mcp-config-model.js')],
@@ -243,6 +246,7 @@ const _STATIC_MAP = {
   'lib/dialog.js':     ['text/javascript',        path.join(WEB_DIR, 'lib', 'dialog.js')],
   'lib/statement-dialog.js': ['text/javascript',  path.join(WEB_DIR, 'lib', 'statement-dialog.js')],
   'lib/schedule-skip.js': ['text/javascript',     path.join(WEB_DIR, 'lib', 'schedule-skip.js')],
+  'lib/schedule-pay.js': ['text/javascript',      path.join(WEB_DIR, 'lib', 'schedule-pay.js')],
   'lib/schedule-occurrence.js': ['text/javascript', path.join(WEB_DIR, 'lib', 'schedule-occurrence.js')],
   'lib/router.js':     ['text/javascript',        path.join(WEB_DIR, 'lib', 'router.js')],
   'lib/telemetry.js':  ['text/javascript',        path.join(WEB_DIR, 'lib', 'telemetry.js')],
@@ -1037,6 +1041,48 @@ const _SCHEDULE_SKIP_ERRORS = {
 function _scheduleSkipError(res, status, context, code) {
   _json(res, status, { ok: false, code: code.replace(/^skip(.)/, (_, c) => c.toLowerCase()),
     error: context.t('dashboard:http.' + code) });
+}
+
+/** Erros do "Pagar": status e chave em `dashboard:http.pay.*`.
+ * @type {Record<string, [number, string]>} */
+const _SCHEDULE_PAY_ERRORS = {
+  SCHEDULE_NOT_FOUND: [404, 'notFound'],
+  SCHEDULE_COMPLETED: [409, 'completed'],
+  SCHEDULE_DATE_MISMATCH: [409, 'dateMismatch'],
+  SCHEDULE_NO_ACCOUNT: [409, 'noAccount'],
+  SCHEDULE_ACCOUNT_CLOSED: [409, 'accountClosed'],
+  SCHEDULE_ALREADY_PAID: [409, 'alreadyPaid'],
+  SCHEDULE_SYNC_FAILED: [503, 'syncFailed'],
+  SCHEDULE_UNCONFIRMED: [502, 'unconfirmed'],
+};
+
+/** Prévia e lançamento do "Pagar": mesma validação, trava do SDK e erros.
+ * @param {http.IncomingMessage} req @param {http.ServerResponse} res
+ * @param {{id?: unknown, date?: unknown}|null} input
+ * @param {(actualApi: any, id: string, date: string) => Promise<any>} run */
+async function _schedulePay(req, res, input, run) {
+  const context = requestLocaleContext(config.localization, req.headers['accept-language'] || []);
+  const fail = (/** @type {number} */ status, /** @type {string} */ code) => _json(res, status,
+    { ok: false, code, error: context.t('dashboard:http.pay.' + code) });
+  const { id, date } = input ?? {};
+  if (typeof id !== 'string' || !id || id.length > 100
+    || typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    fail(400, 'invalidBody');
+    return;
+  }
+  const releaseSdk = _acquireFrontendWrite(res, context);
+  if (!releaseSdk) return;
+  try {
+    const { dryRun, ...result } = await run(require('../actual'), id, date);
+    if (dryRun) { fail(409, 'dryRun'); return; }
+    _json(res, 200, { ok: true, ...result });
+  } catch (e) {
+    const known = _SCHEDULE_PAY_ERRORS[/** @type {{code?: string}} */ (e).code ?? ''];
+    if (!known) warn(`⚠️  schedule-pay falhou: ${errMsg(e)}`);
+    fail(...(known ?? /** @type {[number, string]} */ ([500, 'failed'])));
+  } finally {
+    releaseSdk();
+  }
 }
 
 /** Erros das ações de ocorrência (Pular/Já paga/Vincular pagamento).
@@ -2979,6 +3025,21 @@ const ROUTES = {
     } finally {
       releaseSdk();
     }
+  } },
+
+  // "Pagar" pela Agenda: a prévia da confirmação e o lançamento com a data de hoje.
+  'GET /api/schedule-pay': { auth: true, handler: (req, res, url) => _schedulePay(req, res,
+    { id: url.searchParams.get('id'), date: url.searchParams.get('date') },
+    (actualApi, id, date) => actualApi.previewSchedulePay(id, date)) },
+
+  'POST /api/schedule-pay': { auth: true, handler: async (req, res) => {
+    const body = await _readJson(req);
+    await _schedulePay(req, res, body && Object.keys(body).length === 2 ? body : null,
+      async (actualApi, id, date) => {
+        const result = await actualApi.payScheduleOccurrence(id, date);
+        if (!result.dryRun) log('💸 Agendamento pago via frontend');
+        return result;
+      });
   } },
 
   // Ações da ocorrência inferida (divergência): "Já paga" sem lançamento ou

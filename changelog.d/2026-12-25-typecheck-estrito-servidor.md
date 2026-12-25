@@ -1,0 +1,1 @@
+- Desenvolvimento: `npm run typecheck` passa a impedir erro novo de tipo em modo estrito no código do servidor.

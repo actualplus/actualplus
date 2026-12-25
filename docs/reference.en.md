@@ -149,6 +149,22 @@ The daemon sleeps until the next window, with 1–9 min of random variation:
   (the 3 newest script copies are always kept). The budget itself
   belongs to Actual Budget: back up the `actual-data` volume (or the server's data directory) with
   your usual process.
+- **Credentials in the backup** — the daily copy of `parameters.json` leaves out the value of every
+  secret field (marked 🔒 in [PARAMETERS.en.md](../PARAMETERS.en.md)); `_credenciaisRemovidas` lists
+  which ones had a value. To restore without erasing the credentials the current file still has, run
+  `node scripts/restaurar-parametros.js <state directory>/backups/YYYY-MM-DD/parameters.json` and
+  restart the daemon (copying the file over it erases them). The script neither reads nor changes
+  `.env`. Whatever is missing is listed on the Settings page, where you fill it in.
+  If the destination or public counterpart of a current credential (server, budget and budget name;
+  AI base URL; Web Push public key; SMTP server and user; Pluggy client ID) differs between the copy
+  and the current file, the script writes nothing and lists the fields. Choose `--par=atual` (keep the
+  current file's destination and credentials) or `--par=copia` (take the copy's destination, leaving
+  credentials blank); the choice applies to every pair listed. The budget ID is not in the backup: if
+  the copy had one it cannot be compared, so a choice is always required when there is a current
+  Actual credential.
+- **Backup without the settings** — if `parameters.json` cannot be copied, the backup only has the
+  database, the Settings page shows why and the last good copy is kept (at most one directory beyond
+  the 7). Once the file is fixed, the next run completes that day's backup.
 - **SDK self-repair** (`actual.sdkAutoRepair`, off by default) — when the Actual server upgrades,
   installs the matching version of `@actual-app/api` and restarts. It downloads code from npm without
   review and does not work in the Docker image; the normal path is to upgrade Actual+ and the server

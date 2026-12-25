@@ -13,6 +13,7 @@ const { aporteAccountNames } = require('../actual/accounts.js');
 const { resolveFinancialProfiles, publicFinancialProfile } = require('../actual/financial-profile.js');
 const { financialProfileStore } = require('../actual/financial-profile-store.js');
 const { billsStore } = require('../actual/bills-store.js');
+const { scheduleOccurrencesStore } = require('../actual/schedule-occurrences.js');
 const { latestBillBalance } = require('../actual/bills.js');
 const { billsFor } = require('../actual/card-numbers-live.js');
 const { buildCardNumbers } = require('../actual/card-numbers.js');
@@ -1683,12 +1684,16 @@ async function _buildAgenda(readSchedules = _pendingSchedulesReader(), today = t
   // fetchOverdueSchedules (projeção da timeline, actual/cash-events.js) retorna
   // { id, occurrenceId, name, amount, dueDate, daysLate } — `date` vem do vencimento
   // original. fetchTodaySchedules já traz date/amount/paid prontos.
+  const occurrenceRecords = scheduleOccurrencesStore.read().schedules;
   const atrasados = overdue.map(s => ({
     id: s.id, occurrenceId: s.occurrenceId,
     name: s.name, date: s.dueDate, amount: s.amount, daysLate: s.daysLate,
     transfer: s.transfer === true,
     ...(s.parts ? { parts: s.parts } : {}),
     divergence: s.divergence === true,
+    // Vencimento que um pagamento deixou para trás: a Agenda ainda oferece "Pagar".
+    ...(occurrenceRecords[s.id]?.occurrences[s.dueDate]?.status === 'pendente'
+      ? { payable: true } : {}),
     nextDate: s.nextDate ?? null,
     ...withCat(s),
   }));

@@ -222,7 +222,7 @@ test('cada assunto é um cartão com a pergunta no título interno canônico (.r
 
 // ─── Responsividade ──────────────────────────────────────────────────────────
 
-const ABAS = ['Plano', 'Contas e categorias', 'Automação', 'Avisos', 'Conexões', 'Sistema', 'Integrações'];
+const ABAS = ['Plano', 'Contas e categorias', 'Automação', 'Avisos', 'Conexões', 'Sistema'];
 
 for (const [w, h] of [[1440, 1024], [1024, 900], [1023, 900], [768, 900], [390, 844]]) {
   test(`nada transborda em ${w}×${h}`, async () => {
@@ -370,4 +370,40 @@ test('F6.3 — .cfg-note neutro usa --muted, só .cfg-note--warn usa cor de stat
     assert.notEqual(corAviso, corNeutra,
       'nota de aviso usa a mesma cor da nota neutra');
   }, { parametros: p });
+});
+
+// ─── Aba ativa na faixa ──────────────────────────────────────────────────────
+
+/** A aba ativa inteira dentro da faixa e fora dos esmaecimentos, sem rolar a página.
+ * @param {import('playwright').Page} page @param {string} aba */
+async function assertAbaNaFaixa(page, aba) {
+  const medida = await page.locator('#cfg-tabs').evaluate(faixa => {
+    const ativa = /** @type {HTMLElement} */ (faixa.querySelector('[aria-pressed="true"]'));
+    const f = faixa.getBoundingClientRect();
+    const a = ativa.getBoundingClientRect();
+    return { aba: ativa.dataset.aba, esquerda: a.left - f.left, direita: f.right - a.right,
+      pagina: [window.scrollX, window.scrollY] };
+  });
+  assert.equal(medida.aba, aba);
+  assert.ok(medida.esquerda >= -1, `aba ${aba} cortada à esquerda: ${medida.esquerda}px`);
+  assert.ok(medida.direita >= -1, `aba ${aba} cortada à direita: ${medida.direita}px`);
+  assert.deepEqual(medida.pagina, [0, 0], 'a página não rola');
+}
+
+for (const [aba, consulta] of [['conexoes', 'aba=conexoes'], ['sistema', 'aba=sistema'],
+  ['conexoes', 'meli=ok&aba=conexoes']]) {
+  test(`390px: ?${consulta} carrega com a aba ativa inteira na faixa`, async () => {
+    await comPagina(page => assertAbaNaFaixa(page, aba),
+      { url: `http://actual.test/configuracao?${consulta}` }, { width: 390, height: 844 });
+  });
+}
+
+test('390px: a troca de hash leva a faixa até a aba nova', async () => {
+  await comPagina(async page => {
+    for (const aba of ['sistema', 'conexoes']) {
+      await page.evaluate(destino => { location.hash = destino; }, aba);
+      await page.locator(`#cfg-tabs [data-aba="${aba}"][aria-pressed="true"]`).waitFor();
+      await assertAbaNaFaixa(page, aba);
+    }
+  }, undefined, { width: 390, height: 844 });
 });

@@ -3345,6 +3345,21 @@ test('_buildAgenda: atrasados usa dueDate (não next_date) como date — regress
   });
 });
 
+test('_buildAgenda: só a vencida que um pagamento deixou pendente é pagável', async () => {
+  const { scheduleOccurrencesStore } = require('../actual/schedule-occurrences.js');
+  const overdue = ['deixada', 'outra'].map(id => (
+    { id, name: id, dueDate: '2026-06-28', amount: -100, daysLate: 4, divergence: true }));
+  scheduleOccurrencesStore.record(
+    { scheduleId: 'deixada', date: '2026-06-28', status: 'pendente', source: 'inferida' });
+  await withMockActual(
+    baseMockActualHistorico({ fetchOverdueSchedules: async () => overdue }),
+    async ({ _buildAgenda }) => {
+      const { atrasados } = await _buildAgenda();
+      assert.deepEqual(atrasados.map(row => row.payable === true), [true, false]);
+    },
+  );
+});
+
 test('_buildAgenda: do grupo Xfers, só o aporte configurado leva categoria na linha', async () => {
   await withMockActual(
     baseMockActualHistorico({

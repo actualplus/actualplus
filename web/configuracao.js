@@ -1886,12 +1886,11 @@ function _updateNoticeCardHtml() {
 
 /** Rascunho ou segredo em claro que ainda exige atenção. */
 function _integrationsDirty() {
-  return Boolean(window.MercadoLivreConfig?.dirty() || window.AmazonConfig?.dirty() || window.CapturaConfig?.dirty());
+  return Boolean(window.ComprasConfig?.dirty() || window.CapturaConfig?.dirty());
 }
 
 function _render() {
   const abas = M.buildForm(_payload.schema, _payload.tabs);
-  if (window.MercadoLivreConfig) abas.push({ id: 'integracoes', label: t('meli.tab'), secoes: [] });
   if (!abas.some(a => a.id === _abaAtiva)) {
     _abaAtiva = abas.length ? abas[0].id : '';
   }
@@ -1907,25 +1906,66 @@ function _render() {
 }
 
 function _renderForm() {
-  window.MercadoLivreConfig?.unmount();
-  window.AmazonConfig?.unmount();
+  if (_abaAtiva !== 'conexoes') window.ComprasConfig?.release();
   window.CapturaConfig?.unmount();
   window.McpConfig?.unmount();
 
   const preferencias = _abaAtiva === 'sistema' 
     ? _sarcasmCardHtml() + _updateNoticeCardHtml() + _maintenanceHtml() : '';
   const cartoes = M.cardsFor(_payload.schema, _abaAtiva, _mostrar, _payload.values).map(_cardHtml).join('');
+  const foco = /** @type {HTMLElement|null} */ (document.activeElement);
   _form.innerHTML = `<div class="cfg-cards" data-view="${esc(_abaAtiva)}">${cartoes}${preferencias}</div>`;
-  if (_abaAtiva === 'integracoes' && window.MercadoLivreConfig) {
-    _form.innerHTML = '<div class="cfg-cards"><div id="cfg-integracoes"></div><div id="cfg-amazon"></div></div>';
-    window.MercadoLivreConfig.mount(_e('cfg-integracoes'), { canNavigate: canLeaveConfiguracao });
-    window.AmazonConfig?.mount(_e('cfg-amazon'));
-  }
+  if (_abaAtiva === 'conexoes') _montarConexoes();
+  // O cartão de compras é o mesmo elemento: o foco que estava nele volta com ele.
+  if (foco?.isConnected && _form.contains(foco)) foco.focus();
   if (_abaAtiva === 'sistema') window.McpConfig?.mount(_e('cfg-mcp-panel'));
   if (_abaAtiva === 'automacao') window.CapturaConfig?.mount(_e('cfg-captura-panel'), { url: _capturaEndpoint() });
 
   _syncActions();
   _renderState();
+}
+
+/** Cartões da coluna direita no computador; os demais ficam na esquerda. */
+const _COLUNA_DIREITA = new Set(['pluggy', 'coingecko']);
+/** Mesmo corte das duas colunas em `.cfg-cards`. */
+const _TELA_LARGA = '(min-width: 1024px)';
+/** @type {MediaQueryList|null} */ let _telaLarga = null;
+
+/** Põe o cartão de compras depois da Pluggy e anota a ordem de uma coluna. */
+function _montarConexoes() {
+  const grade = /** @type {HTMLElement} */ (_form.querySelector('.cfg-cards'));
+  const compras = window.ComprasConfig?.element({ canNavigate: canLeaveConfiguracao });
+  if (compras) {
+    const pluggy = grade.querySelector('[data-q="pluggy"]');
+    if (pluggy) pluggy.after(compras); else grade.append(compras);
+  }
+  [...grade.children].forEach((el, i) => { /** @type {HTMLElement} */ (el).dataset.ordem = String(i); });
+  _layoutConexoes();
+}
+
+/**
+ * Duas colunas de verdade no computador: cada cartão com a própria altura, e a
+ * ordem do DOM (teclado e leitor de tela) igual à que se vê. Só move os
+ * elementos, sem redesenhar, para não perder o que foi digitado.
+ */
+function _layoutConexoes() {
+  const grade = _form?.querySelector('.cfg-cards[data-view="conexoes"]');
+  if (!grade) return;
+  const cartoes = /** @type {HTMLElement[]} */ ([...grade.querySelectorAll('[data-ordem]')])
+    .sort((a, b) => Number(a.dataset.ordem) - Number(b.dataset.ordem));
+  const foco = /** @type {HTMLElement|null} */ (document.activeElement);
+  if (_telaLarga?.matches) {
+    const colunas = [false, true].map(direita => {
+      const coluna = document.createElement('div');
+      coluna.className = 'cfg-coluna';
+      coluna.append(...cartoes.filter(el => _COLUNA_DIREITA.has(el.dataset.q || '') === direita));
+      return coluna;
+    });
+    grade.replaceChildren(...colunas);
+  } else {
+    grade.replaceChildren(...cartoes);
+  }
+  if (foco && grade.contains(foco)) foco.focus({ preventScroll: true });
 }
 
 /**
@@ -2890,6 +2930,8 @@ async function _load(token, { afterSave = false } = {}) {
   if (preserveDraft) return false;
 
   if (cfg.localization && !cfg.localization.firstAccess) Locale.remember(cfg.localization.locale);
+  // Reler o arquivo relê também as integrações; depois de salvar, o cartão fica como está.
+  if (!afterSave) window.ComprasConfig?.release();
   _payload = cfg;
   _original = JSON.parse(JSON.stringify(cfg.values));
   _erros = M.errorsByPath(cfg.errors || []);
@@ -2901,6 +2943,7 @@ async function _load(token, { afterSave = false } = {}) {
     setup.innerHTML = `<strong>${h('page.paused')}</strong> ${h('page.blockingProblems', { count: cfg.errors.length })}`;
   }
 
+  _renderBackupWarning(cfg);
   _renderNextSteps();
   _renderState();
 
@@ -2909,6 +2952,32 @@ async function _load(token, { afterSave = false } = {}) {
   // novo a cada save — uma chave recém-salva passa a listar os modelos.
   void _refreshLlmModels();
   return true;
+}
+
+/**
+ * Um aviso só para o que o backup deixou de levar ou de trazer.
+ * @param {{removedSecrets?: {label: string, section: string, tab: string}[],
+ *   backupWithoutConfig?: {reason: string}|null}} cfg
+ */
+function _renderBackupWarning({ removedSecrets = [], backupWithoutConfig }) {
+  const linhas = [];
+  if (backupWithoutConfig) {
+    const motivos = /** @type {Record<string, string>} */ ({
+      leitura: t('page.backupReasonRead'),
+      json: t('page.backupReasonJson'),
+      estrutura: t('page.backupReasonShape'),
+      gravacao: t('page.backupReasonWrite'),
+      verificacao: t('page.backupReasonUnchecked'),
+    });
+    linhas.push(t('page.backupWithoutConfig', { reason: motivos[backupWithoutConfig.reason] }));
+  }
+  if (removedSecrets.length) {
+    const campos = removedSecrets.map(i => `${i.label} (${i.tab} › ${i.section})`).join('; ');
+    linhas.push(t('page.removedSecrets', { fields: campos }));
+  }
+  const aviso = _e('cfg-backup');
+  aviso.hidden = !linhas.length;
+  aviso.textContent = linhas.join(' ');
 }
 
 /** @param {any} src */
@@ -3169,6 +3238,8 @@ function _loadAndReveal(onReveal) {
     .then(applied => {
       if (applied && loader.isCurrent(token)) {
         revealContent({ loading: _e('cfg-loading'), content: _e('cfg-content'), head: _e('cfg-head') });
+        // O render aconteceu com o conteúdo escondido, sem medidas: a faixa só rola agora.
+        _keepActiveTabInView();
         onReveal?.();
       }
     })
@@ -3203,11 +3274,15 @@ function _onTabHashChange() {
   if (!_payload) return;
   // Âncora `#id` ou hash limpo pelo botão voltar não nomeia aba: não mexe na tela.
   const aba = _rawTabFromUrl() && _tabFromUrl();
-  if (aba && aba !== _abaAtiva && (_payload.schema.some(secao => secao.tab === aba) || aba === 'integracoes')) _goToTab(aba);
+  if (aba && aba !== _abaAtiva && _payload.schema.some(secao => secao.tab === aba)) _goToTab(aba);
 }
 
 function initConfiguracao() {
   _abaAtiva = _tabFromUrl();
+  const retorno = new URL(location.href).searchParams;
+  if (retorno.has('meli') || retorno.has('meli_error')) window.ComprasConfig?.expand('meli');
+  _telaLarga = window.matchMedia?.(_TELA_LARGA) ?? null;
+  _telaLarga?.addEventListener('change', _layoutConexoes);
   window.addEventListener('hashchange', _onTabHashChange);
   _form        = _e('cfg-form');
   _tabs        = _e('cfg-tabs');
@@ -3288,8 +3363,8 @@ function _onBeforeUnload(ev) {
 function teardownConfiguracao() {
   loader.invalidate();
   if (_saving) _setSaving(false);
-  window.MercadoLivreConfig?.reset();
-  window.AmazonConfig?.reset();
+  window.ComprasConfig?.reset();
+  _telaLarga?.removeEventListener('change', _layoutConexoes);
   window.CapturaConfig?.reset();
   clearTimeout(_llmModelsTimer);
   _llmModelsTimer = undefined;

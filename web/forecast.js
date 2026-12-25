@@ -10,7 +10,7 @@ var t = function (key, params) { return window.Locale.tSafe('forecast:' + key, p
 var tx = function (key, params) { return esc(t(key, params)); };
 
 // ─── DOM REFS ────────────────────────────────────────────────────────────────
-var fcLoading, fcError, fcContent, fcHead, fcPeriod, fcBase, fcScenario, fcCenOpen, fcCanvasAcum,
+var fcLoading, fcError, fcContent, fcHead, fcPeriod, fcBase, fcScenario, fcCompare, fcCenOpen, fcCanvasAcum,
     fcSummaryAcum, fcChartAcumCard, fcCanvasRd, fcSummaryRd, fcChartRdCard,
     fcCanvasB4, fcSummaryB4, fcB4Legend, fcChartB4Card,
     fcCanvasNw, fcSummaryNw, fcChartNwCard,
@@ -549,6 +549,23 @@ function _labels(months) {
   return Model.seriesLabels((months || []).map(function (m) { return m.ym; }));
 }
 
+/** O veredito de crédito por extenso, no cabeçalho. @param {any} state */
+function _runwayPhrase(state) {
+  if (state.kind === 'unavailable') return t('head.liquidityUnavailable');
+  if (state.kind === 'incomplete') {
+    var through = _horizonThroughLabel(state.through);
+    return through ? t('head.incompleteAfter', { through: through }) : t('head.incompleteIndeterminate');
+  }
+  // Caixa + cheque especial já zerados hoje: não há data por vir.
+  if (state.kind === 'exhausted') return t('head.creditExhausted');
+  // "Crédito" = caixa + cheque especial, o piso da linha "acaba o crédito" do
+  // gráfico. O sinal do caixa de hoje está no número logo depois; dizer
+  // "caixa já está negativo" repetia o sinal e escondia esta data.
+  if (state.kind === 'date') return t('head.creditEndsMonth', { month: fmtDayMonth(state.date) });
+  if (state.kind === 'month') return t('head.creditEndsMonth', { month: _monthWithYear(state.month) });
+  return t(state.kind === 'none' ? 'head.creditNotInPeriod' : 'head.horizonUnavailable');
+}
+
 function _renderHead(data, cen) {
   if (!fcHead) return;
   var k = data.kpis;
@@ -566,33 +583,11 @@ function _renderHead(data, cen) {
   // enquanto o cabeçalho mantém a decisão visual histórica em `R.estouro`.
   var R = runway ? Object.assign({}, runway, { estouro: runway.date || runway.month }) : null;
   var semAncora = !!k.saldoIndisponivel;
-  var live = _liquiditySnapshot(data);
   if (fcPeriod) fcPeriod.textContent = Model.rangeLabel(meses.map(function (m) { return m.ym; }));
   // Receita e despesa do período saíram: são as linhas "💰 Receita" e
   // "Despesa total" da grade logo abaixo. Sobra o que não tem seção dona.
   var partes = [];
-  var runwayPhrase;
-  if (cen.liquidityUnavailable) {
-    runwayPhrase = t('head.liquidityUnavailable');
-  } else if (cen.budgetHorizonIncomplete) {
-    var through = _horizonThroughLabel(R && R.horizonThrough);
-    runwayPhrase = through ? t('head.incompleteAfter', { through: through })
-      : t('head.incompleteIndeterminate');
-  } else if (live && live.disponivel <= 0) {
-    // Caixa + cheque especial já zerados hoje: não há data por vir.
-    runwayPhrase = t('head.creditExhausted');
-  } else if (R && R.date) {
-    // "Crédito" = caixa + cheque especial, o piso da linha "acaba o crédito" do
-    // gráfico. O sinal do caixa de hoje está no número logo depois; dizer
-    // "caixa já está negativo" repetia o sinal e escondia esta data.
-    runwayPhrase = t('head.creditEndsMonth', { month: fmtDayMonth(R.date) });
-  } else if (R && R.month) {
-    runwayPhrase = t('head.creditEndsMonth', { month: _monthWithYear(R.month) });
-  } else if (R) {
-    runwayPhrase = t('head.creditNotInPeriod');
-  } else {
-    runwayPhrase = t('head.horizonUnavailable');
-  }
+  var runwayPhrase = _runwayPhrase(window.CenarioComparacaoModel.creditState(cen, _liquiditySnapshot(data)));
   if (R && !cen.budgetHorizonIncomplete && R.precisionReduced) {
     runwayPhrase += t('head.monthlyPrecision');
   }
@@ -788,6 +783,34 @@ function _cenarioView(data) {
   var applied = window.CenarioModel.apply(data, Alternativas.activeOps(_cenario), _gradeDisabled);
   _cenarioResults = applied.results;
   return applied.data;
+}
+
+/** A situação atual e cada alternativa, montadas como a página monta a ativa. */
+function _comparisonColumns(data) {
+  var compared = window.CenarioModel.compare(data, _cenario.list, _gradeDisabled);
+  var column = function (alt, view, results) {
+    return { id: alt && alt.id, letter: alt && alt.letter, name: alt && _altName(alt), view: view,
+      results: results, cen: _scenario(view), live: _liquiditySnapshot(view) };
+  };
+  return [column(null, data, [])].concat(compared.alternatives.map(function (result, i) {
+    return column(_cenario.list[i], result.data, result.results);
+  }));
+}
+
+/** O card só compara depois da primeira mudança; antes, com o painel aberto, diz
+ * onde a comparação vai aparecer. */
+function _renderComparison() {
+  if (!fcCompare) return;
+  var changed = _cenario.list.some(function (alt) { return alt.ops.length > 0; });
+  if (!changed && fcScenario.hidden) { window.CenarioComparacao.clear(fcCompare); return; }
+  var months = _lastScenario.cen.months;
+  window.CenarioComparacao.render(fcCompare, {
+    columns: changed ? _comparisonColumns(_lastData) : null,
+    months: months,
+    period: Model.rangeLabel(months.map(function (m) { return m.ym; })),
+    base: Totais.isEnvelope(_lastData) ? t('toolbar.envelopeName')
+      : t(_fcBase === FC_BASE_ORC ? 'compare.baseOrc' : 'compare.baseProj'),
+  });
 }
 
 function _ymLabel(data, ym) {
@@ -1988,6 +2011,7 @@ function _renderScenarioParts() {
   _renderHead(view, cen);
   _renderBaseSelector(view, cen);
   _renderScenarioBar(view, cen);
+  _renderComparison();
   _renderChartAcum(view, cen);
   _renderChartNw(cen);
   _renderChartRd(view, cen);
@@ -3009,6 +3033,7 @@ function _renderAll(data) {
   _renderHead(view, cen);
   _renderBaseSelector(view, cen);
   _renderScenarioBar(view, cen);
+  _renderComparison();
   // Ordem de render = ordem de exibição da grade: Caixa · Patrimônio ·
   // Receita×Despesa · Pilares (Patrimônio é o 2º card do DOM, não o 4º).
   _renderChartAcum(view, cen);
@@ -3106,6 +3131,8 @@ function initForecast(root) {
   }
   fcScenario   = root.querySelector('#fc-scenario');
   fcCenOpen    = root.querySelector('#fc-cen-open');
+  fcCompare    = root.querySelector('#fc-compare');
+  if (fcCompare) fcCompare.addEventListener('click', window.CenarioComparacao.onClick);
   if (fcScenario) {
     fcScenario.addEventListener('click', _onCenClick);
     fcScenario.addEventListener('submit', _onCenSubmit);
@@ -3173,6 +3200,8 @@ function teardownForecast() {
   Charts.destroyChart(_chartRd);   _chartRd   = null;
   Charts.destroyChart(_chartB4);   _chartB4   = null;
   Charts.destroyChart(_chartNw);   _chartNw   = null;
+  if (fcCompare) window.CenarioComparacao.clear(fcCompare);
+  fcCompare = null;
   _lastData = null;
   _lastScenario = null;
   fcLoading = fcError = fcContent = fcHead = fcPeriod = fcBase = fcScenario = fcCenOpen = null;

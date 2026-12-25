@@ -33,7 +33,7 @@ const MONTH_NAMES_CAP = [
 // ─── HELPERS DE FORMATAÇÃO ───────────────────────────────────────────────────
 
 // NBSP literal (não a entidade '&nbsp;'): sectionTitle() escapa título E escopo
-// (esc() só toca &/</>), então um separador construído com a entidade vira texto
+// (esc() não toca o caractere NBSP), então um separador construído com a entidade vira texto
 // visível "&amp;nbsp;" onde quer que fmt() seja embutido num dos dois — hoje o
 // caso vivo é o escopo de "Pagamentos recorrentes" ("5 · R$ 205,50/mês"), que
 // era parte do próprio título até o cabeçalho ganhar o slot de escopo.
@@ -56,7 +56,7 @@ const fmtAcct = (v, accountName) => isUSDAccount(accountName)
   ? '$' + (Math.abs(v) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
   : fmt(v);
 const fmtD = d => { const s = String(d); return s.slice(6) + '/' + s.slice(4, 6); };
-const esc  = s => String(s || '—').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const esc  = s => String(s || '—').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 const formatDateBR = s => { const [y, m, d] = s.split('-'); return `${d}/${m}/${y}`; };
 
 /** Formatação legada pt-BR — exportações sem contexto continuam idênticas. */

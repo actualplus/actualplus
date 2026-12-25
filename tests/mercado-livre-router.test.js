@@ -73,7 +73,7 @@ test('OAuth passa pelo roteador, sessão real e store cifrado sem carregar o SDK
   const callback = `/callback?state=${state}&code=authorization-code`;
   const success = await request('GET', callback, { cookie: headers.cookie, 'sec-fetch-site': 'cross-site' });
   assert.equal(success.status, 303);
-  assert.equal(success.headers.location, '/configuracao#integracoes');
+  assert.equal(success.headers.location, '/configuracao?meli=ok#conexoes');
   assert.equal(success.headers['cache-control'], 'no-store');
   const probe = await request('POST', '/probe', headers);
   assert.equal(probe.status, 200);

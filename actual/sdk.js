@@ -1189,6 +1189,32 @@ async function skipScheduleNextDate(id, expectedDate) {
   }
 }
 
+/** Confirmação do "Pagar": o que seria lançado. Recusa o que o pagamento recusaria.
+ * @param {string} id @param {string} dueDate */
+async function previewSchedulePay(id, dueDate) {
+  const ab = await loadActualAPI();
+  suppressConsole(_verbose);
+  try {
+    return await require('./schedule-pay.js')
+      .previewSchedulePay(ab, id, dueDate, { sync: !_dryRun });
+  } finally {
+    restoreConsole();
+  }
+}
+
+/** Lança a ocorrência com a data de hoje e a marca como paga.
+ * @param {string} id @param {string} dueDate */
+async function payScheduleOccurrence(id, dueDate) {
+  if (_dryRun) return { dryRun: true };
+  const ab = await loadActualAPI();
+  suppressConsole(_verbose);
+  try {
+    return { dryRun: false, ...await require('./schedule-pay.js').paySchedule(ab, id, dueDate) };
+  } finally {
+    restoreConsole();
+  }
+}
+
 /** Vincula um lançamento existente ao agendamento (FK `schedule`), o mesmo
  * vínculo que a tela do Actual grava ao arrastar um pagamento para a ocorrência.
  * @param {string} transactionId @param {string} scheduleId
@@ -1518,6 +1544,8 @@ module.exports = {
   resolvePayee,
   setTransactionPayee,
   skipScheduleNextDate,
+  previewSchedulePay,
+  payScheduleOccurrence,
   linkSchedulePayment,
   setInstallmentField,
   setInstallmentNotes,

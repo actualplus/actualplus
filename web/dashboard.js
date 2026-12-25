@@ -808,11 +808,34 @@ function _skipButtonHtml(r) {
     + ` aria-label="${esc(label)}">${tx('agenda.skip')}</button>`;
 }
 
+/** "Pagar" (ou "Receber", na entrada) da linha elegível. Sem conta não há onde
+ * lançar, e a divergência tem "Já paga", salvo a que um pagamento deixou
+ * pendente (`payable`): nas demais fica só o espaço.
+ * @param {any} r */
+function _payButtonHtml(r) {
+  if ((r.divergence && !r.payable) || !r.accountName) return _paySlotHtml();
+  const verb = r.amount > 0 ? 'receive' : 'pay';
+  return `<button type="button" class="sched-pay" data-pay-id="${esc(r.id)}" data-pay-date="${esc(r.originalDueDate || r.date || '')}"`
+    + ` data-pay-verb="${verb}" aria-label="${esc(tr(`agenda.${verb}Label`, { name: r.name || '' }))}">${tx(`agenda.${verb}`)}</button>`;
+}
+
+/** @returns {string} */
+function _paySlotHtml() {
+  return `<span class="sched-pay sched-pay--slot" aria-hidden="true">${tx('agenda.pay')}</span>`;
+}
+
 /** Espaço do "Pular" nas linhas da Agenda que não têm o botão: mesma largura,
  * invisível e fora da tabulação, para o selo de atraso ficar na mesma coluna.
  * @returns {string} */
 function _skipSlotHtml() {
   return `<span class="sched-skip sched-skip--slot" aria-hidden="true">${tx('agenda.skip')}</span>`;
+}
+
+/** Ações do fim do nome. `undefined` é a lista sem ações (mês futuro).
+ * @param {any} r @param {boolean|undefined} skippable */
+function _rowActionsHtml(r, skippable) {
+  if (skippable === undefined) return '';
+  return skippable ? _payButtonHtml(r) + _skipButtonHtml(r) : _paySlotHtml() + _skipSlotHtml();
 }
 
 // Linha selecionada (id do agendamento): só nela o "Pular" aparece. Sobrevive ao
@@ -903,7 +926,7 @@ function _schedRowHtml(r, cls, labelHtml, skippable) {
     <div class="sched-row ${cls || ''}"${skippable ? ` data-sched-id="${esc(r.id)}"` : ''}>
       <span class="sched-main">
         <span class="sched-date"${date.title ? ` data-tooltip="${esc(date.title)}"` : ''}>${esc(date.text)}</span>
-        <span class="sched-name">${skippable ? _selectButtonHtml(r) : `<span class="sched-name-text">${esc(_schedName(r))}</span>`}${installment}${labelHtml || ''}${divergence}${skippable ? _skipButtonHtml(r) : (skippable === false ? _skipSlotHtml() : '')}</span>
+        <span class="sched-name">${skippable ? _selectButtonHtml(r) : `<span class="sched-name-text">${esc(_schedName(r))}</span>`}${installment}${labelHtml || ''}${divergence}${_rowActionsHtml(r, skippable)}</span>
       </span>
       <span class="sched-meta">${acct}${ico}</span>
       <span class="sched-val ${valCls} prv"${sourceTip ? ` data-tooltip="${esc(sourceTip)}"` : ''}>${valStr}</span>
@@ -963,11 +986,28 @@ async function _skipSchedule(button) {
   });
 }
 
+/** "Pagar"/"Receber" (web/lib/schedule-pay.js) e recarrega o que o lançamento muda.
+ * @param {HTMLButtonElement} button */
+async function _paySchedule(button) {
+  const { payId: id = '', payDate: date = '', payVerb: verb = '' } = button.dataset;
+  await payScheduleOccurrence({
+    id, date, receive: verb === 'receive', button,
+    // O lançamento novo também entra em "Últimas transações".
+    reload: () => {
+      _selectedSchedId = null;
+      return Promise.all([loadDashboard(viewMonth), loadMes(viewMonth), loadSeguranca(),
+        loadTodayTransactions(viewMonth)]);
+    },
+  });
+}
+
 /** @param {Event} event */
 function _onUpcomingClick(event) {
   const target = event.target instanceof Element ? event.target : null;
   const paid = target ? target.closest('button[data-paid-id]') : null;
   if (paid) { _markPaid(/** @type {HTMLButtonElement} */ (paid)); return; }
+  const pay = target ? target.closest('button.sched-pay') : null;
+  if (pay) { _paySchedule(/** @type {HTMLButtonElement} */ (pay)); return; }
   const button = target ? target.closest('button.sched-skip') : null;
   if (button) { _skipSchedule(/** @type {HTMLButtonElement} */ (button)); return; }
   const row = target ? /** @type {HTMLElement|null} */ (target.closest('.sched-row')) : null;

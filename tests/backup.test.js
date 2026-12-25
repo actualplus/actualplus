@@ -31,7 +31,7 @@ test('snapshot copia o banco único e a configuração, nasce 0600', async () =>
   assert.ok(snap);
   assert.deepEqual(snap.files.sort(), ['actualplus.sqlite', 'parameters.json']);
   const out = path.join(dir, 'backups', '2026-09-22');
-  assert.equal(fs.readFileSync(path.join(out, 'parameters.json'), 'utf8'), '{"a":1}');
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(out, 'parameters.json'), 'utf8')), { a: 1 });
   assert.equal(fs.existsSync(path.join(out, 'bills.json')), false);
   assert.equal(fs.existsSync(path.join(out, 'import-rule-learning.sqlite')), false);
   assert.equal(fs.statSync(path.join(out, 'parameters.json')).mode & 0o777, 0o600);
@@ -62,7 +62,8 @@ test('um snapshot por dia: o segundo do mesmo dia não reescreve', async () => {
   await snapshotCacheDir({ cacheDir: dir, today: '2026-09-22' });
   fs.writeFileSync(path.join(dir, 'parameters.json'), '{"a":2}');
   assert.equal(await snapshotCacheDir({ cacheDir: dir, today: '2026-09-22' }), null);
-  assert.equal(fs.readFileSync(path.join(dir, 'backups', '2026-09-22', 'parameters.json'), 'utf8'), '{"a":1}');
+  const copia = fs.readFileSync(path.join(dir, 'backups', '2026-09-22', 'parameters.json'), 'utf8');
+  assert.deepEqual(JSON.parse(copia), { a: 1 });
 });
 
 test('guarda só os últimos N dias', async () => {

@@ -254,6 +254,7 @@ async function _dailyBackup() {
   try {
     const snap = await snapshotCacheDir();
     if (snap) log(`💾 Backup do estado: ${snap.files.length} arquivo(s) em ${snap.dir}`);
+    for (const aviso of snap?.avisos ?? []) warn(`⚠️  Backup do estado: ${aviso}`);
   } catch (e) {
     warn(`⚠️  Backup do estado falhou: ${errMsg(e)}`);
     return;
@@ -632,6 +633,10 @@ async function runDaemon() {
   //
   // A exceção é não haver UI para servir: aí não há config para rodar nem meio
   // de arrumá-la, e ficar de pé só produziria um log girando a cada tick.
+  if (config.missingSecrets.length) {
+    warn(`⚠️  Credenciais que o backup restaurado não trouxe: ${config.missingSecrets.join(', ')}. `
+      + 'Preencha em Configuração (/configuracao).');
+  }
   if (config.setupNeeded) {
     warn(`⚠️  Configuração incompleta (${config.configErrors.length} problema(s)):`);
     for (const erro of config.configErrors) warn(`   • ${erro.path ? `${erro.path}: ` : ''}${erro.message}`);

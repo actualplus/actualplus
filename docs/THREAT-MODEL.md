@@ -80,8 +80,11 @@ provedor configurado agindo de má-fé; aparelho comprometido; dependência mali
 - Configuração, banco e credencial com permissão 0600. Sessão do Mercado Livre e da Amazon cifrada,
   com a chave em arquivo à parte (`integrations/encryption-key.js`).
 - Log e histórico redigem segredos (`lib/segredos.js`, `daemon/journal.js`).
-- O backup do estado leva a configuração, mas não sessões, tokens de captura e MCP nem as
-  credenciais cifradas (`lib/backup.js`).
+- O backup do estado leva a configuração sem o valor dos campos secretos do schema
+  (`lib/segredos-config.js`); se a retirada falhar, o `parameters.json` fica fora da cópia. Também
+  não leva sessões, tokens de captura e MCP nem as credenciais cifradas (`lib/backup.js`).
+- Restaurar não junta credencial atual com destino da cópia sem escolha explícita: o par de cada
+  segredo é declarado no schema (`pairedWith`).
 
 ## Risco aceito
 
@@ -89,10 +92,12 @@ provedor configurado agindo de má-fé; aparelho comprometido; dependência mali
 - **HTTP direto na rede local**: o daemon não faz TLS e escuta em todas as interfaces fora do
   Compose, que publica só em `127.0.0.1`. HTTPS vem de proxy ou VPN; `FRONTEND_TRUST_PROXY=1` só
   atrás dele.
-- **Credenciais dos serviços externos em claro no `parameters.json` e no backup dele** (Actual, Pluggy,
-  IA, SMTP, Pushover, Web Push): o app precisa do valor original para se conectar, e a chave de uma
-  cifra ficaria no mesmo servidor. O arquivo é 0600; proteja também as cópias do backup. A senha de
-  login não está nele: dela só se guarda o hash.
+- **Credenciais dos serviços externos em claro no `parameters.json`** (Actual, Pluggy, IA, SMTP,
+  Pushover, Web Push): o app precisa do valor original para se conectar, e a chave de uma cifra
+  ficaria no mesmo servidor. O arquivo é 0600. O backup diário sai sem esses valores; cópias do
+  diretório ou do volume inteiro, e backups feitos por versões anteriores, ainda os têm: proteja-as.
+  Segredo escrito à mão em campo que o schema não marca como secreto não é reconhecido. A senha de
+  login não está no arquivo: dela só se guarda o hash.
 - **Dados saem para os serviços que a pessoa configurar** (IA, e-mail, push, assistente MCP), sob a
   política de cada um.
 - **Texto de terceiros pode influenciar a IA** (sugestão ou leitura errada). O efeito fica limitado

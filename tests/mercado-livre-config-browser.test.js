@@ -4,17 +4,20 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { comPagina: withPage } = require('./_configuracao-harness');
 
-async function fixture(page, connected = false, extra = {}) {
-  await page.evaluate(({ connected, extra }) => {
+async function fixture(page, connected = false, extra = {}, falhas = {}) {
+  await page.evaluate(({ connected, extra, falhas }) => {
     const w = /** @type {any} */ (window);
     const original = w.fetch;
     w.__meliCalls = [];
+    w.__meliFalhas = falhas; // 'MÉTODO /rota' -> código devolvido com erro
     let saved = { configured: connected, editable: true, clientId: connected ? '123' : '',
       redirectUri: connected ? 'https://dash.example/api/integrations/mercado-livre/callback' : '', secretConfigured: connected, ...extra };
     w.fetch = async (url, init) => {
       const endpoint = String(url).split('/api/integrations/mercado-livre')[1];
       if (!endpoint) return original(url, init);
       w.__meliCalls.push({ endpoint, method: init?.method || 'GET', body: init?.body ? JSON.parse(init.body) : null });
+      const falha = w.__meliFalhas[`${init?.method || 'GET'} ${endpoint}`];
+      if (falha) return { ok: false, status: 500, json: async () => ({ ok: false, error: falha }) };
       let body;
       if (endpoint === '/settings') {
         if (init?.method === 'PUT') {
@@ -37,8 +40,10 @@ async function fixture(page, connected = false, extra = {}) {
       else body = {};
       return { ok: true, json: async () => ({ ok: true, ...body }) };
     };
-  }, { connected, extra });
-  await page.click('[data-aba="integracoes"]');
+  }, { connected, extra, falhas });
+  await page.click('[data-aba="conexoes"]');
+  const botao = page.locator('[data-compra="meli"]');
+  if (await botao.getAttribute('aria-expanded') !== 'true') await botao.click();
   await page.waitForFunction(() => !/** @type {HTMLInputElement} */ (document.getElementById('meli-id')).disabled);
 }
 
@@ -48,7 +53,7 @@ test('configuração salva aplicação, limpa Secret e preserva rascunho entre a
   await page.fill('#meli-secret', 'private-test-secret');
   await page.fill('#meli-callback', 'https://dash.example/api/integrations/mercado-livre/callback');
   await page.click('[data-aba="plano"]');
-  await page.click('[data-aba="integracoes"]');
+  await page.click('[data-aba="conexoes"]');
   await page.waitForFunction(() => !/** @type {HTMLInputElement} */ (document.getElementById('meli-id')).disabled);
   assert.equal(await page.inputValue('#meli-secret'), 'private-test-secret');
   await page.click('#meli-save');
@@ -179,3 +184,65 @@ test('desconectar e a nota de consulta seguem a mesma frase nas duas integraçõ
   assert.equal(pt.t('config:amazon.query'), pt.t('config:meli.probe'));
   assert.equal(pt.t('config:amazon.value.total'), 'Total geral (valor cobrado no cartão)');
 });
+
+const FALHA = 'Não foi possível consultar';
+const BROKEN = { 'GET /settings': 'MELI_STORAGE_ERROR', 'GET /status': 'MELI_STORAGE_ERROR' };
+const linha = async page => (await page.textContent('[data-compra-estado="meli"]')).trim();
+const fim = page => page.waitForFunction(() => !/** @type {HTMLInputElement} */ (document.getElementById('meli-id')).disabled);
+const falhar = (page, falhas) => page.evaluate(value => { /** @type {any} */ (window).__meliFalhas = value; }, falhas);
+const clicar = async (page, acao) => {
+  await page.evaluate(name => /** @type {HTMLElement} */ (document.querySelector(`[data-meli="${name}"]`)).click(), acao);
+  await fim(page);
+};
+const preencher = async page => {
+  await page.fill('#meli-id', '123');
+  await page.fill('#meli-secret', 'private-test-secret');
+};
+
+test('consulta falha e Recomeçar dá certo: a linha mostra o estado devolvido', () => withPage(async page => {
+  await fixture(page, false, {}, BROKEN);
+  assert.equal(await linha(page), FALHA);
+  await falhar(page, {});
+  await clicar(page, 'reset');
+  assert.equal(await linha(page), 'Não configurado');
+}));
+
+test('consulta falha e salvar dá certo: a linha mostra o estado devolvido', () => withPage(async page => {
+  await fixture(page, false, {}, BROKEN);
+  await falhar(page, {});
+  await preencher(page);
+  await clicar(page, 'save');
+  assert.equal(await linha(page), 'Aplicativo salvo, sem conexão');
+}));
+
+test('consulta falha e desconectar dá certo: a linha mostra o estado devolvido', () => withPage(async page => {
+  await fixture(page, true);
+  await falhar(page, BROKEN);
+  await page.click('[data-aba="plano"]');
+  await page.click('[data-aba="conexoes"]');
+  await fim(page);
+  assert.equal(await linha(page), FALHA);
+  await falhar(page, {});
+  await clicar(page, 'disconnect');
+  assert.equal(await linha(page), 'Aplicativo salvo, sem conexão');
+}));
+
+test('consulta falha e a ação também falha: a linha segue sem confirmação', () => withPage(async page => {
+  await fixture(page, false, {}, BROKEN);
+  for (const falhas of [{ 'POST /reset': 'MELI_STORAGE_ERROR' }, { 'PUT /settings': 'MELI_STORAGE_ERROR' },
+    { 'GET /status': 'MELI_STORAGE_ERROR' }]) {
+    await falhar(page, falhas);
+    await preencher(page);
+    await clicar(page, falhas['POST /reset'] ? 'reset' : 'save');
+    assert.equal(await linha(page), FALHA, Object.keys(falhas)[0]);
+  }
+}));
+
+test('ação que falha mantém o estado conectado anterior', () => withPage(async page => {
+  await fixture(page, true);
+  await falhar(page, { 'POST /disconnect': 'MELI_STORAGE_ERROR', 'POST /reset': 'MELI_STORAGE_ERROR' });
+  for (const acao of ['disconnect', 'reset']) {
+    await clicar(page, acao);
+    assert.equal(await linha(page), 'Conectado', acao);
+  }
+}));

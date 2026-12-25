@@ -21,12 +21,13 @@ const FULL_RESULT = {
 };
 
 
-/** @param {any} page @param {{state?: string, query?: any, lastSync?: {code: string, at: string}|null, renewedAt?: string|null, sessionError?: string|null}} [options] */
-async function fixture(page, { state = 'none', query = { ok: true, ...FULL_RESULT }, lastSync = null, renewedAt = null, sessionError = null } = {}) {
-  await page.evaluate(({ state, query, lastSync, renewedAt, sessionError }) => {
+/** @param {any} page @param {{state?: string, query?: any, lastSync?: {code: string, at: string}|null, renewedAt?: string|null, sessionError?: string|null, falhas?: Record<string, string>}} [options] */
+async function fixture(page, { state = 'none', query = { ok: true, ...FULL_RESULT }, lastSync = null, renewedAt = null, sessionError = null, falhas = {} } = {}) {
+  await page.evaluate(({ state, query, lastSync, renewedAt, sessionError, falhas }) => {
     const w = /** @type {any} */ (window);
     const original = w.fetch;
     w.__amazonCalls = [];
+    w.__amazonFalhas = falhas; // '/rota' -> código devolvido com erro
     let current = state;
     w.fetch = async (url, init) => {
       const endpoint = String(url).split('/api/integrations/amazon')[1];
@@ -36,6 +37,8 @@ async function fixture(page, { state = 'none', query = { ok: true, ...FULL_RESUL
       }
       if (!endpoint) return original(url, init);
       w.__amazonCalls.push({ endpoint, method: init?.method || 'GET', body: init?.body ? JSON.parse(init.body) : null });
+      const falha = w.__amazonFalhas[endpoint];
+      if (falha) return { ok: false, status: 500, json: async () => ({ ok: false, error: falha }) };
       let status = 200, body = {};
       if (endpoint === '/status') body = { connected: current === 'active', state: current, ...(lastSync ? { lastSync } : {}), ...(renewedAt ? { renewedAt } : {}) };
       else if (endpoint === '/session') {
@@ -48,8 +51,12 @@ async function fixture(page, { state = 'none', query = { ok: true, ...FULL_RESUL
       } else if (endpoint === '/disconnect') { current = 'none'; body = { connected: false, state: 'none' }; }
       return { ok: status < 400, json: async () => ({ ok: status < 400, ...body }) };
     };
-  }, { state, query, lastSync, renewedAt, sessionError });
-  await page.click('[data-aba="integracoes"]');
+  }, { state, query, lastSync, renewedAt, sessionError, falhas });
+  // Sair da aba e voltar remonta o painel, que relê o estado do dublê recém-instalado.
+  await page.click('[data-aba="plano"]');
+  await page.click('[data-aba="conexoes"]');
+  const botao = page.locator('[data-compra="amazon"]');
+  if (await botao.getAttribute('aria-expanded') !== 'true') await botao.click();
   await page.waitForFunction(() => !/** @type {HTMLInputElement} */ (document.getElementById('amz-cookie')).disabled);
 }
 

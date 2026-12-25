@@ -229,5 +229,9 @@
   "divergence.paidBody": "Mark {{name}} ({{date}}) as already paid without creating a transaction?",
   "divergence.daysLate_one": "{{count}} day late",
   "divergence.daysLate_other": "{{count}} days late",
-  "http.occurrenceInvalidBody": "Invalid occurrence request."
+  "http.occurrenceInvalidBody": "Invalid occurrence request.",
+  "empty.pillar": "No {{pillar}} outflows.",
+  "empty.monthPillar": "No {{pillar}} outflows in {{month}}.",
+  "cost.toggle": "By pillar, frequency and month",
+  "filter.pillarClear": "Clear the {{pillar}} pillar filter"
 }

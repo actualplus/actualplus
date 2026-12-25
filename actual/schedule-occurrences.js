@@ -273,7 +273,7 @@ function matchStartInt(dateInt) {
 /** @typedef {LinkedPayment & {accountId?: string|null, peerId?: string|null,
  *   peerParentId?: string|null, scheduleAccountId?: string|null}} TransferPayment */
 
-/** @param {LinkedPayment} payment */
+/** @template {LinkedPayment} T @param {T} payment @returns {string|T['id']} */
 function paymentKey(payment) {
   return (payment.isChild && payment.parentId) || payment.id;
 }

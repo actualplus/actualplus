@@ -1,5 +1,5 @@
 'use strict';
-// Capturas da integração Amazon em Configuração → Integrações, com fixtures sintéticas.
+// Capturas da integração Amazon em Configuração → Conexões, com fixtures sintéticas.
 // Uso: node tools/screenshots/amazon-config.js [pasta-de-saída]
 const fs = require('node:fs');
 const os = require('node:os');

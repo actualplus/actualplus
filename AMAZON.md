@@ -10,7 +10,8 @@ nada é alterado sem a sua confirmação. Não usa e-mail, SP-API, login automá
 
 ## Conectar, renovar e desconectar
 
-Abra **Configuração → Integrações → Amazon Brasil**.
+Abra **Configuração → Conexões → De onde vêm os detalhes das compras?** e toque em **Configurar** na linha
+**Amazon (experimental)**.
 
 1. No seu navegador, entre em amazon.com.br e abra Meus pedidos. Use o **mesmo navegador em que você abre o
    Actual+** e marque **Mantenha-me conectado** no login.

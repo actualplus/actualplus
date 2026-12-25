@@ -36,7 +36,7 @@
   }
 
   function cardHtml(settings = {}, ui = {}) {
-    return `<section class="card cfg-q cfg-meli" data-q="mercado-livre"><h2 class="cfg-q-title rpt-title">Mercado Livre</h2>
+    return `<div class="cfg-compra-corpo cfg-meli" data-q="mercado-livre">
       <p class="cfg-note">${h('intro')}</p>
       <details data-dobra="configuracao.mercado-livre-instrucoes"><summary>${h('setup')}</summary><ol class="cfg-meli-steps">
         <li><a href="https://developers.mercadolivre.com.br/devcenter" target="_blank" rel="noopener noreferrer">${h('register')}</a></li>
@@ -54,7 +54,7 @@
       <div id="meli-feedback" class="cfg-note" role="status" aria-live="polite"></div>
       <div id="meli-results"></div>
       <details data-dobra="configuracao.mercado-livre-reinicio"><summary>${h('reset')}</summary><p class="cfg-note">${h('recoveryHint')}</p>
-        <button class="btn btn--ghost btn--danger" type="button" data-meli="reset">${h('reset')}</button></details></section>`;
+        <button class="btn btn--ghost btn--danger" type="button" data-meli="reset">${h('reset')}</button></details></div>`;
   }
 
   function ordersHtml(result) {

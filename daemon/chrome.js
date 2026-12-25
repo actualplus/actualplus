@@ -408,6 +408,7 @@ function buildScripts(list, tars = false) {
     '/static/lib/dialog.js',
     '/static/lib/statement-dialog.js',
     '/static/lib/schedule-skip.js',
+    '/static/lib/schedule-pay.js',
     '/static/lib/schedule-occurrence.js',
     // Ordem obrigatória: app.js resolve `window.Fmt` e `window.ActualUI` já no
     // load (são `const`), e components.js resolve Fmt + TransacoesModel +
@@ -458,6 +459,8 @@ function buildScripts(list, tars = false) {
     '/static/liquidez-model.js',
     '/static/cenario-model.js',
     '/static/cenario-alternativas.js',
+    '/static/cenario-comparacao-model.js',
+    '/static/cenario-comparacao.js',
     '/static/forecast-model.js',
     '/static/forecast-totais-model.js',
     '/static/forecast.js',
@@ -465,6 +468,7 @@ function buildScripts(list, tars = false) {
     '/static/mercado-livre-config.js',
     '/static/amazon-config-model.js',
     '/static/amazon-config.js',
+    '/static/compras-config.js',
     '/static/captura-config-model.js',
     '/static/captura-config.js',
     '/static/mcp-config-model.js',

@@ -39,7 +39,7 @@ function comSegredos() {
  * devolve. Um payload fabricado no teste provaria só que a página concorda
  * consigo mesma.
  * @param {import('playwright').Page} page
- * @param {{parametros?: any, sources?: any, financialProfiles?: any, pendingAccounts?: any, consentHealth?: any, pluggySecret?: any, identityCandidates?: any, nextSteps?: any, llmModels?: any, llmModelsDraft?: any, llmDeferred?: boolean, llmTest?: any, llmTestDeferred?: boolean, llmTestError?: { status: number, body: any }, llmModelsError?: { provider: string, status: number, body: any }, pluggy?: any, pluggyConexoes?: any, sarcasmo?: 'tars'|'desativado', avisarVersaoNova?: boolean, hash?: string, url?: string, captura?: any, mcp?: any}} [opts]
+ * @param {{parametros?: any, sources?: any, financialProfiles?: any, pendingAccounts?: any, consentHealth?: any, pluggySecret?: any, identityCandidates?: any, nextSteps?: any, llmModels?: any, llmModelsDraft?: any, llmDeferred?: boolean, llmTest?: any, llmTestDeferred?: boolean, llmTestError?: { status: number, body: any }, llmModelsError?: { provider: string, status: number, body: any }, pluggy?: any, pluggyConexoes?: any, compras?: {meli?: {settings?: any, status?: any, error?: string}, amazon?: {status?: any, error?: string}}, sarcasmo?: 'tars'|'desativado', avisarVersaoNova?: boolean, hash?: string, url?: string, captura?: any, mcp?: any}} [opts]
  */
 async function renderConfig(page, opts = {}) {
   writeParameters(opts.parametros || comSegredos());
@@ -95,7 +95,7 @@ async function renderConfig(page, opts = {}) {
     custom: { ok: true, available: true, models: [{ id: 'llama3', label: 'llama3' }] },
   };
 
-  await page.evaluate(({ payload, sources, llmModels, llmModelsDraft, llmDeferred, llmTest, llmTestDeferred, llmTestError, llmModelsError, pluggy, captura, mcp }) => {
+  await page.evaluate(({ payload, sources, llmModels, llmModelsDraft, llmDeferred, llmTest, llmTestDeferred, llmTestError, llmModelsError, pluggy, captura, mcp, compras }) => {
     const w = /** @type {any} */ (window);
     w.__pluggy = pluggy;
     w.__puts = [];
@@ -148,6 +148,15 @@ async function renderConfig(page, opts = {}) {
           w.__captura.pendentes = w.__captura.pendentes.filter(p => p.id !== body.id);
           return { ok: true, status: 200, json: async () => ({ ok: true, resultado: { status: 'gravada' } }) };
         }
+      }
+      // Integrações de compra: sem `compras`, nenhuma das duas está configurada.
+      const compra = String(url).match(/^\/api\/integrations\/(mercado-livre|amazon)\/(settings|status)$/);
+      if (compra) {
+        const dado = (compra[1] === 'amazon' ? compras?.amazon : compras?.meli) || {};
+        if (dado.error) return { ok: false, status: 500, json: async () => ({ ok: false, error: dado.error }) };
+        const padrao = compra[2] === 'settings' ? { configured: false, editable: true }
+          : compra[1] === 'amazon' ? { connected: false, state: 'none' } : { connected: false };
+        return { ok: true, status: 200, json: async () => ({ ok: true, ...padrao, ...dado[compra[2]] }) };
       }
       if (String(url).includes('/api/config/sources')) {
         return { ok: true, status: 200, json: async () => sources };
@@ -296,11 +305,12 @@ async function renderConfig(page, opts = {}) {
     llmTest: opts.llmTest || { ok: true, provider: 'custom', model: 'llama3', latencyMs: 12,
       message: 'Conexão OK com Customizado · llama3 · 12 ms' },
     mcp: opts.mcp,
+    compras: opts.compras,
     captura: opts.captura || { tokens: [], cartoes: [], pendentes: [],
       contas: [{ id: 'id-cef', rotulo: 'Conta Corrente A' }, { id: 'id-casa', rotulo: 'Imóvel' }] } });
 
   if (opts.hash) await page.evaluate(hash => { location.hash = hash; }, opts.hash);
-  await loadWebScripts(page, ['components.js', 'mercado-livre-config-model.js', 'mercado-livre-config.js', 'amazon-config-model.js', 'amazon-config.js', 'captura-config-model.js', 'captura-config.js', 'mcp-config-model.js', 'mcp-config.js', 'configuracao-model.js', 'configuracao.js']);
+  await loadWebScripts(page, ['components.js', 'mercado-livre-config-model.js', 'mercado-livre-config.js', 'amazon-config-model.js', 'amazon-config.js', 'compras-config.js', 'captura-config-model.js', 'captura-config.js', 'mcp-config-model.js', 'mcp-config.js', 'configuracao-model.js', 'configuracao.js']);
   await page.evaluate(() => /** @type {any} */ (window).Pages.configuracao.init());
   await page.locator('#cfg-content').waitFor({ state: 'visible', timeout: 15000 });
 }

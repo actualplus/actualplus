@@ -380,7 +380,7 @@
 
   /** @param {string} tab @returns {string} */
   function normalizeTab(tab) {
-    return ({ avancado: 'plano', dinheiro: 'plano', notificacoes: 'avisos', preferencias: 'sistema' })[tab] || tab || 'plano';
+    return ({ avancado: 'plano', dinheiro: 'plano', notificacoes: 'avisos', preferencias: 'sistema', integracoes: 'conexoes' })[tab] || tab || 'plano';
   }
 
   /**

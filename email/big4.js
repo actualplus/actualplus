@@ -407,7 +407,7 @@ function _buildBig4ReserveHtml(r, t, rh, m) {
       </tr></table>
       <p style="margin:6px 0 10px;font-size:${FS.small}px;color:${t.text.onMuted}">${m.t('reserve.detail', '{{balance}} de {{target}} · {{pct}}% da meta ({{months}}× despesa média {{average}}/mês) · {{name}}', {
         balance: m.fmt(rh.currentBalance), target: m.fmt(rh.targetAmount), pct: rh.pct,
-        months: rh.targetMonths, average: m.fmt(rh.avgSpending), name: rh.name,
+        months: rh.targetMonths, average: m.fmt(rh.avgSpending), name: esc(rh.name),
       })}</p>
       ${meter}
       <p style="margin:10px 0 0;font-size:${FS.small}px;font-weight:${FW.semibold};color:${t.text.onMuted}">${lbl}</p>`,

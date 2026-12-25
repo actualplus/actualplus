@@ -40,7 +40,7 @@ Node 24, o mesmo da imagem Docker. Não há build: o código roda como está.
 | `node scripts/test-subset.js changed [--base <ref>]` | Parte rápida inteira + só os de navegador que o diff `<ref>...HEAD` pode afetar (padrão `origin/main`) |
 | `node --test tests/<arquivo>.test.js` | Um arquivo só |
 | `npm run lint` | oxlint — zero avisos é a base |
-| `npm run typecheck` | `tsc --noEmit` sobre JSDoc (`// @ts-check`) |
+| `npm run typecheck` | `tsc --noEmit` sobre JSDoc (`// @ts-check`) e, em seguida, a catraca `--strict` do servidor (fora de `tests/`): erro novo reprova; ao consertar um herdado, `node scripts/typecheck-strict.js --update` baixa o baseline |
 | `npm run typecheck:web` | Typecheck do `web/` com catraca: erro novo reprova; ao consertar um herdado, `--update` baixa o baseline |
 | `npm run i18n:check` | Confere namespaces, mensagens, plurais e parâmetros de inglês e pt-BR |
 | `npm run i18n:inventory` | Levanta candidatos a mensagens nas superfícies do produto |

@@ -74,6 +74,8 @@ const { defaultContext, issue, presentIssue } = require('./config-messages.js');
  * @property {string} [controlLabel]  rótulo curto na linha do controle (o cartão já diz o assunto)
  * @property {string} [caption]       uma linha sob o rótulo do interruptor: o que ele faz
  * @property {boolean} [requiresRestart]
+ * @property {string[]} [pairedWith] obrigatório em `secret`: destino ou par público da
+ *   credencial (`[]` se não tem). Restaurar um backup nunca mistura os dois lados do par
  * @property {SchemaVar[]} [rowVars]  colunas, quando type === 'accounts'
  *
  * `tier` é a triagem da página: `core` fica à vista, `connection` aparece
@@ -617,7 +619,7 @@ const SCHEMA_KEYS = [
         hint: "schema.fields.autotransferencia.modo.hint",
       },
       {
-        path: 'autotransferencia.documentos', showWhen: { path: 'autotransferencia.modo', equals: 'apply' }, type: 'list', default: [], secret: true, tier: 'advanced',
+        path: 'autotransferencia.documentos', showWhen: { path: 'autotransferencia.modo', equals: 'apply' }, type: 'list', default: [], secret: true, pairedWith: [], tier: 'advanced',
         label: "schema.fields.autotransferencia.documentos.label",
         hint: "schema.fields.autotransferencia.documentos.hint",
       },
@@ -699,7 +701,7 @@ const SCHEMA_KEYS = [
       { path: 'email.smtpHost', type: 'text', tier: 'connection', label: "schema.fields.email.smtpHost.label", hint: "schema.fields.email.smtpHost.hint" },
       { path: 'email.smtpPort', type: 'number', default: 587, min: 1, max: 65535, tier: 'connection', label: "schema.fields.email.smtpPort.label", hint: "schema.fields.email.smtpPort.hint" },
       { path: 'email.smtpUser', type: 'email', tier: 'connection', label: "schema.fields.email.smtpUser.label", hint: "schema.fields.email.smtpUser.hint" },
-      { path: 'email.smtpPass', type: 'password', secret: true, tier: 'connection', label: "schema.fields.email.smtpPass.label", hint: "schema.fields.email.smtpPass.hint" },
+      { path: 'email.smtpPass', type: 'password', secret: true, pairedWith: ['email.smtpHost', 'email.smtpPort', 'email.smtpUser'], tier: 'connection', label: "schema.fields.email.smtpPass.label", hint: "schema.fields.email.smtpPass.hint" },
       { path: 'email.to', type: 'email', tier: 'connection', label: "schema.fields.email.to.label", hint: "schema.fields.email.to.hint" },
       { path: 'email.from', type: 'text', tier: 'advanced', label: "schema.fields.email.from.label", hint: "schema.fields.email.from.hint" },
     ],
@@ -712,8 +714,8 @@ const SCHEMA_KEYS = [
     question: "schema.sections.pushover.question",
     description: "schema.sections.pushover.description",
     vars: [
-      { path: 'pushover.user',  type: 'password', secret: true, tier: 'connection', label: "schema.fields.pushover.user.label",  hint: "schema.fields.pushover.user.hint" },
-      { path: 'pushover.token', type: 'password', secret: true, tier: 'connection', label: "schema.fields.pushover.token.label", hint: "schema.fields.pushover.token.hint" },
+      { path: 'pushover.user',  type: 'password', secret: true, pairedWith: [], tier: 'connection', label: "schema.fields.pushover.user.label",  hint: "schema.fields.pushover.user.hint" },
+      { path: 'pushover.token', type: 'password', secret: true, pairedWith: [], tier: 'connection', label: "schema.fields.pushover.token.label", hint: "schema.fields.pushover.token.hint" },
     ],
   },
 
@@ -739,7 +741,7 @@ const SCHEMA_KEYS = [
         path: 'webpush.publicKey', type: 'text', tier: 'advanced', label: "schema.fields.webpush.publicKey.label",
         hint: "schema.fields.webpush.publicKey.hint",
       },
-      { path: 'webpush.privateKey', type: 'password', secret: true, tier: 'advanced', label: "schema.fields.webpush.privateKey.label", hint: "schema.fields.webpush.privateKey.hint" },
+      { path: 'webpush.privateKey', type: 'password', secret: true, pairedWith: ['webpush.publicKey'], tier: 'advanced', label: "schema.fields.webpush.privateKey.label", hint: "schema.fields.webpush.privateKey.hint" },
       {
         path: 'webpush.subject', type: 'text', tier: 'advanced', label: "schema.fields.webpush.subject.label",
         hint: "schema.fields.webpush.subject.hint",
@@ -761,12 +763,12 @@ const SCHEMA_KEYS = [
         validateIssue: connectionUrlIssue,
       },
       {
-        path: 'actual.password', type: 'password', secret: true, tier: 'connection',
+        path: 'actual.password', type: 'password', secret: true, pairedWith: ['actual.serverUrl', 'actual.budgetName', 'actual.budgetId'], tier: 'connection',
         label: "schema.fields.actual.password.label",
         hint: "schema.fields.actual.password.hint",
       },
       {
-        path: 'actual.apiKey', type: 'password', secret: true, tier: 'connection',
+        path: 'actual.apiKey', type: 'password', secret: true, pairedWith: ['actual.serverUrl', 'actual.budgetName', 'actual.budgetId'], tier: 'connection',
         label: "schema.fields.actual.apiKey.label",
         hint: "schema.fields.actual.apiKey.hint",
       },
@@ -776,7 +778,7 @@ const SCHEMA_KEYS = [
         hint: "schema.fields.actual.budgetName.hint",
       },
       {
-        path: 'actual.budgetId', type: 'text', secret: true, requiresRestart: true, tier: 'advanced',
+        path: 'actual.budgetId', type: 'text', secret: true, pairedWith: ['actual.serverUrl', 'actual.budgetName'], requiresRestart: true, tier: 'advanced',
         label: "schema.fields.actual.budgetId.label",
         hint: "schema.fields.actual.budgetId.hint",
       },
@@ -804,7 +806,7 @@ const SCHEMA_KEYS = [
         path: 'pluggy.clientId', type: 'text', tier: 'connection', label: "schema.fields.pluggy.clientId.label",
         hint: "schema.fields.pluggy.clientId.hint",
       },
-      { path: 'pluggy.clientSecret', type: 'password', secret: true, tier: 'connection', label: "schema.fields.pluggy.clientSecret.label", hint: "schema.fields.pluggy.clientSecret.hint" },
+      { path: 'pluggy.clientSecret', type: 'password', secret: true, pairedWith: ['pluggy.clientId'], tier: 'connection', label: "schema.fields.pluggy.clientSecret.label", hint: "schema.fields.pluggy.clientSecret.hint" },
       {
         path: 'pluggy.clientSecretCriadoEm', type: 'text', tier: 'connection',
         label: "schema.fields.pluggy.clientSecretCriadoEm.label",
@@ -839,7 +841,7 @@ const SCHEMA_KEYS = [
         tier: 'connection', label: "schema.fields.llm.backupProvider.label",
         hint: "schema.fields.llm.backupProvider.hint",
       },
-      { path: 'llm.anthropic.apiKey', group: 'anthropic', showWhen: llmShownFor('anthropic'), type: 'password', secret: true, tier: 'connection', label: "schema.fields.llm.anthropic.apiKey.label", hint: "schema.fields.llm.anthropic.apiKey.hint" },
+      { path: 'llm.anthropic.apiKey', group: 'anthropic', showWhen: llmShownFor('anthropic'), type: 'password', secret: true, pairedWith: [], tier: 'connection', label: "schema.fields.llm.anthropic.apiKey.label", hint: "schema.fields.llm.anthropic.apiKey.hint" },
       {
         path: 'llm.anthropic.model', group: 'anthropic', showWhen: llmShownFor('anthropic'), type: 'text', default: 'claude-opus-5-5', tier: 'connection',
         dataSource: 'llmModels', llmProvider: 'anthropic',
@@ -851,7 +853,7 @@ const SCHEMA_KEYS = [
         dataSource: 'llmModels', llmProvider: 'anthropic',
         label: "schema.fields.llm.anthropic.fallbackModel.label", hint: "schema.fields.llm.anthropic.fallbackModel.hint",
       },
-      { path: 'llm.openai.apiKey', group: 'openai', showWhen: llmShownFor('openai'), type: 'password', secret: true, tier: 'connection', label: "schema.fields.llm.openai.apiKey.label", hint: "schema.fields.llm.openai.apiKey.hint" },
+      { path: 'llm.openai.apiKey', group: 'openai', showWhen: llmShownFor('openai'), type: 'password', secret: true, pairedWith: ['llm.openai.baseUrl'], tier: 'connection', label: "schema.fields.llm.openai.apiKey.label", hint: "schema.fields.llm.openai.apiKey.hint" },
       {
         path: 'llm.openai.model', group: 'openai', showWhen: llmShownFor('openai'), type: 'text', default: '', tier: 'connection',
         dataSource: 'llmModels', llmProvider: 'openai',
@@ -868,7 +870,7 @@ const SCHEMA_KEYS = [
         label: "schema.fields.llm.openai.baseUrl.label", hint: "schema.fields.llm.openai.baseUrl.hint",
         validateIssue: connectionUrlIssue,
       },
-      { path: 'llm.deepseek.apiKey', group: 'deepseek', showWhen: llmShownFor('deepseek'), type: 'password', secret: true, tier: 'connection', label: "schema.fields.llm.deepseek.apiKey.label", hint: "schema.fields.llm.deepseek.apiKey.hint" },
+      { path: 'llm.deepseek.apiKey', group: 'deepseek', showWhen: llmShownFor('deepseek'), type: 'password', secret: true, pairedWith: [], tier: 'connection', label: "schema.fields.llm.deepseek.apiKey.label", hint: "schema.fields.llm.deepseek.apiKey.hint" },
       {
         path: 'llm.deepseek.model', group: 'deepseek', showWhen: llmShownFor('deepseek'), type: 'text', default: '', tier: 'connection',
         dataSource: 'llmModels', llmProvider: 'deepseek',
@@ -893,7 +895,7 @@ const SCHEMA_KEYS = [
         dataSource: 'llmModels', llmProvider: 'custom',
         label: "schema.fields.llm.custom.model.label", hint: "schema.fields.llm.custom.model.hint",
       },
-      { path: 'llm.custom.apiKey', group: 'custom', showWhen: llmShownFor('custom'), type: 'password', secret: true, tier: 'connection', label: "schema.fields.llm.custom.apiKey.label", hint: "schema.fields.llm.custom.apiKey.hint" },
+      { path: 'llm.custom.apiKey', group: 'custom', showWhen: llmShownFor('custom'), type: 'password', secret: true, pairedWith: ['llm.custom.baseUrl'], tier: 'connection', label: "schema.fields.llm.custom.apiKey.label", hint: "schema.fields.llm.custom.apiKey.hint" },
       {
         path: 'llm.custom.format', group: 'custom', showWhen: llmShownFor('custom'), type: 'enum', default: 'openai', choices: ['openai'],
         choiceLabels: { openai: "schema.fields.llm.custom.format.choices.openai" }, tier: 'advanced',
@@ -914,7 +916,7 @@ const SCHEMA_KEYS = [
     description: "schema.sections.coingecko.description",
     vars: [
       {
-        path: 'coingecko.apiKey', type: 'password', secret: true, tier: 'connection',
+        path: 'coingecko.apiKey', type: 'password', secret: true, pairedWith: [], tier: 'connection',
         label: "schema.fields.coingecko.apiKey.label",
         hint: "schema.fields.coingecko.apiKey.hint",
       },

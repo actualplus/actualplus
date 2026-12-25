@@ -627,5 +627,73 @@
     "next": "Próxima",
     "pageStatus": "{{from}}–{{to}} de {{count}}"
   },
-  "oneoffs.divergence": "divergência"
+  "oneoffs.divergence": "divergência",
+  "compare": {
+    "aria": "Comparação das alternativas",
+    "title": "Comparação · {{period}} · base {{base}}",
+    "baseOrc": "Orçado",
+    "baseProj": "Projetado",
+    "empty": "A comparação aparece aqui depois da primeira mudança.",
+    "current": "Situação atual",
+    "currentShort": "Atual",
+    "chartTitle": "Caixa no fim de cada mês",
+    "chartAria": "Caixa no fim de cada mês, na situação atual e em cada alternativa",
+    "chartUnavailable": "Sem o saldo inicial não há caixa mês a mês para desenhar.",
+    "summaryLine": "{{name}}: {{end}} no fim de {{endMonth}}; ponto mais baixo {{low}} em {{lowMonth}}.",
+    "summaryEmpty": "{{name}}: caixa indisponível.",
+    "tableCaption": "Indicadores da situação atual e de cada alternativa, com a diferença para a situação atual",
+    "row": {
+      "cash": "Caixa no fim de {{month}}",
+      "lowest": "Menor saldo em 60 dias",
+      "credit": "Crédito acaba em",
+      "income": "Receita",
+      "expense": "Despesa",
+      "contributions": "Aportes",
+      "transfers": "Amortização e outras transferências",
+      "interest": "Juros economizados no contrato"
+    },
+    "help": "O que é: {{name}}",
+    "tip": {
+      "lowest": "O ponto mais apertado da soma das contas bancárias nos próximos 60 dias, contando o que está agendado e as faturas de cartão.",
+      "credit": "A primeira data em que o dinheiro das contas e o cheque especial deixam de cobrir o que há para pagar.",
+      "transfers": "Dinheiro que entra ou sai sem ser receita, despesa nem aporte, como pagar o principal de uma dívida ou receber um empréstimo. Negativo é saída.",
+      "interest": "Juros que deixam de ser pagos até o fim da dívida, pela taxa do contrato. Não é dinheiro que volta para a conta."
+    },
+    "on": "em {{date}}",
+    "today": "hoje",
+    "same": "sem mudança",
+    "creditNever": "Não acaba",
+    "creditEnds": "Acaba em {{when}}",
+    "creditExhausted": "Já acabou",
+    "reason": {
+      "balance": "saldo inicial indisponível",
+      "budget": "orçamento incompleto",
+      "accounts": "leitura das contas indisponível",
+      "liquidity": "liquidez indisponível",
+      "horizon": "horizonte indisponível",
+      "data": "dado indisponível",
+      "noDebt": "sem amortização",
+      "contract": "contrato sem dados para juros",
+      "payroll": "consignado: a prestação sai no holerite",
+      "noSchedule": "prestação sem agendamento",
+      "editedBefore": "prestação anterior já editada",
+      "noOccurrence": "sem prestação agendada após o pagamento",
+      "payrollPayoff": "quitação de consignado: juros não calculados",
+      "payoff": "quitação: juros não calculados"
+    },
+    "partial": {
+      "cards": "parcial: há cartão sem data de fatura",
+      "monthly": "precisão mensal",
+      "missing": "parcial: há dívida sem juros calculados",
+      "indexed": "sem a correção do indexador"
+    },
+    "warning_one": "{{name}}: {{count}} de {{total}} mudanças ficou para rever ou expirou e não entrou no resultado.",
+    "warning_many": "{{name}}: {{count}} de {{total}} mudanças ficaram para rever ou expiraram e não entraram no resultado.",
+    "warning_other": "{{name}}: {{count}} de {{total}} mudanças ficaram para rever ou expiraram e não entraram no resultado.",
+    "more": "Ver receita, despesa, aportes e dívida",
+    "months": "Ver o caixa mês a mês",
+    "month": "Mês",
+    "monthsCaption": "Caixa no fim de cada mês, na situação atual e em cada alternativa, com a diferença para a situação atual",
+    "footer": "Cada alternativa parte da situação atual, sem somar uma à outra. Nada é gravado: ao recarregar a página, a comparação some."
+  }
 }

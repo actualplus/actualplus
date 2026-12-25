@@ -50,7 +50,7 @@ test('callback sem sessão redireciona ao login sem consumir o state', async () 
   assert.equal(anonymous.headers.Location, '/login');
   assert.equal(anonymous.headers['Cache-Control'], 'no-store');
   const completed = await request('GET', `/callback?state=${state}&code=code`);
-  assert.equal(completed.headers.Location, '/configuracao#integracoes');
+  assert.equal(completed.headers.Location, '/configuracao?meli=ok#conexoes');
 });
 
 test('fluxo HTTP completo retorna URL, limpa callback e nunca expõe token', async () => {
@@ -65,7 +65,7 @@ test('fluxo HTTP completo retorna URL, limpa callback e nunca expõe token', asy
   assert.match(wrongSession.headers.Location, /meli_error=MELI_STATE_INVALID/);
   const completed = await request('GET', callback);
   assert.equal(completed.status, 303);
-  assert.equal(completed.headers.Location, '/configuracao#integracoes');
+  assert.equal(completed.headers.Location, '/configuracao?meli=ok#conexoes');
   assert.equal(completed.headers['Referrer-Policy'], 'no-referrer');
   assert.deepEqual((await request('GET', '/status')).body, { ok: true, enabled: true, connected: true });
   const probed = await request('POST', '/probe');
@@ -146,7 +146,7 @@ test('falha registra uma linha com rota, código, status e error do upstream, se
   const url = client.start('a');
   const state = new URL(url).searchParams.get('state');
   const { result, lines } = await captureErrors(() => request('GET', `/callback?state=${state}&code=code-abc`));
-  assert.equal(result.headers.Location, '/configuracao?meli_error=MELI_CONFIG_INVALID#integracoes');
+  assert.equal(result.headers.Location, '/configuracao?meli_error=MELI_CONFIG_INVALID#conexoes');
   assert.equal(lines.length, 1);
   assert.match(lines[0], /route=\/callback code=MELI_CONFIG_INVALID status=400 upstream=invalid_grant/);
   for (const secret of ['secret-xyz', 'code-abc', state, 'refresh-leak', 'code_verifier']) assert.ok(!lines[0].includes(secret));
@@ -165,7 +165,7 @@ test('exceção fora de MELI_* registra só o name; sem acesso offline responde 
   const { request } = harness(() => client);
   const state = new URL(client.start('a')).searchParams.get('state');
   const { result, lines } = await captureErrors(() => request('GET', `/callback?state=${state}&code=c`));
-  assert.equal(result.headers.Location, '/configuracao?meli_error=MELI_OFFLINE_ACCESS_REQUIRED#integracoes');
+  assert.equal(result.headers.Location, '/configuracao?meli_error=MELI_OFFLINE_ACCESS_REQUIRED#conexoes');
   assert.ok(!lines.join('').includes('tok-leak'));
   const direct = harness(() => ({ probe: async () => { throw new Error('MELI_OFFLINE_ACCESS_REQUIRED'); } }));
   assert.equal((await captureErrors(() => direct.request('POST', '/probe'))).result.status, 409);

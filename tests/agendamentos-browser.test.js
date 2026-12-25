@@ -26,6 +26,7 @@ const { assertNoOverflow } = require('./_web-harness.js');
 const { IPHONE_VIEWPORT, DESKTOP_VIEWPORT } = require('../tools/screenshots/viewports.js');
 const { buildAgendamentosFixture } = require('../tools/screenshots/agendamentos-fixture.js');
 const { erroInterrompido } = require('./_rota-interrompida.js');
+const { abrirResumo } = require('./_agendamentos-resumo.js');
 
 const SCREENS = [
   { label: 'iPhone 14', viewport: IPHONE_VIEWPORT, mobile: true },
@@ -82,6 +83,7 @@ async function openPage(env, screen, reshape = null) {
   });
   await page.goto(`http://127.0.0.1:${env.port}/agendamentos`, { waitUntil: 'domcontentloaded' });
   await page.locator('#ag-content').waitFor({ state: 'visible', timeout: 15000 });
+  await abrirResumo(page);
   return { page, errors };
 }
 
@@ -209,6 +211,7 @@ for (const screen of SCREENS) {
     await page.route('**/api/agendamentos', route => route.fulfill({ json: data }));
     await page.goto(`http://127.0.0.1:${env.port}/agendamentos`);
     await page.locator('#ag-content').waitFor({ state: 'visible' });
+    await abrirResumo(page);
     await page.locator('[data-month="2026-11"]').click();
     assert.equal(await page.locator('.ag-row').count(), 0);
     assert.match(await page.locator('#ag-groups').innerText(), /Nenhuma saída agendada em novembro\./);
@@ -249,7 +252,7 @@ for (const screen of SCREENS) {
     assert.match(await page.locator('.ag-row[data-id="geladeira"]').innerText(), /termina em 25\/06/);
     assert.match(await page.locator('.ag-row[data-id="fatura"]').innerText(), /fora do custo/);
     assert.match(await page.locator('.ag-row[data-id="aporte-extra"]').innerText(), /sem valor/);
-    assert.equal(await page.locator('#ag-cost .ag-bar > span').count(), 5, 'pilar zerado não desenha fatia');
+    assert.equal(await page.locator('#ag-cost .ag-cost .ag-bar > span').count(), 5, 'pilar zerado não desenha fatia');
     if (!screen.mobile) {
       assert.equal((await page.locator('.ag-row[data-id="geladeira"] > summary .ag-pm-none').innerText()).trim(), 'fora');
       const fora = page.locator('.ag-row[data-id="geladeira"] > summary .ag-pm-none');

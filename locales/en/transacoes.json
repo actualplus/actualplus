@@ -356,8 +356,8 @@
       "AMAZON_CONFIG_INVALID": "The request is not valid. Refresh the list and try again.",
       "AMAZON_BODY_INVALID": "Could not read the integration response. Try again.",
       "AMAZON_INTERNAL_ERROR": "Could not finish the Amazon reconciliation. Try again later.",
-      "AMAZON_SESSION_INVALID": "The Amazon session expired. Paste a new session in Settings › Integrations to continue reconciling.",
-      "AMAZON_SESSION_REQUIRED": "Connect Amazon in Settings › Integrations to continue reconciling.",
+      "AMAZON_SESSION_INVALID": "The Amazon session expired. Paste a new session in Settings › Connections to continue reconciling.",
+      "AMAZON_SESSION_REQUIRED": "Connect Amazon in Settings › Connections to continue reconciling.",
       "sdk_busy": "The budget is synchronizing. Wait a moment and try again."
     }
   },

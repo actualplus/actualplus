@@ -25,6 +25,8 @@ const {
 const { defaultContext, issue, presentIssue } = require('./config-messages.js');
 const config = require('./config.js');
 const { loadParameters, saveParameters } = require('../lib/parameters.js');
+const { MARCA, credenciaisFaltantes } = require('../lib/segredos-config.js');
+const { ultimoBackupSemConfiguracao } = require('../lib/backup-estado.js');
 
 /**
  * Sentinela de "mantenha o valor que já está gravado".
@@ -89,15 +91,39 @@ function suggestServerUrl(values) {
 }
 
 /**
+ * Nome e lugar na tela de cada campo que um backup restaurado não trouxe.
+ * @param {string[]} paths @param {ReturnType<typeof schemaForLocale>} localized
+ */
+function describeSecrets(paths, { schema, tabs }) {
+  return paths.map(path => {
+    const generico = path.replace(/\[[^\]]*\]/g, '[]');
+    for (const secao of schema) {
+      for (const v of secao.vars) {
+        const campo = v.path === generico ? v
+          : (v.rowVars || []).find(row => `${v.path}[].${row.path}` === generico);
+        if (!campo) continue;
+        const tab = tabs.find(item => item.id === secao.tab)?.label ?? secao.tab;
+        return { path, label: campo.label ?? path, section: secao.section ?? secao.id, tab };
+      }
+    }
+    return { path, label: path, section: '', tab: '' };
+  });
+}
+
+/**
  * Descrição do formulário: o schema serializável (sem as funções `validate`,
  * que não atravessam JSON) mais os valores atuais, com os segredos ocultos.
  *
  * @param {ReturnType<typeof defaultContext>} [context]
+ * @param {{cacheDir?: string}} [opcoes] onde estão os backups
  * @returns {{schema: any[], tabs: {id: string, label: string}[], values: Record<string, any>,
  *            secrets: Record<string, boolean>, setupNeeded: boolean,
+ *            backupWithoutConfig: {reason: string}|null,
+ *            removedSecrets: {path: string, label: string, section: string, tab: string}[],
  *            errors: {path:string,message:string,code?:string|null,params?:Record<string,any>,messageCode?:string}[], keepSentinel: string}}
  */
-function readForEditor(context = defaultContext()) {
+function readForEditor(context = defaultContext(), { cacheDir = config.CACHE_DIR } = {}) {
+  const semConfig = ultimoBackupSemConfiguracao(cacheDir);
   const carregado = loadParameters();
   const bruto = carregado.data || {};
   const segredos = secretPaths();
@@ -137,6 +163,8 @@ function readForEditor(context = defaultContext()) {
     tabs: localized.tabs,
     values,
     secrets,
+    backupWithoutConfig: semConfig && { reason: semConfig.motivo },
+    removedSecrets: describeSecrets(credenciaisFaltantes(bruto), localized),
     setupNeeded: config.setupNeeded,
     errors: config.configErrors.map(error => {
       const code = error.messageCode || error.code;
@@ -173,6 +201,16 @@ function mergeSecrets(enviado, atual) {
     }
   }
   return resultado;
+}
+
+/**
+ * A marca vem do arquivo, não do formulário, e perde o que acabou de ser preenchido.
+ * @param {Record<string, any>} proposto @param {Record<string, any>} atual
+ */
+function keepRemovedMark(proposto, atual) {
+  proposto[MARCA] = atual[MARCA];
+  proposto[MARCA] = credenciaisFaltantes(proposto);
+  if (!proposto[MARCA].length) delete proposto[MARCA];
 }
 
 /**
@@ -237,6 +275,7 @@ function applyEdit(enviado, context = defaultContext()) {
   }
   const proposto = mergeSecrets(enviado, atual);
   stampPluggySecretDate(proposto, atual);
+  keepRemovedMark(proposto, atual);
 
   const errors = validateParameters(proposto, context);
   if (errors.length) return { ok: false, errors, restartNeeded: [] };

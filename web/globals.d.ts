@@ -32,6 +32,7 @@ interface Window {
   MercadoLivreConfig: any;
   MercadoLivreConfigModel: any;
   AmazonConfig: any;
+  ComprasConfig: any;
   AmazonConfigModel: any;
   CapturaConfig: any;
   CapturaConfigModel: any;
@@ -45,6 +46,9 @@ interface Window {
   LiquidezModel: typeof import('./liquidez-model.js');
   CenarioModel: typeof import('./cenario-model.js');
   CenarioAlternativas: typeof import('./cenario-alternativas.js');
+  CenarioComparacaoModel: typeof import('./cenario-comparacao-model.js');
+  CenarioComparacao: { render(slot: HTMLElement, input: any): void; clear(slot: HTMLElement): void;
+    onClick(event: Event): void };
   ForecastTotaisModel: typeof import('./forecast-totais-model.js');
   SobreModel: any;
   __swUpdatePending?: boolean;
@@ -93,6 +97,9 @@ declare function statementErrorHtml(
 declare function skipScheduleOccurrence(opts: {
   id: string, name: string, date: string, button?: HTMLButtonElement | null,
   inferred?: boolean, reload: () => Promise<any>,
+}): Promise<boolean>;
+declare function payScheduleOccurrence(opts: {
+  id: string, date: string, receive: boolean, button: HTMLButtonElement, reload: () => Promise<any>,
 }): Promise<boolean>;
 declare function markScheduleOccurrencePaid(opts: {
   id: string, name: string, date: string, button?: HTMLButtonElement | null,

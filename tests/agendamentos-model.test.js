@@ -277,3 +277,56 @@ test('pular: só agendamento recorrente com próxima ocorrência pendente', () =
   const late = item('l', { next: { date: '2026-06-12', dueDate: '2026-06-10', status: 'overdue', daysLate: 2 } });
   assert.equal(Model.skipTarget(late).date, '2026-06-10', 'a data enviada é a da ocorrência, não a de hoje');
 });
+
+const split = (id, extra = {}) => item(id, { pillar: 'other', perMonth: 10001, costAmount: 10001,
+  amount: 10001, pillarShares: [{ pillar: 'fixed', share: 1 / 3 }, { pillar: 'savings', share: 2 / 3 }],
+  ...extra });
+const ids = groups => groups.flatMap(group => group.items.map(i => i.id)).sort();
+const total = (groups, key = 'perMonth') => groups.reduce((sum, group) => sum + group[key], 0);
+
+test('pilar: o dividido aparece nos dois e a soma dos grupos fecha com a linha do pilar', () => {
+  const items = [split('dividido'), item('fixa', { perMonth: 5000 }),
+    item('anual', { recurrence: rec('yearly', { perYear: 1 }), perMonth: 700, pillar: 'savings' }),
+    item('salario', { direction: 'in', pillar: 'income' })];
+  // 10001/3 = 3333,67: o último pilar leva o resto, como o servidor.
+  assert.deepEqual(ids(Model.groups(items, 'out', 'fixed')), ['dividido', 'fixa']);
+  assert.equal(total(Model.groups(items, 'out', 'fixed')), 3334 + 5000);
+  assert.deepEqual(ids(Model.groups(items, 'all', 'savings')), ['anual', 'dividido']);
+  assert.equal(total(Model.groups(items, 'all', 'savings')), 6667 + 700);
+  assert.deepEqual(ids(Model.groups(items, 'out', 'other')), [], 'o pai do split não vira Outros');
+  assert.equal(Model.groups(items, 'out', 'fixed')[0].items[0].perMonth, 10001, 'linha cheia');
+  assert.equal(total(Model.groups(items, 'out')), 15701, 'sem pilar nada muda');
+});
+
+test('pilar: saída fora do custo mensal aparece sem somar', () => {
+  const items = [item('fixa'),
+    item('unica', { recurrence: rec('once', { perYear: 0 }), perMonth: null, countsMonthly: false }),
+    item('fim', { endsThisMonth: true, countsMonthly: false }),
+    item('transferencia', { inCost: false, countsMonthly: false }),
+    item('reserva', { pillar: 'savings' })];
+  const groups = Model.groups(items, 'out', 'fixed');
+  assert.deepEqual(ids(groups), ['fim', 'fixa', 'transferencia', 'unica']);
+  assert.equal(total(groups), 10000);
+});
+
+test('pilar com mês: a mesma proporção sobre as ocorrências, e contagens seguem o pilar', () => {
+  const items = [split('dividido'), item('fixa'), item('salario', { direction: 'in', pillar: 'income' })];
+  const occurrence = (id, day, status = 'upcoming') => ({ id, date: `2026-07-${day}`, status });
+  const months = [{ month: '2026-07', occurrences: [occurrence('dividido', '01'),
+    occurrence('dividido', '08'), occurrence('dividido', '15', 'skipped'),
+    occurrence('salario', '05')] }];
+  const fixed = Model.monthGroups(items, months, '2026-07', 'all', 'fixed');
+  assert.deepEqual(ids(fixed), ['dividido']);
+  assert.equal(total(fixed, 'monthTotal'), 6667);
+  assert.equal(total(fixed, 'monthIncome'), 0);
+  assert.equal(total(Model.monthGroups(items, months, '2026-07', 'out', 'savings'), 'monthTotal'),
+    20002 - 6667);
+  assert.deepEqual(Model.monthFilterCounts(items, months, '2026-07', 'fixed'),
+    { out: 1, in: 0, all: 1 });
+  assert.deepEqual(Model.filterCounts(items, 'savings'), { out: 1, in: 0, all: 1 });
+});
+
+test('pilar: o vazio diz o pilar, com e sem mês', () => {
+  assert.equal(Model.emptyText('out', null, 'guiltFree'), 'Nenhuma saída de Gasto livre.');
+  assert.equal(Model.emptyText('all', '2026-07', 'fixed'), 'Nenhuma saída de Fixos em julho.');
+});

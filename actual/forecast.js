@@ -205,7 +205,9 @@ function _aporteLedgerByCategory(db, aporteCats, histStart, histEnd) {
   const out = new Map();
   for (const [catId, acctName] of aporteCats) {
     if (!acctName) continue;
-    const account = { id: idByName.get(acctName), name: acctName };
+    const id = idByName.get(acctName);
+    if (!id) continue;
+    const account = { id, name: acctName };
     const byMonth = /** @type {Record<number, number>} */ ({});
     let available = true;
     for (let d = new Date(histStart.getFullYear(), histStart.getMonth(), 1); d < histEnd;
@@ -899,7 +901,7 @@ function _forecastTimeline(db, histThroughInt, timelineEnd) {
       timelineAvailable: true };
   } catch (err) {
     // Exportações antigas podem não ter o esquema necessário para aplicar o perímetro.
-    const msg = String(err && err.message || err);
+    const msg = String((typeof err === 'object' && err && 'message' in err && err.message) || err);
     const missingTimelineShape = /no such column: (?:s\.(?:id|_account)|a\.closed|t\.notes)/i.test(msg)
       || /no such table: payees/i.test(msg);
     if (!missingTimelineShape) throw err;
@@ -942,8 +944,9 @@ function _compute(opts, db) {
   const fcSet = new Set(fcMonths);
 
   const currentMo     = isLiveWindow ? _toMoInt(histEnd) : null;
-  const daysInMonth   = isLiveWindow ? new Date(histEnd.getFullYear(), histEnd.getMonth() + 1, 0).getDate() : null;
-  const daysRemaining = isLiveWindow ? daysInMonth - histEnd.getDate() + 1 : null;
+  // Só o mês em curso (`currentMo`) usa os dois.
+  const daysInMonth   = new Date(histEnd.getFullYear(), histEnd.getMonth() + 1, 0).getDate();
+  const daysRemaining = daysInMonth - histEnd.getDate() + 1;
 
   const moLabel  = (/** @type {number} */ ym) => MONTH_ABR[ym % 100] || String(ym);
   // Single-year windows keep the legacy "Jan–Dez 2026" format (email unchanged);
@@ -1038,7 +1041,7 @@ function _compute(opts, db) {
   // entra como "Sem categoria" (mesmo balde sintético dos eventos conhecidos)
   // para que o resultado e a grade a vejam. Sem isso ela sumia da despesa e o
   // resíduo de caixa a apresentava como Transferências.
-  if (isLiveWindow) {
+  if (currentMo !== null) {
     const adjustment = _realizedUnallocatedAdjustment(db, {
       histRows, catById, aporteCatIds: aporteCatIdSet, currentMo, histEndInt, openAccountSql,
     });
@@ -1152,7 +1155,7 @@ function _compute(opts, db) {
       labelOf: event => eventCounterparts.get(event.id) || eventNames.get(event.id)
         || event.category || null,
     });
-  if (isLiveWindow) {
+  if (currentMo !== null) {
     _addRealizedTransfers(db, {
       transferencias, transferenciasItens, knownEvents, currentMo, histEndInt,
       openAccountSql, aporteCats,
@@ -1347,7 +1350,8 @@ function _compute(opts, db) {
       const known = knownAmt[c.id]?.[mo] || 0;
       fc[mo] = known === 0 ? estimate : _coverEstimate(estimate, known);
     }
-    const fcFloor = _factFloor(fc, { [currentMo]: curMoRealized || 0 }, knownAmt[c.id] || {});
+    const realized = currentMo === null ? {} : { [currentMo]: curMoRealized || 0 };
+    const fcFloor = _factFloor(fc, realized, knownAmt[c.id] || {});
     return { ...c, histVals, med, avg, avgBgt, sigma, isDriven, fc, fcFonte, fcFloor, curMoRealized, curMoPending };
   }
   const catData = /** @type {Record<string, object>} */ ({});
@@ -2252,7 +2256,7 @@ function shapeForecastForWeb(data, big4Cfg, saldoBase = 0, saldoHoje = saldoBase
     fcMonths.map((ym) => fundingAllocatedByCategory[c.id]?.[ym] ?? null);
   const fundingTotal = (/** @type {Array<number|null>} */ values) =>
     values.every((value) => value == null) ? null
-      : values.reduce((sum, value) => sum + (value ?? 0), 0);
+      : values.reduce((/** @type {number} */ sum, value) => sum + (value ?? 0), 0);
   const sumVals = (/** @type {number[][]} */ arrs) =>
     fcMonths.map((_, i) => arrs.reduce((s, a) => s + a[i], 0));
   const sumNullableVals = (/** @type {Array<Array<number|null>>} */ arrs) =>

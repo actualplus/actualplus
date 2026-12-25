@@ -106,11 +106,38 @@ test('CONFIGURAÇÃO 390px: reserva, folga e projeção empilhadas', async () =>
   }, undefined, { width: 390, height: 844 });
 });
 
+/** Conexões tem duas colunas independentes: os cartões não se alinham por linha.
+ * @param {import('playwright').Page} page */
+async function assertDuasColunas(page) {
+  const { total, colunas, soltos } = await page.locator('#cfg-form .cfg-cards').evaluate(grade => {
+    const caixa = e => { const r = e.getBoundingClientRect(); return { x: r.x, w: r.width, right: r.right }; };
+    return { total: caixa(grade),
+      soltos: grade.querySelectorAll(':scope > :not(.cfg-coluna)').length,
+      colunas: [...grade.querySelectorAll(':scope > .cfg-coluna')].map(c => ({ ...caixa(c),
+        cartoes: [...c.querySelectorAll(':scope > .cfg-q')].map(e => e.getBoundingClientRect().width) })) };
+  });
+  assert.equal(soltos, 0, 'conexões: todo cartão está numa coluna');
+  assert.equal(colunas.length, 2, 'conexões: duas colunas');
+  const [esquerda, direita] = colunas;
+  assert.ok(Math.abs(esquerda.x - total.x) <= 1 && Math.abs(direita.right - total.right) <= 1
+    && esquerda.right <= direita.x && Math.abs(esquerda.w - direita.w) <= 1,
+  'conexões: as colunas juntas ocupam a largura toda');
+  for (const coluna of colunas) {
+    assert.ok(coluna.cartoes.length > 0, 'conexões: coluna sem cartão');
+    assert.ok(coluna.cartoes.every(w => Math.abs(w - coluna.w) <= 1), 'conexões: cartão estreito na coluna');
+  }
+}
+
 test('CONFIGURAÇÃO 1440px: nenhuma aba deixa um quadro sozinho em meia largura', async () => {
   await comPagina(async page => {
     const abas = await page.$$eval('#cfg-tabs .viewtab', els => els.map(e => e.getAttribute('data-aba')));
     for (const aba of abas) {
       await page.click(`[data-aba="${aba}"]`);
+      if (aba === 'conexoes') {
+        await assertDuasColunas(page);
+        await assertNoOverflow(page, { label: `config ${aba} 1440` });
+        continue;
+      }
       const linhas = await page.$$eval('#cfg-form .cfg-q', els => {
         const m = new Map();
         for (const e of els) { const r = e.getBoundingClientRect(); const k = Math.round(r.y); m.set(k, (m.get(k) || []).concat([r.width])); }

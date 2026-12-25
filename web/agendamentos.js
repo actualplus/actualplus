@@ -36,6 +36,7 @@ const WARN_SVG = '<svg width="14" height="14" fill="none" aria-hidden="true"><us
 /** @type {any} */ let _data = null;
 /** @type {'out'|'in'|'all'} */ let _filter = 'out';
 /** @type {string|null} */ let _month = null;
+/** Pilar que filtra a lista; só existe nas saídas. @type {string|null} */ let _pillar = null;
 /** Índice da seção de concluídos. */
 let _completedPage = 0;
 /** Payload que montou a seção de concluídos atual; trocar o filtro não a recria. */
@@ -316,14 +317,28 @@ function _renderCompleted(details) {
   prepareTooltipTargets(body);
 }
 
+/** Filtro ativo junto ao título da lista: visível também com o resumo recolhido. */
+function _renderPillarClear() {
+  const button = document.getElementById('ag-pillar-clear');
+  if (!button) return;
+  button.hidden = !_pillar;
+  if (!_pillar) return;
+  const pillar = Model.pillarLabel(_pillar);
+  const name = button.querySelector('span');
+  if (name) name.textContent = pillar;
+  button.setAttribute('aria-label', tr('filter.pillarClear', { pillar }));
+}
+
 function _renderGroups() {
   if (!agGroups || !_data) return;
   const title = document.getElementById('ag-section-title');
   const clear = document.getElementById('ag-month-clear');
   if (title) title.textContent = _month ? Model.monthTitle(_month) : tr('page.title');
   if (clear) clear.hidden = !_month;
-  const groups = _month ? Model.monthGroups(_data.items, _data.months, _month, _filter) : Model.groups(_data.items, _filter);
-  const empty = Model.emptyText(_filter, _month);
+  _renderPillarClear();
+  const groups = _month ? Model.monthGroups(_data.items, _data.months, _month, _filter, _pillar)
+    : Model.groups(_data.items, _filter, _pillar);
+  const empty = Model.emptyText(_filter, _month, _pillar);
   _view.clear();
   const groupsHtml = groups.length === 0 ? emptyState(empty) : groups.map(_groupCard).join('');
   const done = /** @type {HTMLElement|null} */ (agGroups.querySelector(':scope > .ag-done'));
@@ -346,7 +361,8 @@ function _renderGroups() {
 
 function _renderFilter() {
   if (!agFilter || !_data) return;
-  const counts = _month ? Model.monthFilterCounts(_data.items, _data.months, _month) : Model.filterCounts(_data.items);
+  const counts = _month ? Model.monthFilterCounts(_data.items, _data.months, _month, _pillar)
+    : Model.filterCounts(_data.items, _pillar);
   const buttons = Array.from(agFilter.querySelectorAll('[data-filter]'));
   const current = buttons.length === Model.FILTERS.length
     && Model.FILTERS.every((/** @type {any} */ f, /** @type {number} */ i) => buttons[i].getAttribute('data-filter') === f.key);
@@ -475,6 +491,8 @@ function _onFilter(event) {
   const button = target ? target.closest('[data-filter]') : null;
   if (!button) return;
   _filter = /** @type {'out'|'in'|'all'} */ (button.getAttribute('data-filter'));
+  if (_filter === 'in') _pillar = null;
+  _markPillar();
   _pages.clear();
   _renderFilter();
   _renderGroups();
@@ -495,20 +513,87 @@ function _onMonth(event) {
   _renderFilter();
   _renderGroups();
   // O botão é recriado; restaure o foco para Enter, Espaço e Tab continuarem.
-  const focused = /** @type {HTMLElement|null} */ (agCost?.querySelector(`[data-month="${focusMonth}"]`));
-  focused?.focus({ preventScroll: true });
+  _focusFirst(`[data-month="${focusMonth}"]`, '.ag-cost-toggle');
 }
 
-/** @returns {string} */
-function _pillarBlock() {
-  const rows = Model.pillarRows(_data);
-  const bar = rows.filter(/** @param {any} p */ p => p.total > 0).map(/** @param {any} p */ p => `<span style="flex:${p.total} 1 0;background:${p.color}"`
-    + ` data-tooltip="${esc(p.tooltip)}"></span>`).join('');
-  const list = rows.map(/** @param {any} p */ p => `<div class="glist-row"><span class="glist-lbl"><span class="rpt-dot" style="background:${p.color}"></span>`
-    + `${esc(p.label)} <span class="ag-count">${p.count}</span><span class="ag-rule">${esc(p.shareText)}</span></span>`
-    + `<span class="glist-val">${_money(p.total)}</span></div>`).join('');
-  return `<div><h3 class="ag-sub">${tx('cost.byPillar')}</h3><div class="ag-bar" role="img" aria-label="${esc(Model.pillarSummary(rows))}">${bar}</div>`
-    + `<div class="glist ag-rows">${list}</div></div>`;
+/** Foca o primeiro dos alvos que está na tela (o resumo recolhido esconde os do cartão).
+ * @param {...string} selectors */
+function _focusFirst(...selectors) {
+  const target = selectors.map(s => /** @type {HTMLElement|null} */ (agContent?.querySelector(s)))
+    .find(el => el && el.getClientRects().length > 0);
+  target?.focus({ preventScroll: true });
+}
+
+/** Marca a linha escolhida sem recriar o cartão: o foco fica onde está. */
+function _markPillar() {
+  agCost?.querySelectorAll('[data-pillar]').forEach(row =>
+    row.setAttribute('aria-pressed', String(row.getAttribute('data-pillar') === _pillar)));
+}
+
+/** @param {string|null} pillar */
+function _setPillar(pillar) {
+  _pillar = pillar;
+  if (_pillar && _filter === 'in') _filter = 'out';
+  _pages.clear();
+  _markPillar();
+  _renderFilter();
+  _renderGroups();
+}
+
+/** Linha de pilar (liga, troca ou desliga) e o abre/fecha do resumo no celular; a escolha
+ * do abre/fecha é lembrada por web/dobras.js.
+ * @param {Event} event */
+function _onCost(event) {
+  const target = /** @type {HTMLElement|null} */ (event.target);
+  const toggle = target?.closest('.ag-cost-toggle');
+  if (toggle) {
+    toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded') !== 'true'));
+    return;
+  }
+  const row = target?.closest('[data-pillar]');
+  if (!row || !_data) return;
+  const pillar = row.getAttribute('data-pillar');
+  _setPillar(pillar === _pillar ? null : pillar);
+}
+
+function _onPillarClear() {
+  const pillar = _pillar;
+  _setPillar(null);
+  _focusFirst(`[data-pillar="${pillar}"]`, '.ag-cost-toggle', '#ag-filter [aria-pressed="true"]');
+}
+
+/** @param {any[]} rows @returns {string} */
+function _pillarBar(rows) {
+  const slices = rows.filter(p => p.total > 0).map(p => `<span style="flex:${p.total} 1 0;`
+    + `background:${p.color}" data-tooltip="${esc(p.tooltip)}"></span>`).join('');
+  return `<div class="ag-bar" role="img" aria-label="${esc(Model.pillarSummary(rows))}">`
+    + `${slices}</div>`;
+}
+
+/** @param {any} p linha de `Model.pillarRows` @returns {string} */
+function _pillarRow(p) {
+  return `<button type="button" class="glist-row ag-pillar" data-pillar="${p.key}"`
+    + ` aria-pressed="${p.key === _pillar}"><span class="glist-lbl">`
+    + `<span class="rpt-dot" style="background:${p.color}"></span>${esc(p.label)} `
+    + `<span class="ag-count">${p.count}</span><span class="ag-rule">${esc(p.shareText)}</span>`
+    + `</span><span class="glist-val">${_money(p.total)}</span></button>`;
+}
+
+/** @param {any[]} rows @returns {string} */
+function _pillarBlock(rows) {
+  return `<div><h3 class="ag-sub">${tx('cost.byPillar')}</h3>${_pillarBar(rows)}`
+    + `<div class="glist ag-rows">${rows.map(_pillarRow).join('')}</div></div>`;
+}
+
+/** Resumo recolhido do celular (o CSS o esconde no computador).
+ * @param {any[]} rows @returns {string} */
+function _summaryBlock(rows) {
+  const shares = rows.filter(p => p.total > 0)
+    .map(p => `<span>${esc(p.label)} ${esc(p.shareText)}</span>`).join(' · ');
+  return `<div class="ag-resumo">${_pillarBar(rows)}<p class="ag-shares">${shares}</p>`
+    + '<button type="button" class="ag-cost-toggle" aria-expanded="false"'
+    + ' data-dobra="agendamentos.custo" data-dobra-padrao="fechado">'
+    + `<span>${tx('cost.toggle')}</span><span aria-hidden="true">›</span></button></div>`;
 }
 
 /** @returns {string} */
@@ -552,7 +637,9 @@ function _render() {
     const titulo = agCost.previousElementSibling;
     agCost.hidden = semItens;
     if (titulo instanceof HTMLElement && titulo.classList.contains('sec-title')) titulo.hidden = semItens;
-    agCost.innerHTML = `<div class="ag-cost">${_pillarBlock()}${_frequencyBlock()}${_monthsBlock()}</div>`;
+    const rows = Model.pillarRows(_data);
+    agCost.innerHTML = `${_summaryBlock(rows)}<div class="ag-cost">`
+      + `${_pillarBlock(rows)}${_frequencyBlock()}${_monthsBlock()}</div>`;
     prepareTooltipTargets(agCost);
   }
   _renderFilter();
@@ -571,6 +658,7 @@ function _load() {
     onData: json => {
       _data = json;
       if (_month && !json.months.some(m => m.month === _month)) _month = null;
+      if (_pillar && !Model.pillarRows(json).some(p => p.key === _pillar)) _pillar = null;
       _render();
       revealContent({ loading: agLoading, error: agError, content: agContent, head: agHead });
     },
@@ -589,7 +677,8 @@ function initAgendamentos(_root) {
   agGroups  = document.getElementById('ag-groups');
   if (agFilter) agFilter.addEventListener('click', _onFilter);
   if (agGroups) { agGroups.addEventListener('click', _onPage); agGroups.addEventListener('click', _onSkip); agGroups.addEventListener('click', _onDivergence); agGroups.addEventListener('click', _onSummaryClick); agGroups.addEventListener('toggle', _onToggle, true); }
-  if (agCost) agCost.addEventListener('click', _onMonth);
+  if (agCost) { agCost.addEventListener('click', _onMonth); agCost.addEventListener('click', _onCost); }
+  document.getElementById('ag-pillar-clear')?.addEventListener('click', _onPillarClear);
   document.getElementById('ag-month-clear')?.addEventListener('click', _onMonth);
   initTooltip();
   initPullToRefresh(document.getElementById('ag-scroll'), _load);
@@ -600,11 +689,13 @@ function teardownAgendamentos() {
   _loader.invalidate();
   if (agFilter) agFilter.removeEventListener('click', _onFilter);
   if (agGroups) { agGroups.removeEventListener('click', _onPage); agGroups.removeEventListener('click', _onSkip); agGroups.removeEventListener('click', _onDivergence); agGroups.removeEventListener('click', _onSummaryClick); agGroups.removeEventListener('toggle', _onToggle, true); }
-  if (agCost) agCost.removeEventListener('click', _onMonth);
+  if (agCost) { agCost.removeEventListener('click', _onMonth); agCost.removeEventListener('click', _onCost); }
+  document.getElementById('ag-pillar-clear')?.removeEventListener('click', _onPillarClear);
   document.getElementById('ag-month-clear')?.removeEventListener('click', _onMonth);
   agLoading = agError = agContent = agHead = agCost = agFilter = agGroups = null;
   _data = null;
   _month = null;
+  _pillar = null;
   _completedData = null;
   _completedPage = 0;
   _pages.clear();

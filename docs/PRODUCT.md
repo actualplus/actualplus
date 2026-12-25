@@ -39,6 +39,13 @@ o visual, no [DESIGN.md](DESIGN.md); a segurança, no [THREAT-MODEL.md](THREAT-M
   se a página navega até lá): salário e faturas mudam o resultado dentro do mês.
 - **Pago é lançamento vinculado ao agendamento ou marcação manual**, nunca proximidade,
   favorecido ou valor. Ocorrência inferida é sempre pendente (`actual/schedule-occurrences.js`).
+- **Pagar pela Agenda lança pelo caminho do Actual**, com a data de hoje e o vínculo do
+  agendamento, e uma ocorrência nunca gera dois lançamentos. Repetir depois de uma falha conclui o
+  que faltou, e um lançamento já criado nunca é relatado como não criado. "Pular" avança sem lançar.
+  A confirmação e o pagamento sincronizam antes de decidir: sem conexão com o Actual Budget, nada é
+  lançado e a tela diz por quê. Pagar uma vencida não encerra as seguintes: a que o Actual daria por
+  quitada com o lançamento de hoje segue pendente, com **Pagar**, **Pular** e **Já paga**. Quando o
+  lançamento não pode ser confirmado, o **Pagar** daquela ocorrência fica bloqueado.
 
 ## Dinheiro
 

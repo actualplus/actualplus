@@ -50,6 +50,8 @@ test('bootstrap de testes ignora opções pessoais do ambiente e do .env', () =>
   fs.copyFileSync(path.join(__dirname, '..', 'lib', 'parameters.js'), tempParameters);
   fs.copyFileSync(path.join(__dirname, '..', 'lib', 'frontend-credentials.js'), path.join(tmpLibDir, 'frontend-credentials.js'));
   fs.copyFileSync(path.join(__dirname, '..', 'lib', 'localization.js'), path.join(tmpLibDir, 'localization.js'));
+  // config.js lista as credenciais que um backup restaurado não trouxe.
+  fs.copyFileSync(path.join(__dirname, '..', 'lib', 'segredos-config.js'), path.join(tmpLibDir, 'segredos-config.js'));
   // O registro de instalação mora no banco único.
   for (const name of ['db.js', 'document-store.js', 'escopo-leitura.js', 'sqlite-leitura.js']) {
     fs.copyFileSync(path.join(__dirname, '..', 'lib', name), path.join(tmpLibDir, name));

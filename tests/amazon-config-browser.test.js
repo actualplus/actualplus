@@ -16,7 +16,7 @@ test('sem sessão: campo secreto, consulta e desconexão desligadas; salvar limp
   assert.match(await page.textContent('#amz-status'), /Nenhuma sessão/);
   await page.fill('#amz-cookie', 'session-id=SECRET-123; token=SECRET-456');
   await page.click('[data-aba="plano"]');
-  await page.click('[data-aba="integracoes"]');
+  await page.click('[data-aba="conexoes"]');
   await page.waitForFunction(() => !/** @type {HTMLInputElement} */ (document.getElementById('amz-cookie')).disabled);
   assert.equal(await page.inputValue('#amz-cookie'), 'session-id=SECRET-123; token=SECRET-456');
   await page.click('[data-amz="save"]');
@@ -200,4 +200,43 @@ test('botões secundários têm borda, Desconectar é destrutivo e a depuração
     return copy.textContent;
   });
   assert.doesNotMatch(outside, /páginas lidas|Período não identificado/);
+}));
+
+const FALHA = 'Não foi possível consultar';
+const BROKEN = { '/status': 'AMAZON_STORAGE_ERROR' };
+const linha = async page => (await page.textContent('[data-compra-estado="amazon"]')).trim();
+const fim = page => page.waitForFunction(() => !/** @type {HTMLInputElement} */ (document.getElementById('amz-cookie')).disabled);
+const falhar = (page, falhas) => page.evaluate(value => { /** @type {any} */ (window).__amazonFalhas = value; }, falhas);
+
+test('consulta falha e desconectar dá certo: a linha mostra o estado devolvido', () => withPage(async page => {
+  await fixture(page, { state: 'active', falhas: BROKEN });
+  assert.equal(await linha(page), FALHA);
+  await page.click('[data-amz="disconnect"]');
+  await fim(page);
+  assert.equal(await linha(page), 'Sem sessão');
+}));
+
+test('consulta falha e salvar dá certo: a linha mostra o estado devolvido', () => withPage(async page => {
+  await fixture(page, { falhas: BROKEN });
+  await falhar(page, {});
+  await page.fill('#amz-cookie', 'session-id=SINTETICO');
+  await page.click('[data-amz="save"]');
+  await fim(page);
+  assert.equal(await linha(page), 'Conectado');
+}));
+
+test('consulta falha e a ação também falha: a linha segue sem confirmação', () => withPage(async page => {
+  await fixture(page, { state: 'active', falhas: BROKEN });
+  await falhar(page, { ...BROKEN, '/disconnect': 'AMAZON_STORAGE_ERROR' });
+  await page.click('[data-amz="disconnect"]');
+  await fim(page);
+  assert.equal(await linha(page), FALHA);
+}));
+
+test('ação que falha mantém o estado conectado anterior', () => withPage(async page => {
+  await fixture(page, { state: 'active' });
+  await falhar(page, { ...BROKEN, '/disconnect': 'AMAZON_STORAGE_ERROR' });
+  await page.click('[data-amz="disconnect"]');
+  await fim(page);
+  assert.equal(await linha(page), 'Conectado');
 }));

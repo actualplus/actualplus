@@ -44,7 +44,7 @@ test('fmt: formats BRL cents', () => {
   assert.ok(s.includes('1.500'));
 });
 
-// Regressão: sectionTitle() escapa o título inteiro (esc() só toca &/</>).
+// Regressão: sectionTitle() escapa o título inteiro (esc() não toca o NBSP).
 // fmt() já usou a entidade '&nbsp;' como separador — embutido num título de
 // sectionCard, o '&' virava "&amp;nbsp;" visível (regressão observada: "Pagamentos
 // recorrentes — 8 (R$&nbsp;2.942,74/mês)"). fmt() precisa devolver um
@@ -68,8 +68,9 @@ test('fmtAcct: uses BRL for non-USD accounts', () => {
 });
 
 test('esc: escapes HTML entities', () => {
-  assert.equal(esc('<script>alert("xss")</script>'), '&lt;script&gt;alert("xss")&lt;/script&gt;');
+  assert.equal(esc('<script>alert("xss")</script>'), '&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;');
   assert.equal(esc('A & B'), 'A &amp; B');
+  assert.equal(esc(`Casa "nova" d'água`), 'Casa &quot;nova&quot; d&#39;água');
 });
 
 test('esc: handles null/undefined', () => {
@@ -920,6 +921,26 @@ test('renderDestinoSection: barra reparte só os grupos positivos e cabe inteira
   assert.match(html, /abatimento maior que o gasto na semana: ❤️ Saúde −R\$\s400,00/);
   assert.match(html, /role="img" aria-label="Despesa de R\$\s2\.000,00 dividida por grupo: 🍽️ Alimentação 33%/);
   assert.ok(html.includes(t.seg.guilt) && html.includes(t.seg.fixos), 'cor segue o bucket');
+});
+
+test('renderDestinoSection: aspas no nome do grupo saem escapadas no aria-label e o nome original fica visível', () => {
+  const r = createRenderers(getTheme());
+  const name = `Casa "nova" d'água`;
+  const html = r.renderDestinoSection({
+    groups: [{ name, total: 100000 }],
+    buckets: {},
+    periodPhrase: 'no mês',
+  });
+  const ariaMatch = html.match(/role="img" aria-label="([^"]*)"/);
+  assert.ok(ariaMatch, 'aria-label íntegro no atributo');
+  assert.ok(ariaMatch[1].includes('Casa &quot;nova&quot; d&#39;água 100%'),
+    `aspas escapadas no aria-label: ${ariaMatch[1]}`);
+  assert.ok(!ariaMatch[1].includes(name), 'nome cru não fecha o atributo');
+  const rendered = html
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, '&');
+  assert.ok(rendered.includes(`>${name}</td>`), 'legenda mostra o nome original');
 });
 
 test('renderDestinoSection: sem grupo negativo não há nota; sem positivo não há seção', () => {

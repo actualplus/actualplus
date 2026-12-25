@@ -78,7 +78,7 @@ async function renderForecast(page, locale, mutate) {
     w.offlineEmptyState = () => '';
   });
   await page.addScriptTag({ path: path.join(ROOT, 'lib', 'irpf-monthly.js') });
-  await loadWebScripts(page, ['plano-model.js', 'charts.js', 'liquidez-model.js', 'cenario-model.js', 'cenario-alternativas.js', 'forecast-model.js', 'forecast-totais-model.js']);
+  await loadWebScripts(page, ['plano-model.js', 'charts.js', 'liquidez-model.js', 'cenario-model.js', 'cenario-alternativas.js', 'cenario-comparacao-model.js', 'forecast-model.js', 'forecast-totais-model.js']);
   await page.addScriptTag({ path: path.join(ROOT, 'lib', 'installments-text.js') });
   await page.addScriptTag({ path: path.join(ROOT, 'vendor', 'chart.umd.min.js') });
   const data = payload();
@@ -87,7 +87,7 @@ async function renderForecast(page, locale, mutate) {
     const w = /** @type {any} */ (window);
     w.cachedFetch = async () => ({ data: value, ok: true });
   }, data);
-  await loadWebScripts(page, ['forecast.js']);
+  await loadWebScripts(page, ['cenario-comparacao.js', 'forecast.js']);
   await page.evaluate(() => /** @type {any} */ (window).Pages.forecast.init(document.getElementById('root')));
   await page.locator('#fc-content').waitFor({ state: 'visible', timeout: 15000 });
 }

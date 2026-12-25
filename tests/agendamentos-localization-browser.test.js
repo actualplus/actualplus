@@ -1,6 +1,7 @@
 // @ts-check
 'use strict';
 require('./_setup');
+const { abrirResumo } = require('./_agendamentos-resumo.js');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -43,6 +44,7 @@ test('Agendamentos localizes full page, recurrence/details, filters, civil month
             assert.equal(await page.locator('#ag-head .phead-ctx b').count(), 1);
             assert.equal(await page.locator('#ag-head .phead-ctx b').textContent(), '33');
             assert.doesNotMatch(await page.locator('#ag-content').textContent(), /\\uE00[01]|[\uE000\uE001]/);
+            await abrirResumo(page);
             const detail = page.locator('.ag-row[data-id="condominio"]');
             await detail.locator('summary').click();
             assert.ok((await detail.textContent()).includes(externalName));
@@ -88,6 +90,7 @@ test('Agendamentos localizes full page, recurrence/details, filters, civil month
             assert.ok((await page.locator('#ag-groups').textContent()).includes('Salário'));
             await context.setOffline(false);
             fixture.schedulesState.emptyMonth = true; await page.reload();
+            await abrirResumo(page);
             await page.locator('[data-month="2026-11"]').click();
             await page.waitForFunction(english => document.querySelector('#ag-groups')?.textContent.includes(english ? 'No scheduled outflows in November.' : 'Nenhuma saída agendada em novembro.'), locale === 'en');
             offline = false;

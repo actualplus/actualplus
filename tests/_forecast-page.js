@@ -42,10 +42,16 @@ function loadForecastFromContext(context) {
       FC_BUCKETS_COLAPSADOS,
       disable: function (ids) { _gradeDisabled = new Set(ids); },
       _cenarioView,
+      _comparisonColumns,
       _opText,
       _opNotes,
       setOps: function (ops) { _cenario = Alternativas.setOps(Alternativas.create(), ops); },
       results: function () { return _cenarioResults; },
+      setAlternatives: function (lists) {
+        _cenario = lists.reduce(function (state, ops, i) {
+          return Alternativas.setOps(i ? Alternativas.add(state) : state, ops);
+        }, Alternativas.create());
+      },
       // Simula o clique no seletor: além de trocar a base, marca a escolha do
       // usuário (a promoção automática só vale antes dela).
       setBase: function (b) { _fcBase = b; _baseChosen = true; },
@@ -110,6 +116,7 @@ function pageContext() {
       TransacoesModel: require('../web/transacoes-model.js'),
       CenarioModel: require('../web/cenario-model.js'),
       CenarioAlternativas: require('../web/cenario-alternativas.js'),
+      CenarioComparacaoModel: require('../web/cenario-comparacao-model.js'),
       Locale: locale,
       ForecastModel: require('../web/forecast-model.js'),
       ForecastTotaisModel: require('../web/forecast-totais-model.js'),

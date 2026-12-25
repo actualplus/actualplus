@@ -222,13 +222,43 @@
     });
   }
 
+  /** @param {any} item @returns {Array<{pillar: string, share: number}>} */
+  const _shares = item => item.pillarShares || [{ pillar: item.pillar, share: 1 }];
+
+  /** Saídas com custo no pilar (o dividido entra em cada um); sem pilar, todos os itens.
+   * @param {any[]} items @param {string|null} [pillar] */
+  function pillarItems(items, pillar) {
+    if (!pillar) return items;
+    return items.filter(item => item.direction === 'out'
+      && _shares(item).some(s => s.pillar === pillar && s.share !== 0));
+  }
+
+  /** Parte de `cents` que cabe ao pilar, com o arredondamento de `_totals` no servidor
+   * (o último leva o resto); sem pilar, o valor cheio.
+   * @param {any} item @param {number} cents @param {string|null} [pillar] @returns {number} */
+  function pillarAmount(item, cents, pillar) {
+    if (!pillar) return cents;
+    const shares = _shares(item);
+    let left = cents;
+    let total = 0;
+    shares.forEach((s, index) => {
+      const value = index === shares.length - 1 ? left : Math.round(cents * s.share);
+      left -= value;
+      if (s.pillar === pillar) total += value;
+    });
+    return total;
+  }
+
   /**
    * Itens do filtro, agrupados por periodicidade, cada grupo na ordem da próxima data.
+   * Com pilar, o total do grupo soma só a parte dele; as linhas seguem com o valor cheio.
    * @param {any[]} items
    * @param {'out'|'in'|'all'} filter
+   * @param {string|null} [pillar]
    */
-  function groups(items, filter) {
-    const chosen = items.filter(item => filter === 'all' || item.direction === filter);
+  function groups(items, filter, pillar) {
+    const chosen = pillarItems(items, pillar)
+      .filter(item => filter === 'all' || item.direction === filter);
     /** @type {Map<string, any[]>} */
     const byKey = new Map();
     for (const item of chosen) {
@@ -241,7 +271,8 @@
       label: groupLabel(key, list.some(item => item.recurrence.kind === 'daily')),
       conversion: key === 'once' || key === 'monthly' ? '' : conversionText(list[0].recurrence),
       items: list,
-      perMonth: list.filter(item => item.countsMonthly).reduce((sum, item) => sum + item.perMonth, 0),
+      perMonth: list.filter(item => item.countsMonthly)
+        .reduce((sum, item) => sum + pillarAmount(item, item.perMonth, pillar), 0),
     }));
   }
 
@@ -317,10 +348,11 @@
     { key: 'all', label: t('filter.all') },
   ];
 
-  /** @param {any[]} items @returns {Record<string, number>} */
-  function filterCounts(items) {
-    const out = items.filter(item => item.direction === 'out').length;
-    return { out, in: items.length - out, all: items.length };
+  /** @param {any[]} items @param {string|null} [pillar] @returns {Record<string, number>} */
+  function filterCounts(items, pillar) {
+    const chosen = pillarItems(items, pillar);
+    const out = chosen.filter(item => item.direction === 'out').length;
+    return { out, in: chosen.length - out, all: chosen.length };
   }
 
   /** Ocorrências na data agendada, inclusive entradas e itens fora do custo.
@@ -337,18 +369,23 @@
     })).sort((a, b) => a.monthDates[0].date.localeCompare(b.monthDates[0].date) || a.name.localeCompare(b.name, 'pt-BR'));
   }
 
-  /** @param {any[]} items @param {any[]} months @param {string} month @param {'out'|'in'|'all'} filter */
-  function monthGroups(items, months, month, filter) {
-    return groups(monthItems(items, months, month), filter).map(group => {
+  /** Agendado do item no mês: o valor de custo vezes as ocorrências não puladas. @param {any} item */
+  const _monthCost = item => costAmount(item)
+    * item.monthDates.filter(occurrence => occurrence.status !== 'skipped').length;
+
+  /** @param {any[]} items @param {any[]} months @param {string} month
+   * @param {'out'|'in'|'all'} filter @param {string|null} [pillar] */
+  function monthGroups(items, months, month, filter, pillar) {
+    return groups(monthItems(items, months, month), filter, pillar).map(group => {
       const sum = direction => group.items.filter(item => item.inCost && item.direction === direction)
-        .reduce((total, item) => total + costAmount(item)
-          * item.monthDates.filter(occurrence => occurrence.status !== 'skipped').length, 0);
+        .reduce((total, item) => total + pillarAmount(item, _monthCost(item), pillar), 0);
       return { ...group, monthTotal: sum(filter === 'in' ? 'in' : 'out'), monthIncome: sum('in') };
     });
   }
 
-  /** @param {any[]} items @param {any[]} months @param {string} month */
-  const monthFilterCounts = (items, months, month) => filterCounts(monthItems(items, months, month));
+  /** @param {any[]} items @param {any[]} months @param {string} month @param {string|null} [pillar] */
+  const monthFilterCounts = (items, months, month, pillar) =>
+    filterCounts(monthItems(items, months, month), pillar);
   /** @param {string} month */
   const monthTitle = month => t('months.title', { month: MONTH_NAME[Number(month.slice(5, 7)) - 1] });
   /** @param {string} month */
@@ -525,9 +562,13 @@
     return (itemCurrency(item) === 'USD' ? Fmt.fmtUSD : Fmt.fmtBRL)(cents);
   }
 
-  function emptyText(filter, month) {
-    return t(month ? 'empty.month.' + filter : 'empty.' + filter,
-      { month: month ? MONTH_NAME[Number(month.slice(5, 7)) - 1] : '' });
+  function emptyText(filter, month, pillar) {
+    const name = month ? MONTH_NAME[Number(month.slice(5, 7)) - 1] : '';
+    if (pillar) {
+      return t(month ? 'empty.monthPillar' : 'empty.pillar',
+        { month: name, pillar: pillarLabel(pillar) });
+    }
+    return t(month ? 'empty.month.' + filter : 'empty.' + filter, { month: name });
   }
 
   function responseError(data) {
@@ -569,6 +610,6 @@
     FILTERS, filterCounts,
     pillarLabel, dayName, listDate, dateNote, paymentRows, averagePaid, skipTarget, completedText, pillarSummary, costNotes, monthsCaption, headline,
     divergenceTip, divergenceLabel,
-    monthGroups, monthFilterCounts, monthTitle, monthColumnLabel, monthDatesText,
+    pillarItems, monthGroups, monthFilterCounts, monthTitle, monthColumnLabel, monthDatesText,
   };
 }));

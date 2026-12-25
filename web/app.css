@@ -6167,6 +6167,20 @@ details[open] > summary::before { transform: rotate(90deg); }
    sem :hover). visibility mantém o espaço: a linha não muda de altura. */
 .sched-row:not(:has(.sched-select[aria-pressed="true"])) .sched-skip { visibility:hidden; }
 .sched-skip--slot { border-color:transparent; visibility:hidden; pointer-events:none; user-select:none; }
+/* "Pagar"/"Receber": o estilo do "Pular", antes dele. A largura mínima cobre os
+   dois verbos, para o selo de atraso continuar na mesma coluna em toda linha. */
+.sched-pay {
+  flex:none; margin-left:auto; min-height:24px; min-width:4.75rem; padding:0 var(--space-2);
+  border:1px solid var(--border2); border-radius:var(--radius-sm, 6px); background:none;
+  color:var(--text2); font-size:var(--type-secondary); cursor:pointer;
+}
+.sched-row:not(:has(.sched-select[aria-pressed="true"])) .sched-pay { visibility:hidden; }
+.sched-pay--slot { border-color:transparent; visibility:hidden; pointer-events:none; user-select:none; }
+.sched-pay + .sched-skip { margin-left:var(--space-1); }
+.sched-pay:hover:not(:disabled) { background:var(--surface); color:var(--text); }
+.sched-pay:focus-visible { outline:2px solid var(--focus-ring); outline-offset:2px; }
+.sched-pay:disabled { opacity:var(--disabled-opacity); cursor:default; }
+.sched-name > .sched-label + .sched-pay { margin-left:var(--space-2); }
 .sched-row[data-sched-id] { cursor:pointer; }
 .sched-row:has(.sched-select[aria-pressed="true"]) { background:var(--surface); box-shadow:inset 3px 0 0 var(--accent); }
 .sched-select {
@@ -6193,7 +6207,7 @@ details[open] > summary::before { transform: rotate(90deg); }
    selo de dias, chegava a 156px de altura. O botão sai do layout no portrait;
    no landscape de celular, no tablet e no desktop a linha comporta e ele fica. */
 @media (max-width: 480px) and (orientation: portrait) {
-  .sched-skip { display: none; }
+  .sched-pay, .sched-skip { display: none; }
 }
 /* Chip de parcela no lugar do selo (lista do mês futuro): a coluna fixa vem da
    regra compartilhada com `.txn-desc`/`.dash-today-description`. O painel ancora
@@ -7633,6 +7647,60 @@ button.trx-rev-hdr:focus-visible { outline: 2px solid var(--focus-ring); outline
 }
 .fc-scenario-clear:hover { color: var(--text); border-color: var(--muted); }
 
+/* Comparação de alternativas. A cor da alternativa vai no selo da letra e na
+   linha, nunca no texto do valor. */
+.fc-cmp { container-type: inline-size; margin-bottom: var(--space-2); }
+.fc-cmp h2 { margin: 0; }
+.fc-cmp [data-alt="a"] { --alt-color: var(--alt-a); }
+.fc-cmp [data-alt="b"] { --alt-color: var(--alt-b); }
+.fc-cmp [data-alt="c"] { --alt-color: var(--alt-c); }
+.fc-cmp-badge {
+  display: inline-block;
+  flex-shrink: 0;
+  min-width: 1.6em;
+  margin-right: var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--alt-color);
+  color: var(--bg);
+  font-size: var(--type-secondary);
+  font-weight: var(--fw-semibold);
+  text-align: center;
+}
+.fc-cmp-chart { position: relative; height: 280px; }
+.fc-cmp-legend { display: none; flex-wrap: wrap; gap: var(--space-1) var(--space-3); list-style: none; margin: var(--space-2) 0; padding: 0; font-size: var(--type-secondary); color: var(--text2); }
+.fc-cmp-legend li { min-width: 0; overflow-wrap: anywhere; }
+.fc-cmp-dash { display: inline-block; width: 18px; margin-right: var(--space-1); border-top: 2px dashed var(--muted); vertical-align: middle; }
+.fc-cmp-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.fc-cmp th, .fc-cmp td { padding: var(--space-2); text-align: right; vertical-align: top; overflow-wrap: anywhere; font-size: var(--type-body); }
+.fc-cmp tbody tr { border-top: 1px solid var(--border); }
+.fc-cmp tbody th { text-align: left; font-weight: var(--fw-semibold); color: var(--text); }
+.fc-cmp thead th { color: var(--text); font-weight: var(--fw-semibold); }
+.fc-cmp-col { display: none; }
+.fc-cmp-value { display: block; color: var(--text); font-weight: var(--fw-semibold); }
+.fc-cmp-note { display: block; font-size: var(--type-secondary); color: var(--muted); }
+.fc-cmp-note.val-pos { color: var(--val-pos); }
+.fc-cmp-note.val-neg { color: var(--val-neg); }
+.fc-cmp-tip { display: inline-block; min-width: 1.5em; border: 1px solid var(--border3); border-radius: 999px; color: var(--muted); font-size: var(--type-secondary); text-align: center; cursor: help; }
+.fc-cmp-toggle { display: none; min-height: 36px; padding: 0; background: none; border: 0; color: var(--accent); font-size: var(--type-body); font-weight: var(--fw-semibold); text-align: left; cursor: pointer; }
+.fc-cmp-toggle.fc-cmp-toggle--months { display: block; }
+.fc-cmp-monthly th:first-child { text-align: left; white-space: nowrap; }
+.fc-cmp-toggle[aria-expanded="true"] .link-chev { display: inline-block; transform: rotate(90deg); }
+.fc-cmp-foot { margin: var(--space-2) 0 0; }
+/* Estreito: um bloco por indicador, e legenda no lugar dos nomes no gráfico. */
+@container (max-width: 640px) {
+  .fc-cmp-chart { height: 220px; }
+  .fc-cmp-legend { display: flex; }
+  .fc-cmp-table, .fc-cmp-table tbody, .fc-cmp-table tr, .fc-cmp-table tbody th { display: block; }
+  .fc-cmp-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .fc-cmp-table tbody tr { border-top: 0; margin-top: var(--space-3); }
+  .fc-cmp-table tbody th { padding: var(--space-1) 0; }
+  .fc-cmp-table tbody td { display: flex; justify-content: space-between; gap: var(--space-2); border-top: 1px solid var(--border); padding: var(--space-1) 0; }
+  .fc-cmp-col { display: block; min-width: 0; color: var(--text2); text-align: left; }
+  .fc-cmp-data { flex-shrink: 0; max-width: 62%; }
+  .fc-cmp-table tbody.fc-cmp-more:not(.is-open) { display: none; }
+  .fc-cmp-toggle { display: block; }
+}
+
 /* Três gráficos lado a lado no desktop; empilha no mobile (evita esticar
    full-width até o teto de 1360px do container). */
 .fc-charts-grid {
@@ -8225,7 +8293,10 @@ button.trx-rev-hdr:focus-visible { outline: 2px solid var(--focus-ring); outline
     [data-q="mcp"], [data-q="maintenance"]) { grid-column: 1 / -1; }
   .cfg-cards > .cfg-q:only-child { grid-column: 1 / -1; }
   .cfg-cards .cfg-q[data-q="maintenance"] > .btn { align-self: flex-start; }
+  /* Conexões: duas colunas independentes, cada cartão com a própria altura. */
+  .cfg-cards[data-view="conexoes"] { align-items: start; }
 }
+.cfg-coluna { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
 .cfg-more-options { border-top: 1px solid var(--border); padding-top: var(--space-2); margin-top: auto; }
 .cfg-more-options summary { cursor: pointer; color: var(--text2); }
 .cfg-more-options[open] summary { margin-bottom: var(--space-3); }
@@ -9030,7 +9101,8 @@ select.sel.cfg-chipsel--add { color: var(--text2); background-color: transparent
    periodicidade, com a ficha aberta na própria linha. Números prontos de
    /api/agendamentos; aqui só layout. A largura que decide colunas é a do CARD
    (`@container`), porque a sidebar muda a largura útil na mesma janela. */
-.ag-section { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin-top: var(--space-4); }
+.ag-section { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: var(--space-2) var(--space-5); margin-top: var(--space-4); }
 .ag-section .sec-title { flex: 1; margin-top: 0; }
 .ag-section .trx-range-clear { flex: none; }
 .ag-stack { display: flex; flex-direction: column; gap: var(--space-2); }
@@ -9045,10 +9117,35 @@ select.sel.cfg-chipsel--add { color: var(--text2); background-color: transparent
 .ag-bar { display: flex; gap: 2px; height: 14px; border-radius: var(--radius-xs); overflow: hidden; }
 .ag-bar > span { height: 100%; min-width: 3px; }
 .ag-rows { margin-top: var(--space-1); }
+/* Resumo recolhido: só no celular; no computador os três blocos ficam sempre abertos. */
+.ag-resumo { display: none; }
+.ag-shares { margin: var(--space-2-5) 0; font-size: var(--type-secondary); color: var(--muted); }
+.ag-shares > span { white-space: nowrap; }
+.ag-cost-toggle { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2);
+  width: 100%; min-height: 44px; padding: 0; border: 0; border-top: 1px solid var(--border); background: none;
+  font-size: var(--type-body); color: var(--accent); text-align: left; cursor: pointer; }
+.ag-cost-toggle[aria-expanded="true"] > span:last-child { transform: rotate(90deg); }
+.ag-cost-toggle:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+@media (max-width: 767px) {
+  .ag-resumo { display: block; }
+  .ag-resumo:has(> .ag-cost-toggle[aria-expanded="false"]) + .ag-cost { display: none; }
+  .ag-resumo:has(> .ag-cost-toggle[aria-expanded="true"]) + .ag-cost { margin-top: var(--space-4); }
+  .ag-cost .ag-bar { display: none; }
+  #ag-pillar-clear { min-width: 44px; }
+}
 .ag-rows .glist-row { padding: var(--space-1-5) 0; }
 .ag-rows .glist-lbl { font-size: var(--type-body); font-weight: var(--fw-medium); color: var(--text); }
 .ag-rows .glist-val { white-space: nowrap; }
 .ag-rows .rpt-dot { flex: none; }
+/* Linha de pilar: botão que filtra a lista. O escolhido ganha contorno e negrito, não só cor. */
+.ag-rows .ag-pillar { width: calc(100% + 2 * var(--space-2)); margin-inline: calc(var(--space-2) * -1);
+  padding-inline: var(--space-2); min-height: 44px; border-width: 0 0 1px; border-bottom-style: solid;
+  border-bottom-color: var(--border); background: none; text-align: left; cursor: pointer;
+  border-radius: var(--radius-xs); }
+.ag-rows .ag-pillar:last-child { border-bottom-width: 0; }
+.ag-rows .ag-pillar[aria-pressed="true"] { background: var(--hover-bg); box-shadow: inset 0 0 0 2px var(--accent); }
+.ag-rows .ag-pillar[aria-pressed="true"] .glist-lbl { font-weight: var(--fw-bold); }
+.ag-rows .ag-pillar:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .ag-count { font-size: var(--type-secondary); color: var(--muted); font-weight: var(--fw-medium); font-variant-numeric: tabular-nums; }
 .ag-rule { font-size: var(--type-secondary); color: var(--muted); font-weight: var(--fw-normal); white-space: nowrap; }
 .ag-rows .ag-total { border-top: 1px solid var(--border2); border-bottom: 0; }
@@ -9843,8 +9940,10 @@ select.sel.cfg-chipsel--add { color: var(--text2); background-color: transparent
 .rcal-legend { gap: var(--space-2) var(--space-3); margin-bottom: var(--space-2); }
 @media (max-width: 480px) { .rcal-legend { gap: var(--space-1) var(--space-2); } }
 
-/* A conexão usa o mesmo cartão e campos da configuração geral. */
-#cfg-integracoes, #cfg-amazon { grid-column: 1 / -1; min-width: 0; }
+/* Integrações de compra: linhas de um cartão de conexão, com o formulário recolhido. */
+.cfg-compra + .cfg-compra { border-top: 1px solid var(--border); padding-top: var(--space-2); }
+.cfg-compra-painel { margin-top: var(--space-3); }
+.cfg-compra-corpo { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
 .cfg-meli-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .cfg-meli-actions .btn { min-height: 44px; }
 .cfg-meli-url { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }

@@ -38,6 +38,7 @@ const {
 } = require('../lib/parameters.js');
 
 const { readCredentials } = require('../lib/frontend-credentials.js');
+const { credenciaisFaltantes } = require('../lib/segredos-config.js');
 
 const { validateParameters, defaultFor, LLM_PROVIDERS, resolveLlmProvider, isMcpPublicUrl, effectiveMcpPublicUrl } = require('./config-schema.js');
 const { configuredLocale, resolveInstallation } = require('../lib/localization.js');
@@ -184,6 +185,8 @@ const config = {
   mcp: { enabled: false },
   /** @type {{path: string, message: string, code?: string | null, params?: Record<string, any>, messageCode?: string}[]} */
   configErrors: [],
+  /** Credenciais que um backup restaurado não trouxe e ninguém preencheu. @type {string[]} */
+  missingSecrets: [],
 
   actualBudget:  /** @type {any} */ ({}),
   pushover:      /** @type {any} */ ({}),
@@ -661,6 +664,7 @@ function reloadParameters() {
       message: 'Escolha uma nova senha no primeiro acesso.' });
   }
   config.configErrors = errors;
+  config.missingSecrets = credenciaisFaltantes(loaded.data);
   config.setupNeeded  = errors.length > 0;
   return { setupNeeded: config.setupNeeded, errors };
 }

@@ -383,3 +383,57 @@ test('sem ACTUALPLUS_ACTUAL_URL o campo do servidor continua vazio', () => {
   writeParameters(semServidor);
   assert.equal(readForEditor().values.actual.serverUrl, undefined);
 });
+
+test('backup restaurado: app carrega, diz o que falta e onde, e não usa a marca', () => {
+  const { removerSegredos, MARCA } = require('../lib/segredos-config.js');
+  const restaurado = removerSegredos(comSegredos());
+  writeParameters(restaurado);
+  config.reloadParameters();
+
+  assert.equal(config.setupNeeded, true);
+  assert.ok(config.configErrors.some(e => e.path === 'actual.password'));
+  assert.equal(config.actualBudget.password, '');
+  assert.equal(config.pushover.token, '');
+  assert.deepEqual(config.missingSecrets, restaurado[MARCA]);
+
+  const { removedSecrets, secrets } = readForEditor();
+  const token = removedSecrets.find(item => item.path === 'pushover.token');
+  assert.ok(token.label && token.tab && token.section);
+  assert.equal(secrets['pushover.token'], false);
+});
+
+test('salvar mantém na marca só o que continua faltando', () => {
+  const { removerSegredos, MARCA } = require('../lib/segredos-config.js');
+  const completo = comSegredos();
+  writeParameters(removerSegredos(completo));
+  config.reloadParameters();
+
+  const enviado = readForEditor().values;
+  delete enviado[MARCA];
+  enviado.actual = { ...enviado.actual, password: completo.actual.password,
+    budgetId: completo.actual.budgetId };
+  enviado.llm.anthropic.apiKey = completo.llm.anthropic.apiKey;
+  const resultado = applyEdit(enviado);
+  assert.deepEqual(resultado.errors, []);
+
+  const gravado = loadParameters().data;
+  assert.ok(gravado[MARCA].includes('pushover.token'));
+  assert.ok(!gravado[MARCA].includes('actual.password'));
+  assert.equal(gravado.pushover?.token, undefined);
+});
+
+test('GET diz quando o último backup ficou sem a configuração, sem trecho do arquivo', async () => {
+  const fs = require('fs');
+  const os = require('os');
+  const path = require('path');
+  const { snapshotCacheDir } = require('../lib/backup.js');
+  const cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), 'editor-backup-'));
+  fs.writeFileSync(path.join(cacheDir, 'parameters.json'), '{"actual":{"password":"segredo-x"');
+  await snapshotCacheDir({ cacheDir, today: '2026-12-25' });
+  writeParameters(comSegredos());
+
+  assert.equal(readForEditor().backupWithoutConfig, null);
+  const resposta = readForEditor(undefined, { cacheDir });
+  assert.deepEqual(resposta.backupWithoutConfig, { reason: 'json' });
+  assert.doesNotMatch(JSON.stringify(resposta), /segredo-x/);
+});

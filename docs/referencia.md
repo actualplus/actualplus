@@ -148,6 +148,21 @@ O daemon dorme até a próxima janela, com 1–9 min de variação aleatória:
   e os scripts de manutenção fazem antes de escrever são apagadas depois de 30 dias (dos scripts,
   ficam sempre as 3 mais recentes). O orçamento em si é do Actual Budget: faça backup do volume
   `actual-data` (ou do diretório de dados do servidor) pelo seu processo de sempre.
+- **Credenciais no backup** — a cópia diária do `parameters.json` sai sem o valor dos campos
+  secretos (marcados com 🔒 em [PARAMETERS.md](../PARAMETERS.md)); `_credenciaisRemovidas` lista
+  quais havia. Para restaurar sem apagar as credenciais que o arquivo atual ainda tem, rode
+  `node scripts/restaurar-parametros.js <diretório de estado>/backups/AAAA-MM-DD/parameters.json`
+  e reinicie o daemon (copiar o arquivo por cima apaga as atuais). O script não lê nem altera o
+  `.env`. O que faltar aparece em Configuração, onde se preenche.
+  Se o destino ou o par público de uma credencial atual (servidor, orçamento e nome dele; URL da IA;
+  chave pública do Web Push; servidor e usuário SMTP; client ID da Pluggy) diferir entre a cópia e o
+  arquivo atual, o script não grava nada e lista os campos. Escolha com `--par=atual` (destino e
+  credenciais do arquivo atual) ou `--par=copia` (destino da cópia, credenciais em branco); a escolha
+  vale para todos os pares listados. O ID do orçamento não vai para o backup: se a cópia o tinha, não
+  dá para comparar, e a escolha é sempre pedida quando há credencial atual do Actual.
+- **Backup sem a configuração** — se o `parameters.json` não puder ser copiado, o backup leva só o
+  banco, Configuração mostra o motivo e a última cópia boa é mantida (no máximo um diretório além dos
+  7). Corrigido o arquivo, a rodada seguinte completa o backup do dia.
 - **Auto-reparo do SDK** (`actual.sdkAutoRepair`, desligado por padrão) — quando o servidor
   Actual sobe de versão, instala a versão correspondente do `@actual-app/api` e reinicia. Baixa
   código do npm sem revisão e não funciona na imagem Docker (veja [Atualizar](../README.md#atualizar)); o caminho normal é atualizar o

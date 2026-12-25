@@ -22,7 +22,7 @@
   const VALUE_LABELS = ['subtotal', 'shipping', 'total_antes_promocao', 'promotion', 'total'];
 
   function cardHtml() {
-    return `<section class="card cfg-q cfg-amz" data-q="amazon"><h2 class="cfg-q-title rpt-title">${h('title')}</h2>
+    return `<div class="cfg-compra-corpo cfg-amz" data-q="amazon">
       <p class="cfg-note">${h('intro')}</p>
       <details data-dobra="configuracao.amazon-instrucoes"><summary>${h('setup')}</summary><ol class="cfg-meli-steps"><li>${h('step1')}</li><li>${h('step2')}</li><li>${h('step3')}</li></ol>
         <p class="cfg-note">${h('securityHint')}</p></details>
@@ -37,7 +37,7 @@
       <div class="cfg-meli-actions"><button class="btn btn--ghost" type="button" data-amz="query">${h('query')}</button>
         <button class="btn btn--ghost btn--danger" type="button" data-amz="disconnect">${h('disconnect')}</button></div>
       <div id="amz-feedback" class="cfg-note" role="status" aria-live="polite"></div>
-      <div id="amz-results"></div></section>`;
+      <div id="amz-results"></div></div>`;
   }
 
   function tag(confidence) {

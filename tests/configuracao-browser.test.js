@@ -23,7 +23,7 @@ const { comSegredos, abrirAba, abrirConexao, abrirMaisOpcoes, comPagina, CATALOG
 test('o formulário é construído do schema, com uma aba por intenção', async () => {
   await comPagina(async (page) => {
     const abas = await page.locator('#cfg-tabs .viewtab').allTextContents();
-    assert.deepEqual(abas.map(t => t.trim()), ['Plano', 'Contas e categorias', 'Automação', 'Avisos', 'Conexões', 'Sistema', 'Integrações']);
+    assert.deepEqual(abas.map(t => t.trim()), ['Plano', 'Contas e categorias', 'Automação', 'Avisos', 'Conexões', 'Sistema']);
     // A primeira abre por padrão, e traz o que descreve o dinheiro — não a URL
     // do servidor.
     assert.equal(await page.locator('[data-path="plano.fixedRatioMax"]').inputValue(), '70');
@@ -534,7 +534,7 @@ test('aba com número inválido não troca e mantém o foco no campo a corrigir'
 test('hash legado abre Plano e abas móveis rolam em uma grade de uma coluna', async () => {
   await comPagina(async page => {
     assert.equal(await page.locator('[data-aba="plano"]').getAttribute('aria-pressed'), 'true');
-    assert.equal(await page.locator('#cfg-tabs .viewtab').count(), 7);
+    assert.equal(await page.locator('#cfg-tabs .viewtab').count(), 6);
     assert.equal(await page.locator('.cfg-cards').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length), 1);
     await abrirAba(page, 'Sistema');
     assert.ok(await page.locator('#cfg-tabs').evaluate(el => el.scrollWidth > el.clientWidth && el.scrollLeft > 0));

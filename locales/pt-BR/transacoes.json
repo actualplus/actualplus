@@ -361,8 +361,8 @@
       "AMAZON_CONFIG_INVALID": "A requisição não é válida. Atualize a lista e tente de novo.",
       "AMAZON_BODY_INVALID": "Não foi possível ler a resposta da integração. Tente novamente.",
       "AMAZON_INTERNAL_ERROR": "Não foi possível concluir a conciliação com a Amazon. Tente novamente mais tarde.",
-      "AMAZON_SESSION_INVALID": "A sessão da Amazon expirou. Cole uma nova sessão em Configuração › Integrações para continuar a conciliação.",
-      "AMAZON_SESSION_REQUIRED": "Conecte a Amazon em Configuração › Integrações para continuar a conciliação.",
+      "AMAZON_SESSION_INVALID": "A sessão da Amazon expirou. Cole uma nova sessão em Configuração › Conexões para continuar a conciliação.",
+      "AMAZON_SESSION_REQUIRED": "Conecte a Amazon em Configuração › Conexões para continuar a conciliação.",
       "sdk_busy": "O orçamento está sincronizando. Aguarde alguns instantes e tente de novo."
     }
   },

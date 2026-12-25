@@ -124,6 +124,8 @@ module.exports = {
   resolvePayee:             sdk.resolvePayee,
   setTransactionPayee:      sdk.setTransactionPayee,
   skipScheduleNextDate:     sdk.skipScheduleNextDate,
+  previewSchedulePay:       sdk.previewSchedulePay,
+  payScheduleOccurrence:    sdk.payScheduleOccurrence,
   linkSchedulePayment:      sdk.linkSchedulePayment,
   batchUpdateTransactions:  sdk.batchUpdateTransactions,
   // schedule-occurrences-service.js (registro e divergência das ocorrências)

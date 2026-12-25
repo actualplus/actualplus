@@ -7,6 +7,9 @@
   let root = null, settings = {}, connected = false, draft = null;
   let unlocked = null; // null: decidido pela URL salva e pela sugerida
   let busy = false, generation = 0, controller = null, canNavigate = () => true;
+  let loaded = false, failed = false;
+  /** @type {(summary: object) => void} */
+  let onState = () => {};
 
   function input(id) { return root?.querySelector('#' + id); }
   function capture(force = false) {
@@ -30,6 +33,20 @@
   function feedback(message) {
     if (root) root.querySelector('#meli-feedback').textContent = message;
   }
+  /** Estado da linha do cartão: o que o servidor informou, ou que ainda não se sabe. */
+  function summary() {
+    if (failed) return { state: 'warn', key: 'failed', configured: null };
+    if (!loaded) return { state: 'wait', key: 'loading', configured: null };
+    if (connected) return { state: 'ok', key: 'connected', configured: true };
+    return settings.configured ? { state: 'warn', key: 'pending', configured: true }
+      : { state: 'off', key: 'notConfigured', configured: false };
+  }
+  /** O servidor respondeu com o estado: a falha de consulta anterior deixa de valer. */
+  function confirmed(value) {
+    connected = Boolean(value.connected);
+    loaded = true;
+    failed = false;
+  }
   function controls() {
     if (!root) return;
     const changed = dirty();
@@ -41,6 +58,7 @@
     }
     status(busy ? t('busy') : changed ? t('dirty') : connected ? t('connected')
       : settings.configured ? t('configured') : t('notConfigured'));
+    onState(summary());
   }
   function draw() {
     if (!root) return;
@@ -55,26 +73,35 @@
     const gen = generation;
     return apiJson(PREFIX + suffix, { method, body, signal: controller?.signal, isCurrent: () => gen === generation, requireOk: true });
   }
+  /** Volta do login: mostra o resultado e tira o parâmetro da URL. Sucesso só se o servidor confirmar. */
+  function showReturn() {
+    const url = new URL(location.href);
+    const errorCode = url.searchParams.get('meli_error');
+    if (!errorCode && !url.searchParams.has('meli')) return;
+    const message = errorCode ? M.errorMessage(errorCode) : connected ? t('returnConnected') : '';
+    url.searchParams.delete('meli_error');
+    url.searchParams.delete('meli');
+    history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+    if (!message) return;
+    feedback(message);
+    const target = root.querySelector('#meli-feedback');
+    requestAnimationFrame(() => target.scrollIntoView({ block: 'center' }));
+  }
   async function load() {
     const gen = generation;
     busy = true;
+    failed = false;
     controls();
     try {
       const value = await request('/settings');
       const state = await request('/status');
       if (gen !== generation || !root) return;
       settings = value;
-      connected = Boolean(state.connected);
+      confirmed(state);
       draw();
-      const url = new URL(location.href);
-      const errorCode = url.searchParams.get('meli_error');
-      if (errorCode) {
-        feedback(M.errorMessage(errorCode));
-        url.searchParams.delete('meli_error');
-        history.replaceState(history.state, '', url.pathname + url.search + url.hash);
-      }
+      showReturn();
     } catch (error) {
-      if (gen === generation && root) feedback(M.errorMessage(error.message));
+      if (gen === generation && root) { failed = true; feedback(M.errorMessage(error.message)); }
     } finally {
       if (gen === generation) { busy = false; controls(); }
     }
@@ -85,7 +112,7 @@
     settings = withSuggestion(result);
     draft = null;
     unlocked = null;
-    connected = Boolean((await request('/status')).connected);
+    confirmed(await request('/status'));
     draw();
     feedback(t('saved'));
   }
@@ -118,15 +145,14 @@
     } else if (action === 'detail') await detail(button);
     else if (action === 'disconnect' && await confirmDialog({ title: t('disconnect'), body: t('disconnectConfirm'),
       confirmLabel: t('disconnect'), cancelLabel: Locale.t('actions.cancel'), danger: true })) {
-      await request('/disconnect', 'POST');
-      connected = false;
+      confirmed(await request('/disconnect', 'POST'));
       draw();
     } else if (action === 'reset' && await confirmDialog({ title: t('reset'), body: t('resetConfirm'),
       confirmLabel: t('reset'), cancelLabel: Locale.t('actions.cancel'), danger: true })) {
       settings = withSuggestion(await request('/reset', 'POST', { confirm: true }));
       draft = null;
       unlocked = null;
-      connected = false;
+      confirmed({ connected: false });
       draw();
     }
   }
@@ -159,11 +185,12 @@
     root = element;
     controller = new AbortController();
     canNavigate = options.canNavigate || (() => true);
+    onState = options.onState || (() => {});
     draw();
     root.addEventListener('input', onInput);
     root.addEventListener('click', onClick);
     void load();
   }
-  function reset() { unmount(); draft = null; unlocked = null; settings = {}; connected = false; }
+  function reset() { unmount(); draft = null; unlocked = null; settings = {}; connected = false; loaded = false; failed = false; }
   window.MercadoLivreConfig = { mount, unmount, reset, capture, dirty };
 })();

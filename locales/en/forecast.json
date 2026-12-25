@@ -614,5 +614,72 @@
     "next": "Next",
     "pageStatus": "{{from}}–{{to}} of {{count}}"
   },
-  "oneoffs.divergence": "divergence"
+  "oneoffs.divergence": "divergence",
+  "compare": {
+    "aria": "Comparison of alternatives",
+    "title": "Comparison · {{period}} · {{base}} basis",
+    "baseOrc": "Budgeted",
+    "baseProj": "Projected",
+    "empty": "The comparison appears here after the first change.",
+    "current": "Current situation",
+    "currentShort": "Current",
+    "chartTitle": "Cash at the end of each month",
+    "chartAria": "Cash at the end of each month, for the current situation and each alternative",
+    "chartUnavailable": "Without the opening balance there is no monthly cash to chart.",
+    "summaryLine": "{{name}}: {{end}} at the end of {{endMonth}}; lowest point {{low}} in {{lowMonth}}.",
+    "summaryEmpty": "{{name}}: cash unavailable.",
+    "tableCaption": "Figures for the current situation and each alternative, with the difference from the current situation",
+    "row": {
+      "cash": "Cash at the end of {{month}}",
+      "lowest": "Lowest balance in 60 days",
+      "credit": "Credit runs out",
+      "income": "Income",
+      "expense": "Expenses",
+      "contributions": "Contributions",
+      "transfers": "Debt principal and other transfers",
+      "interest": "Contract interest saved"
+    },
+    "help": "What is: {{name}}",
+    "tip": {
+      "lowest": "The tightest point of all bank accounts together over the next 60 days, counting what is scheduled and card bills.",
+      "credit": "The first date when the money in your accounts plus the overdraft no longer covers what is due.",
+      "transfers": "Money moving in or out that is not income, expense or contribution, such as paying down a debt or receiving a loan. Negative is money going out.",
+      "interest": "Interest you no longer pay until the debt ends, at the contract rate. It is not money returned to your account."
+    },
+    "on": "on {{date}}",
+    "today": "today",
+    "same": "no change",
+    "creditNever": "Does not run out",
+    "creditEnds": "Runs out {{when}}",
+    "creditExhausted": "Already out",
+    "reason": {
+      "balance": "opening balance unavailable",
+      "budget": "incomplete budget",
+      "accounts": "account reading unavailable",
+      "liquidity": "liquidity unavailable",
+      "horizon": "horizon unavailable",
+      "data": "data unavailable",
+      "noDebt": "no debt payment",
+      "contract": "contract lacks interest data",
+      "payroll": "payroll loan: paid out of the paycheck",
+      "noSchedule": "installment not scheduled",
+      "editedBefore": "an earlier installment was edited",
+      "noOccurrence": "no installment scheduled after the payment",
+      "payrollPayoff": "payroll loan payoff: interest not calculated",
+      "payoff": "payoff: interest not calculated"
+    },
+    "partial": {
+      "cards": "partial: a card has no bill date",
+      "monthly": "monthly precision",
+      "missing": "partial: a debt has no interest figure",
+      "indexed": "index correction not included"
+    },
+    "warning_one": "{{name}}: {{count}} of {{total}} changes needs review or expired and is not in the result.",
+    "warning_other": "{{name}}: {{count}} of {{total}} changes need review or expired and are not in the result.",
+    "more": "See income, expenses, contributions and debt",
+    "months": "See the cash month by month",
+    "month": "Month",
+    "monthsCaption": "Cash at the end of each month, for the current situation and each alternative, with the difference from the current situation",
+    "footer": "Each alternative starts from the current situation; they are not added together. Nothing is saved: reloading the page clears the comparison."
+  }
 }

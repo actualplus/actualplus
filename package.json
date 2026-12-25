@@ -10,7 +10,7 @@
     "test:fast": "node scripts/test-subset.js fast",
     "test:browser": "node scripts/test-subset.js browser",
     "coverage": "node scripts/test-subset.js all --experimental-test-coverage",
-    "typecheck": "tsc --project jsconfig.json --noEmit",
+    "typecheck": "tsc --project jsconfig.json --noEmit && node scripts/typecheck-strict.js",
     "typecheck:web": "node scripts/typecheck-web.js",
     "docs": "node scripts/generate-parameters-doc.js",
     "changelog:release": "node scripts/changelog-release.js",

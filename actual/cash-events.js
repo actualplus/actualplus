@@ -149,7 +149,7 @@ function _recurrenceEndDateInt(rule) {
  */
 function _recurrenceLastDateInt(rule) {
   const endInt = _recurrenceEndDateInt(rule);
-  if (endInt === null) return null;
+  if (!rule || endInt === null) return null;
   if (isIsoDate(rule.start) && nominalDates(rule, endInt, endInt).length === 0) return endInt;
   return adjustWeekend(endInt, rule);
 }
@@ -469,11 +469,12 @@ function isScheduleOccurrence(row, rule, dateInt) {
  * @param {object} db
  * @param {number} [todayInt] inclui vencimento ajustado para antes do `next_date`
  * @param {boolean} [observe] `false` só lê, sem gravar observações
- * @returns {{divergences: Map<string, ReturnType<typeof _deriveScheduleDivergence>>, occurrences: object[]}}
+ * @returns {{divergences: Map<string, NonNullable<ReturnType<typeof _deriveScheduleDivergence>>>,
+ *   occurrences: object[]}}
  */
 function _reconciledScheduleOccurrences(scheduleRows, linkedTransactions, document, monthEndInt, db, todayInt, observe = true) {
   const namespaceBase = _budgetNamespace(db);
-  /** @type {Map<string, ReturnType<typeof _deriveScheduleDivergence>>} */
+  /** @type {Map<string, NonNullable<ReturnType<typeof _deriveScheduleDivergence>>>} */
   const divergences = new Map();
   /** @type {Array<{scheduleId: string, date: string|null, namespace: string,
    *   occurrences: import('./schedule-occurrences.js').OccurrenceObservation[]}>} */
@@ -674,7 +675,7 @@ function _accountInOpenCash(accountId, offbudget, closed, usd) {
  * True when a row changes open, on-budget BRL cash at its posting date.
  * @param {object} row
  * @param {Set<string>} contributionNames nomes vivos, de `_contributionNames`
- * @param {Set<string>} [externalOutflowIds] IDs de `_externalOutflowCategoryIds`
+ * @param {Set<string>|null} [externalOutflowIds] IDs de `_externalOutflowCategoryIds`
  */
 function _isCashBoundaryFlow(row, contributionNames, externalOutflowIds) {
   if (row.sourceMissing || row.sourceOffbudget || row.sourceClosed || row.sourceUsd) return false;
@@ -765,8 +766,9 @@ function _fetchLinkedTransactions(db, scheduleIds) {
       AND t.schedule IN (${ids.map(() => '?').join(',')})
   `).all(...ids);
   for (const row of rows) {
-    if (!byId.has(row.schedule)) byId.set(row.schedule, []);
-    byId.get(row.schedule).push({
+    let linked = byId.get(row.schedule);
+    if (!linked) byId.set(row.schedule, linked = []);
+    linked.push({
       id: row.id,
       date: row.date,
       amount: row.amount ?? 0,
@@ -824,7 +826,7 @@ function _fetchSplitPayees(db) {
  * @param {{categoryMap: Map<string, object>, payees: Map<string, object>}} lookup
  */
 function _splitPartRow(part, row, { categoryMap, payees }) {
-  const payee = payees.get(part.payeeId) || {};
+  const payee = (part.payeeId ? payees.get(part.payeeId) : null) || {};
   const transferAccount = payee.transferAccount || null;
   const destination = {
     transferAccount,
@@ -1000,7 +1002,8 @@ function _debtInterest(db, rows, { debtId, record, todayInt }) {
 function _withEstimatedParts(row, interest, { interestId, lookup }) {
   const first = [...interest.keys()].find(key => key.startsWith(`${row.id}@`));
   const partsFor = (amount, dueInt) => {
-    const due = interest.get(dueInt ? `${row.id}@${dueInt}` : first) ?? 0;
+    const key = dueInt ? `${row.id}@${dueInt}` : first;
+    const due = (key === undefined ? undefined : interest.get(key)) ?? 0;
     const charge = amount < 0 ? Math.min(due, -amount) : 0;
     return [{ amount: -charge, categoryId: interestId }, { amount: amount + charge, categoryId: row.scheduleCatId }]
       .filter(part => part.amount !== 0)
@@ -1104,6 +1107,16 @@ function _fetchAllScheduleRows(db, categoryMap, now = new Date()) {
   return _withStatementSplits(db, scheduled, { categoryMap, payees: splitPayees });
 }
 
+/** Agendamentos com vencimento deixado em aberto: entram mesmo com o `next_date`
+ * além do teto, para a ocorrência pendente não sumir da tela.
+ * @returns {string[]} */
+function _schedulesLeftPending() {
+  return Object.entries(scheduleOccurrencesStore.read().schedules)
+    .filter(([, entry]) => Object.values(entry.occurrences)
+      .some(record => record.status === 'pendente'))
+    .map(([id]) => id);
+}
+
 /**
  * Carrega os agendamentos ativos no perímetro de caixa (aberto, on-budget, BRL)
  * com a categoria resolvida — a mesma base do `_fetchKnownCashTimeline`. O teto
@@ -1116,7 +1129,7 @@ function _fetchAllScheduleRows(db, categoryMap, now = new Date()) {
  * @param {Set<string>} contributionNames de `_contributionNames`
  * @param {boolean} [byAccount] sem o filtro de perímetro (só BRL): a visão por
  *   conta precisa da transferência interna e do agendamento no cartão
- * @param {Set<string>} [externalOutflowIds] de `_externalOutflowCategoryIds`
+ * @param {Set<string>|null} [externalOutflowIds] de `_externalOutflowCategoryIds`
  * @param {number} [todayInt] data da projeção das parcelas de dívida
  * @returns {object[]}
  */
@@ -1126,8 +1139,8 @@ function _loadScheduleRows(db, categoryMap, maxNextDateInt, contributionNames,
   const inCash = row => _isCashBoundaryFlow(row, contributionNames, externalOutflowIds);
   const rows = db.prepare(`${scheduleRowsSql()} AND s.completed = 0
       AND s.next_date IS NOT NULL AND s.next_date > 0
-      AND s.next_date <= ?
-    ORDER BY s.next_date`).all(maxNextDateInt)
+      AND (s.next_date <= ? OR s.id IN (SELECT value FROM json_each(?)))
+    ORDER BY s.next_date`).all(maxNextDateInt, JSON.stringify(_schedulesLeftPending()))
     .map(row => _withScheduleCategory(row, categoryMap, splitPayees));
   const scheduled = _withDebtEstimates(db, rows, { categoryMap, payees: splitPayees, todayInt });
   return _withStatementSplits(db, scheduled, { categoryMap, payees: splitPayees })
@@ -1200,7 +1213,7 @@ function _fetchAccountNames(db) {
 /**
  * Lançamentos sem vencimento atribuído que dividem a chave do pai do split com entradas que têm:
  * o filho sem entrada e o da entrada que ficou sem vencimento, achado pelos apelidos dela.
- * @param {Map<string, {id?: string, date: number, parentId?: string|null, isChild?: boolean,
+ * @param {Map<string, {id: string, date: number, parentId?: string|null, isChild?: boolean,
  *   unsettled?: boolean, aliasIds?: string[]}[]>} coverage
  * @param {Map<string, {paymentDueDates: Map<string, number>}>} divergences
  * @returns {Set<string>}

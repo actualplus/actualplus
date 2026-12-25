@@ -233,5 +233,9 @@
   "divergence.daysLate_one": "{{count}} dia de atraso",
   "divergence.daysLate_other": "{{count}} dias de atraso",
   "divergence.daysLate_many": "{{count}} dias de atraso",
-  "http.occurrenceInvalidBody": "Corpo inválido para a ocorrência."
+  "http.occurrenceInvalidBody": "Corpo inválido para a ocorrência.",
+  "empty.pillar": "Nenhuma saída de {{pillar}}.",
+  "empty.monthPillar": "Nenhuma saída de {{pillar}} em {{month}}.",
+  "cost.toggle": "Por pilar, periodicidade e mês",
+  "filter.pillarClear": "Limpar o filtro do pilar {{pillar}}"
 }

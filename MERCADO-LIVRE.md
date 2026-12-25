@@ -6,7 +6,8 @@ notas, categorias ou valores do orçamento. Não usa e-mail.
 
 ## Configurar pela interface
 
-Depois que esta versão estiver instalada, abra **Configuração → Integrações**.
+Depois que esta versão estiver instalada, abra **Configuração → Conexões** e, no cartão **De onde vêm os detalhes das compras?**, toque em
+**Configurar** na linha do Mercado Livre.
 Cada instalação cadastra sua própria aplicação no Mercado Livre. O projeto não
 opera um serviço OAuth central nem compartilha uma aplicação entre instalações.
 
@@ -23,7 +24,7 @@ opera um serviço OAuth central nem compartilha uma aplicação entre instalaç�
 4. Preencha **App ID**, **Client Secret** e **URL de retorno HTTPS** e clique em
    **Salvar aplicativo**. Não há configuração por `.env`.
 5. Clique em **Conectar Mercado Livre** e autorize sua conta. Ao terminar, o
-   navegador volta à aba Integrações. Erros de autorização também voltam à tela,
+   navegador volta à aba Conexões. Erros de autorização também voltam à tela,
    sem deixar o código temporário na URL atual.
 6. Use **Consultar compras** e **Ver pagamentos** para conferir os dados.
 

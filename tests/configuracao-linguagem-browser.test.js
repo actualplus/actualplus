@@ -52,7 +52,7 @@ test('Avançado nasce recolhido e leva o nome que o usuário procura', async () 
 test('a 360 e 390px a aba ativa fica inteira, fora das áreas esmaecidas da faixa', async () => {
   for (const width of [360, 390]) {
     await comPagina(async page => {
-      for (const aba of ['Contas e categorias', 'Conexões', 'Sistema', 'Integrações']) {
+      for (const aba of ['Contas e categorias', 'Conexões', 'Sistema']) {
         // Clique pelo DOM: o do Playwright rola o botão sozinho e esconderia a regressão.
         await page.evaluate(rotulo => {
           document.querySelector('#cfg-tabs').scrollLeft = 0;

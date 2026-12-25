@@ -6,11 +6,25 @@
   const t = key => Locale.t('config:amazon.' + key);
   let root = null, state = { connected: false, state: 'none' }, draft = '', storageError = false;
   let busy = false, generation = 0, controller = null;
+  let loaded = false, failed = false;
+  /** @type {(summary: object) => void} */
+  let onState = () => {};
 
   function input() { return root?.querySelector('#amz-cookie'); }
   function capture() { if (input()) draft = input().value; }
   function dirty() { capture(); return draft.length > 0; }
   function feedback(message) { if (root) root.querySelector('#amz-feedback').textContent = message; }
+  /** Estado da linha do cartão: o que o servidor informou, ou que ainda não se sabe. */
+  function summary() {
+    if (failed) return { state: 'warn', key: 'failed', configured: null };
+    if (!loaded) return { state: 'wait', key: 'loading', configured: null };
+    if (state.connected) {
+      return M.syncNoticeText(state.lastSync) ? { state: 'warn', key: 'syncFailed', configured: true }
+        : { state: 'ok', key: 'connected', configured: true };
+    }
+    return state.state === 'invalid' ? { state: 'warn', key: 'expired', configured: true }
+      : { state: 'off', key: 'noSession', configured: false };
+  }
   function controls() {
     if (!root) return;
     const changed = dirty();
@@ -22,6 +36,7 @@
     const key = busy ? 'busy' : changed ? 'dirty' : state.connected ? 'connected' : state.state === 'invalid' ? 'invalid' : 'none';
     root.querySelector('#amz-status').textContent = t('status.' + key);
     root.querySelector('#amz-sync').textContent = state.connected ? [M.syncNoticeText(state.lastSync), M.renewedNoticeText(state.renewedAt)].filter(Boolean).join(' ') : '';
+    onState(summary());
   }
   function draw() {
     if (!root) return;
@@ -34,16 +49,26 @@
     const gen = generation;
     return apiJson(PREFIX + suffix, { method, body, signal: controller?.signal, isCurrent: () => gen === generation, requireOk: true });
   }
+  /** O servidor respondeu com o estado: a falha de consulta anterior deixa de valer. */
+  function confirmed(value) {
+    state = value;
+    storageError = false;
+    loaded = true;
+    failed = false;
+  }
   async function refreshStatus() {
-    try { state = await request('/status'); storageError = false; }
+    try { confirmed(await request('/status')); }
     catch (error) { if (error.name === 'AbortError') throw error; storageError = error.message === 'AMAZON_STORAGE_ERROR'; throw error; }
   }
   async function load() {
     const gen = generation;
     busy = true;
+    failed = false;
     controls();
     try { await refreshStatus(); if (gen === generation && root) draw(); }
-    catch (error) { if (gen === generation && root && error.name !== 'AbortError') feedback(M.errorMessage(error.message)); }
+    catch (error) {
+      if (gen === generation && root && error.name !== 'AbortError') { failed = true; feedback(M.errorMessage(error.message)); }
+    }
     finally { if (gen === generation) { busy = false; controls(); } }
   }
   async function run(action) {
@@ -61,9 +86,7 @@
       await refreshStatus();
     } else if (action === 'disconnect' && await confirmDialog({ title: t('disconnect'), body: t('disconnectConfirm'),
       confirmLabel: t('disconnect'), cancelLabel: Locale.t('actions.cancel'), danger: true })) {
-      await request('/disconnect', 'POST');
-      state = { connected: false, state: 'none' };
-      storageError = false;
+      confirmed(await request('/disconnect', 'POST'));
       draft = '';
       draw();
     }
@@ -96,15 +119,16 @@
     root = null;
     busy = false;
   }
-  function mount(element) {
+  function mount(element, options = {}) {
     unmount();
     root = element;
+    onState = options.onState || (() => {});
     controller = new AbortController();
     draw();
     root.addEventListener('input', onInput);
     root.addEventListener('click', onClick);
     void load();
   }
-  function reset() { unmount(); draft = ''; state = { connected: false, state: 'none' }; storageError = false; }
+  function reset() { unmount(); draft = ''; state = { connected: false, state: 'none' }; storageError = false; loaded = false; failed = false; }
   window.AmazonConfig = { mount, unmount, reset, dirty };
 })();
