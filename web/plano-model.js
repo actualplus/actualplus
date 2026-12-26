@@ -181,7 +181,7 @@
     const result = { total, paid, budgeted, components, hasAttention: attentionView(data).hasAny };
     if (budgetMode === 'envelope') {
       result.budgetMode = budgetMode;
-      result.funded = ['fixos', 'guiltFree', 'other']
+      result.funded = envelopeUnavailable(data) ? null : ['fixos', 'guiltFree', 'other']
         .reduce((sum, zone) => sum + (data?.[zone]?.capacity || 0), 0);
     }
     return result;
@@ -502,7 +502,12 @@
     return PILLAR_DEFS
       .filter(def => def.key !== 'guiltFree' || hasGuiltFree)
       .map(def => {
-        const pillar = pillars[def.key] || {
+        // No mês futuro os tetos avaliam o orçado: sem snapshot não há o que julgar. O aporte
+        // vem dos agendamentos e segue avaliado.
+        const unread = plan && def.mode === 'cap' && envelopeUnavailable(data);
+        const pillar = unread ? {
+          ...pillars[def.key], amount: null, pct: null, ok: null, state: 'unavailable',
+        } : pillars[def.key] || {
           amount: 0, pct: null, target: 0, ok: null,
           state: 'unavailable', reason: 'not_configured', partial: !!isCurrent,
         };
@@ -572,7 +577,7 @@
           reason: pillar.reason,
           partial: pillar.partial,
           noCommitment,
-          statusText: status.text,
+          statusText: unread ? t('pillar.budgetUnavailable') : status.text,
         };
       });
   }
@@ -603,20 +608,19 @@
   }
 
   /**
-   * Mês futuro em Envelope sem snapshot do orçamento: o servidor sinaliza que
-   * não há orçado a mostrar. "Sem orçado" e R$ 0 alocado seriam falsos.
+   * Envelope sem snapshot do orçamento, em qualquer regime: orçado, capacidade,
+   * saldo e avisos são desconhecidos. R$ 0 no lugar deles seria falso.
    * @param {any} data payload de /api/plano
    * @returns {boolean}
    */
-  function plannedUnavailable(data) {
-    return data?.regime === 'future'
-      && data.budgetSemantics?.mode === 'envelope'
+  function envelopeUnavailable(data) {
+    return data?.budgetSemantics?.mode === 'envelope'
       && data.budgetSemantics.available === false;
   }
 
   /**
    * Mês futuro: o orçado por categoria, agrupado como a página agrupa o gasto.
-   * Só entra o que tem valor, e o total de cada grupo e de cada seção é a soma
+   * Só entra o que é diferente de zero, com o sinal, e o total de cada grupo e de cada seção é a soma
    * das categorias listadas — a página não soma. No Envelope o orçado do mês é
    * a alocação dele.
    * @param {any} data payload de /api/plano
@@ -629,7 +633,7 @@
       const groups = (zone?.groups || []).map(group => {
         const categories = (group.categories || [])
           .map(category => ({ name: category.name, planned: categoryBudgetView(category, mode).allocated || 0 }))
-          .filter(category => category.planned > 0)
+          .filter(category => category.planned !== 0)
           .sort((a, b) => b.planned - a.planned);
         return {
           group: group.group,
@@ -1078,7 +1082,7 @@
     baseFormationView,
     pillarTip,
     plannedSections,
-    plannedUnavailable,
+    envelopeUnavailable,
     compositionView,
     COMPOSITION_MARKER_MIN_PCT,
     compositionSegmentTip,

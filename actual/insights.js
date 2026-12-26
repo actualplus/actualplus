@@ -2038,6 +2038,9 @@ function _buildMonthlySpendingReport(db, year, month, monthStr, scheduledIncome 
   extraordinaryDestination = 'reserve',
   // Há agendamento de salário pendente? `undefined` consulta os agendamentos do banco.
   salaryPending = undefined,
+  // Leitor dos meses fechados da mediana, para quem já os monta (Evolução do Big4):
+  // sem ele o mês parcial relê até seis relatórios.
+  readClosedReport = undefined,
 } = {}) {
   // Categoria também tem DOIS espaços de nome — o rótulo configurado e o nome
   // dentro do orçamento —, e até aqui só conta tinha o conserto. Renomear
@@ -2535,7 +2538,8 @@ function _buildMonthlySpendingReport(db, year, month, monthStr, scheduledIncome 
         return priorReports.get(priorMonth);
       };
       try {
-        const reference = referenceIncomeFor(db, planConfig, referenceDate, { income }, readReport);
+        const reference = referenceIncomeFor(db, planConfig, referenceDate, { income },
+          readClosedReport ?? readReport);
         income.referenceBase = reference.source === 'median' ? reference.amount : null;
         income.referenceSource = reference.source;
         income.referenceMonths = reference.months;

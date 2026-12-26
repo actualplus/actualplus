@@ -13,6 +13,9 @@ const {
 const { readIntent, writeIntent } = require('./schedule-payments.js');
 const { _scheduleDates } = require('./cash-events.js');
 
+/** Limite da sincronização: parada, ela seguraria a trava de escrita do app. */
+const SYNC_TIMEOUT_MS = 20_000;
+
 /** @param {string} code @param {string} message @returns {Error & {code: string}} */
 function payError(code, message) {
   return Object.assign(new Error(message), { code });
@@ -51,8 +54,50 @@ function unclaimed(scheduleId, dueDate, rows) {
   return rows.filter(row => !taken.has(row.id) && !taken.has(row.transfer_id ?? undefined));
 }
 
-/** O lançamento desta ocorrência, se uma tentativa anterior já o criou: vínculo
- * novo desde a intenção, qualquer que seja a data ou a conta que as regras deram.
+/** Vínculos novos desde a intenção, qualquer que seja a conta que as regras deram.
+ * @param {string} scheduleId @param {string} dueDate
+ * @param {import('./schedule-payments.js').PaymentIntent} intent @param {Row[]} rows
+ * @returns {Row[]} */
+function freshRows(scheduleId, dueDate, intent, rows) {
+  return unclaimed(scheduleId, dueDate, rows)
+    .filter(row => !intent.before.includes(row.id))
+    .sort((a, b) => Number(b.account === intent.account) - Number(a.account === intent.account)
+      || a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+}
+
+/** A data já cai no período de uma ocorrência depois de `dueDate`.
+ * @param {any} schedule @param {string} dueDate @param {string} date */
+function inLaterPeriod(schedule, dueDate, date) {
+  const start = followingStart(schedule, dueDate, calendar.addDays(date, MATCH_ADVANCE_DAYS));
+  return start !== null && date >= start;
+}
+
+/** Lançamento de outro dia que não o da tentativa e já no período da ocorrência
+ * seguinte quita aquela, não esta.
+ * @param {any} schedule @param {string} dueDate @param {string} attemptDay @param {Row} row */
+function settlesLater(schedule, dueDate, attemptDay, row) {
+  if (row.date === attemptDay || row.date === calendar.addDays(attemptDay, 1)) return false;
+  return inLaterPeriod(schedule, dueDate, row.date);
+}
+
+/** O vínculo novo que é desta ocorrência. Com o dia da tentativa, o que não caiu no
+ * período da seguinte; sem ele, também o que houver enquanto a agenda está nela.
+ * Havendo vínculo novo e nenhum atribuível, pode ser o desta levado por uma regra:
+ * não é oferecido nem se lança outro.
+ * @param {any} schedule @param {string} dueDate @param {string|undefined} day
+ * @param {Row[]} fresh @returns {Row|null} */
+function attributable(schedule, dueDate, day, fresh) {
+  const own = fresh.find(row => (day
+    ? !settlesLater(schedule, dueDate, day, row)
+    : schedule.next_date === dueDate || !inLaterPeriod(schedule, dueDate, row.date)));
+  if (!own && fresh.length) {
+    throw payError('SCHEDULE_UNCONFIRMED', 'o lançamento anterior não foi confirmado');
+  }
+  return own ?? null;
+}
+
+/** O lançamento desta ocorrência, se uma tentativa anterior já o criou. O
+ * observado vale pelo id, na data que for; apagado, não conta.
  * @param {any} ab @param {any} schedule @param {string} dueDate @returns {Promise<Row|null>} */
 async function postedBefore(ab, schedule, dueDate) {
   const rows = await linkedRows(ab, schedule.id);
@@ -61,11 +106,11 @@ async function postedBefore(ab, schedule, dueDate) {
   if (recorded) return recorded;
   const intent = readIntent(schedule.id, dueDate);
   if (!intent || record?.status === 'paga' || record?.status === 'pulada') return null;
-  const fresh = unclaimed(schedule.id, dueDate, rows)
-    .filter(row => !intent.before.includes(row.id))
-    .sort((a, b) => Number(b.account === intent.account) - Number(a.account === intent.account)
-      || a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
-  return fresh[0] ?? null;
+  if (intent.posted) {
+    return unclaimed(schedule.id, dueDate, rows).find(row => row.id === intent.posted) ?? null;
+  }
+  return attributable(schedule, dueDate, intent.day,
+    freshRows(schedule.id, dueDate, intent, rows));
 }
 
 /** Datas da regra depois de `dueDate`, até `lastDate`.
@@ -80,8 +125,10 @@ function datesAfter(schedule, dueDate, lastDate) {
 
 /** O Actual dá por quitada toda ocorrência que o lançamento de hoje alcança, e o
  * serviço diário passa por ela. Registra como pendentes as que ninguém pagou.
+ * Série já concluída antes do pagamento não tem vencimento novo.
  * @param {any} schedule @param {string} dueDate @param {string} paymentDate */
 function keepPending(schedule, dueDate, paymentDate) {
+  if (schedule.completed) return;
   const records = recordsOf(schedule.id);
   const reach = calendar.addDays(paymentDate, MATCH_ADVANCE_DAYS);
   const occurrences = datesAfter(schedule, dueDate, reach).filter(date => !records[date])
@@ -99,17 +146,24 @@ async function assertOpenAccount(ab, schedule) {
   return account;
 }
 
-/** Vencimento que um pagamento anterior deixou para trás, ainda em aberto.
+/** Vencimento que um pagamento anterior deixou para trás, ainda em aberto. Na
+ * série concluída a agenda não anda mais: toda pendente ficou para trás.
  * @param {any} schedule @param {string} dueDate */
-const isLeftPending = (schedule, dueDate) => dueDate < schedule.next_date
+const isLeftPending = (schedule, dueDate) => (schedule.completed || dueDate < schedule.next_date)
   && recordsOf(schedule.id)[dueDate]?.status === 'pendente';
+
+/** Primeiro dia que já pertence à ocorrência depois de `dueDate`, até `lastDate`.
+ * @param {any} schedule @param {string} dueDate @param {string} lastDate @returns {string|null} */
+function followingStart(schedule, dueDate, lastDate) {
+  const [following] = datesAfter(schedule, dueDate, lastDate);
+  return following ? dateIntToIso(matchStartInt(Number(following.replace(/-/g, '')))) : null;
+}
 
 /** Primeiro dia que já pertence à ocorrência seguinte; só limita a que ficou para trás.
  * @param {any} schedule @param {string} dueDate @returns {string|null} */
 function paymentsEnd(schedule, dueDate) {
   if (dueDate === schedule.next_date) return null;
-  const [following] = datesAfter(schedule, dueDate, schedule.next_date);
-  return following ? dateIntToIso(matchStartInt(Number(following.replace(/-/g, '')))) : null;
+  return followingStart(schedule, dueDate, schedule.next_date);
 }
 
 /** Lançamento que o Actual já conta para esta ocorrência e que o Actual+ não
@@ -128,8 +182,11 @@ async function assertUnpaid(ab, schedule, dueDate) {
 /** Recusas que valem para a prévia e para o lançamento.
  * @param {any} ab @param {any} schedule @param {string} dueDate */
 async function assertPayable(ab, schedule, dueDate) {
-  if (schedule.completed) throw payError('SCHEDULE_COMPLETED', 'agendamento já concluído');
-  if (dueDate !== schedule.next_date && !isLeftPending(schedule, dueDate)) {
+  const leftPending = isLeftPending(schedule, dueDate);
+  if (schedule.completed && !leftPending) {
+    throw payError('SCHEDULE_COMPLETED', 'agendamento já concluído');
+  }
+  if (dueDate !== schedule.next_date && !leftPending) {
     throw payError('SCHEDULE_DATE_MISMATCH', 'a data exibida não é uma ocorrência em aberto');
   }
   if (readIntent(schedule.id, dueDate)?.unconfirmed) {
@@ -140,12 +197,24 @@ async function assertPayable(ab, schedule, dueDate) {
   return account;
 }
 
+const syncError = () => payError('SCHEDULE_SYNC_FAILED', 'sem sincronização com o Actual');
+
+/** `sync` com limite. O envio abandonado pode terminar depois; o pagamento não.
+ * @param {any} ab @param {number} timeoutMs */
+async function syncWithin(ab, timeoutMs) {
+  let timer;
+  const limit = new Promise((_, reject) => { timer = setTimeout(reject, timeoutMs, syncError()); });
+  try { await Promise.race([ab.sync(), limit]); } finally { clearTimeout(timer); }
+}
+
 /** Traz o que foi feito em outros aparelhos e espera o serviço de agendamentos que
  * a sincronização dispara: ele e o pagamento não decidem ao mesmo tempo.
- * @param {any} ab @returns {Promise<boolean>} false sem sincronização */
-async function refresh(ab) {
+ * Sincronização parada recusa de imediato.
+ * @param {any} ab @param {number} timeoutMs @returns {Promise<boolean>} false sem sincronização */
+async function refresh(ab, timeoutMs) {
   let synced = true;
-  try { await ab.sync(); } catch (e) {
+  try { await syncWithin(ab, timeoutMs); } catch (e) {
+    if (/** @type {{code?: string}} */ (e).code === 'SCHEDULE_SYNC_FAILED') throw e;
     warn(`  ⚠️  pagamento de agendamento sem sincronização: ${errMsg(e)}`);
     synced = false;
   }
@@ -153,8 +222,6 @@ async function refresh(ab) {
   await ab.internal.send('transactions-batch-update', {});
   return synced;
 }
-
-const syncError = () => payError('SCHEDULE_SYNC_FAILED', 'sem sincronização com o Actual');
 
 /** O valor que `schedule/post-transaction` lança: a faixa vira o ponto médio.
  * @param {number|{num1: number, num2: number}} amount @returns {number} */
@@ -166,12 +233,13 @@ function postedAmount(amount) {
  * O que a confirmação mostra. Recusa o que o pagamento recusaria. Com o
  * lançamento já feito por uma tentativa anterior, mostra o dele (`postedDate`).
  * @param {any} ab @param {string} id @param {string} dueDate
- * @param {{sync?: boolean}} [options] `sync: false` na simulação
+ * @param {{sync?: boolean, syncTimeoutMs?: number}} [options] `sync: false` na simulação
  * @returns {Promise<{name: string, amount: number, estimated: boolean, accountName: string,
  *   today: string, dueDate: string, postedDate?: string}>} valor em centavos
  */
-async function previewSchedulePay(ab, id, dueDate, { sync = true } = {}) {
-  const synced = sync ? await refresh(ab) : true;
+async function previewSchedulePay(ab, id, dueDate,
+  { sync = true, syncTimeoutMs = SYNC_TIMEOUT_MS } = {}) {
+  const synced = sync ? await refresh(ab, syncTimeoutMs) : true;
   const schedule = await findSchedule(ab, id);
   const shown = { name: schedule.name || '', today: calendar.isoDate(new Date()), dueDate };
   const posted = await postedBefore(ab, schedule, dueDate);
@@ -191,11 +259,25 @@ async function previewSchedulePay(ab, id, dueDate, { sync = true } = {}) {
 async function postTransaction(ab, schedule, dueDate) {
   await assertPayable(ab, schedule, dueDate);
   const before = (await linkedRows(ab, schedule.id)).map(row => row.id);
-  const intent = { before, account: schedule.account };
+  const day = calendar.isoDate(new Date());
+  const intent = { before, account: schedule.account, day };
   writeIntent(schedule.id, dueDate, intent);
-  keepPending(schedule, dueDate, calendar.isoDate(new Date()));
-  await ab.internal.send('schedule/post-transaction', { id: schedule.id, today: true });
-  const posted = await postedBefore(ab, schedule, dueDate);
+  keepPending(schedule, dueDate, day);
+  /** Logo após o envio, todo vínculo novo é deste lançamento, na data que for.
+   * O id fica na intenção para a repetição não depender da data. */
+  const created = async () => {
+    const [row] = freshRows(schedule.id, dueDate, intent, await linkedRows(ab, schedule.id));
+    if (row) writeIntent(schedule.id, dueDate, { ...intent, posted: row.id });
+    return row;
+  };
+  try {
+    await ab.internal.send('schedule/post-transaction', { id: schedule.id, today: true });
+  } catch (e) {
+    // Nada criado: a intenção não pode reivindicar o que for lançado depois.
+    if (!await created()) writeIntent(schedule.id, dueDate, null);
+    throw e;
+  }
+  const posted = await created();
   if (!posted) {
     // O envio voltou sem erro e sem vínculo: não dá para afirmar que nada foi criado.
     writeIntent(schedule.id, dueDate, { ...intent, unconfirmed: true });
@@ -218,9 +300,10 @@ async function advance(ab, id, dueDate) {
   return findSchedule(ab, id);
 }
 
-/** @param {any} ab @returns {Promise<boolean>} true se o envio ficou pendente */
-async function syncPending(ab) {
-  try { await ab.sync(); } catch (e) {
+/** @param {any} ab @param {number} timeoutMs
+ * @returns {Promise<boolean>} true se o envio ficou pendente */
+async function syncPending(ab, timeoutMs) {
+  try { await syncWithin(ab, timeoutMs); } catch (e) {
     // Já está gravado localmente: falha de rede não desfaz o lançamento.
     warn(`  ⚠️  agendamento pago, mas a sincronização falhou (o daemon retoma): ${errMsg(e)}`);
     return true;
@@ -238,9 +321,9 @@ function recordPaid(scheduleId, date, transactionId) {
   });
 }
 
-/** @param {any} ab @param {string} id @param {string} dueDate */
-async function payNow(ab, id, dueDate) {
-  const synced = await refresh(ab);
+/** @param {any} ab @param {string} id @param {string} dueDate @param {number} timeoutMs */
+async function payNow(ab, id, dueDate, timeoutMs) {
+  const synced = await refresh(ab, timeoutMs);
   const schedule = await findSchedule(ab, id);
   const earlier = await postedBefore(ab, schedule, dueDate);
   if (!earlier && !synced) throw syncError();
@@ -249,7 +332,7 @@ async function payNow(ab, id, dueDate) {
   const after = await advance(ab, id, dueDate);
   recordPaid(id, dueDate, posted.id);
   writeIntent(id, dueDate, null);
-  const pending = await syncPending(ab);
+  const pending = await syncPending(ab, timeoutMs);
   return {
     transactionId: posted.id, date: posted.date, amount: posted.amount, dueDate,
     nextDate: after.completed ? null : after.next_date, completed: Boolean(after.completed),
@@ -265,12 +348,13 @@ let queue = Promise.resolve();
  * Lança a ocorrência exibida com a data de hoje e a marca como paga.
  * @param {any} ab API do Actual (`@actual-app/api`)
  * @param {string} id @param {string} dueDate vencimento exibido (YYYY-MM-DD)
+ * @param {{syncTimeoutMs?: number}} [options]
  * @returns {Promise<{transactionId: string, date: string, amount: number, dueDate: string,
  *   nextDate: string|null, completed: boolean, alreadyPosted?: boolean,
  *   syncPending?: boolean}>}
  */
-function paySchedule(ab, id, dueDate) {
-  const run = queue.then(() => payNow(ab, id, dueDate));
+function paySchedule(ab, id, dueDate, { syncTimeoutMs = SYNC_TIMEOUT_MS } = {}) {
+  const run = queue.then(() => payNow(ab, id, dueDate, syncTimeoutMs));
   queue = run.then(() => undefined, () => undefined);
   return run;
 }

@@ -19,7 +19,7 @@ writeParameters();
 
 const { createLoginLimiter, _monthParam, _STATIC_MAP, _verifyLoginPassword } = require('../daemon/http.js');
 const {
-  _currentMonth, _randomQuote, _canonicalHistoricoMonth,
+  _currentMonth, _quoteOfDay, _canonicalHistoricoMonth,
   _buildHistoricoData, _buildDashboardData, _getAccountType,
 } = require('../daemon/pagedata.js');
 const { IOS_SPLASH } = require('../web/icons/splash-devices.js');
@@ -80,16 +80,10 @@ test('_monthParam aceita apenas meses reais de 01 a 12', () => {
   assert.equal(_monthParam('invalido'), _currentMonth());
 });
 
-// ─── _randomQuote ────────────────────────────────────────────────────────────
+// ─── _quoteOfDay ─────────────────────────────────────────────────────────────
 
-test('_randomQuote: retorna {key, author}', () => {
-  const q = _randomQuote();
-  assert.equal(typeof q.key, 'string');
-  assert.equal(typeof q.author, 'string');
-});
-
-test('_randomQuote: key e author não-vazios', () => {
-  const q = _randomQuote();
+test('_quoteOfDay: retorna {key, author} não-vazios', () => {
+  const q = _quoteOfDay('2026-12-26');
   assert.ok(q.key.length > 0, 'quote key should be non-empty');
   assert.ok(q.author.length > 0, 'quote author should be non-empty');
 });

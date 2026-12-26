@@ -101,6 +101,7 @@ var ESSENTIAL_URLS = [
   '/static/cenario-alternativas.js?v=' + VERSION,
   '/static/cenario-comparacao-model.js?v=' + VERSION,
   '/static/cenario-comparacao.js?v=' + VERSION,
+  '/static/cenario-exemplos.js?v=' + VERSION,
   '/static/forecast-model.js?v=' + VERSION,
   '/static/forecast-totais-model.js?v=' + VERSION,
   '/static/forecast.js?v=' + VERSION,

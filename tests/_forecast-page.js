@@ -117,6 +117,7 @@ function pageContext() {
       CenarioModel: require('../web/cenario-model.js'),
       CenarioAlternativas: require('../web/cenario-alternativas.js'),
       CenarioComparacaoModel: require('../web/cenario-comparacao-model.js'),
+      CenarioExemplos: require('../web/cenario-exemplos.js'),
       Locale: locale,
       ForecastModel: require('../web/forecast-model.js'),
       ForecastTotaisModel: require('../web/forecast-totais-model.js'),

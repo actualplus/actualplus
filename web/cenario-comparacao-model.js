@@ -83,6 +83,8 @@
     const reason = /** @type {Record<string, string>} */ (CREDIT_REASONS)[state.kind];
     if (reason) return { value: null, reason };
     const cell = /** @type {Cell} */ ({ value: null, credit: state });
+    // Esgotado hoje não depende de projeção: nada aqui é parcial.
+    if (state.kind === 'exhausted') return cell;
     const partial = [];
     if (cen.runway && cen.runway.precisionReduced) partial.push('monthly');
     if (_cardsUndated(column)) partial.push('cards');
@@ -209,9 +211,12 @@
   /** @param {Column[]} columns */
   function build(columns) {
     const series = columns.map(_series);
+    const drawable = series.some(serie => serie.values.some(value => value !== null));
     return {
       rows: ROWS.map(spec => _row(spec, columns)),
       series,
+      /** Por que não há o que desenhar: o mesmo motivo da linha do caixa. */
+      gap: drawable ? null : _gapReason(columns[0]),
       monthly: _monthly(columns, series),
       warnings: _warnings(columns),
     };

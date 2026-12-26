@@ -26,7 +26,7 @@ const { nextMonth, monthRegime } = require('../lib/format-shared.js');
 const dates = require('../lib/dates.js');
 const { feriadosStore } = require('../lib/feriados.js');
 const { creditEnd: creditEndOf, cashOutlook, accountCash: accountCashView } = require('../web/liquidez-model.js');
-const { getRandomQuoteFacts } = require('../email/quotes.js');
+const { getDailyQuoteFacts } = require('../email/quotes.js');
 const { createLocaleContext } = require('../lib/i18n.js');
 const { alertasFacts, recentTransactions } = require('../web/dashboard-model.js');
 
@@ -88,11 +88,12 @@ function _budgetSnapshot(context, month) {
 /**
  * Delegates to email/quotes.js. Returns `{key, author, ref}` or `null` on any
  * error (the Plano page guards on a falsy quote).
+ * @param {string} today YYYY-MM-DD
  * @returns {{key: string, author: string, ref: string|null}|null}
  */
-function _randomQuote() {
+function _quoteOfDay(today) {
   try {
-    return getRandomQuoteFacts();
+    return getDailyQuoteFacts(today);
   } catch {
     return null;
   }
@@ -820,16 +821,16 @@ async function _buildPlanoData(month, { categoriaEvidencias = /** @type {string|
   // pilares dele avaliam o orçado e o aporte agendado (`fetchMonthlySpendingReport`).
   const allocation = spending && regime !== 'future'
     ? buildAllocationSummary(spending, { isCurrentMonth }) : null;
-  // Mês futuro em Envelope sem snapshot não tem orçado a mostrar. A resposta
-  // sai marcada `incomplete`: a rota não a guarda e a página oferece "tentar de novo".
-  const plannedUnavailable = regime === 'future'
-    && spending?.budgetSemantics?.mode === 'envelope'
+  // Envelope sem snapshot não tem orçado, capacidade nem saldo a mostrar, em
+  // qualquer regime. A resposta sai marcada `incomplete`: a rota não a guarda e
+  // a página oferece "tentar de novo".
+  const snapshotUnavailable = spending?.budgetSemantics?.mode === 'envelope'
     && spending.budgetSemantics.available === false;
   const payload = {
     regime,
     ...(categoriaEvidencias ? { lancamentosDoRealizado: spending?.lancamentosDoRealizado ?? null } : {}),
     ...(spending?.zerosOmitidosEnvelope ? { zerosOmitidosEnvelope: spending.zerosOmitidosEnvelope } : {}),
-    ...(plannedUnavailable ? { incomplete: true } : {}),
+    ...(snapshotUnavailable ? { incomplete: true } : {}),
     allocation: !allocation ? null : {
       incomeBasis: allocation.incomeBasis,
       extraordinaryIncome: allocation.extraordinaryIncome ?? 0,
@@ -869,7 +870,7 @@ async function _buildPlanoData(month, { categoriaEvidencias = /** @type {string|
     guiltFreeRatioMax: spending?.guiltFreeRatioMax ?? config.actualBudget.guiltFreeRatioMax,
     investimento:      spending?.investimento      ?? {},
     reserva:           spending?.reserva           ?? {},
-    quote:             _randomQuote(),
+    quote:             _quoteOfDay(today),
   };
   const { fechoDaFolha } = require('../actual/grade-folha.js');
   const screen = { ...payload, payslipClosing: fechoDaFolha(spending) };
@@ -1302,36 +1303,52 @@ async function _buildSegurancaData(now = new Date()) {
   };
 }
 
-async function _buildHorizonteData(now = new Date()) {
-  const { fetchBig4History, fetchDebtService } = require('../actual');
-  const currentMonth = dates.monthKey(now);
-
-  /** Blocos que falharam nesta leitura: a rota não guarda o payload parcial e a
-   * tela sabe qual bloco mostrar como erro em vez de "—" silencioso. */
-  const incompleteBlocks = [];
-  let big4 = null;
-  let horizonteBudgetMode = null;
+/** Histórico do Big4 (seis meses fechados e o corrente), o único bloco que a
+ * Evolução do Plano lê.
+ * @param {Date} now */
+async function _big4HistoryBlock(now) {
+  const { fetchBig4History } = require('../actual');
   try {
     const scheduledIncome = _currentMonthScheduledIncome();
     const months = Array.from({ length: PLANO_HISTORY_CLOSED_MONTHS + 1 }, (_, index) =>
       dates.monthKey(new Date(now.getFullYear(),
         now.getMonth() - PLANO_HISTORY_CLOSED_MONTHS + index, 1)));
     const budgetContext = await _loadBudgetContext(months);
-    horizonteBudgetMode = budgetContext?.mode || null;
     const options = { includeCurrentMonth: true, scheduledIncome };
     if (budgetContext) options.budgetContextByMonth = budgetContext.snapshots;
-    big4 = await fetchBig4History(PLANO_HISTORY_CLOSED_MONTHS, big4Cfg(), options);
-  }
-  catch (e) {
+    return {
+      big4: await fetchBig4History(PLANO_HISTORY_CLOSED_MONTHS, big4Cfg(), options),
+      budgetMode: budgetContext?.mode || null,
+      failed: false,
+    };
+  } catch (e) {
     warn(`⚠️  horizonte big4 erro: ${errMsg(e)}`);
-    incompleteBlocks.push('big4');
+    return { big4: null, budgetMode: null, failed: true };
   }
+}
+
+/** Recorte da Evolução do Plano: só o histórico, sem reserva, dívida ou liquidez. */
+async function _buildEvolucaoData(now = new Date()) {
+  const { big4, failed } = await _big4HistoryBlock(now);
+  return { big4, ...(failed ? { incomplete: true, incompleteBlocks: ['big4'] } : {}) };
+}
+
+async function _buildHorizonteData(now = new Date()) {
+  const { fetchDebtService } = require('../actual');
+  const currentMonth = dates.monthKey(now);
+
+  /** Blocos que falharam nesta leitura: a rota não guarda o payload parcial e a
+   * tela sabe qual bloco mostrar como erro em vez de "—" silencioso. */
+  const incompleteBlocks = [];
+  const history = await _big4HistoryBlock(now);
+  const { big4 } = history;
+  if (history.failed) incompleteBlocks.push('big4');
 
   const reserveBlock = await _reserveHealthBlock();
   const reserve = reserveBlock.reserve;
   if (reserveBlock.failed) incompleteBlocks.push('reserve');
 
-  const aheadBlock = _oneMonthAheadBlock(horizonteBudgetMode, currentMonth);
+  const aheadBlock = _oneMonthAheadBlock(history.budgetMode, currentMonth);
   const oneMonthAhead = aheadBlock.oneMonthAhead;
   if (aheadBlock.failed) incompleteBlocks.push('oneMonthAhead');
 
@@ -1685,15 +1702,17 @@ async function _buildAgenda(readSchedules = _pendingSchedulesReader(), today = t
   // { id, occurrenceId, name, amount, dueDate, daysLate } — `date` vem do vencimento
   // original. fetchTodaySchedules já traz date/amount/paid prontos.
   const occurrenceRecords = scheduleOccurrencesStore.read().schedules;
+  // Vencimento que um pagamento deixou para trás: a Agenda ainda oferece "Pagar", também
+  // em "Próximos" (o de sábado, visto no domingo, ainda não está em atraso).
+  const leftPending = (id, date) => (
+    occurrenceRecords[id]?.occurrences[date]?.status === 'pendente' ? { payable: true } : {});
   const atrasados = overdue.map(s => ({
     id: s.id, occurrenceId: s.occurrenceId,
     name: s.name, date: s.dueDate, amount: s.amount, daysLate: s.daysLate,
     transfer: s.transfer === true,
     ...(s.parts ? { parts: s.parts } : {}),
     divergence: s.divergence === true,
-    // Vencimento que um pagamento deixou para trás: a Agenda ainda oferece "Pagar".
-    ...(occurrenceRecords[s.id]?.occurrences[s.dueDate]?.status === 'pendente'
-      ? { payable: true } : {}),
+    ...leftPending(s.id, s.dueDate),
     nextDate: s.nextDate ?? null,
     ...withCat(s),
   }));
@@ -1709,7 +1728,7 @@ async function _buildAgenda(readSchedules = _pendingSchedulesReader(), today = t
   // flag `overdue` e pela data, sem depender de o atrasado vir datado de hoje.
   const restanteSorted = restanteMes
     .filter(s => !s.overdue && s.date !== today)
-    .map(s => ({ ...s, ...withCat(s) }))
+    .map(s => ({ ...s, ...withCat(s), ...leftPending(s.id, s.originalDueDate) }))
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   return { hoje: hojeNormalized, atrasados, restanteMes: restanteSorted, incomplete };
 }
@@ -2031,11 +2050,11 @@ async function _buildTransacoesData(month, recent = false, now = new Date()) {
 }
 
 module.exports = {
-  _currentMonth, _randomQuote, _getAccountType, _resolveNetWorthHistory,
+  _currentMonth, _quoteOfDay, _getAccountType, _resolveNetWorthHistory,
   _buildDashboardData, _buildContasData, _buildPlanoData,
   _buildMesData, _buildAgenda, _dashboardAgenda, _buildUncategorizedReview, _buildPayeeReview,
   _eligibleUncategorizedReviewIds, _eligiblePayeeReviewIds,
-  _buildHorizonteData, _buildSegurancaData, _buildAlertasData, _recordActiveAlerts, _buildHistoricoData,
+  _buildHorizonteData, _buildEvolucaoData, _buildSegurancaData, _buildAlertasData, _recordActiveAlerts, _buildHistoricoData,
   _canonicalHistoricoMonth, _buildForecastData, _buildTransacoesData,
   _liveLiquidity, _payrollSalary, _liveConsentStatuses, _pluggySecretForEditor, _pendencias,
   _buildMonthRangeData,

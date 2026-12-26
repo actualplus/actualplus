@@ -78,7 +78,7 @@ async function renderForecast(page, locale, mutate) {
     w.offlineEmptyState = () => '';
   });
   await page.addScriptTag({ path: path.join(ROOT, 'lib', 'irpf-monthly.js') });
-  await loadWebScripts(page, ['plano-model.js', 'charts.js', 'liquidez-model.js', 'cenario-model.js', 'cenario-alternativas.js', 'cenario-comparacao-model.js', 'forecast-model.js', 'forecast-totais-model.js']);
+  await loadWebScripts(page, ['plano-model.js', 'charts.js', 'liquidez-model.js', 'cenario-model.js', 'cenario-alternativas.js', 'cenario-comparacao-model.js', 'cenario-exemplos.js', 'forecast-model.js', 'forecast-totais-model.js']);
   await page.addScriptTag({ path: path.join(ROOT, 'lib', 'installments-text.js') });
   await page.addScriptTag({ path: path.join(ROOT, 'vendor', 'chart.umd.min.js') });
   const data = payload();

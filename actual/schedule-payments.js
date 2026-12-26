@@ -7,7 +7,9 @@
 
 const { createDocumentStore } = require('../lib/document-store.js');
 
-/** @typedef {{before: string[], account: string,
+/** `day`: o dia da tentativa, a data que o lançamento dela leva sem regra em contrário
+ * (ausente em intenção gravada antes dele existir). `posted`: o lançamento observado.
+ * @typedef {{before: string[], account: string, day?: string, posted?: string,
  *   unconfirmed?: boolean}} PaymentIntent */
 
 const documents = createDocumentStore({

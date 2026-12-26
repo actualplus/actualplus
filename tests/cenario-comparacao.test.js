@@ -324,3 +324,24 @@ test('juros: quitar consignado tem motivo próprio, não "sem amortização"', (
   assert.deepEqual(interestCell([debt(null, { partial: 'no-schedule' }), payrollPayoff()]).reason,
     ['noSchedule', 'payrollPayoff']);
 });
+
+test('crédito já esgotado hoje: a fatura sem data não muda o estado, então não há nota parcial', () => {
+  const data = tiny();
+  const contas = { bank: { own: { minimum: 0, minimumEvent: null } }, undatedCards: ['Cartão'] };
+  const cen = { ...column(data).cen, contas, runway: { precisionReduced: true } };
+  const exhausted = column(data, { cen, live: { disponivel: 0 } });
+  const credit = rowOf(Model.build([exhausted]), 'credit').cells[0];
+  assert.deepEqual(credit.credit, { kind: 'exhausted' });
+  assert.equal(credit.partial, undefined);
+});
+
+test('gráfico sem série diz o mesmo motivo que a tabela', () => {
+  const data = tiny();
+  const base = column(data);
+  const gap = change => Model.build([{ ...base, ...change }]).gap;
+  assert.equal(gap({ cen: { ...base.cen, orc: true, budgetIncomplete: true,
+    cumulative: [null] } }), 'budget');
+  assert.equal(gap({ view: { ...data, kpis: { ...data.kpis, saldoIndisponivel: true } } }), 'balance');
+  assert.equal(gap({ cen: { ...base.cen, cumulative: [null] } }), 'data');
+  assert.equal(gap({}), null);
+});

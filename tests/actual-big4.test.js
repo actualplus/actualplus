@@ -691,3 +691,39 @@ test('fetchBig4History: previdência já lançada na conta de previdência não 
     assert.equal(result.history[0].investment.amount, 30000);
   });
 });
+
+// ─── Relatórios montados pelo histórico ──────────────────────────────────────
+
+test('fetchBig4History: o mês corrente reaproveita os meses fechados já lidos', async () => {
+  await withBig4Test(async tmpDir => {
+    const db = openBig4Db(tmpDir);
+    db.exec(`
+      INSERT INTO category_groups(id,name,is_income) VALUES ('income','Receitas',1),('home','Casa',0);
+      INSERT INTO categories(id,name,cat_group,is_income) VALUES ('salary','Salário','income',1),('rent','Aluguel','home',0);
+    `);
+    const tx = db.prepare('INSERT INTO transactions (id,amount,date,category,acct) VALUES (?,?,?,?,?)');
+    [800000, 900000, 1000000, 1000000, 1100000, 5000000, 1200000].forEach((amount, index) => {
+      tx.run(`salary-${index}`, amount, 20260315 + index * 100, 'salary', 'acc1');
+    });
+    tx.run('before', -100, 20260215, 'rent', 'acc1');
+    db.close();
+    const prepare = Database.prototype.prepare;
+    let reports = 0;
+    Database.prototype.prepare = function (sql) {
+      if (sql.includes('SELECT c.id, c.name AS cat, g.id AS grpId')) reports++;
+      return prepare.call(this, sql);
+    };
+    try {
+      const { fetchBig4History } = require('../actual/big4.js');
+      const result = await fetchBig4History(6, { fixedCategories: ['Casa'] },
+        { includeCurrentMonth: true, referenceDate: new Date(2026, 8, 20) });
+      assert.equal(reports, 7, 'um relatório por mês exibido');
+      const current = result.history.at(-1);
+      assert.equal(current.incomeReference.amount, 1000000);
+      assert.equal(current.incomeReference.months, 6);
+      assert.equal(current.income, 1000000, 'recebido sem previsão não passa a mediana');
+    } finally {
+      Database.prototype.prepare = prepare;
+    }
+  });
+});

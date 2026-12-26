@@ -26,6 +26,7 @@ let _catTxnsByKey = new Map();
 /** Geração do desenho do histórico: teardown e nova visita invalidam o desenho
  * assíncrono pendente, que senão pintaria no canvas recriado. */
 var b4hDrawGen = 0;
+var b4hLoadGen = 0;
 
 var Charts = window.Charts;
 const context = /** @type {any} */ (globalThis).Locale;
@@ -311,7 +312,7 @@ function _unexplainedHtml(data) {
 function _scorecardHtml(pillars, plan, openParts = new Set(), isCurrent = false) {
   const rows = pillars.map(pillar => {
     const state = _stateClass(pillar);
-    const amount = pillar.amount < 0 ? fmtSigned(pillar.amount) : fmtBRL(pillar.amount);
+    const amount = pillar.amount == null ? '—' : _plannedText(pillar.amount);
     const subPrv = pillar.targetRuleMoney ? '' : ' prv';
     // Sem compromisso, quem explica é a Situação: aqui só o traço, com nome para o leitor.
     const target = pillar.noCommitment
@@ -432,6 +433,11 @@ function renderBase(data) {
 function _mountBaseToggle() {
   const bar = plHead?.querySelector('.pl-base-bar');
   if (!bar) return;
+  // Recriar o botão a cada render derrubaria o foco do teclado na revalidação.
+  if (bar.querySelector('.pl-base-toggle')) {
+    Dobras.restore(bar);
+    return;
+  }
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'pl-base-toggle';
@@ -616,9 +622,9 @@ function renderBig4History(big4) {
   var gen = b4hDrawGen;
   Charts.ensureChartJs().then(function () {
     _drawBig4HistoryChart(historyData, visiblePillars, canvas, gen);
-    _setB4hStatus('idle');
+    if (gen === b4hDrawGen) _setB4hStatus('idle');
   }).catch(function () {
-    _setB4hStatus('error');
+    if (gen === b4hDrawGen) _setB4hStatus('error');
   });
 }
 
@@ -697,6 +703,8 @@ function _drawBig4HistoryChart(historyData, visiblePillars, canvas, gen) {
   });
 }
 
+const _EVOLUCAO_URL = '/api/horizonte?recorte=evolucao';
+
 /** O bloco big4 do `/api/horizonte` falhou nesta leitura? Falha de outro bloco
  * não impede a Evolução; uma resposta com histórico incompleto não pode ser
  * confundida com "sem histórico". @param {any} data */
@@ -706,23 +714,26 @@ function _big4Incomplete(data) {
 
 async function loadHorizonte() {
   _setB4hStatus('loading');
+  // Resposta ou revalidação de uma carga anterior não escreve na visita atual.
+  var gen = ++b4hLoadGen;
   try {
-    var result = await cachedFetch('/api/horizonte', {
+    var result = await cachedFetch(_EVOLUCAO_URL, {
       onUpdate: function (fresh) {
-        if (!fresh || !fresh.ok || _big4Incomplete(fresh)) return;
+        if (gen !== b4hLoadGen || !fresh || !fresh.ok || _big4Incomplete(fresh)) return;
         renderBig4History(fresh.big4);
       },
       // Falha do big4 não serve de cache: o "tentar de novo" vai à rede em vez
       // de reapresentar o histórico incompleto.
       usable: function (data) { return !!data && data.ok !== false && !_big4Incomplete(data); },
     });
+    if (gen !== b4hLoadGen) return;
     if (!result || !result.data || !result.data.ok || _big4Incomplete(result.data)) {
       _setB4hStatus('error');
       return;
     }
     renderBig4History(result.data.big4);
   } catch {
-    _setB4hStatus('error');
+    if (gen === b4hLoadGen) _setB4hStatus('error');
   }
 }
 
@@ -872,6 +883,12 @@ function _neutralConfigurationHtml(classification) {
 }
 
 function renderAlerts(data) {
+  // Sem snapshot os avisos do Envelope não existem: silêncio passaria por "nada a ajustar".
+  if (PlanoModel.envelopeUnavailable(data)) {
+    plAlerts.innerHTML = _envelopeUnavailableHtml('category.snapshotUnavailable');
+    _bindEnvelopeRetry(plAlerts);
+    return;
+  }
   const attention = PlanoModel.attentionView(data);
   const u = data.unplanned ?? { total: 0, zeroBudget: [], uncategorized: { count: 0, total: 0 } };
   const ob = data.overBudget ?? { total: 0, categories: [] };
@@ -1021,11 +1038,22 @@ function renderFutureHead(data) {
       mode: isEnvelope ? 'envelope' : 'tracking',
       kind: median ? 'median' : 'projected', income: data.income, base,
     }),
-    ctxHtml: PlanoModel.plannedUnavailable(data) ? ''
+    ctxHtml: PlanoModel.envelopeUnavailable(data) ? ''
       : _moneyText(isEnvelope ? 'head.futureAllocated' : 'head.futureBudgeted', { value: expenses.budgeted }),
     judgment: null,
   });
   _mountBaseToggle();
+}
+
+/** O orçado (ou a capacidade) do contexto do cabeçalho; capacidade desconhecida é dita,
+ * nunca R$ 0. @param {ReturnType<typeof PlanoModel.expenseView>} expenses
+ * @param {boolean} current */
+function _headBudgetHtml(expenses, current) {
+  if (expenses.budgetMode !== 'envelope') {
+    return _moneyText(current ? 'head.budgetCurrent' : 'head.budgetClosed', { value: expenses.budgeted });
+  }
+  if (expenses.funded == null) return ' · ' + tx('category.unavailable');
+  return _moneyText(current ? 'head.capacityCurrent' : 'head.capacityClosed', { value: expenses.funded });
 }
 
 function renderHead(data) {
@@ -1056,24 +1084,39 @@ function renderHead(data) {
     ctxHtml: (isEnvelope
       ? _moneyText(current ? 'head.expenseCurrent' : 'head.expenseClosed', { value: expenses.total })
       : _moneyText(current ? 'head.paidCurrent' : 'head.paidClosed', { value: expenses.paid }))
-      + _moneyText(isEnvelope ? (current ? 'head.capacityCurrent' : 'head.capacityClosed')
-        : (current ? 'head.budgetCurrent' : 'head.budgetClosed'), { value: isEnvelope ? expenses.funded ?? 0 : expenses.budgeted }),
+      + _headBudgetHtml(expenses, current),
     judgment: null,
   });
   _mountBaseToggle();
+}
+
+/** Orçado com o sinal: alocação negativa sai com o menos tipográfico. @param {number} value */
+function _plannedText(value) {
+  return value < 0 ? fmtSigned(value) : fmtBRL(value);
+}
+
+/** Aviso de orçamento não lido, com nova tentativa. @param {string} key texto do aviso */
+function _envelopeUnavailableHtml(key) {
+  return `<div class="empty-state pl-envelope-unavailable" role="status">
+      <p>${tx(key)}</p>
+      <button type="button" class="btn btn--ghost" data-planned-retry>${tx('category.plannedRetry')}</button>
+    </div>`;
+}
+
+/** @param {HTMLElement} root */
+function _bindEnvelopeRetry(root) {
+  root.querySelector('[data-planned-retry]')
+    ?.addEventListener('click', () => loadPlano(viewMonth), { once: true });
 }
 
 /** Mês futuro: o orçado por categoria, nos mesmos grupos e cartões da página.
  * Sem ponto de estado, barra nem transações — não há gasto a comparar.
  * @param {any} data */
 function renderPlannedCategories(data) {
-  if (PlanoModel.plannedUnavailable(data)) {
-    plCats.innerHTML = `<h2 class="sec-title pl-cats-title">${tx('categories.title')}</h2>
-      <div class="empty-state pl-planned-unavailable" role="status">
-        <p>${tx('category.plannedUnavailable')}</p>
-        <button type="button" class="btn btn--ghost" data-planned-retry>${tx('category.plannedRetry')}</button>
-      </div>`;
-    plCats.querySelector('[data-planned-retry]')?.addEventListener('click', () => loadPlano(viewMonth), { once: true });
+  if (PlanoModel.envelopeUnavailable(data)) {
+    plCats.innerHTML = `<h2 class="sec-title pl-cats-title">${tx('categories.title')}</h2>`
+      + _envelopeUnavailableHtml('category.plannedUnavailable');
+    _bindEnvelopeRetry(plCats);
     return;
   }
   const sections = PlanoModel.plannedSections(data);
@@ -1088,14 +1131,15 @@ function renderPlannedCategories(data) {
              data-dobra="${esc(_groupDobra(section.key, group.group))}" data-dobra-padrao="fechado">
           <span class="cat-gname">${esc(group.group)}</span>
           <div class="cat-gright">
-            <span class="cat-gtotal prv">${fmtBRL(group.planned)}</span>
+            <span class="cat-gtotal prv">${_plannedText(group.planned)}</span>
             <svg class="chev" aria-hidden="true"><use href="#chev-icon"/></svg>
           </div>
         </div>
         <div class="cat-body">${group.categories.map(category => `
           <div class="cat-row cat-row--plan">
             <div class="c-name">${esc(category.name)}</div>
-            <div class="c-val prv">${fmtBRL(category.planned)}</div>
+            <div class="c-val prv"${category.planned < 0
+              ? ` tabindex="0" data-tooltip="${tx('category.negativePlannedTip')}"` : ''}>${_plannedText(category.planned)}</div>
           </div>`).join('')}</div>
       </div>`).join('');
     return _categoryColumnHtml(section.key, groups,
@@ -1325,6 +1369,7 @@ function _payslipGroupHtml(data) {
 /** "orçado R$ X" junto do total de Gasto livre (no Envelope, a capacidade). Em Fixos não: o
  * total inclui o holerite e o orçado não. @param {any} data */
 function _guiltFreeBudgetHtml(data) {
+  if (PlanoModel.envelopeUnavailable(data)) return '';
   const isEnvelope = data.budgetSemantics?.mode === 'envelope';
   const value = isEnvelope ? data.guiltFree?.capacity : data.guiltFree?.budgeted;
   if (!Number.isFinite(value)) return '';
@@ -1520,6 +1565,7 @@ function teardownPlano() {
   // ao Plano deixa mais uma instância viva. A geração sobe antes para que o
   // desenho ainda pendente de `ensureChartJs` não pinte no canvas novo.
   b4hDrawGen++;
+  b4hLoadGen++;
   if (b4hCanvas && window.Chart) Charts.destroyChart(window.Chart.getChart(b4hCanvas));
   plLoading = plError = plContent = plHead = null;
   plBase = plBig4Hd = plBig4 = plBig4Body = plQuoteEl = plAlerts = plCats = null;
@@ -1544,7 +1590,8 @@ window.Pages['plano'] = {
   prefetch: function () {
     return Promise.all([
       prefetchMonths(_monthUrls, 'plano'),
-      cachedFetch('/api/horizonte'),
+      // Com o histórico já guardado, o Plano fechado não precisa revalidá-lo.
+      cachedFetch(_EVOLUCAO_URL, { revalidate: false, usable: data => !_big4Incomplete(data) }),
     ]);
   },
 };

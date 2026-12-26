@@ -381,7 +381,9 @@ async function _fetchServer(url, signal, etag) {
 
 /**
  * @param {string} url
- * @param {{ onUpdate?: (data: any) => void, usable?: (data: any) => boolean }} [opts]
+ * @param {{ onUpdate?: (data: any) => void, usable?: (data: any) => boolean,
+ *   revalidate?: boolean }} [opts]
+ *   `revalidate: false` (pré-carregamento): com cópia guardada não vai à rede.
  *   `usable`: o guardado só serve se passar — senão, com o servidor ao alcance,
  *   vai à rede. Fora de alcance o guardado serve sempre: o banner já diz a data.
  * @returns {Promise<{ data: any, fromCache: boolean }>}
@@ -402,7 +404,7 @@ async function cachedFetch(url, opts) {
     var vencido = cached && opts.usable && !opts.usable(cached.data) && serverReachable();
     if (cached && !vencido) {
       _noteCache(url, true);
-      if (serverReachable()) _revalidate(url, cached, opts.onUpdate);
+      if (serverReachable() && opts.revalidate !== false) _revalidate(url, cached, opts.onUpdate);
       return { data: cached.data, fromCache: true };
     }
   } catch { /* IDB unavailable, fall through to network */ }

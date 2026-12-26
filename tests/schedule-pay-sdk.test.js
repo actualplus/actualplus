@@ -12,13 +12,21 @@ const assert = require('node:assert/strict');
 const api = require('@actual-app/api');
 const Database = require('better-sqlite3');
 
+const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'schedule-pay-sdk-'));
+// Antes de a configuração carregar: "Já paga" lê o banco do orçamento temporário.
+process.env.AB_DATA_DIR = tmpDir;
+
 const { paySchedule, previewSchedulePay } = require('../actual/schedule-pay.js');
 const { scheduleOccurrencesStore: occurrences } = require('../actual/schedule-occurrences.js');
-const { fetchOverdueSchedules } = require('../actual/cash-events.js');
-const { skipScheduleOccurrence } = require('../actual/schedule-occurrences-service.js');
+const {
+  fetchOverdueSchedules, fetchScheduleOccurrences,
+} = require('../actual/cash-events.js');
+const {
+  markScheduleOccurrencePaid, skipScheduleOccurrence,
+} = require('../actual/schedule-occurrences-service.js');
 const calendar = require('../lib/dates.js');
+const { readIntent, writeIntent } = require('../actual/schedule-payments.js');
 
-const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'schedule-pay-sdk-'));
 const today = () => calendar.isoDate(new Date());
 const day = offset => calendar.addDays(today(), offset);
 // O relógio dos testes só anda para a frente (o CRDT do Actual recusa voltar):
@@ -452,14 +460,19 @@ test('sem conexão depois de falha no avanço: conclui o já lançado, com pend�
   assert.equal((await ofAccount(id)).length, 1);
 });
 
-/** Regra do usuário que mexe no lançamento de um favorecido próprio. */
-async function ruled(field, value) {
-  const payee = await api.createPayee({ name: `Favorecido ${++sequence}` });
-  const created = await schedule({ payee });
-  await api.createRule({ stage: null, conditionsOp: 'and',
-    conditions: [{ op: 'is', field: 'payee', value: payee }],
-    actions: [{ op: 'set', field, value }] });
-  return created;
+const newPayee = () => api.createPayee({ name: `Favorecido ${++sequence}` });
+/** Regra do usuário que mexe no que for lançado para o favorecido. */
+const ruleFor = (payee, field, value) => api.createRule({ stage: null, conditionsOp: 'and',
+  conditions: [{ op: 'is', field: 'payee', value: payee }],
+  actions: [{ op: 'set', field, value }] });
+
+/** Agendamento de favorecido próprio com uma regra sobre ele.
+ * @param {string} field @param {any} value @param {Record<string, any>} [overrides] */
+async function ruled(field, value, overrides = {}) {
+  const payee = await newPayee();
+  const created = await schedule({ ...overrides, payee });
+  await ruleFor(payee, field, value);
+  return { ...created, payee };
 }
 
 test('regra que muda a data: o lançamento é reconhecido e repetir não duplica', async () => {
@@ -513,4 +526,295 @@ test('serviço diário junto com o clique não duplica', async () => {
     await Promise.all([paying, advanceNative()]);
     assert.equal((await ofAccount(id)).length, 1, `tentativa ${attempt}`);
   }
+});
+
+/** Semanal de três ocorrências. */
+const threeWeeks = () => ({ ...monthly(today()), frequency: 'weekly',
+  endMode: 'after_n_occurrences', endOccurrences: 3 });
+
+/** Vencimentos na quarta: nenhum cai no fim de semana, quando ainda não há atraso. */
+const untilWednesday = () => { while (new Date().getDay() !== 3) pass(1); };
+
+/** Série encerrada: paga a primeira e a última; a do meio ficou para trás. */
+async function endedSeries() {
+  untilWednesday();
+  const { id, due } = await schedule({ late: 8, date: threeWeeks() });
+  const first = await paySchedule(online, id, due);
+  await advanceNative();
+  const last = (await find(id)).next_date;
+  assert.equal((await paySchedule(online, id, last)).completed, true);
+  return { id, due: first.nextDate };
+}
+
+for (const action of ['pagar', 'pular', 'já paga']) {
+  test(`série encerrada: a pendente segue na Agenda e dá para ${action}`, async () => {
+    const { id, due } = await endedSeries();
+    const shown = overdueOf(id);
+    assert.deepEqual(shown.map(event => [event.dueDate, event.divergence]), [[due, true]]);
+    if (action === 'pagar') {
+      assert.equal((await previewSchedulePay(online, id, due)).dueDate, due);
+      const paid = await paySchedule(online, id, due);
+      assert.deepEqual([paid.completed, paid.nextDate], [true, null]);
+      assert.equal((await ofAccount(id)).length, 3);
+    } else if (action === 'pular') {
+      await skipScheduleOccurrence(id, due);
+    } else {
+      markScheduleOccurrencePaid(id, due);
+    }
+    assert.deepEqual(overdueOf(id), []);
+  });
+}
+
+for (const action of ['pagar', 'pular']) {
+  test(`série concluída no Actual com duas pendentes: dá para ${action}`, async () => {
+    untilWednesday();
+    const { id, due } = await schedule({ late: 15, date: threeWeeks() });
+    await paySchedule(online, id, due);
+    await api.internal.send('schedule/update', { schedule: { id, completed: true } });
+    const [second, last] = [7, 14].map(offset => calendar.addDays(due, offset));
+    assert.equal((await find(id)).next_date, second);
+    assert.deepEqual(overdueOf(id).map(event => event.dueDate), [second, last]);
+    for (const date of [second, last]) {
+      if (action === 'pagar') await paySchedule(online, id, date);
+      else await skipScheduleOccurrence(id, date);
+    }
+    assert.deepEqual(overdueOf(id), []);
+  });
+}
+
+/** SDK real em que o envio volta sem erro e sem lançar. */
+const silentPost = () => ({ ...online, internal: { send: async (name, args) =>
+  (name === 'schedule/post-transaction' ? undefined : api.internal.send(name, args)) } });
+
+for (const [label, broken, code] of /** @type {Array<[string, Function, RegExp]>} */ ([
+  ['com erro', () => failing({ command: 'schedule/post-transaction' }), /falha injetada/],
+  ['sem erro', silentPost, /não foi confirmado/]])) {
+  test(`envio que falhou ${label}: o lançamento da seguinte não é oferecido`, async () => {
+    const { id, due } = await schedule({ late: 8, date: threeWeeks() });
+    const second = (await paySchedule(online, id, due)).nextDate;
+    await assert.rejects(paySchedule(broken(), id, second), code);
+    await advanceNative();
+    pass(6);
+    await api.internal.send('schedule/post-transaction', { id });
+    const before = (await ofAccount(id)).length;
+    if (label === 'sem erro') {
+      await assert.rejects(previewSchedulePay(online, id, second),
+        { code: 'SCHEDULE_UNCONFIRMED' });
+      await assert.rejects(paySchedule(online, id, second), { code: 'SCHEDULE_UNCONFIRMED' });
+      assert.equal((await ofAccount(id)).length, before);
+      return;
+    }
+    assert.equal((await previewSchedulePay(online, id, second)).postedDate, undefined);
+    const paid = await paySchedule(online, id, second);
+    assert.equal(paid.alreadyPosted, undefined);
+    assert.equal((await ofAccount(id)).length, before + 1);
+  });
+}
+
+/** SDK real com a sincronização parada a partir da chamada `from`. */
+function hanging(from = 1) {
+  let calls = 0;
+  let release = () => {};
+  const stopped = new Promise(resolve => { release = () => resolve(undefined); });
+  return { ab: { ...online, sync: () => (++calls >= from ? stopped : Promise.resolve()) },
+    release };
+}
+
+for (const [label, decide] of /** @type {Array<[string, Function]>} */ ([
+  ['prévia', previewSchedulePay], ['pagamento', paySchedule]])) {
+  test(`${label}: sincronização parada recusa sem lançar, mesmo se voltar depois`,
+    { timeout: 5000 }, async () => {
+      const { id, due } = await schedule({ late: 2 });
+      const { ab, release } = hanging();
+      await assert.rejects(decide(ab, id, due, { syncTimeoutMs: 20 }),
+        { code: 'SCHEDULE_SYNC_FAILED' });
+      release();
+      await new Promise(resolve => setImmediate(resolve));
+      assert.equal((await linked(id)).length, 0);
+      await paySchedule(online, id, due);
+      assert.equal((await ofAccount(id)).length, 1);
+    });
+}
+
+test('sincronização parada depois do lançamento é pendência', { timeout: 5000 }, async () => {
+  const { id, due } = await schedule();
+  const result = await paySchedule(hanging(2).ab, id, due, { syncTimeoutMs: 20 });
+  assert.equal(result.syncPending, true);
+  assert.equal((await ofAccount(id)).length, 1);
+});
+
+/** SDK real cuja primeira leitura da agenda depois de um lançamento novo falha. */
+async function failingAfterPost(id) {
+  const before = (await linked(id)).length;
+  return { ...online, getSchedules: async () => {
+    if ((await linked(id)).length > before) throw new Error('falha injetada');
+    return api.getSchedules();
+  } };
+}
+
+for (const [label, late] of /** @type {Array<[string, number]>} */ ([['de hoje', 0],
+  ['vencida', 5]])) {
+  test(`regra leva à ocorrência seguinte e o avanço falha (${label}): um lançamento só`,
+    async () => {
+      const { id, due } = await ruled('date', day(late + 35), { late });
+      await assert.rejects(paySchedule(failing({ command: 'schedule/skip-next-date' }), id, due),
+        /falha injetada/);
+      const [posted] = await ofAccount(id);
+      assert.equal((await previewSchedulePay(online, id, due)).postedDate, posted.date);
+      const result = await paySchedule(online, id, due);
+      assert.deepEqual([result.alreadyPosted, result.transactionId], [true, posted.id]);
+      assert.equal((await ofAccount(id)).length, 1);
+    });
+}
+
+/** A segunda semanal ficou para trás: o serviço do Actual já andou por ela. */
+async function leftBehind() {
+  const payee = await newPayee();
+  const { id, due } = await schedule({ payee, late: 8, date: threeWeeks() });
+  const second = (await paySchedule(online, id, due)).nextDate;
+  pass(1);
+  await advanceNative();
+  assert.ok((await find(id)).next_date > second, 'o serviço andou a agenda');
+  return { id, due: second, payee };
+}
+
+test('regra leva à seguinte e a falha é na deixada para trás: um lançamento só', async () => {
+  const { id, due, payee } = await leftBehind();
+  await ruleFor(payee, 'date', calendar.addDays(due, 7));
+  const before = (await ofAccount(id)).length;
+  await assert.rejects(paySchedule(await failingAfterPost(id), id, due), /falha injetada/);
+  assert.equal((await previewSchedulePay(online, id, due)).postedDate, calendar.addDays(due, 7));
+  assert.equal((await paySchedule(online, id, due)).alreadyPosted, true);
+  assert.equal((await ofAccount(id)).length, before + 1);
+});
+
+test('erro no envio depois de criar, com a data mudada: um lançamento só', async () => {
+  const { id, due } = await ruled('date', day(35));
+  await assert.rejects(paySchedule(acrossMidnight({ lost: true }), id, due), /falha injetada/);
+  assert.equal((await paySchedule(online, id, due)).alreadyPosted, true);
+  assert.equal((await ofAccount(id)).length, 1);
+});
+
+test('lançamento apagado antes da repetição não é dado como pago', async () => {
+  const { id, due } = await schedule();
+  await assert.rejects(paySchedule(failing({ command: 'schedule/skip-next-date' }), id, due));
+  const [deleted] = await ofAccount(id);
+  await api.deleteTransaction(deleted.id);
+  assert.equal((await previewSchedulePay(online, id, due)).postedDate, undefined);
+  const result = await paySchedule(online, id, due);
+  assert.equal(result.alreadyPosted, undefined);
+  assert.notEqual(result.transactionId, deleted.id);
+  assert.equal((await ofAccount(id)).length, 1);
+});
+
+/** Deixa a intenção como a versão anterior a gravava: sem o dia nem o lançamento. */
+function asPreviousVersion(id, due) {
+  const { before, account } = readIntent(id, due);
+  writeIntent(id, due, { before, account });
+}
+
+for (const [label, field] of /** @type {Array<[string, string]>} */ ([
+  ['sem regra', 'notes'], ['com a data mudada por regra', 'date']])) {
+  test(`intenção anterior com lançamento novo (${label}): conclui com ele`, async () => {
+    const { id, due } = await ruled(field, field === 'date' ? day(35) : 'Exemplo');
+    await assert.rejects(paySchedule(failing({ command: 'schedule/skip-next-date' }), id, due));
+    asPreviousVersion(id, due);
+    const [posted] = await ofAccount(id);
+    assert.equal((await previewSchedulePay(online, id, due)).postedDate, posted.date);
+    const result = await paySchedule(online, id, due);
+    assert.deepEqual([result.alreadyPosted, result.transactionId], [true, posted.id]);
+    assert.equal((await ofAccount(id)).length, 1);
+  });
+}
+
+test('intenção anterior sem lançamento novo: a prévia abre e o pagamento lança um', async () => {
+  const { id, due } = await schedule();
+  writeIntent(id, due, { before: [], account: checking });
+  assert.equal((await previewSchedulePay(online, id, due)).postedDate, undefined);
+  await paySchedule(online, id, due);
+  assert.equal((await ofAccount(id)).length, 1);
+});
+
+test('intenção anterior e vínculo que pode ser da seguinte: não atribui nem lança', async () => {
+  const { id, due } = await leftBehind();
+  writeIntent(id, due, { before: (await linked(id)).map(row => row.id), account: checking });
+  await api.addTransactions(checking,
+    [{ date: calendar.addDays(due, 7), amount: -500, schedule: id }]);
+  const before = (await linked(id)).length;
+  for (const decide of [previewSchedulePay, paySchedule]) {
+    await assert.rejects(decide(online, id, due), { code: 'SCHEDULE_UNCONFIRMED' });
+  }
+  assert.equal((await linked(id)).length, before);
+  assert.ok(readIntent(id, due), 'a intenção segue gravada');
+});
+
+/** O que a projeção de caixa conta do agendamento, até `toIso`. */
+function projectedOf(id, toIso) {
+  const db = new Database(path.join(tmpDir, budgetId, 'db.sqlite'), { readonly: true });
+  try {
+    return fetchScheduleOccurrences(toIso, db, new Date()).filter(event => event.id === id);
+  } finally { db.close(); }
+}
+
+test('série mensal concluída à mão e paga dois meses depois: nenhum vencimento novo', async () => {
+  // Do dia 1º, as datas seguintes caem em meses inteiros depois.
+  while (!today().endsWith('-01')) pass(1);
+  const { id, due } = await schedule({ late: 35 });
+  const second = (await paySchedule(online, id, due)).nextDate;
+  await api.internal.send('schedule/update', { schedule: { id, completed: true } });
+  pass(62);
+  assert.equal((await paySchedule(online, id, second)).completed, true);
+  assert.deepEqual(Object.entries(occurrences.read().schedules[id].occurrences)
+    .map(([date, record]) => [date, record.status]).sort(), [[due, 'paga'], [second, 'paga']]);
+  assert.deepEqual(overdueOf(id), []);
+  assert.deepEqual(projectedOf(id, day(90)), []);
+});
+
+/** SDK real que cai depois do envio: nada é lido, e o id do lançamento não é gravado.
+ * @param {{created?: boolean}} [options] `created: false`: caiu sem o envio criar nada */
+function crashing({ created = true } = {}) {
+  let down = false;
+  return { ...online,
+    aqlQuery: async query => {
+      if (down) throw new Error('app caiu');
+      return api.aqlQuery(query);
+    },
+    internal: { send: async (name, args) => {
+      if (name !== 'schedule/post-transaction') return api.internal.send(name, args);
+      if (created) await api.internal.send(name, args);
+      down = true;
+      if (!created) throw new Error('app caiu');
+    } } };
+}
+
+/** A repetição não confirma nem oferece o lançamento, e não cria outro. */
+async function assertUnconfirmed(id, due, total) {
+  assert.equal(readIntent(id, due).posted, undefined);
+  for (const decide of [previewSchedulePay, paySchedule]) {
+    await assert.rejects(decide(online, id, due), { code: 'SCHEDULE_UNCONFIRMED' });
+  }
+  assert.equal((await linked(id)).length, total);
+}
+
+test('queda depois do envio e regra muda a data, na deixada para trás: não lança outro',
+  async () => {
+    const { id, due, payee } = await leftBehind();
+    await ruleFor(payee, 'date', calendar.addDays(due, 7));
+    const before = (await linked(id)).length;
+    await assert.rejects(paySchedule(crashing(), id, due), /app caiu/);
+    await assertUnconfirmed(id, due, before + 1);
+  });
+
+test('queda depois do envio e regra muda data e conta: não lança outro', async () => {
+  const { id, due, payee } = await ruled('date', day(35));
+  await ruleFor(payee, 'account', savings);
+  await assert.rejects(paySchedule(crashing(), id, due), /app caiu/);
+  await assertUnconfirmed(id, due, 1);
+});
+
+test('queda sem o envio criar nada: a repetição lança uma vez', async () => {
+  const { id, due } = await schedule();
+  await assert.rejects(paySchedule(crashing({ created: false }), id, due), /app caiu/);
+  await paySchedule(online, id, due);
+  assert.equal((await ofAccount(id)).length, 1);
 });

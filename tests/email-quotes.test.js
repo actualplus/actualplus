@@ -35,3 +35,9 @@ test('QUOTES: Morgan Housel is the base — most of the catalog is his', () => {
   const housel = QUOTES.filter(q => q.author === 'Morgan Housel').length;
   assert.ok(housel > QUOTES.length / 2, `expected Housel to dominate, got ${housel}/${QUOTES.length}`);
 });
+
+test('getDailyQuoteFacts: estável no dia e troca no dia seguinte, inclusive na virada do ano', () => {
+  const { getDailyQuoteFacts } = require('../email/quotes.js');
+  assert.deepEqual(getDailyQuoteFacts('2026-12-31'), getDailyQuoteFacts('2026-12-31'));
+  assert.notEqual(getDailyQuoteFacts('2026-12-31').key, getDailyQuoteFacts('2027-01-01').key);
+});

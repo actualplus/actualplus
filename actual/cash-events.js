@@ -457,6 +457,16 @@ function isScheduleOccurrence(row, rule, dateInt) {
   return _occurrencesBeforeNext(row, rule, nextDateInt).includes(dateInt);
 }
 
+/** Série concluída só traz o que ficou em aberto: o resto da regra não acontece mais.
+ * @param {any} row @param {any[]} occurrences @param {Record<string, any>} document */
+function _stillOpen(row, occurrences, document) {
+  if (!row.completed) return occurrences;
+  const records = document.schedules[row.id]?.occurrences ?? {};
+  return occurrences
+    .filter(item => records[_dateIntToIso(item.originalDueDateInt)]?.status === 'pendente')
+    .map(item => ({ ...item, divergence: true }));
+}
+
 /**
  * Expande as ocorrências dos agendamentos já reconciliadas com o registro do
  * Actual+: as inferidas entram antes das futuras. Também devolve a derivação
@@ -486,7 +496,7 @@ function _reconciledScheduleOccurrences(scheduleRows, linkedTransactions, docume
     const derived = _deriveScheduleDivergence(row, _scheduleRule(row._date),
       linkedTransactions.get(row.id) || [], document, namespace,
       { dates: expanded.map(occurrence => occurrence.originalDueDateInt), fromInt, toInt: monthEndInt });
-    if (!derived) return expanded;
+    if (!derived) return _stillOpen(row, expanded, document);
     divergences.set(row.id, derived);
     if (derived.observeNextDate) observations.push({ scheduleId: row.id, date: derived.observeNextDate,
       namespace, occurrences: derived.evidence });
@@ -494,13 +504,13 @@ function _reconciledScheduleOccurrences(scheduleRows, linkedTransactions, docume
       ...row, next_date: dateInt, originalDueDateInt: dateInt, overdue: false, divergence: true,
     }));
     const remainingPaid = new Map(derived.paidCounts);
-    return inferred.concat(expanded.filter(occurrence => {
+    return _stillOpen(row, inferred.concat(expanded.filter(occurrence => {
       const due = occurrence.originalDueDateInt;
       const paid = remainingPaid.get(due) ?? 0;
       if (paid > 0) remainingPaid.set(due, paid - 1);
       return paid === 0 && derived.covered.get(due)?.status !== 'pulada'
         && !isManualResolution(derived.records.get(due));
-    }));
+    })), document);
   });
   try { if (observe) scheduleOccurrencesStore.observeMany(observations); }
   catch { /* leitura não pode falhar por cache indisponível */ }
@@ -1107,8 +1117,8 @@ function _fetchAllScheduleRows(db, categoryMap, now = new Date()) {
   return _withStatementSplits(db, scheduled, { categoryMap, payees: splitPayees });
 }
 
-/** Agendamentos com vencimento deixado em aberto: entram mesmo com o `next_date`
- * além do teto, para a ocorrência pendente não sumir da tela.
+/** Agendamentos com vencimento deixado em aberto: entram mesmo concluídos ou com o
+ * `next_date` além do teto, para a ocorrência pendente não sumir da tela.
  * @returns {string[]} */
 function _schedulesLeftPending() {
   return Object.entries(scheduleOccurrencesStore.read().schedules)
@@ -1118,7 +1128,7 @@ function _schedulesLeftPending() {
 }
 
 /**
- * Carrega os agendamentos ativos no perímetro de caixa (aberto, on-budget, BRL)
+ * Carrega os agendamentos ativos (e os concluídos com pendente) no perímetro de caixa (aberto, on-budget, BRL)
  * com a categoria resolvida — a mesma base do `_fetchKnownCashTimeline`. O teto
  * de `next_date` existe para a timeline (que só olha até o fim do mês); quem
  * reconcilia ocorrência passada precisa de TODO agendamento ativo e passa um
@@ -1137,9 +1147,9 @@ function _loadScheduleRows(db, categoryMap, maxNextDateInt, contributionNames,
   byAccount = false, externalOutflowIds = null, todayInt = dates.abDateInt(new Date())) {
   const splitPayees = _lazySplitPayees(db);
   const inCash = row => _isCashBoundaryFlow(row, contributionNames, externalOutflowIds);
-  const rows = db.prepare(`${scheduleRowsSql()} AND s.completed = 0
+  const rows = db.prepare(`${scheduleRowsSql(', s.completed')}
       AND s.next_date IS NOT NULL AND s.next_date > 0
-      AND (s.next_date <= ? OR s.id IN (SELECT value FROM json_each(?)))
+      AND ((s.completed = 0 AND s.next_date <= ?) OR s.id IN (SELECT value FROM json_each(?)))
     ORDER BY s.next_date`).all(maxNextDateInt, JSON.stringify(_schedulesLeftPending()))
     .map(row => _withScheduleCategory(row, categoryMap, splitPayees));
   const scheduled = _withDebtEstimates(db, rows, { categoryMap, payees: splitPayees, todayInt });

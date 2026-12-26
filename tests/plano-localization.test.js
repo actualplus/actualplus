@@ -89,7 +89,7 @@ test('Plano: editorial facts and legacy snapshots render in the chosen language 
   const quotes = require('../email/quotes');
   const en = model.createForLocale(createLocaleContext('en'));
   const pt = model.createForLocale(createLocaleContext('pt-BR'));
-  const quote = quotes.getRandomQuoteFacts();
+  const quote = quotes.getDailyQuoteFacts('2026-12-26');
   assert.equal(typeof quote.key, 'string');
   assert.equal(quote.text, undefined);
   assert.ok(pt.quoteText(quote).length > 10);

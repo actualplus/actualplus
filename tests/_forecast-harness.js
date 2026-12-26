@@ -260,7 +260,7 @@ async function renderForecast(page, opts = {}) {
   // Chart.js real: o teste lê as séries publicadas nos charts, e um stub de
   // Chart deixaria de provar que o renderer foi chamado com o dado do cenário.
   await page.addScriptTag({ path: path.join(ROOT, 'lib', 'irpf-monthly.js') });
-  await loadWebScripts(page, ['plano-model.js', 'charts.js', 'liquidez-model.js', 'cenario-model.js', 'cenario-alternativas.js', 'cenario-comparacao-model.js', 'forecast-model.js', 'forecast-totais-model.js']);
+  await loadWebScripts(page, ['plano-model.js', 'charts.js', 'liquidez-model.js', 'cenario-model.js', 'cenario-alternativas.js', 'cenario-comparacao-model.js', 'cenario-exemplos.js', 'forecast-model.js', 'forecast-totais-model.js']);
   await page.addScriptTag({ path: path.join(ROOT, 'lib', 'installments-text.js') });
   await page.addScriptTag({ path: path.join(ROOT, 'vendor', 'chart.umd.min.js') });
   await loadWebScripts(page, ['cenario-comparacao.js', 'forecast.js']);

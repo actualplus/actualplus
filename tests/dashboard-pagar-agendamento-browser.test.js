@@ -191,6 +191,9 @@ test('vencida deixada pendente tem "Pagar"; a outra divergência não', async t 
     seed(payload);
     payload.overdueSchedules = [divergent('deixada', 'Internet', { payable: true }),
       divergent('outra', 'Energia', {})];
+    // A de sábado, vista no domingo: ainda em "Próximos".
+    payload.upcoming.push(divergent('sabado', 'Academia',
+      { payable: true, date: '2026-07-07', originalDueDate: '2026-07-04' }));
   }, NOW);
   await page.locator(ROW).first().waitFor();
   const pay = await select(page, 'Internet');
@@ -198,6 +201,9 @@ test('vencida deixada pendente tem "Pagar"; a outra divergência não', async t 
   assert.equal(await pay.getAttribute('data-pay-date'), '2026-06-04');
   assert.equal(await rowOf(page, 'Internet').locator('button.sched-skip').isVisible(), true);
   if (process.env.QA_SHOT_ROW) await page.screenshot({ path: process.env.QA_SHOT_ROW });
+  const weekend = await select(page, 'Academia');
+  assert.equal(await weekend.isVisible(), true);
+  assert.equal(await weekend.getAttribute('data-pay-date'), '2026-07-04');
   await rowOf(page, 'Energia').locator('.sched-name-text').click();
   assert.equal(await rowOf(page, 'Energia').locator('button.sched-pay').count(), 0);
 });

@@ -29,7 +29,7 @@ const {
   _currentMonth, _buildDashboardData, _buildContasData, _buildPlanoData,
   _buildMesData, _buildUncategorizedReview, _buildPayeeReview,
   _eligibleUncategorizedReviewIds, _eligiblePayeeReviewIds,
-  _buildHorizonteData, _buildSegurancaData, _buildAlertasData, _buildHistoricoData, _canonicalHistoricoMonth,
+  _buildHorizonteData, _buildEvolucaoData, _buildSegurancaData, _buildAlertasData, _buildHistoricoData, _canonicalHistoricoMonth,
   _buildForecastData, _buildTransacoesData,
   _buildWeekendSpendingData, _buildMoneyCostData, _buildRecurringData, _buildOutliersData,
   _buildSpendFreeDaysData, _buildDebtOrReserveData,
@@ -197,6 +197,7 @@ const _STATIC_MAP = {
   'cenario-alternativas.js': ['text/javascript', path.join(WEB_DIR, 'cenario-alternativas.js')],
   'cenario-comparacao-model.js': ['text/javascript', path.join(WEB_DIR, 'cenario-comparacao-model.js')],
   'cenario-comparacao.js': ['text/javascript', path.join(WEB_DIR, 'cenario-comparacao.js')],
+  'cenario-exemplos.js': ['text/javascript', path.join(WEB_DIR, 'cenario-exemplos.js')],
   'mercado-livre-config-model.js': ['text/javascript', path.join(WEB_DIR, 'mercado-livre-config-model.js')],
   'mercado-livre-config.js': ['text/javascript', path.join(WEB_DIR, 'mercado-livre-config.js')],
   'amazon-config-model.js': ['text/javascript', path.join(WEB_DIR, 'amazon-config-model.js')],
@@ -600,7 +601,8 @@ async function dataChanged() {
       const pathname = route.slice('GET '.length);
       const months = [current, prevMonth(current)];
       if (entry.cached.page && ceilings[entry.cached.page] >= next) months.push(next);
-      for (const args of entry.cached.month ? months.map((m) => [m]) : [[]]) {
+      const variants = entry.cached.variants;
+      for (const args of entry.cached.month ? months.map((m) => [m]) : [[], ...variants]) {
         await new Promise((resolve) => setImmediate(resolve));
         try { await entry.cached.get(pathname, args); }
         catch (e) { warn(`⚠️  ${pathname} (recálculo) erro: ${errMsg(e)}`); }
@@ -1184,6 +1186,12 @@ const EMAIL_RESEND_TRIGGERS = Object.freeze({
   budget:   'force-budget-email',
 });
 
+/** Recortes de `/api/horizonte?recorte=`; cada um tem a própria entrada de cache. */
+const HORIZONTE_RECORTES = new Map(/** @type {Array<[string, () => Promise<any>]>} */ ([
+  ['seguranca', () => _buildSegurancaData()],
+  ['evolucao', () => _buildEvolucaoData()],
+]));
+
 /**
  * Rota de dados de página: sessão obrigatória, `?month=` opcional, e a mensagem
  * de erro do browser é fixa — a exceção (path, SQL) vai só para o log.
@@ -1196,15 +1204,18 @@ const EMAIL_RESEND_TRIGGERS = Object.freeze({
  * `maxByPage`): o recálculo inclui o mês seguinte enquanto ela chegar lá.
  * @param {(...args: any[]) => any} build
  * @param {{month?: boolean, error?: string, cache?: boolean, page?: string, errorKey?: string,
- *   params?: (url: URL) => any[], canonicalMonth?: (month: string) => string}} [opts]
+ *   params?: (url: URL) => any[], variants?: any[][],
+ *   canonicalMonth?: (month: string) => string}} [opts]
  *   `params` acrescenta argumentos vindos da query (ex.: o recorte `recent=1` de
  *   Transações); eles entram na chave do cache. `canonicalMonth` normaliza o
  *   `?month=` ANTES da chave: duas entradas que descrevem a mesma janela (mês
- *   em andamento e anterior) compartilham a mesma resposta.
+ *   em andamento e anterior) compartilham a mesma resposta. `variants` lista os
+ *   `params` que o recálculo do fim do tick cobre além do pedido sem parâmetro.
  * @returns {DataRoute}
  */
 function _dataRoute(build, {
-  month = false, error = DATA_ERROR, cache = false, page, errorKey, params, canonicalMonth,
+  month = false, error = DATA_ERROR, cache = false, page, errorKey, params, variants = [],
+  canonicalMonth,
 } = {}) {
   /** @param {any[]} rawArgs */
   const cached = (pathname, rawArgs) => {
@@ -1220,7 +1231,7 @@ function _dataRoute(build, {
       return JSON.stringify({ ok: true, ...data });
     }, { store: () => !partial });
   };
-  const precompute = cache ? { month, page, get: cached } : undefined;
+  const precompute = cache ? { month, page, variants, get: cached } : undefined;
   return { auth: true, cached: precompute, handler: async (req, res, url) => {
     const context = errorKey ? requestLocaleContext(config.localization, req.headers['accept-language'] || []) : null;
     try {
@@ -1819,12 +1830,16 @@ const ROUTES = {
   } },
 
   // `?recorte=seguranca` é o mesmo recorte leve exposto em /api/seguranca;
-  // sem o parâmetro o contrato completo do Horizonte segue intacto.
+  // `?recorte=evolucao`, o histórico da página Plano. Sem o parâmetro o
+  // contrato completo do Horizonte segue intacto.
   'GET /api/horizonte': _dataRoute(
-    recorte => recorte === 'seguranca' ? _buildSegurancaData() : _buildHorizonteData(),
+    recorte => (HORIZONTE_RECORTES.get(recorte) ?? _buildHorizonteData)(),
     {
-      cache: true, errorKey: 'dashboard:http.horizonFailed',
-      params: url => url.searchParams.get('recorte') === 'seguranca' ? ['seguranca'] : [],
+      cache: true, errorKey: 'dashboard:http.horizonFailed', variants: [['evolucao']],
+      params: url => {
+        const recorte = url.searchParams.get('recorte') ?? '';
+        return HORIZONTE_RECORTES.has(recorte) ? [recorte] : [];
+      },
     }),
 
   // Recorte do Dashboard: só reserva e mês à frente, com cache próprio e a

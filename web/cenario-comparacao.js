@@ -153,12 +153,12 @@
     }).join(' ');
   }
 
+  var CHART_GAPS = { balance: 'chartUnavailable', budget: 'chartUnavailableBudget',
+    data: 'chartUnavailableData' };
+
   function chartHtml(model, columns, months) {
-    var drawable = model.series.some(function (serie) {
-      return serie.values.some(function (value) { return Number.isFinite(value); });
-    });
     var html = '<p class="text-note">' + esc(t('chartTitle')) + '</p>';
-    if (!drawable) return html + '<p class="fc-cmp-note">' + esc(t('chartUnavailable')) + '</p>';
+    if (model.gap) return html + '<p class="fc-cmp-note">' + esc(t(CHART_GAPS[model.gap])) + '</p>';
     return html + '<div class="fc-cmp-chart"><canvas role="img" aria-label="' + esc(t('chartAria'))
       + '" aria-describedby="fc-cmp-summary"></canvas></div><p id="fc-cmp-summary" class="sr-only">'
       + esc(summary(model, columns, months)) + '</p>' + legendHtml(columns);

@@ -304,7 +304,8 @@ async function fetchBig4History(monthsBack, rawCfg, {
       if (!reports.has(monthKey)) reports.set(monthKey, fetchMonthlySpendingReport(
         monthKey, db, monthKey === dates.monthKey(referenceDate) ? scheduledIncome : 0,
         { includeAccounts: false, includeTransactions: false, planConfig: cfg, referenceDate,
-          budgetSnapshot: budgetContextByMonth?.get?.(monthKey) || budgetContextByMonth?.[monthKey] || null },
+          budgetSnapshot: budgetContextByMonth?.get?.(monthKey) || budgetContextByMonth?.[monthKey] || null,
+          readClosedReport: readReport },
       ));
       return reports.get(monthKey);
     };

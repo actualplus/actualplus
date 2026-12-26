@@ -7594,6 +7594,9 @@ button.trx-rev-hdr:focus-visible { outline: 2px solid var(--focus-ring); outline
 .fc-cen-warn { margin: 0 0 var(--space-2); font-size: var(--type-help); color: var(--amber-l); }
 .fc-cen-empty { margin: 0 0 var(--space-2); font-size: var(--type-help); color: var(--text2); }
 .fc-cen-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.fc-cen-examples > .fc-cen-empty { margin-top: var(--space-2); }
+.fc-cen-example-row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.fc-scenario .fc-cen-example { border-radius: 999px; font-weight: var(--fw-semibold); }
 .fc-cen-fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));

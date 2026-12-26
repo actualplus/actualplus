@@ -83,10 +83,13 @@ function getRandomQuote(context) {
   };
 }
 
-/** Neutral identity for web payloads and financial caches. */
-function getRandomQuoteFacts() {
-  const q = QUOTES[Math.floor(Math.random() * QUOTES.length)];
+/** Neutral identity for web payloads and financial caches. A frase é a mesma o dia todo:
+ * sorteada a cada cálculo, mudaria a ETag de dados financeiros idênticos.
+ * @param {string} today YYYY-MM-DD */
+function getDailyQuoteFacts(today) {
+  const day = Math.floor(Date.parse(`${today}T00:00:00Z`) / 86_400_000);
+  const q = QUOTES[day % QUOTES.length];
   return { key: q.key, author: q.author, ref: AUTHOR_REF[q.author] || null };
 }
 
-module.exports = { getRandomQuote, getRandomQuoteFacts, QUOTES, AUTHOR_REF };
+module.exports = { getRandomQuote, getDailyQuoteFacts, QUOTES, AUTHOR_REF };

@@ -98,6 +98,8 @@ var _cenarioOpen = false;
 // Tipo do formulário aberto no painel do cenário: Cancelar devolve o foco ao
 // botão que o abriu.
 var _cenFormType = null;
+// Seletor do botão que abriu o formulário: é para ele que "Cancelar" devolve o foco.
+var _cenOpener = null;
 // Dívidas que Insights pediu para abrir no painel (`CenarioModel.handoff`), uma por vez.
 var _cenarioQueue = [];
 
@@ -1120,7 +1122,7 @@ function _renderScenarioBar(data, cen) {
   if (!aberto) { fcScenario.innerHTML = ''; return; }
   if (!fcScenario.querySelector('.fc-cen-body')) {
     fcScenario.innerHTML = '<div class="fc-cen-alts"></div><div class="fc-cen-body"></div><div class="fc-cen-actions"></div>'
-      + '<div class="fc-cen-form"></div>';
+      + '<div class="fc-cen-examples"></div><div class="fc-cen-form"></div>';
   }
   _renderCenAlts();
   fcScenario.querySelector('.fc-cen-body').innerHTML = _cenListHtml(data, cen);
@@ -1134,6 +1136,30 @@ function _renderScenarioBar(data, cen) {
       ? '<button type="button" class="btn btn--ghost" data-cen-form="payroll">' + tx('cen.form.payroll') + '</button>' : '')
     + (_cenCanClear() ? '<button type="button" class="fc-scenario-clear" id="fc-scenario-clear">'
       + tx(_cenario.list.length > 1 ? 'scenario.clearAlternative' : 'scenario.clear') + '</button>' : '');
+  fcScenario.querySelector('.fc-cen-examples').innerHTML = _cenExamplesHtml(data);
+}
+
+/** Exemplos prontos, só enquanto nenhuma alternativa tem mudança. */
+function _cenExamples(data) {
+  var changed = _cenario.list.some(function (alt) { return alt.ops.length > 0; });
+  return changed ? [] : window.CenarioExemplos.build(data, _gradeDisabled);
+}
+
+function _cenExamplesHtml(data) {
+  var examples = _cenExamples(data);
+  if (!examples.length) return '';
+  return '<p class="fc-cen-empty text-note">' + esc(t('cen.example.lead')) + '</p><div class="fc-cen-example-row">'
+    + examples.map(function (example) {
+      return '<button type="button" class="btn btn--ghost fc-cen-example" data-cen-example="' + example.id + '">'
+        + tx('cen.example.' + example.id) + '</button>';
+    }).join('') + '</div>';
+}
+
+/** Abre o formulário do exemplo; nada entra no cenário antes de confirmar. */
+function _openCenExample(id) {
+  var example = _cenExamples(_lastData).find(function (candidate) { return candidate.id === id; });
+  if (!example) return;
+  _openCenForm(example.type, example.fields, example.note);
 }
 
 function _cenOptions(list, selected) {
@@ -1357,21 +1383,33 @@ function _cenFormHtml(type, data) {
     + CEN_SUBMIT + '</form>';
 }
 
-/** @param {string|null} type @param {{debtId: string, amount: number}} [prefill] dívida e valor vindos de Insights */
-function _openCenForm(type, prefill) {
+/** @param {Object<string, string>} fields campos do formulário, pelo nome */
+function _prefillCenForm(form, fields) {
+  Object.keys(fields).forEach(function (name) { form.elements[name].value = fields[name]; });
+}
+
+/** @param {string|null} type
+ * @param {Object<string, string>} [prefill] valores vindos de um exemplo ou de Insights
+ * @param {string|null} [note] ressalva do exemplo */
+function _openCenForm(type, prefill, note) {
   var slot = fcScenario && fcScenario.querySelector('.fc-cen-form');
   if (!slot || !_lastData) return;
   _cenFormType = type || null;
   slot.innerHTML = type ? _cenFormHtml(type, _lastData) : '';
   var form = slot.querySelector('form');
   if (!form) return;
-  if (type === 'event') _fillCenEvent(form);
-  if (type === 'debt' && prefill) {
-    form.elements.debt.value = prefill.debtId;
-    form.elements.amount.value = window.CenarioModel.amountText(prefill.amount);
+  if (prefill) _prefillCenForm(form, prefill);
+  if (type === 'event') {
+    _fillCenEvent(form);
+    // O preenchimento do agendamento traz a data atual; a do exemplo prevalece.
+    if (prefill) _prefillCenForm(form, prefill);
   }
   if (type === 'debt') _syncDebtForm(form);
   if (type === 'payroll') _syncPayrollForm(form, true);
+  if (note) {
+    form.querySelector('.fc-cen-error').insertAdjacentHTML('beforebegin',
+      '<p class="fc-cen-empty text-prose">' + esc(t('cen.example.' + note + 'Note')) + '</p>');
+  }
   var first = form.querySelector('select, input');
   if (first) first.focus();
 }
@@ -1515,7 +1553,7 @@ function _onCenSubmit(e) {
   _cenario = Alternativas.setOps(_cenario, Alternativas.withOperation(Alternativas.activeOps(_cenario), op));
   _openCenForm(null);
   _renderScenarioParts();
-  if (op.type === 'debt' && _cenarioQueue.length) { _openCenForm('debt', _cenarioQueue.shift()); return; }
+  if (op.type === 'debt' && _cenarioQueue.length) { _openCenDebt(_cenarioQueue.shift()); return; }
   var again = fcScenario.querySelector('[data-cen-form="' + op.type + '"]');
   if (again) again.focus();
 }
@@ -1526,15 +1564,21 @@ function _onCenClick(e) {
   var alt = t.closest('[data-alt-select], [data-alt-new], [data-alt-rename], [data-alt-cancel], '
     + '[data-alt-duplicate], [data-alt-remove]');
   if (alt) { _onAltClick(alt); return; }
-  var hit = t.closest('[data-cen-form], [data-cen-remove], [data-cen-cat], [data-cen-cancel], #fc-scenario-clear');
+  var hit = t.closest('[data-cen-form], [data-cen-example], [data-cen-remove], [data-cen-cat], [data-cen-cancel], #fc-scenario-clear');
   if (!hit) return;
-  if (hit.hasAttribute('data-cen-form')) { _openCenForm(hit.getAttribute('data-cen-form')); return; }
+  if (hit.hasAttribute('data-cen-form') || hit.hasAttribute('data-cen-example')) {
+    var example = hit.getAttribute('data-cen-example');
+    _cenOpener = example ? '[data-cen-example="' + example + '"]'
+      : '[data-cen-form="' + hit.getAttribute('data-cen-form') + '"]';
+    if (example) _openCenExample(example);
+    else _openCenForm(hit.getAttribute('data-cen-form'));
+    return;
+  }
   if (hit.hasAttribute('data-cen-cancel')) {
-    var aberto = _cenFormType;
     _openCenForm(null);
     // Cancelar não é apagar: o foco volta ao botão que abriu o formulário,
     // como acontece ao salvar.
-    var abridor = aberto && fcScenario.querySelector('[data-cen-form="' + aberto + '"]');
+    var abridor = _cenOpener && fcScenario.querySelector(_cenOpener);
     if (abridor) abridor.focus();
     return;
   }
@@ -3053,6 +3097,11 @@ function _renderAll(data) {
   prepareTooltipTargets(fcContent);
 }
 
+/** @param {{debtId: string, amount: number}} asked */
+function _openCenDebt(asked) {
+  _openCenForm('debt', { debt: asked.debtId, amount: window.CenarioModel.amountText(asked.amount) });
+}
+
 /** Insights ("Ver impacto no caixa") deixa em memória a dívida e o valor da
  * simulação; a Projeção abre o painel com o formulário preenchido, uma dívida por vez. */
 function _takeCenHandoff(data) {
@@ -3065,7 +3114,7 @@ function _takeCenHandoff(data) {
   if (!_cenarioQueue.length) return;
   _cenarioOpen = true;
   _renderScenarioParts();
-  _openCenForm('debt', _cenarioQueue.shift());
+  _openCenDebt(_cenarioQueue.shift());
 }
 
 // ─── LOAD ─────────────────────────────────────────────────────────────────────

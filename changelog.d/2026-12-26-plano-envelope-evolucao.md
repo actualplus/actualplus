@@ -1,0 +1,4 @@
+- Plano: orçamento do Envelope não lido aparece como indisponível em qualquer mês, com nova tentativa, em vez de R$ 0,00.
+- Plano: alocação negativa entra com o sinal nas linhas e nos totais do mês futuro.
+- Plano: a revalidação mantém o foco em "Ver cálculo" e a resposta de uma visita anterior não altera a Evolução.
+- Plano: a Evolução usa `/api/horizonte?recorte=evolucao`, só com o histórico; o mês corrente monta 7 relatórios em vez de 13, o pré-carregamento não revalida o histórico guardado e a frase é a mesma o dia todo.

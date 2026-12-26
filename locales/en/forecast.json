@@ -379,7 +379,15 @@
     "off": "outside the projection",
     "remove": "Remove from the scenario: {{text}}",
     "restore": "Return the category to the scenario: {{name}}",
-    "empty": "Build up to three alternatives and compare them with the current situation",
+    "empty": "Build up to three alternatives and compare them with the current situation. Start with a change:",
+    "example": {
+      "lead": "Or start from an example, which you adjust before applying:",
+      "spend": "Cut guilt-free spending",
+      "postpone": "Postpone a payment",
+      "payoff": "Pay off a debt",
+      "postponeNote": "Postponing depends on whoever gets paid: agree on the new date before counting on it.",
+      "payoffNote": "The amount comes from the known balance; the payoff amount is the one your lender quotes. Adjust it and say how long the quote is valid."
+    },
     "alt": {
       "aria": "Scenario alternatives",
       "name": "Alternative {{letter}}",
@@ -626,6 +634,8 @@
     "chartTitle": "Cash at the end of each month",
     "chartAria": "Cash at the end of each month, for the current situation and each alternative",
     "chartUnavailable": "Without the opening balance there is no monthly cash to chart.",
+    "chartUnavailableBudget": "With the budget incomplete there is no monthly cash to chart.",
+    "chartUnavailableData": "Without the monthly data there is no monthly cash to chart.",
     "summaryLine": "{{name}}: {{end}} at the end of {{endMonth}}; lowest point {{low}} in {{lowMonth}}.",
     "summaryEmpty": "{{name}}: cash unavailable.",
     "tableCaption": "Figures for the current situation and each alternative, with the difference from the current situation",

@@ -385,7 +385,15 @@
     "off": "fora da projeção",
     "remove": "Remover do cenário: {{text}}",
     "restore": "Voltar a categoria ao cenário: {{name}}",
-    "empty": "Monte até três alternativas e compare com a situação atual",
+    "empty": "Monte até três alternativas e compare com a situação atual. Comece por uma mudança:",
+    "example": {
+      "lead": "Ou parta de um exemplo, que você ajusta antes de aplicar:",
+      "spend": "Reduzir gasto livre",
+      "postpone": "Adiar um pagamento",
+      "payoff": "Quitar uma dívida",
+      "postponeNote": "Adiar depende de quem recebe: combine a nova data antes de contar com ela.",
+      "payoffNote": "O valor veio do saldo conhecido; o valor de quitação é o informado pelo credor. Ajuste e informe até quando a cotação vale."
+    },
     "alt": {
       "aria": "Alternativas de cenário",
       "name": "Alternativa {{letter}}",
@@ -639,6 +647,8 @@
     "chartTitle": "Caixa no fim de cada mês",
     "chartAria": "Caixa no fim de cada mês, na situação atual e em cada alternativa",
     "chartUnavailable": "Sem o saldo inicial não há caixa mês a mês para desenhar.",
+    "chartUnavailableBudget": "Com o orçamento incompleto não há caixa mês a mês para desenhar.",
+    "chartUnavailableData": "Sem os dados mensais não há caixa mês a mês para desenhar.",
     "summaryLine": "{{name}}: {{end}} no fim de {{endMonth}}; ponto mais baixo {{low}} em {{lowMonth}}.",
     "summaryEmpty": "{{name}}: caixa indisponível.",
     "tableCaption": "Indicadores da situação atual e de cada alternativa, com a diferença para a situação atual",

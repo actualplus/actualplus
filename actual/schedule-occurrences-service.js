@@ -79,8 +79,9 @@ async function skipScheduleOccurrence(id, isoDate, { skipNext = sdk.skipSchedule
   if (!isScheduleOccurrence(row, rule, dateInt)) {
     throw scheduleActionError('SCHEDULE_DATE_MISMATCH', 'a data não é uma ocorrência do agendamento');
   }
-  const nextDate = dateIntToIso(row.next_date);
-  if (dateInt === Number(row.next_date)) {
+  // Série concluída não tem agenda para avançar: o pulo é só o registro.
+  const nextDate = row.completed ? null : dateIntToIso(row.next_date);
+  if (!row.completed && dateInt === Number(row.next_date)) {
     const result = await skipNext(id, isoDate);
     if (result.dryRun) return { previousDate: isoDate, nextDate: result.nextDate ?? null };
     scheduleOccurrencesStore.record({ scheduleId: id, date: isoDate, status: 'pulada', source: 'pular' });

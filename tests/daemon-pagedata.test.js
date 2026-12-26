@@ -914,7 +914,7 @@ test('_buildPlanoData: mês futuro em Envelope sem snapshot marca a resposta com
   }
 });
 
-test('_buildPlanoData: mês corrente em Envelope indisponível não vira incompleto', async () => {
+test('_buildPlanoData: Envelope sem snapshot é parcial também no mês corrente e no fechado', async () => {
   const mock = baseMockActual({
     fetchMonthlySpendingReport: () => ({
       income: { effective: 500000 }, fixos: {}, guiltFree: {}, investimento: {}, reserva: {},
@@ -923,8 +923,9 @@ test('_buildPlanoData: mês corrente em Envelope indisponível não vira incompl
     fetchPendingMonthSchedules: () => [],
   });
   await withMockActual(mock, async ({ _buildPlanoData, _currentMonth }) => {
-    const result = await _buildPlanoData(_currentMonth());
-    assert.equal(result.incomplete, undefined);
+    for (const month of [_currentMonth(), monthsAhead(-2)]) {
+      assert.equal((await _buildPlanoData(month)).incomplete, true, month);
+    }
   });
 });
 
@@ -3360,6 +3361,22 @@ test('_buildAgenda: só a vencida que um pagamento deixou pendente é pagável',
   );
 });
 
+test('_buildAgenda: a pendente de sábado, em Próximos no domingo, é pagável', async () => {
+  const { scheduleOccurrencesStore } = require('../actual/schedule-occurrences.js');
+  const upcoming = ['deixada-sabado', 'outra-sabado'].map(id => ({ id, name: id,
+    date: '2026-06-29', originalDueDate: '2026-06-27', amount: -100, overdue: false,
+    divergence: true }));
+  scheduleOccurrencesStore.record({ scheduleId: 'deixada-sabado', date: '2026-06-27',
+    status: 'pendente', source: 'inferida' });
+  await withMockActual(
+    baseMockActualHistorico({ fetchPendingMonthSchedules: () => upcoming }),
+    async ({ _buildAgenda }) => {
+      const { restanteMes } = await _buildAgenda(undefined, '2026-06-28');
+      assert.deepEqual(restanteMes.map(row => row.payable === true), [true, false]);
+    },
+  );
+});
+
 test('_buildAgenda: do grupo Xfers, só o aporte configurado leva categoria na linha', async () => {
   await withMockActual(
     baseMockActualHistorico({
@@ -4249,4 +4266,35 @@ test('_buildTransacoesData: falha ao ler o holerite não derruba a página', asy
       assert.equal('payslipLines' in result, false);
       assert.equal(result.incomplete, true, 'a rota não guarda a resposta sem as linhas');
     }));
+});
+
+test('_buildEvolucaoData: só o histórico do Plano, sem reserva, dívida ou liquidez', async () => {
+  const boom = () => { throw new Error('a Evolução não usa este bloco'); };
+  const mock = baseMockActualHorizonte({ computeReserveHealth: boom, fetchDebtService: boom,
+    fetchMonthlyProjection: boom, fetchCashOpeningBalance: boom });
+  await withMockActual(mock, async ({ _buildEvolucaoData, _buildHorizonteData }) => {
+    const evolucao = await _buildEvolucaoData();
+    assert.deepEqual(Object.keys(evolucao), ['big4']);
+    assert.deepEqual(evolucao.big4, (await _buildHorizonteData()).big4);
+  });
+});
+
+test('_buildEvolucaoData: falha do histórico marca a resposta como parcial', async () => {
+  const mock = baseMockActualHorizonte({ fetchBig4History: async () => { throw new Error('x'); } });
+  await withMockActual(mock, async ({ _buildEvolucaoData }) => {
+    assert.deepEqual(await _buildEvolucaoData(),
+      { big4: null, incomplete: true, incompleteBlocks: ['big4'] });
+  });
+});
+
+test('_buildPlanoData: a frase é a mesma ao longo do dia, para a ETag não mudar à toa', async () => {
+  const mock = baseMockActual({
+    fetchMonthlySpendingReport: () => ({ income: {}, fixos: {}, guiltFree: {}, investimento: {}, reserva: {} }),
+    fetchPendingMonthSchedules: () => [],
+  });
+  await withMockActual(mock, async ({ _buildPlanoData, _currentMonth }) => {
+    const quotes = new Set();
+    for (let i = 0; i < 12; i++) quotes.add((await _buildPlanoData(_currentMonth())).quote.key);
+    assert.equal(quotes.size, 1);
+  });
 });

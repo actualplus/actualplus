@@ -49,6 +49,7 @@ interface Window {
   CenarioComparacaoModel: typeof import('./cenario-comparacao-model.js');
   CenarioComparacao: { render(slot: HTMLElement, input: any): void; clear(slot: HTMLElement): void;
     onClick(event: Event): void };
+  CenarioExemplos: typeof import('./cenario-exemplos.js');
   ForecastTotaisModel: typeof import('./forecast-totais-model.js');
   SobreModel: any;
   __swUpdatePending?: boolean;
@@ -111,7 +112,8 @@ declare function linkScheduleOccurrence(opts: {
 }): Promise<boolean>;
 declare function cachedFetch(
   url: string,
-  opts?: { onUpdate?: (data: any) => void, usable?: (data: any) => boolean, background?: boolean },
+  opts?: { onUpdate?: (data: any) => void, usable?: (data: any) => boolean, background?: boolean,
+    revalidate?: boolean },
 ): Promise<{ data: any, fromCache: boolean }>;
 /** web/lib/http.js: `null` quando a sessão venceu (a página já vai ao login). */
 declare function apiFetch(url: string, init?: RequestInit): Promise<Response | null>;

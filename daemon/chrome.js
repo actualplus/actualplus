@@ -460,7 +460,7 @@ function buildScripts(list, tars = false) {
     '/static/cenario-model.js',
     '/static/cenario-alternativas.js',
     '/static/cenario-comparacao-model.js',
-    '/static/cenario-comparacao.js',
+    '/static/cenario-comparacao.js', '/static/cenario-exemplos.js',
     '/static/forecast-model.js',
     '/static/forecast-totais-model.js',
     '/static/forecast.js',

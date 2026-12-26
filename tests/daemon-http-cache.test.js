@@ -527,3 +527,34 @@ test('histórico do mês em andamento e do anterior divide a mesma entrada de ca
   assert.equal(calculos, 1, 'as duas chaves caem no último mês fechado');
   assert.deepEqual(a, b);
 });
+
+test('recorte da Evolução tem cache próprio e é recalculado quando os dados mudam', async t => {
+  const pagedataPath = require.resolve('../daemon/pagedata.js');
+  const httpPath = require.resolve('../daemon/http.js');
+  /** @type {Array<[string, NodeModule|undefined]>} */
+  const salvos = [[pagedataPath, require.cache[pagedataPath]], [httpPath, require.cache[httpPath]]];
+  const real = require(pagedataPath);
+  const calls = { horizonte: 0, evolucao: 0 };
+  require.cache[pagedataPath].exports = {
+    ...real,
+    _buildHorizonteData: async () => { calls.horizonte++; return { big4: null, reserve: 'completo' }; },
+    _buildEvolucaoData: async () => { calls.evolucao++; return { big4: { marker: 'evolucao' } }; },
+  };
+  delete require.cache[httpPath];
+  t.after(() => {
+    for (const [p, mod] of salvos) { if (mod) require.cache[p] = mod; else delete require.cache[p]; }
+  });
+  const server = await startTestServer();
+  t.after(server.stop);
+  const cookie = await login(server.port);
+  const get = () => req(server.port, '/api/horizonte?recorte=evolucao', { headers: { cookie } });
+
+  const first = await get();
+  assert.deepEqual(JSON.parse(first.body), { ok: true, big4: { marker: 'evolucao' } });
+  await get();
+  assert.deepEqual(calls, { horizonte: 0, evolucao: 1 });
+  await require(httpPath).dataChanged();
+  assert.equal(calls.evolucao, 2, 'o recálculo do fim do tick cobre o recorte');
+  await get();
+  assert.equal(calls.evolucao, 2);
+});

@@ -9,7 +9,7 @@ const {
   attentionView,
   pillarViews,
   plannedSections,
-  plannedUnavailable,
+  envelopeUnavailable,
   compositionView,
   compositionSegmentTip,
   baseFormationView,
@@ -994,12 +994,51 @@ test('% do mês decorrido: dia de hoje nos dias do mês, 100% no mês fechado', 
   assert.equal(monthProgress('2026-02', new Date(2026, 1, 14, 12)).days, 28);
 });
 
-test('plannedUnavailable: só mês futuro em Envelope com snapshot indisponível', () => {
+test('envelopeUnavailable: Envelope com snapshot indisponível em qualquer regime', () => {
   const semantics = (mode, available) => ({ mode, available });
-  assert.equal(plannedUnavailable({ regime: 'future', budgetSemantics: semantics('envelope', false) }), true);
-  assert.equal(plannedUnavailable({ regime: 'future', budgetSemantics: semantics('envelope', true) }), false);
-  assert.equal(plannedUnavailable({ regime: 'future', budgetSemantics: semantics('tracking', true) }), false);
-  assert.equal(plannedUnavailable({ regime: 'current', budgetSemantics: semantics('envelope', false) }), false);
-  assert.equal(plannedUnavailable({ regime: 'future' }), false);
-  assert.equal(plannedUnavailable(null), false);
+  for (const regime of ['future', 'current', 'closed']) {
+    assert.equal(envelopeUnavailable({ regime, budgetSemantics: semantics('envelope', false) }), true, regime);
+    assert.equal(envelopeUnavailable({ regime, budgetSemantics: semantics('envelope', true) }), false, regime);
+    assert.equal(envelopeUnavailable({ regime, budgetSemantics: semantics('tracking', false) }), false, regime);
+  }
+  assert.equal(envelopeUnavailable({ regime: 'future' }), false);
+  assert.equal(envelopeUnavailable(null), false);
+});
+
+test('expenseView: sem snapshot a capacidade é desconhecida, não zero', () => {
+  const view = expenseView({ budgetSemantics: { mode: 'envelope', available: false },
+    fixos: { spent: 5000, capacity: 0 } });
+  assert.equal(view.funded, null);
+  assert.equal(view.total, 5000);
+});
+
+test('pillarViews: mês futuro sem snapshot não julga o orçado e preserva o aporte agendado', () => {
+  const pillar = amount => ({ amount, pct: 0, target: 70, targetAmount: 700, ok: true,
+    state: 'ok', partial: false });
+  const views = pillarViews({ regime: 'future', income: { effective: 1000, pillarBase: 1000 },
+    budgetSemantics: { mode: 'envelope', available: false },
+    classification: { enabled: { guiltFree: true } },
+    pillars: { fixed: pillar(0), guiltFree: pillar(0), savings: pillar(300), investment: pillar(400) },
+  }, false);
+  const byKey = Object.fromEntries(views.map(view => [view.key, view]));
+  for (const key of ['fixed', 'guiltFree']) {
+    assert.equal(byKey[key].amount, null, key);
+    assert.equal(byKey[key].state, 'unavailable', key);
+    assert.equal(byKey[key].ok, null, key);
+    assert.equal(byKey[key].pctText, '—', key);
+  }
+  assert.equal(byKey.savings.amount, 300);
+  assert.equal(byKey.investment.amount, 400);
+});
+
+test('plannedSections: alocação negativa entra com o sinal nas linhas e nos totais', () => {
+  const category = (name, allocated) => ({ name, allocated, carriedIn: 0, capacity: allocated,
+    available: allocated, spent: 0 });
+  const [section] = plannedSections({ budgetSemantics: { mode: 'envelope', available: true },
+    fixos: { groups: [{ group: 'Casa', categories: [
+      category('Aluguel', 10000), category('Obra', -4000), category('Zerada', 0)] }] } });
+  assert.equal(section.planned, 6000);
+  assert.equal(section.groups[0].planned, 6000);
+  assert.deepEqual(section.groups[0].categories, [
+    { name: 'Aluguel', planned: 10000 }, { name: 'Obra', planned: -4000 }]);
 });
