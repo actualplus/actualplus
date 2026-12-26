@@ -294,3 +294,34 @@ test('duas séries de valores próximos: IDs distintos em cada leitura enquanto 
   }
   assert.ok(detected >= 8, 'o cenário detecta duas séries em cada leitura');
 });
+
+test('compra parcelada identificada pelo banco não vira pagamento recorrente', t => {
+  const db = new Database(':memory:');
+  t.after(() => db.close());
+  db.exec(`
+    CREATE TABLE accounts (id TEXT PRIMARY KEY, name TEXT, offbudget INTEGER DEFAULT 0, tombstone INTEGER DEFAULT 0);
+    CREATE TABLE category_groups (id TEXT PRIMARY KEY, name TEXT, is_income INTEGER DEFAULT 0);
+    CREATE TABLE categories (id TEXT PRIMARY KEY, name TEXT, cat_group TEXT);
+    CREATE TABLE payees (id TEXT PRIMARY KEY, name TEXT, transfer_acct TEXT);
+    CREATE TABLE transactions (id TEXT PRIMARY KEY, date INTEGER, amount INTEGER, acct TEXT, category TEXT,
+      description TEXT, imported_description TEXT, tombstone INTEGER DEFAULT 0, isParent INTEGER DEFAULT 0,
+      transferred_id TEXT, parent_id TEXT, raw_synced_data TEXT);
+    INSERT INTO accounts VALUES ('cc', 'Cartão', 0, 0);
+  `);
+  const insert = db.prepare(`INSERT INTO transactions (id, date, amount, acct, imported_description,
+    isParent, parent_id, raw_synced_data) VALUES (?, ?, -5000, 'cc', ?, ?, ?, ?)`);
+  const parcela = n => JSON.stringify({ creditCardMetadata: { installmentNumber: n, totalInstallments: 6 } });
+  [20260610, 20260710, 20260810].forEach((date, i) => {
+    insert.run(`p${i}`, date, 'Loja parcelada', 0, null, parcela(i + 1));
+    insert.run(`pai${i}`, date, 'Loja dividida', 1, null, parcela(i + 1));
+    insert.run(`filho${i}`, date, 'Loja dividida', 0, `pai${i}`, null);
+    insert.run(`a${i}`, date, 'Assinatura', 0, null, JSON.stringify({ creditCardMetadata: {} }));
+    insert.run(`m${i}`, date, 'Conta manual', 0, null, null);
+  });
+  const now = new Date('2026-09-14T12:00:00');
+  for (const read of [readRecurring, readRecurringEvidence]) {
+    const result = read(db, now);
+    assert.deepEqual(result.active.map(s => s.description).sort(), ['Assinatura', 'Conta manual']);
+    assert.equal(result.monthlyTotal, 10000);
+  }
+});

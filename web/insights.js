@@ -22,9 +22,15 @@ let _weekendSelected = null;
 let _weekendGeneration = 0;
 let _refreshTimer = null;
 let _tableSequence = 0;
+/** Colunas da grade no último equilíbrio; 0 antes da primeira carga completa. */
+let _columnCount = 0;
+let _gridObserver = null;
 const TABLE_PAGE_SIZE = 10;
+/** No desktop a lista de recorrentes cabe inteira na coluna. */
+const RECURRING_DESKTOP_PAGE_SIZE = 30;
+const DESKTOP = '(min-width: 768px)';
 /** Linhas completas de cada tabela paginada; o DOM só recebe a página atual.
- * @type {Map<string, {rows: any[], withDate: boolean}>} */
+ * @type {Map<string, {rows: any[], withDate: boolean, size: number}>} */
 const _tableRows = new Map();
 /** Estado por card simples: geração (descarta resposta de carga antiga) e o
  * último payload, de onde sai o `nextRefreshAt`. @type {Map<string, {generation: number, payload: any}>} */
@@ -82,13 +88,14 @@ function _renderHead(view) {
  * @param {{dateLabel?: string, description: string, detail: string, amountLabel: string,
  *   tags?: {kind: string, text: string, tooltip: string}[]}[]} rows
  * @param {string} cols  `--cols`/`--cols-sm`/`--cols-lg` da `.dtable`
- * @param {{date?: boolean, head?: string, valueHead?: string, label?: string}} [opts]
+ * @param {{date?: boolean, head?: string, valueHead?: string, label?: string, pageSize?: number}} [opts]
  */
 function _txnTable(rows, cols, opts) {
   var o = opts || {};
   var withDate = o.date !== false;
   var id = 'ins-table-' + (++_tableSequence);
-  _tableRows.set(id, { rows: rows, withDate: withDate });
+  var size = o.pageSize || TABLE_PAGE_SIZE;
+  _tableRows.set(id, { rows: rows, withDate: withDate, size: size });
   // Uma largura por tabela, com folga para entreletras aumentado. Header e
   // linhas usam o mesmo track; nunca max-content independente em cada linha.
   // 0,66em por caractere cobre o glifo de dinheiro em 13px (~0,5em) mais o
@@ -96,14 +103,14 @@ function _txnTable(rows, cols, opts) {
   // `Nch + 3em` anterior reservava quase o dobro da largura do texto.
   var valueChars = Math.max.apply(null, rows.map(function (row) { return row.amountLabel.length; }).concat([10]));
   cols += ';--ins-value-width:calc(' + valueChars + ' * 0.66em + 4px)';
-  return '<div class="ins-table-wrap" data-ins-table-page="0">' + _tablePagination(id, rows.length)
+  return '<div class="ins-table-wrap" data-ins-table-page="0">' + _tablePagination(id, rows.length, size)
     + '<table id="' + id + '" class="dtable ins-table" role="table" style="' + cols + '">'
     + '<caption class="sr-only">' + esc(o.label || t('table.label')) + '</caption>'
     + '<thead role="rowgroup"><tr class="dtable-hd" role="row">'
     + (withDate ? '<th class="cell-drop" scope="col" role="columnheader">' + esc(t('table.date')) + '</th>' : '')
     + '<th scope="col" role="columnheader">' + esc(o.head || t('table.description')) + '</th>'
     + '<th class="num" scope="col" role="columnheader">' + esc(o.valueHead || t('table.value')) + '</th></tr></thead>'
-    + '<tbody role="rowgroup">' + _txnPageRows(rows, withDate, 0) + '</tbody></table></div>';
+    + '<tbody role="rowgroup">' + _txnPageRows(rows, withDate, 0, size) + '</tbody></table></div>';
 }
 
 /** Fecha a montagem de um card: descarta os dados das tabelas que saíram do
@@ -115,9 +122,9 @@ function _settleCard(el) {
   prepareTooltipTargets(el);
 }
 
-/** @param {any[]} rows @param {boolean} withDate @param {number} page */
-function _txnPageRows(rows, withDate, page) {
-  return rows.slice(page * TABLE_PAGE_SIZE, (page + 1) * TABLE_PAGE_SIZE).map(function (row) {
+/** @param {any[]} rows @param {boolean} withDate @param {number} page @param {number} size */
+function _txnPageRows(rows, withDate, page, size) {
+  return rows.slice(page * size, (page + 1) * size).map(function (row) {
     return _txnRow(row, withDate);
   }).join('');
 }
@@ -137,12 +144,12 @@ function _txnRow(row, withDate) {
     + esc(row.amountLabel) + '</td></tr>';
 }
 
-/** @param {string} id @param {number} count */
-function _tablePagination(id, count) {
-  var win = paginationWindow(count, 0, TABLE_PAGE_SIZE);
+/** @param {string} id @param {number} count @param {number} size */
+function _tablePagination(id, count, size) {
+  var win = paginationWindow(count, 0, size);
   return paginationControls({
     count: count,
-    size: TABLE_PAGE_SIZE,
+    size: size,
     attr: 'ins-page',
     controls: id,
     label: t('table.pagesAria'),
@@ -160,11 +167,11 @@ function _changeTablePage(button) {
   if (!entry) return;
   var rows = entry.rows;
   var requested = Number(wrap.getAttribute('data-ins-table-page')) + Number(button.getAttribute('data-ins-page'));
-  var win = paginationWindow(rows.length, requested, TABLE_PAGE_SIZE);
+  var win = paginationWindow(rows.length, requested, entry.size);
   if (button.disabled || win.page !== requested) return;
   wrap.setAttribute('data-ins-table-page', String(win.page));
   var tbody = wrap.querySelector('tbody');
-  tbody.innerHTML = _txnPageRows(rows, entry.withDate, win.page);
+  tbody.innerHTML = _txnPageRows(rows, entry.withDate, win.page, entry.size);
   prepareTooltipTargets(tbody);
   wrap.querySelector('.ins-page-status').textContent = t('table.pageStatus', {
     from: win.from,
@@ -459,12 +466,13 @@ const RECURRING_TOOLTIP = t('card.recurring.tooltip');
 function _recurringBody(payload) {
   var view = Model.buildRecurringView(payload);
   if (view.empty) return emptyState(t('card.recurring.empty'));
+  var pageSize = window.matchMedia(DESKTOP).matches ? RECURRING_DESKTOP_PAGE_SIZE : TABLE_PAGE_SIZE;
   var table = function (rows, stopped) {
     return _txnTable(rows.map(function (row) {
       return { description: row.description, tags: row.tags, amountLabel: row.amountLabel,
         detail: row.detail + ' · ' + (stopped ? row.lastLabel : row.sinceLabel) };
     }), '--cols:minmax(0,1fr) var(--ins-value-width);--cols-sm:minmax(0,1fr) var(--ins-value-width);--cols-lg:minmax(0,1fr) var(--ins-value-width)',
-    { date: false, head: t('table.payee'), valueHead: t('table.monthlyValue'),
+    { date: false, head: t('table.payee'), valueHead: t('table.monthlyValue'), pageSize: pageSize,
       label: stopped ? t('card.recurring.captionStopped') : t('card.recurring.captionActive') });
   };
   return '<p class="ins-lead"><strong class="ins-lead-val num prv">' + esc(view.monthlyTotalLabel) + '</strong>'
@@ -805,6 +813,52 @@ async function loadCard(card) {
 
 // ─── ATUALIZAÇÃO À MEIA-NOITE ────────────────────────────────────────────────
 
+/** Coluna do assunto de cada card, na ordem de `CARDS`. */
+const HOME_COLUMN = [0, 0, 1, 1, 1];
+
+/** Com duas colunas, redistribui os cards pela altura para não sobrar buraco;
+ * em uma coluna volta à ordem de leitura. Só muda ao terminar uma carga ou ao
+ * trocar o número de colunas: abrir um detalhe não move card. */
+function _balanceGrid() {
+  var grid = insContent && insContent.querySelector('.ins-grid');
+  if (!grid) return;
+  var columns = grid.querySelectorAll(':scope > .ins-column');
+  var sections = CARDS.map(function (card) { return document.getElementById(card.slot); });
+  if (columns.length !== 2 || sections.some(function (section) { return !section; })) return;
+  _columnCount = getComputedStyle(grid).gridTemplateColumns.split(' ').length;
+  var plan = _columnCount === 2
+    ? Model.balanceColumns(sections.map(function (s) { return s.getBoundingClientRect().height; }),
+      HOME_COLUMN, parseFloat(getComputedStyle(columns[0]).rowGap) || 0)
+    : HOME_COLUMN;
+  var focused = /** @type {HTMLElement|null} */ (document.activeElement);
+  [0, 1].forEach(function (column) {
+    sections.filter(function (_section, i) { return plan[i] === column; }).forEach(function (section, at) {
+      if (columns[column].children[at] !== section) {
+        columns[column].insertBefore(section, columns[column].children[at] || null);
+      }
+    });
+  });
+  if (focused && focused !== document.activeElement && grid.contains(focused)) {
+    focused.focus({ preventScroll: true });
+  }
+}
+
+/** Observa a grade: o número de colunas segue a largura disponível. */
+function _watchGrid() {
+  var grid = insContent && insContent.querySelector('.ins-grid');
+  if (!grid || !window.ResizeObserver) return;
+  _gridObserver = new ResizeObserver(function () {
+    var count = getComputedStyle(grid).gridTemplateColumns.split(' ').length;
+    if (_columnCount && count !== _columnCount) _balanceGrid();
+  });
+  _gridObserver.observe(grid);
+}
+
+/** Carrega os cards e, com todos na tela, equilibra as colunas. */
+function _loadCards() {
+  return Promise.all(CARDS.map(loadCard)).then(_balanceGrid);
+}
+
 /** Payloads carregados: o de ontem não pode ser servido depois da meia-noite. */
 function _payloads() {
   return [_weekendPayload].concat(CARDS.map(function (card) {
@@ -813,7 +867,7 @@ function _payloads() {
 }
 
 function _refreshAll() {
-  return Promise.all([loadWeekends()].concat(CARDS.map(loadCard)));
+  return Promise.all([loadWeekends(), _loadCards()]);
 }
 
 function _scheduleRefresh() {
@@ -906,13 +960,18 @@ function initInsights(_root) {
   initPullToRefresh(document.getElementById('db-scroll'), _refreshAll);
   // Cada card tem o próprio carregando e o próprio erro: a estrutura aparece já.
   revealContent({ loading: insLoading, error: insError, content: insContent, head: insHead });
-  CARDS.forEach(loadCard);
-  return loadWeekends();
+  _watchGrid();
+  var weekends = loadWeekends();
+  _loadCards();
+  return weekends;
 }
 
 function teardownInsights() {
   _weekendGeneration++;
   _weekendCardToken++;
+  if (_gridObserver) _gridObserver.disconnect();
+  _gridObserver = null;
+  _columnCount = 0;
   _cardState.forEach(function (state) { state.generation++; });
   _cardState.clear();
   _tableRows.clear();

@@ -91,6 +91,7 @@ const PERGUNTE_EXTRA = {
     + 'reservas-aportes, essenciais, margem e, quando há, faturas-sem-data), valor, moeda, natureza, fonte, corte, incluido e motivo. '
     + 'resultado = total; soma = soma dos itens incluídos; residual = resultado − soma (0 quando fecha; diferente de 0 é parte sem explicação). '
     + 'Item sem evidência vem com valor null, natureza unavailable e motivo, e a cobertura fica parcial (completa, parcial ou indisponivel); nunca 0. '
+    + 'Com a margem na origem média, margem é a despesa média · 3 meses (a do Executivo mensal, líquida de estornos e com o holerite). '
     + 'margem_nao_definida é exclusão declarada (margem manual vazia), não lacuna. componentes.calendario: salarioNominal (data da agenda), creditoEsperado, '
     + 'ajusteCalendario (antecipado-dia-util ou nenhum) e ultimoDiaCoberto. estados.liquidez (negativa, zero ou positiva, com motivo) é independente do orçamento e '
     + 'da estratégia do plano: margem estratégica positiva não é dinheiro disponível. Limitações: sem salário agendado ou no modo Envelope a ferramenta é indisponível; '

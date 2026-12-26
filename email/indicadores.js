@@ -11,7 +11,7 @@
 //  - `daily`: só entra o indicador cujo valor do dia do e-mail difere da leitura
 //    anterior (dólar em dia útil com cotação nova; Selic/CDI no dia em que a
 //    taxa muda; IPCA 12m no dia em que a competência nova foi lida e o valor
-//    mudou). O resto sai, inclusive o "sem novidade".
+//    mudou). O resto sai, inclusive o "estável".
 //  - `monthly`: os quatro sempre; a variação é a da leitura vigente no
 //    fechamento (dia útil, competência mais recente lida), sem o filtro.
 

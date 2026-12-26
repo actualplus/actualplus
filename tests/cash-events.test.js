@@ -1274,9 +1274,9 @@ test('fetchKnownCashEvents: holerite mantém o dia útil de outubro e o dia real
     comHolerite(db, { ...exemploH, competencia: '2026-10', disponibilidade: '2026-10-23' });
     const salario = fetchKnownCashEvents(90, db, new Date(2026, 9, 1, 12)).filter(e => e.id === 'salario');
     // Outubro: 25/10/2026 é domingo e a agenda antecipa para sexta 23. Novembro
-    // e dezembro não herdam o 23: 25/11 é quarta e 25/12 é sexta.
+    // e dezembro não herdam o 23: 25/11 é quarta; 25/12 é feriado e antecipa a 24.
     assert.deepEqual(salario.map(e => [e.date, e.amount]),
-      [['2026-10-23', 480000], ['2026-11-25', 480000], ['2026-12-25', 480000]]);
+      [['2026-10-23', 480000], ['2026-11-25', 480000], ['2026-12-24', 480000]]);
   } finally {
     config.actualBudget.recurringIncomeCategories = previousCategories;
     resetHolerites();

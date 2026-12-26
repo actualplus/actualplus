@@ -197,11 +197,12 @@ function metricCards(detail) {
   var expense = Model.amountView('expense', detail.expenses);
   var income = Model.amountView('income', detail.income);
   var other = Model.otherTagsText(detail.otherTags);
+  var cards = Model.grossCards(detail);
   return '<div class="tags-cards">'
-    + '<article class="card tags-card"><span class="tags-card-label">' + esc(t('detail.expenses')) + '</span>'
-    + '<strong class="tags-card-val ' + expense.cls + '">' + esc(expense.text) + '</strong></article>'
-    + '<article class="card tags-card"><span class="tags-card-label" data-tooltip="' + esc(t('detail.incomeTip')) + '">'
-    + esc(t('detail.income')) + '</span><strong class="tags-card-val ' + income.cls + '">' + esc(income.text) + '</strong></article>'
+    + (cards.expenses ? '<article class="card tags-card"><span class="tags-card-label">' + esc(t('detail.expenses')) + '</span>'
+      + '<strong class="tags-card-val ' + expense.cls + '">' + esc(expense.text) + '</strong></article>' : '')
+    + (cards.income ? '<article class="card tags-card"><span class="tags-card-label" data-tooltip="' + esc(t('detail.incomeTip')) + '">'
+      + esc(t('detail.income')) + '</span><strong class="tags-card-val ' + income.cls + '">' + esc(income.text) + '</strong></article>' : '')
     + '<article class="card tags-card"><span class="tags-card-label">' + esc(t('detail.countCard')) + '</span>'
     + '<strong class="tags-card-val">' + (detail.tag.transactionCount || 0) + '</strong></article>'
     + '<article class="card tags-card"><span class="tags-card-label" data-tooltip="' + esc(t('detail.alsoTip')) + '">'

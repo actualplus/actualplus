@@ -58,8 +58,8 @@ new value.
 
 | Path | Type | Default | Description |
 |---|---|---|---|
-| `plano.safetyMarginModo` | enum | `"manual"` | In Tracking, reserves the manual amount, the monthly cost from the Schedules header, or average spending over the last 3 complete months. If automatic reading fails, the allowance is partial. — values: `manual`, `agendado`, `media` (advanced) |
-| `plano.safetyMargin` | money (BRL) | `null` | Amount used with the Manual source, deducted from the bank balance before calculating the daily allowance. Empty = margin not defined. Automatic sources use Schedules or the 3-month average. (min 0) (advanced) |
+| `plano.safetyMarginModo` | enum | `"manual"` | In Tracking, reserves the manual amount, the monthly cost from the Schedules header, or average expenses · 3 complete months (as in the Monthly executive). If automatic reading fails, the allowance is partial. — values: `manual`, `agendado`, `media` |
+| `plano.safetyMargin` | money (BRL) | `null` | Amount used with the Manual source, deducted from the bank balance before calculating the daily allowance. Empty = margin not defined. Automatic sources use Schedules or the 3-month average. (min 0) |
 
 ### How to project the future
 

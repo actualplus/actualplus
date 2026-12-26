@@ -31,6 +31,7 @@ test('Mercado: grupos, indicadores e unidades seguem o idioma', () => {
   assert.equal(since.delta.text, 'stable');
   assert.equal(since.ref.long, 'Effective since Sep 17');
   assert.equal(pt.presentIndicator('selic', { ...serie, since: '2026-09-17' }, {}).ref.long, 'Vigente desde 17/09');
+  assert.equal(en.presentIndicator('cdi', { ...serie, since: '2026-09-17' }, {}).ref.long, 'Reference Sep 28');
 });
 
 test('Mercado: cotação invertida usa o separador decimal do idioma', () => {
@@ -59,13 +60,19 @@ test('Mercado: competência, referência e variação estável no idioma', () =>
   assert.equal(pt.presentIndicator('dolar', { value: 5.2, prevValue: 5.2, refDate: '2026-10-09' }, { money: true }).delta.text, 'estável');
 });
 
-test('Mercado: série mensal fora do dia da leitura diz "sem novidade" no idioma', () => {
+test('Mercado: série mensal fora do dia da leitura fica estável no idioma', () => {
   const en = model.createForLocale(createLocaleContext('en'));
   const pt = model.createForLocale(createLocaleContext('pt-BR'));
   const serie = { value: 4.58, prevValue: 4.22, refDate: '2026-09-01', firstSeen: '2026-10-09' };
   const meta = { label: 'IPCA · 12 meses', unit: '', cadencia: 'mensal' };
-  assert.equal(en.presentIndicator('ipca12', serie, meta, { today: '2026-10-13' }).delta.text, 'no news');
-  assert.equal(pt.presentIndicator('ipca12', serie, meta, { today: '2026-10-13' }).delta.text, 'sem novidade');
+  assert.equal(en.presentIndicator('ipca12', serie, meta, { today: '2026-10-13' }).delta.text, 'stable');
+  assert.equal(pt.presentIndicator('ipca12', serie, meta, { today: '2026-10-13' }).delta.text, 'estável');
+  assert.equal(en.presentIndicator('ipca12', serie, meta, { today: '2026-10-13' }).unit, 'over 12 months');
+  assert.equal(pt.presentIndicator('ipca12', serie, meta, { today: '2026-10-13' }).unit, 'em 12 meses');
+  const cdi = pt.presentIndicator('cdi', { ...serie, since: '2026-09-17' }, {});
+  assert.equal(cdi.ref.long, 'Referência 01/09', 'CDI não usa "Vigente desde"');
+  const day = pt.presentIndicator('tr', { value: 0.1, prevValue: 0.09, refDate: '2026-10-09' }, { unit: 'no mês', cadencia: 'diaria' });
+  assert.equal(day.deltaPeriod, 'no dia');
 });
 
 test('Mercado: janela e tooltip da sparkline no idioma', () => {
@@ -77,15 +84,15 @@ test('Mercado: janela e tooltip da sparkline no idioma', () => {
   assert.equal(en.sparkPeriod(history).text, '12 months, from July 2025 to June 2026');
   assert.equal(pt.sparkPeriod(history).text, '12 meses, de julho de 2025 a junho de 2026');
   assert.equal(en.sparkMarks('ipca', history.slice(0, 2), { unit: 'monthly' }).marks[0].text,
-    'Jul/25 · 0% monthly');
+    'Jul 1, 2025 · 0.00% monthly');
   assert.equal(en.sparkMarks('ipca', history.slice(0, 2), { unit: 'no mês' }).marks[0].text,
-    'Jul/25 · 0% monthly');
+    'Jul 1, 2025 · 0.00% monthly');
   assert.equal(pt.sparkMarks('ipca', history.slice(0, 2), { unit: 'no mês' }).marks[0].text,
-    'Jul/25 · 0% no mês');
+    '01/07/2025 · 0,00% no mês');
   assert.equal(en.sparkMarks('selic', history.slice(0, 2), { unit: 'a.a.' }).marks[0].text,
-    'Jul 1, 2025 · 0% p.a.');
+    'Jul 1, 2025 · 0.00% p.a.');
   assert.equal(pt.sparkMarks('selic', history.slice(0, 2), { unit: 'a.a.' }).marks[0].text,
-    '01/07/2025 · 0% a.a.');
+    '01/07/2025 · 0,00% a.a.');
   assert.equal(en.sparkMarks('dolar', history.slice(0, 2), { money: true }).marks[0].text.replace(/\s/g, ' '),
     'Jul 1, 2025 · R$ 0.00');
 });

@@ -685,6 +685,11 @@ function createTooltip() {
 }
 
 function initFlowPopoverDismissal() {
+  function closeInstallments(target) {
+    document.querySelectorAll('details.txn-installment[open]').forEach(function (details) {
+      if (!(target instanceof Node) || !details.contains(target)) details.removeAttribute('open');
+    });
+  }
   function closeFlowPopovers(target) {
     document.querySelectorAll('.popover-anchor.is-open').forEach(function (anchor) {
       if (target instanceof Node && anchor.contains(target)) return;
@@ -695,9 +700,12 @@ function initFlowPopoverDismissal() {
   }
   document.addEventListener('pointerdown', function (event) {
     closeFlowPopovers(event.target);
+    closeInstallments(event.target);
   }, { passive: true });
   document.addEventListener('keydown', function (event) {
-    if (event.key === 'Escape') closeFlowPopovers(null);
+    if (event.key !== 'Escape') return;
+    closeFlowPopovers(null);
+    closeInstallments(null);
   });
 }
 
@@ -1738,9 +1746,9 @@ if (window.matchMedia('(hover: none)').matches) {
 
   _apply(sidebar.startsCollapsed());
 
-  // Sem escolha gravada, o padrão segue a orientação: girar o iPad para
-  // paisagem abre a sidebar, voltar ao retrato recolhe.
-  window.matchMedia(sidebar.TABLET_PORTRAIT).addEventListener('change', () => {
+  // Sem escolha gravada, o padrão segue a largura: alargar a janela (ou girar o
+  // iPad) abre a sidebar, estreitar recolhe.
+  window.matchMedia(sidebar.NARROW).addEventListener('change', () => {
     if (sidebar.stored() === null) _apply(sidebar.startsCollapsed());
   });
 

@@ -444,7 +444,7 @@ test('margem de segurança: valor manual desabilitado nas origens automáticas',
   const p = comSegredos();
   p.plano = { ...p.plano, safetyMargin: 15000, safetyMarginModo: 'manual' };
   await comPagina(async page => {
-    await abrirMaisOpcoes(page);
+    await abrirAba(page, 'Plano');
     const mode = page.locator('[data-path="plano.safetyMarginModo"]');
     const value = page.locator('[data-path="plano.safetyMargin"]');
     assert.equal(await value.isEnabled(), true);

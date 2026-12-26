@@ -136,6 +136,15 @@ test('Sobre: desempenho localiza telas, aparelho e fatos', () => {
   assert.equal(en.routeLabel('/api/insights/recorrencias · outro mês'), 'Insights · recurring (other months)');
 });
 
+test('Sobre: a dica da última importação explica o que é o Passport', () => {
+  const en = createLocaleContext('en');
+  const pt = createLocaleContext('pt-BR');
+  assert.match(pt.t('sobre:home.lastPluggyHint'), /Passport/);
+  assert.match(pt.t('sobre:home.lastPluggyHint'), /passport\.pluggy\.ai|portal da Pluggy/);
+  assert.match(en.t('sobre:home.lastPluggyHint'), /Passport/);
+  assert.match(en.t('sobre:home.lastPluggyHint'), /passport\.pluggy\.ai|Pluggy portal/);
+});
+
 test('Sobre: exportação sem contexto continua em pt-BR', () => {
   assert.equal(M.EMAILS[0].label, 'Agenda do dia');
   assert.equal(M.fmtRel(ago(20 * 1000), NOW).text, 'agora mesmo');

@@ -105,7 +105,7 @@ test('PROJEÇÃO: grade separa despesas de aportes sem repetir o contexto famili
   await renderForecast(page, { realCss: true });
 
   assert.match(await page.locator('#fc-grade').innerText(),
-    /Seu plano em quatro pilares\. Toque em uma categoria para simular sua retirada\./);
+    /Seu plano em quatro pilares\. Clique em uma categoria para simular sua retirada\./);
   assert.doesNotMatch(await page.locator('#fc-grade').innerText(), /familiar/i);
   assert.equal(await page.locator('.grade-row--hdr .grade-lbl').textContent(),
     'Categoria / indicador · R$', 'a unidade das células vai no cabeçalho (T9)');
@@ -320,7 +320,7 @@ test('PROJEÇÃO: controles nativos, rótulos e status contam a mesma história 
   assert.equal(await first.evaluate(el => el.tagName), 'BUTTON');
   assert.equal(await first.getAttribute('type'), 'button');
   assert.equal(await first.getAttribute('aria-pressed'), 'false');
-  assert.match(await page.locator('#fc-grade').innerText(), /Toque em uma categoria para simular sua retirada\./);
+  assert.match(await page.locator('#fc-grade').innerText(), /Clique em uma categoria para simular sua retirada\./);
 
   await page.locator('.grade-grp[data-grp="aportes"] > .grade-row .grade-lbl--toggle').click();
   await page.locator('.grade-subgrp[data-grp="inv"] .grade-lbl--gtoggle').click();

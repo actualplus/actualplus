@@ -94,13 +94,29 @@ test('folga diária Envelope seleciona categorias por ID e preserva o rótulo vi
 test('Mais opções abre e fecha no cartão, sem vista Avançado', async () => {
   await comPagina(async page => {
     assert.equal(await page.locator('.adv-head, [data-menu="avancado"]').count(), 0);
-    const group = page.locator('[data-options="folga"]');
+    const group = page.locator('[data-options="reserva"]');
     assert.equal(await group.getAttribute('open'), null);
     await group.locator('summary').click();
-    assert.equal(await page.locator('[data-path="plano.safetyMargin"]').isVisible(), true);
+    assert.equal(await page.locator('[data-path="plano.savingsTarget"]').isVisible(), true);
     await group.locator('summary').click();
-    assert.equal(await page.locator('[data-path="plano.safetyMargin"]').isVisible(), false);
+    assert.equal(await page.locator('[data-path="plano.savingsTarget"]').isVisible(), false);
   });
+});
+
+test('cartão da folga diária tem os campos à vista; R$ com milhar e pares com espaço', async () => {
+  const p = comSegredos();
+  p.plano = { ...p.plano, safetyMargin: 5000000, savingsTarget: 100000000 };
+  p.forecast = { ...p.forecast, cadenceFollows: [{ category: 'Viagens de lazer', schedule: 'Férias' }] };
+  await comPagina(async page => {
+    await abrirAba(page, 'Plano');
+    assert.equal(await page.locator('[data-options="folga"]').count(), 0, 'folga não fica só no Avançado');
+    assert.equal(await page.locator('[data-q="folga"] [data-path="plano.safetyMarginModo"]').isVisible(), true);
+    assert.equal(await page.locator('[data-path="plano.safetyMargin"]').inputValue(), '50.000,00');
+    await abrirMaisOpcoes(page, 'plano.savingsTarget');
+    assert.equal(await page.locator('[data-path="plano.savingsTarget"]').inputValue(), '1.000.000,00');
+    await abrirMaisOpcoes(page, 'forecast.cadenceFollows');
+    assert.equal(await page.locator('[data-path="forecast.cadenceFollows"]').inputValue(), 'Viagens de lazer: Férias');
+  }, { parametros: p });
 });
 
 // A porta decide o TLS do envio (465 direto, qualquer outra STARTTLS obrigatório):
@@ -112,8 +128,8 @@ test('Porta SMTP fica no Editar do cartão de e-mail, logo depois do servidor', 
     assert.equal(await porta.isVisible(), true, 'a porta não aparece no Editar do e-mail');
     const ordem = await page.$$eval('[data-path^="email."]', els => els.map(el => el.getAttribute('data-path')));
     assert.equal(ordem[ordem.indexOf('email.smtpHost') + 1], 'email.smtpPort', `ordem: ${ordem.join(', ')}`);
-    await abrirMaisOpcoes(page);
-    assert.equal(await page.locator('[data-path="email.smtpPort"]').count(), 0, 'a porta continua no Avançado');
+    await abrirMaisOpcoes(page, 'email.from');
+    assert.equal(await page.locator('[data-options="email"] [data-path="email.smtpPort"]').count(), 0, 'a porta não está no Avançado');
   });
 });
 
@@ -123,8 +139,8 @@ test('Trocar de aba preserva o campo de Mais opções', async () => {
     await page.fill('[data-path="forecast.cadenceFollows"]', 'Aluguel:Mensal');
     await abrirAba(page, 'Conexões');
     assert.equal(await page.locator('[data-aba="conexoes"]').getAttribute('aria-pressed'), 'true');
-    await abrirMaisOpcoes(page);
-    assert.equal(await page.inputValue('[data-path="forecast.cadenceFollows"]'), 'Aluguel:Mensal');
+    await abrirMaisOpcoes(page, 'forecast.cadenceFollows');
+    assert.equal(await page.inputValue('[data-path="forecast.cadenceFollows"]'), 'Aluguel: Mensal');
   });
 });
 
@@ -228,7 +244,7 @@ test('margem de segurança: valor manual inválido não trava a origem automáti
   const p = comSegredos();
   p.plano = { ...p.plano, safetyMargin: 15000, safetyMarginModo: 'manual' };
   await comPagina(async (page) => {
-    await abrirMaisOpcoes(page);
+    await abrirAba(page, 'Plano');
     const modo = page.locator('[data-path="plano.safetyMarginModo"]');
     const valor = page.locator('[data-path="plano.safetyMargin"]');
     const salvar = page.locator('#cfg-save');
@@ -517,7 +533,7 @@ test('ativar uma aba pelo teclado mantém o foco no botão da aba', async () => 
 
 test('aba com número inválido não troca e mantém o foco no campo a corrigir', async () => {
   await comPagina(async (page) => {
-    await abrirMaisOpcoes(page);
+    await abrirAba(page, 'Plano');
     const campo = page.locator('[data-path="plano.safetyMargin"]');
     await campo.focus();
     await campo.fill('não é número');

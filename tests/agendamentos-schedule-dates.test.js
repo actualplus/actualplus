@@ -19,6 +19,7 @@ config.actualBudget.directDbPath = dbPath;
 
 const { fetchSchedulesPage, fetchSchedulesPageProjected } = require('../actual/agendamentos.js');
 const { projectScheduleDates } = require('../actual/schedule-dates.js');
+const { businessDueDate } = require('../actual/schedule-calendar.js');
 
 const NOW = new Date(2026, 9, 20, 12); // 20/10/2026: janela de out/2026 a set/2027
 const RULES = {
@@ -98,11 +99,11 @@ test('mensal no dia 31: os meses curtos ficam de fora, como na UI do Actual', as
   assert.deepEqual(datesOf(local, 'dia31'), expected, 'o cálculo local segue o SDK');
 });
 
-test('fim de semana depois: sáb 31/10 vai a seg 02/11 e nov/30 (mês curto) não existe', async () => {
+test('fim de semana depois: sáb 31/10 vai a ter 03/11 (02/11 é feriado) e nov/30 (mês curto) não existe', async () => {
   const page = await fetchSchedulesPageProjected(NOW, getDates);
-  assert.deepEqual(datesOf(page, 'dia31Depois').slice(0, 3), ['2026-11-02', '2026-12-31', '2027-02-01']);
+  assert.deepEqual(datesOf(page, 'dia31Depois').slice(0, 3), ['2026-11-03', '2026-12-31', '2027-02-01']);
   const item = page.items.find(i => i.id === 'dia31Depois');
-  assert.deepEqual(item.detail.nextDates[0], { date: '2026-11-02', nominal: '2026-10-31' });
+  assert.deepEqual(item.detail.nextDates[0], { date: '2026-11-03', nominal: '2026-10-31' });
   assert.equal(item.detail.nextDates[1].date, '2026-12-31');
 });
 
@@ -126,9 +127,12 @@ test('semanal com intervalo: de 14 em 14 dias', async () => {
 test('diário com fim de semana: sáb, dom e seg viram uma única segunda', async () => {
   const page = await fetchSchedulesPageProjected(NOW, getDates);
   const found = datesOf(page, 'diarioFds');
-  assert.deepEqual(found, await api.getScheduleDates(RULES.diarioFds, { start: START, end: END }));
+  // O Actual só conhece o fim de semana; o feriado leva a ocorrência ao dia útil, sem apagá-la.
+  const sdk = await api.getScheduleDates(RULES.diarioFds, { start: START, end: END });
+  const shifted = sdk.map(iso => businessDueDate(Number(iso.replaceAll('-', '')), RULES.diarioFds));
+  assert.deepEqual(found.map(iso => Number(iso.replaceAll('-', ''))), shifted);
   assert.equal(found.filter(date => date === '2026-11-09').length, 1);
-  assert.deepEqual(found.slice(0, 4), ['2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05']);
+  assert.deepEqual(found.slice(0, 4), ['2026-11-03', '2026-11-03', '2026-11-04', '2026-11-05']);
 });
 
 test('término por data: nenhuma ocorrência depois do fim', async () => {
@@ -152,18 +156,18 @@ test('término por data: lastDate é a última data projetada, mesmo depois da j
   assert.equal(page.items.find(i => i.id === 'ateDezembro').recurrence.lastDate, '2026-12-15');
 });
 
-test('término no sábado 31/10 com ajuste para 02/11 preserva a última ocorrência e o custo do mês', async () => {
+test('término no sábado 31/10 com ajuste para 03/11 preserva a última ocorrência e o custo do mês', async () => {
   const page = await fetchSchedulesPageProjected(NOW, getDates);
-  assert.deepEqual(datesOf(page, 'terminaSabado'), ['2026-11-02']);
+  assert.deepEqual(datesOf(page, 'terminaSabado'), ['2026-11-03']);
   const item = page.items.find(i => i.id === 'terminaSabado');
-  assert.equal(item.recurrence.lastDate, '2026-11-02');
+  assert.equal(item.recurrence.lastDate, '2026-11-03');
   assert.equal(item.endsThisMonth, false);
   assert.equal(item.countsMonthly, true);
   // Sem a API, o cálculo local vê a mesma ocorrência e o mesmo término ajustado.
   const localPage = fetchSchedulesPage(undefined, NOW);
-  assert.deepEqual(datesOf(localPage, 'terminaSabado'), ['2026-11-02']);
+  assert.deepEqual(datesOf(localPage, 'terminaSabado'), ['2026-11-03']);
   const local = localPage.items.find(i => i.id === 'terminaSabado');
-  assert.equal(local.recurrence.lastDate, '2026-11-02');
+  assert.equal(local.recurrence.lastDate, '2026-11-03');
   assert.equal(local.endsThisMonth, false);
   assert.equal(local.countsMonthly, true);
 });

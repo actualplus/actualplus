@@ -409,3 +409,12 @@ test('chave legada: valor novo presente prevalece sobre o antigo', t => {
   save(store, { ...mensal(), basePrevidencia: 700000, [legacy]: 800000 });
   assert.equal(store.read().holerites[`${mensal().competencia}:mensal`].basePrevidencia, 700000);
 });
+
+test('employerPayslipTypes lista só os holerites que somam FGTS ou contrapartida', () => {
+  const store = tmpStore();
+  save(store, mensal());
+  save(store, outro('decimoTerceiro', { competencia: '2026-09', parcela: 2 }));
+  save(store, outro('ferias', { fgtsRecolher: null }));
+  assert.deepEqual(H.employerPayslipTypes(store.read(), '2026-09', []), ['mensal', 'decimoTerceiro']);
+  assert.deepEqual(H.employerPayslipTypes(store.read(), '2026-08', []), []);
+});

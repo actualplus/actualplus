@@ -78,10 +78,12 @@ test('dinheiro vazio é null, e null NÃO é zero', () => {
   assert.equal(M.fromField({ type: 'money' }, '0'), 0);
   assert.equal(M.toField({ type: 'money' }, null), '');
   assert.equal(M.toField({ type: 'money' }, 0), '0,00');
+  assert.equal(M.toField({ type: 'money' }, 5000000), '50.000,00', 'separador de milhar no campo em R$');
+  assert.equal(M.toField({ type: 'money' }, 100000000), '1.000.000,00');
 });
 
 test('dinheiro faz round-trip', () => {
-  for (const centavos of [0, 700, 15050, 1000000, 5000000]) {
+  for (const centavos of [0, 700, 15050, 1000000, 5000000, 100000000]) {
     assert.equal(M.fromField({ type: 'money' }, M.toField({ type: 'money' }, centavos)), centavos);
   }
 });
@@ -150,6 +152,13 @@ test('par categoria:agendamento parte no ÚLTIMO ":"', () => {
   // "Viagem: Férias:Férias" no lugar errado, em silêncio.
   assert.deepEqual(M.fromField({ type: 'pairs' }, '✈️ Viagem:Férias'),
     [{ category: '✈️ Viagem', schedule: 'Férias' }]);
+  assert.deepEqual(M.fromField({ type: 'pairs' }, '✈️ Viagem: Férias'),
+    [{ category: '✈️ Viagem', schedule: 'Férias' }]);
+  assert.equal(M.toField({ type: 'pairs' },
+    [{ category: '✈️ Viagem', schedule: 'Férias' }, { category: 'Casa', schedule: 'Reforma' }]),
+  '✈️ Viagem: Férias\nCasa: Reforma', 'espaço depois dos dois-pontos no campo');
+  assert.deepEqual(M.fromField({ type: 'pairs' }, M.toField({ type: 'pairs' },
+    [{ category: '✈️ Viagem', schedule: 'Férias' }])), [{ category: '✈️ Viagem', schedule: 'Férias' }]);
   assert.deepEqual(M.fromField({ type: 'pairs' }, 'Casa: Reforma:Obra'),
     [{ category: 'Casa: Reforma', schedule: 'Obra' }]);
   // Linha sem ':' não vira par pela metade — some.
@@ -1094,7 +1103,8 @@ test('busca: coluna de conta leva à tabela de contas; menu entra no índice', (
   const cheque = M.searchSettings(ix, 'cheque especial')[0];
   assert.deepEqual([cheque.path, cheque.target], ['contas[].chequeEspecial', 'contas']);
   assert.equal(ix.some(entry => entry.id === 'avancado'), false);
-  assert.match(ix.find(entry => entry.path === 'plano.safetyMargin').where, /Plano · .* · Avançado/);
+  assert.match(ix.find(entry => entry.path === 'plano.savingsTarget').where, /Plano · .* · Avançado/);
+  assert.doesNotMatch(ix.find(entry => entry.path === 'plano.safetyMargin').where, /Avançado/);
   assert.equal(M.searchSettings(ix, 'reiniciar')[0].id, 'restart');
   // Todos os campos estão no índice.
   assert.equal(ix.filter(e => e.kind === 'field' && e.path === e.target).length, 93);
@@ -1117,8 +1127,8 @@ test('abas por propósito preservam todos os caminhos, sem duplicar campos', () 
   const expected = {
     'plano.investmentTarget': ['plano', 'reserva', 'advanced'],
     'plano.savingsTarget': ['plano', 'reserva', 'advanced'],
-    'plano.safetyMarginModo': ['plano', 'folga', 'advanced'],
-    'plano.safetyMargin': ['plano', 'folga', 'advanced'],
+    'plano.safetyMarginModo': ['plano', 'folga', 'core'],
+    'plano.safetyMargin': ['plano', 'folga', 'core'],
     'plano.expectedRealReturn': ['plano', 'projecao', 'advanced'],
     'forecast.cadenceFollows': ['plano', 'projecao', 'advanced'],
     'actual.envelopeDesde': ['contas', 'envelope', 'advanced'],
@@ -1133,6 +1143,12 @@ test('abas por propósito preservam todos os caminhos, sem duplicar campos', () 
   for (const [path, [tab, section, tier]] of Object.entries(expected)) {
     assert.deepEqual(M.fieldLocation(SCHEMA, path), { tab, section, tier }, path);
   }
+});
+
+test('cartão da folga diária não nasce vazio: seus campos ficam fora do Avançado', () => {
+  const folga = M.cardsFor(SCHEMA, 'plano', new Map()).find(c => c.secao.id === 'folga');
+  assert.deepEqual(folga.vars.map(v => v.path), ['plano.safetyMarginModo', 'plano.safetyMargin']);
+  assert.equal(folga.advanced.count, 0);
 });
 
 test('Mais opções agrupa avançados e abre por erro; condição usa valor atual', () => {

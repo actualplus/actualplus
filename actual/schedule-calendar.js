@@ -50,6 +50,21 @@ function adjustWeekend(int, rule) {
   return int;
 }
 
+/**
+ * Dia útil em que o vencimento acontece: feriado bancário nacional anda na mesma
+ * direção da regra de fim de semana (a data do Actual só conhece o fim de semana).
+ * Sem essa regra a data fica. É a única função que aplica o feriado.
+ * @param {number} int data do Actual, YYYYMMDD @param {Rule|null} rule
+ * @returns {number} YYYYMMDD
+ */
+function businessDueDate(int, rule) {
+  if (!rule?.skipWeekend) return int;
+  const step = rule.weekendSolveMode === 'before' ? -1 : 1;
+  let date = int;
+  while (!dates.isBusinessDay(_date(date))) date = _shift(date, step);
+  return date;
+}
+
 /** Dias do mês pedidos pelos padrões de dia (negativo conta do fim).
  * @param {number[]} values @returns {MonthDays} */
 const _byMonthDay = values => (year, month) => {
@@ -176,4 +191,4 @@ function lastCountedDate(rule) {
   return nominalDates(rule, 0, LAST_DATE_INT).at(-1) ?? null;
 }
 
-module.exports = { adjustWeekend, isIsoDate, lastCountedDate, nominalDates, ruleDates };
+module.exports = { adjustWeekend, businessDueDate, isIsoDate, lastCountedDate, nominalDates, ruleDates };

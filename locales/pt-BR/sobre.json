@@ -117,7 +117,7 @@
   "home.windowsAria": "Horários da sincronização de hoje",
   "home.nextCycle": "Próximo ciclo:",
   "home.lastPluggy": "Última importação do extrato",
-  "home.lastPluggyHint": "Importa os lançamentos que o Actual Budget já recebeu pela Pluggy, nas janelas completas e pelo botão Dados do orçamento. Não pede coleta ao banco: para dados mais novos, acione a coleta no Passport.",
+  "home.lastPluggyHint": "Importa os lançamentos que o Actual Budget já recebeu pela Pluggy, nas janelas completas e pelo botão Dados do orçamento. Não pede coleta ao banco: para dados mais novos, acione a coleta no Passport (passport.pluggy.ai), o portal da Pluggy onde você reconecta o banco e atualiza os dados.",
   "home.server": "Servidor",
   "home.rtt": "Resposta deste aparelho",
   "home.actualConnection": "Conexão Actual",

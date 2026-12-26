@@ -137,13 +137,8 @@ test('buildInvestmentSummary: sem posições devolve subtotal zero e lockedUntil
   const s = buildInvestmentSummary([], '2026-08-25');
   assert.deepEqual(s, {
     subtotal: 0, positionCount: 0, availableTodayCents: 0, lockedCents: 0,
-    lockedUntil: null, unknownLiquidityCents: 0, updatedAt: null,
+    lockedUntil: null, unknownLiquidityCents: 0,
   });
-});
-
-test('buildInvestmentSummary: updatedAt é o mais recente entre as posições somadas', () => {
-  const s = buildInvestmentSummary([fundoComCarencia, rendaFixaLiquida], '2026-08-25');
-  assert.equal(s.updatedAt, '2026-08-20');
 });
 
 // ─── Reconciliação, vínculo por conta e view combinada ───────────────────────
@@ -451,9 +446,9 @@ test('publicInvestmentAccountView: expõe o ID do item (é o que a rota de vínc
   const view = buildInvestmentsView(contas, doc, _dbComConta('Investimentos', 500000), 20260825);
   const publico = publicInvestmentAccountView(view[0]);
   assert.deepEqual(Object.keys(publico).sort(), [
-    'accountId', 'availableTodayCents', 'candidateItems', 'diffCents', 'ledgerCents',
+    'accountId', 'availableTodayCents', 'candidateItems', 'collectionComplete', 'diffCents', 'ledgerCents',
     'linkedItems', 'lockedCents', 'lockedUntil', 'papel', 'positionCount',
-    'rotulo', 'state', 'subtotalCents', 'unknownLiquidityCents', 'updatedAt',
+    'rotulo', 'state', 'subtotalCents', 'toleranceCents', 'unknownLiquidityCents', 'updatedAt',
   ].sort());
   assert.equal(publico.subtotalCents, 500000);
   // `linkedItems` carrega o ID do ITEM (não da conta Pluggy) porque é ele que
@@ -526,4 +521,42 @@ test('buildInvestmentSummary: sem todayIso usa o dia local, não o UTC', () => {
     global.Date = RealDate;
     if (orig === undefined) delete process.env.TZ; else process.env.TZ = orig;
   }
+});
+
+const posicaoComData = data => ({ id: 'POS-1', itemId: 'item-1', type: 'FIXED_INCOME', subtype: '',
+  netValue: 278, amountWithdrawal: 278, dueDate: null, gracePeriodEnd: null, rate: null,
+  quantity: null, updatedAt: data });
+const itemColetado = (positions, lastSuccessAt) => ({ positions, lastAttemptAt: lastSuccessAt,
+  lastAttemptState: /** @type {const} */ ('success'), lastSuccessAt });
+
+test('atualizado é o dia da coleta, não a data de referência da posição (que pode ser futura)', () => {
+  const contas = [{ id: 'acc-1', rotulo: 'Reserva', papel: 'reserva', investimentoItemIds: ['item-1'] }];
+  // 01:00 UTC de 26/12 ainda é 25/12 em Brasília.
+  /** @type {InvestmentsDocument} */
+  const doc = { schemaVersion: 1, items: {
+    'item-1': itemColetado([posicaoComData('2026-12-28')], '2026-12-26T01:00:00Z') } };
+  const [view] = buildInvestmentsView(contas, doc, _dbComConta('Reserva', 276), 20261226);
+  assert.equal(publicInvestmentAccountView(view).updatedAt, '2026-12-25');
+});
+
+test('atualizado com vários itens é o da coleta mais antiga', () => {
+  const contas = [{ id: 'acc-1', rotulo: 'Reserva', papel: 'reserva', investimentoItemIds: ['item-1', 'item-2'] }];
+  /** @type {InvestmentsDocument} */
+  const doc = { schemaVersion: 1, items: {
+    'item-1': itemColetado([posicaoComData('2026-12-28')], '2026-12-26T15:00:00Z'),
+    'item-2': itemColetado([], '2026-12-20T15:00:00Z') } };
+  const [view] = buildInvestmentsView(contas, doc, _dbComConta('Reserva', 278), 20261226);
+  assert.equal(publicInvestmentAccountView(view).updatedAt, '2026-12-20');
+});
+
+test('conciliado dentro da tolerância publica a diferença e a tolerância usada', () => {
+  const contas = [{ id: 'acc-1', rotulo: 'Reserva', papel: 'reserva', investimentoItemIds: ['item-1'] }];
+  /** @type {InvestmentsDocument} */
+  const doc = { schemaVersion: 1, items: {
+    'item-1': itemColetado([posicaoComData('2026-12-24')], '2026-12-26T15:00:00Z') } };
+  const [view] = buildInvestmentsView(contas, doc, _dbComConta('Reserva', 276), 20261226);
+  const publico = publicInvestmentAccountView(view);
+  assert.equal(publico.state, 'reconciled');
+  assert.equal(publico.diffCents, 2);
+  assert.equal(publico.toleranceCents, 500);
 });

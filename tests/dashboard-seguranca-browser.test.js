@@ -331,8 +331,8 @@ async function _loadDashboardOma(t, oneMonthAhead, viewport = { width: 1280, hei
 // ganha o estado real quando /api/horizonte responde. waitFor na linha não
 // espera esse estado — CI lento leria o render intermediário. Este helper
 // espera o tooltip pós-apply da linha "Mês à frente" especificamente.
-const AHEAD_TIP = 'Mostra se o dinheiro que havia no começo do mês paga as despesas dele, '
-  + 'já feitas e agendadas. Gasto não agendado fica fora.';
+const AHEAD_TIP = 'Compara o dinheiro que havia no começo do mês com o que o mês custa. Entram as '
+  + 'despesas já feitas e agendadas; ficam de fora a receita do mês e o gasto não agendado.';
 
 async function _waitOmaTooltip(page, esperado) {
   await assert.doesNotReject(page.waitForFunction(frase => {
@@ -369,10 +369,10 @@ test('DASHBOARD: cobertura parcial mostra pill âmbar com o que falta (mobile 39
   await page.locator('#dash-mes-resumo .dash-sum-tab[data-sum-view="safety"]').click();
   const oma = page.locator('#dash-mes-resumo .dash-sum-ahead');
   assert.match(await oma.innerHTML(), /dash-sum-val neg/);
-  assert.equal((await oma.locator('.dash-sum-kicker').innerText()).trim(), 'Falta para cobrir o mês');
+  assert.equal((await oma.locator('.dash-sum-kicker').innerText()).trim(), 'Contas do mês sem o dinheiro do dia 1º');
   assert.equal(await oma.locator('.dash-sum-sep').count(), 0, 'sem ponto separador');
-  assert.equal(semNbsp(await oma.locator('.dash-sum-val').innerText()).replace(/\s+/g, ' ').trim(), 'Falta para cobrir o mês R$ 122.500,00',
-    '"Falta para cobrir o mês" fica na linha do valor, antes do número');
+  assert.equal(semNbsp(await oma.locator('.dash-sum-val').innerText()).replace(/\s+/g, ' ').trim(), 'Contas do mês sem o dinheiro do dia 1º R$ 122.500,00',
+    '"Contas do mês sem o dinheiro do dia 1º" fica na linha do valor, antes do número');
   assert.equal(await oma.locator('.dash-sum-lbl .dash-sum-kicker').count(), 0, 'a linha do rótulo fica só com o nome');
   const box = await oma.locator('.dash-sum-val').boundingBox();
   assert.ok(box && box.x >= 0 && box.x + box.width <= 390, `valor estourou 390px: ${JSON.stringify(box)}`);
@@ -387,7 +387,7 @@ test('DASHBOARD: caixa inicial ZERO é dado — pill âmbar com o mês inteiro f
   await _waitOmaTooltip(page, 'dinheiro que havia no começo do mês');
   const oma = page.locator('#dash-horizonte .dash-safety-ahead');
   assert.match(await oma.innerHTML(), /dash-safety-ahead-value neg/);
-  assert.match(await oma.innerHTML(), /dash-safety-kicker">Falta para cobrir o mês</);
+  assert.match(await oma.innerHTML(), /dash-safety-kicker">Contas do mês sem o dinheiro do dia 1º</);
   assert.match(semNbsp(await oma.locator('.dash-safety-amount').innerText()), /R\$ 17\.500,00/);
   const tip = semNbsp(await oma.locator('.rpt-info').getAttribute('data-tooltip') || '');
   assert.equal(tip, AHEAD_TIP);
@@ -401,7 +401,7 @@ test('DASHBOARD: caixa inicial NEGATIVO imprime o sinal no tooltip e soma o bura
   });
   await _waitOmaTooltip(page, 'dinheiro que havia no começo do mês');
   const oma = page.locator('#dash-horizonte .dash-safety-ahead');
-  assert.match(await oma.innerHTML(), /dash-safety-kicker">Falta para cobrir o mês</);
+  assert.match(await oma.innerHTML(), /dash-safety-kicker">Contas do mês sem o dinheiro do dia 1º</);
   assert.match(semNbsp(await oma.locator('.dash-safety-amount').innerText()), /R\$ 66\.171,75/);
   const tip = semNbsp(await oma.locator('.rpt-info').getAttribute('data-tooltip') || '');
   assert.equal(tip, AHEAD_TIP, 'sem a conta no tooltip');
@@ -439,7 +439,7 @@ test('DASHBOARD: Mês à frente reúne pergunta e cálculo no próprio ícone', 
   const page = await _loadDashboard(t, { width: 1280, height: 900 });
   const icon = page.locator('#dash-horizonte .dash-safety-ahead .rpt-info').first();
   await assert.doesNotReject(icon.waitFor(), 'ícone ausente em "Mês à frente"');
-  assert.match(await icon.getAttribute('data-tooltip') || '', /^Mostra se o dinheiro que havia no começo do mês/);
+  assert.match(await icon.getAttribute('data-tooltip') || '', /^Compara o dinheiro que havia no começo do mês/);
   assert.equal(await icon.getAttribute('aria-label'), 'Sobre mês à frente');
 
   assert.equal(await page.locator('#dash-horizonte .dash-safety-amount[data-tooltip]').count(), 0,

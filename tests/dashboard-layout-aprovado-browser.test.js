@@ -338,7 +338,7 @@ test('layout aprovado · rosca por grupo: 0, 3 e 11 grupos, cores estáveis e li
     assert.ok(hrefs.every(href => (href || '').startsWith('/transacoes')), `${name}: ${hrefs}`);
     if (fatias === 6) {
       assert.equal(await page.locator('.destino-leg:visible').count(), 6, 'no máximo 5 grupos + Outros');
-      assert.match(await page.locator('#dash-mes-destino').innerText(), /−R\$\s*120,00/, 'o reembolso continua na nota');
+      assert.match(await page.locator('#dash-mes-destino').innerText(), /\(\+R\$\s*120,00\)/, 'o reembolso continua na nota');
     }
     // Mesmo navegador no mês seguinte: as cores gravadas seguem valendo.
     storage = await page.evaluate(() => {

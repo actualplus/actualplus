@@ -15,6 +15,7 @@
 // da soma.
 
 const dates = require('../lib/dates.js');
+const { businessDueDate } = require('./schedule-calendar.js');
 const config = require('../config/config.js');
 const { scheduleDisplayCategory } = require('../lib/utils.js');
 const { withDb, _parseScheduleAmount } = require('./db.js');
@@ -23,7 +24,7 @@ const {
   _isCashBoundaryFlow, _placePastDue, _occurrencesInWindow, _recurrenceEndDateInt, _recurrenceLastDateInt,
   _toDateInt,
   _deriveScheduleDivergence, _scheduleDates, _budgetNamespace, _scheduleNamespace,
-  _coverageTransactions,
+  _coverageTransactions, _withHolidayMargin,
 } = require('./cash-events.js');
 const { scheduleOccurrencesStore, coverageBySchedule, isManualResolution } = require('./schedule-occurrences.js');
 const { _bucketizeRow, _bucketSets } = require('./insights.js');
@@ -106,19 +107,19 @@ function _recurrence(rule, nextDate, projected) {
     month: start.getMonth() + 1,
     weekend: rule.skipWeekend ? (rule.weekendSolveMode === 'before' ? 'before' : 'after') : null,
     endAfter: rule.endMode === 'after_n_occurrences' ? Number(rule.endOccurrences) || null : null,
-    lastDate: projected?.lastDate === undefined ? _lastDate(rule) : _iso(projected.lastDate),
+    lastDate: _lastDate(rule, projected),
   };
 }
 
 /**
- * Último dia em que a regra ainda pode cair, já ajustado pelo fim de semana
- * (término por data ou pela N-ésima ocorrência), ou `null` quando não termina.
- * @param {Record<string, any>} rule
+ * Último dia em que a regra ainda pode cair, já no dia útil (término por data ou
+ * pela N-ésima ocorrência), ou `null` quando não termina.
+ * @param {Record<string, any>} rule @param {Projection} [projected]
  * @returns {string|null}
  */
-function _lastDate(rule) {
-  const endInt = _recurrenceLastDateInt(rule);
-  return endInt === null ? null : _iso(endInt);
+function _lastDate(rule, projected) {
+  const endInt = projected?.lastDate === undefined ? _recurrenceLastDateInt(rule) : projected.lastDate;
+  return endInt === null ? null : _iso(businessDueDate(endInt, rule));
 }
 
 /**
@@ -234,36 +235,38 @@ function _settledOccurrences(dateInts, nextDateInt, range, derived) {
  * mesma regra da timeline (`_placePastDue`, prazo útil), dias de atraso contados
  * do prazo útil como em `fetchOverdueSchedules`.
  * @param {Array<{dateInt: number, status: string, divergence?: boolean}>} occurrences
- * @param {number} todayInt
+ * @param {number} todayInt @param {Record<string, any>|null} rule
  * @returns {ReturnType<typeof _occurrenceState>|null}
  */
-function _nextState(occurrences, todayInt) {
+function _nextState(occurrences, todayInt, rule) {
   const next = occurrences.find(occurrence => occurrence.status === 'pending');
   if (!next) return null;
-  return _occurrenceState(next, todayInt);
+  return _occurrenceState(next, todayInt, rule);
 }
 
-/** Estado de uma ocorrência pela mesma regra útil da Agenda.
+/** Estado de uma ocorrência pela mesma regra útil da Agenda. `dueDate` é a data do
+ * Actual (identidade das ações); `adjustedDate` só existe quando o feriado a muda.
  * @param {{dateInt: number, status: string, divergence?: boolean}} occurrence
- * @param {number} todayInt
- * @returns {{date: string, dueDate: string, status: 'paid'|'overdue'|'today'|'upcoming'|'skipped', daysLate: number|null,
- *   divergence?: boolean}}
+ * @param {number} todayInt @param {Record<string, any>|null} rule
+ * @returns {{date: string, dueDate: string, adjustedDate?: string,
+ *   status: 'paid'|'overdue'|'today'|'upcoming'|'skipped', daysLate: number|null, divergence?: boolean}}
  */
-function _occurrenceState(occurrence, todayInt) {
+function _occurrenceState(occurrence, todayInt, rule) {
   const dueDate = _iso(occurrence.dateInt);
-  const divergence = occurrence.divergence === true;
-  if (occurrence.status === 'paid') return { date: dueDate, dueDate, status: 'paid', daysLate: null };
-  if (occurrence.status === 'skipped') return { date: dueDate, dueDate, status: 'skipped', daysLate: null };
-  const placed = _placePastDue({ next_date: occurrence.dateInt }, todayInt);
+  const businessDate = _iso(businessDueDate(occurrence.dateInt, rule));
+  const due = { dueDate, ...(businessDate === dueDate ? {} : { adjustedDate: businessDate }) };
+  const divergence = occurrence.divergence === true ? { divergence: true } : {};
+  if (occurrence.status === 'paid') return { date: businessDate, ...due, status: 'paid', daysLate: null };
+  if (occurrence.status === 'skipped') return { date: businessDate, ...due, status: 'skipped', daysLate: null };
+  const placed = _placePastDue({ next_date: occurrence.dateInt, _date: JSON.stringify(rule) }, todayInt);
   if (placed.overdue) {
     const today = _iso(todayInt);
-    return { date: today, dueDate, status: 'overdue',
-      daysLate: Math.max(0, dates.daysBetween(dates.nextBusinessDayOnOrAfter(dueDate), today)),
-      ...(divergence ? { divergence: true } : {}) };
+    return { date: today, ...due, status: 'overdue',
+      daysLate: Math.max(0, dates.daysBetween(dates.nextBusinessDayOnOrAfter(businessDate), today)),
+      ...divergence };
   }
   const status = placed.next_date === todayInt ? 'today' : 'upcoming';
-  return { date: _iso(placed.next_date), dueDate, status, daysLate: null,
-    ...(divergence ? { divergence: true } : {}) };
+  return { date: _iso(placed.next_date), ...due, status, daysLate: null, ...divergence };
 }
 
 /**
@@ -334,35 +337,46 @@ function _nominalDates(row, rule, range, projected) {
 }
 
 /**
- * As próximas datas pendentes e se o fim de semana mudou cada uma (comparada à
- * mesma regra sem `skipWeekend`, par a par pela data).
+ * Uma próxima data: a do dia útil e, quando difere da nominal, de onde ela veio.
+ * `holiday` marca a nominal em dia de semana que mudou por ser feriado.
+ * @param {number} dateInt data do Actual @param {number|undefined} nominal
+ * @param {Record<string, any>|null} rule
+ * @returns {{date: string, nominal: string|null, holiday?: boolean}}
+ */
+function _dateEntry(dateInt, nominal, rule) {
+  const shown = businessDueDate(dateInt, rule);
+  if (!rule?.skipWeekend || !nominal || nominal === shown) return { date: _iso(shown), nominal: null };
+  const day = dates.parseAbDate(nominal);
+  const holiday = day.getDay() % 6 !== 0 && dates.isHoliday(day);
+  return { date: _iso(shown), nominal: _iso(nominal), ...(holiday ? { holiday } : {}) };
+}
+
+/**
+ * As próximas datas pendentes e se o fim de semana ou o feriado mudou cada uma
+ * (comparada à mesma regra sem `skipWeekend`, par a par pela data).
  * @param {any} row
  * @param {Record<string, any>|null} rule
  * @param {Array<{dateInt: number, status: string, divergence?: boolean}>} occurrences
  * @param {{fromInt: number, toInt: number}} range
  * @param {Projection} [projected]
- * @returns {Array<{date: string, nominal: string|null, divergence?: boolean}>}
+ * @returns {Array<{date: string, nominal: string|null, holiday?: boolean}>}
  */
 function _nextDates(row, rule, occurrences, range, projected) {
   const pending = occurrences.filter(occurrence => occurrence.status === 'pending' && !occurrence.divergence)
     .slice(0, NEXT_DATES);
   if (!rule?.skipWeekend || pending.length === 0) {
-    return pending.map(occurrence => ({ date: _iso(occurrence.dateInt), nominal: null,
-      ...(occurrence.divergence ? { divergence: true } : {}) }));
+    return pending.map(occurrence => _dateEntry(occurrence.dateInt, undefined, rule));
   }
   const nominalsOf = _nominalsByAdjusted(_nominalDates(row, rule, range, projected), rule.weekendSolveMode ?? 'after');
   /** @type {Map<number, number>} */
   const seen = new Map();
-  /** @type {Array<{date: string, nominal: string|null, divergence?: boolean}>} */
+  /** @type {Array<{date: string, nominal: string|null, holiday?: boolean}>} */
   const result = [];
   for (const occurrence of occurrences) {
     const index = seen.get(occurrence.dateInt) ?? 0;
     seen.set(occurrence.dateInt, index + 1);
     if (occurrence.status !== 'pending' || occurrence.divergence) continue;
-    const nominal = nominalsOf.get(occurrence.dateInt)?.[index];
-    result.push({ date: _iso(occurrence.dateInt),
-      nominal: nominal && nominal !== occurrence.dateInt ? _iso(nominal) : null,
-      ...(occurrence.divergence ? { divergence: true } : {}) });
+    result.push(_dateEntry(occurrence.dateInt, nominalsOf.get(occurrence.dateInt)?.[index], rule));
     if (result.length === NEXT_DATES) break;
   }
   return result;
@@ -385,6 +399,27 @@ function _window(now) {
   };
 }
 
+/** Janela de um agendamento: a da página, começando antes quando há atrasada.
+ * @param {any} row @param {ReturnType<typeof _window>} win */
+function _range(row, win) {
+  return { fromInt: Math.min(row.next_date || win.startInt, win.startInt), toInt: win.endInt };
+}
+
+/** A janela com a folga do feriado: a data do Actual de quem o dia útil traz para
+ * dentro dela fica até alguns dias fora. @param {{fromInt: number, toInt: number}} range */
+function _expansionRange(range) {
+  return { fromInt: _withHolidayMargin(range.fromInt, -1), toInt: _withHolidayMargin(range.toInt) };
+}
+
+/** Tira o que só a folga trouxe: fica quem tem a data do Actual ou a do dia útil
+ * dentro da janela (a inferida entra sempre, mesmo anterior a ela).
+ * @param {number} dateInt @param {Record<string, any>|null} rule
+ * @param {{fromInt: number, toInt: number}} range */
+function _inRange(dateInt, rule, range) {
+  const shown = businessDueDate(dateInt, rule);
+  return Math.max(dateInt, shown) >= range.fromInt && Math.min(dateInt, shown) <= range.toInt;
+}
+
 /**
  * Um agendamento ativo, pronto para a página.
  * @param {any} row
@@ -399,7 +434,8 @@ function _item(row, ctx) {
   const projected = ctx.projection.get(row.id);
   const recurrence = _recurrence(rule, row.next_date, projected);
   const linked = ctx.linked.get(row.id) || [];
-  const range = { fromInt: Math.min(row.next_date || ctx.win.startInt, ctx.win.startInt), toInt: ctx.win.endInt };
+  const shownRange = _range(row, ctx.win);
+  const range = _expansionRange(shownRange);
   const dateInts = projected?.dates ?? _scheduleDates(row, range.fromInt, range.toInt);
   const namespace = _scheduleNamespace(ctx.namespace, row);
   const derived = _deriveScheduleDivergence(row, rule, linked, ctx.occurrenceDocument, namespace,
@@ -407,13 +443,14 @@ function _item(row, ctx) {
   if (derived?.observeNextDate) {
     ctx.observations.push({ scheduleId: row.id, date: derived.observeNextDate, namespace, occurrences: derived.evidence });
   }
-  const occurrences = _settledOccurrences(dateInts, row.next_date, range, derived);
+  const occurrences = _settledOccurrences(dateInts, row.next_date, range, derived)
+    .filter(occurrence => occurrence.divergence || _inRange(occurrence.dateInt, rule, shownRange));
   const payments = _payments(linked);
   const outsideReason = _outsideReason(row, ctx.contributionNames);
   const cost = _costOf(row, amount, ctx.contributionNames);
   const op = _amountOp(row._conditions);
   const divergences = (derived?.inferred || []).map(dateInt =>
-    _occurrenceState({ dateInt, status: 'pending', divergence: true }, ctx.win.todayInt));
+    _occurrenceState({ dateInt, status: 'pending', divergence: true }, ctx.win.todayInt, rule));
   return {
     id: row.id,
     name: row.name || '',
@@ -431,9 +468,10 @@ function _item(row, ctx) {
     inCost: outsideReason === null,
     outsideReason,
     endsThisMonth: recurrence.lastDate !== null && recurrence.lastDate <= ctx.win.monthEnd,
-    next: _nextState(occurrences, ctx.win.todayInt),
+    next: _nextState(occurrences, ctx.win.todayInt, rule),
     divergences,
     occurrences,
+    rule,
     detail: {
       nextDates: _nextDates(row, rule, occurrences, range, projected),
       payments: payments.slice(0, PAYMENTS_SHOWN),
@@ -454,10 +492,11 @@ function _months(items, win) {
   const byMonth = new Map(win.months.map(month => [month, { month, total: 0, paid: 0, pending: 0, occurrences: [] }]));
   for (const item of items) {
     for (const occurrence of item.occurrences) {
-      const bucket = byMonth.get(_iso(occurrence.dateInt).slice(0, 7));
+      const state = _occurrenceState(occurrence, win.todayInt, item.rule);
+      const date = state.adjustedDate ?? state.dueDate;
+      const bucket = byMonth.get(date.slice(0, 7));
       if (!bucket || occurrence.status === 'passed') continue;
-      const state = _occurrenceState(occurrence, win.todayInt);
-      bucket.occurrences.push({ id: item.id, date: state.dueDate, status: state.status, daysLate: state.daysLate,
+      bucket.occurrences.push({ id: item.id, date, status: state.status, daysLate: state.daysLate,
         ...(state.divergence ? { divergence: true } : {}) });
       // Pular não é desembolso: a ocorrência continua visível no mês, mas não
       // entra em total, pago nem pendente.
@@ -547,7 +586,7 @@ function fetchSchedulesPage(db, now = new Date(), projection = new Map()) {
       asOf: dates.isoDate(now),
       ..._totals(items),
       months: _months(items, win),
-      items: items.map(({ occurrences: _occurrences, ...item }) => ({ ...item, countsMonthly: countsMonthly(item) })),
+      items: items.map(({ occurrences: _occurrences, rule: _rule, ...item }) => ({ ...item, countsMonthly: countsMonthly(item) })),
       completed: rows.filter(row => row.completed).map(row => _completedItem(row, linked, ctx.contributionNames)),
     };
   };
@@ -557,7 +596,7 @@ function fetchSchedulesPage(db, now = new Date(), projection = new Map()) {
 /**
  * Pedidos de projeção à API: a regra de cada agendamento ativo e, com fim de
  * semana, a mesma regra sem o ajuste (as nominais, ±2 dias para pegar as que o
- * ajuste empurra para dentro da janela). A janela segue o `range` de `_item`.
+ * ajuste empurra para dentro da janela). A janela é a de expansão de `_item`.
  * @param {any[]} rows
  * @param {ReturnType<typeof _window>} win
  * @returns {import('./schedule-dates.js').DateRequest[]}
@@ -568,8 +607,9 @@ function _projectionRequests(rows, win) {
     const rule = _parseRule(row._date);
     const date = rule?.frequency ? rule : (/^\d{4}-\d{2}-\d{2}$/.test(row._date ?? '') ? row._date : null);
     if (!date) continue;
-    const start = _iso(Math.min(row.next_date || win.startInt, win.startInt));
-    const end = _iso(win.endInt);
+    const range = _expansionRange(_range(row, win));
+    const start = _iso(range.fromInt);
+    const end = _iso(range.toInt);
     requests.push({ key: row.id, date, options: { start, end } });
     if (rule?.frequency && rule.endMode && rule.endMode !== 'never') {
       const lastStart = typeof rule.start === 'string' ? rule.start : start;

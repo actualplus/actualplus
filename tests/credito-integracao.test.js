@@ -74,7 +74,7 @@ test('contas: selo reflete últimos 30 dias, cartão simbólico e cartão sem li
       },
     },
   });
-  assert.equal(checking.badge, '18/30 dias no cheque especial · hoje sem uso');
+  assert.equal(checking.badge, 'Negativo 18 dos últimos 30 dias · hoje sem uso');
   assert.match(checking.badgeTooltip, /O percentual é o uso de hoje sobre o limite contratado\. A cor considera também os últimos 30 dias\./);
   assert.doesNotMatch(checking.badgeTooltip, /maior uso diário/);
 

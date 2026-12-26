@@ -17,6 +17,9 @@
 // 3. Conta de consumo varia por natureza (luz +56%, água −24%): série só conta
 //    quando as três últimas cobranças estão a ±10% da mediana delas.
 //
+// Compra parcelada tem fim e já aparece em Parcelas: a parcela identificada pelo
+// banco não entra na detecção.
+//
 // Uma série é mensal: ≥3 cobranças com 25–35 dias entre elas. Cobrança extra a
 // menos de 25 dias da seguinte é PULADA (um avulso de valor parecido dias depois da
 // mensalidade), mas se os extras passam
@@ -25,6 +28,7 @@
 
 const crypto = require('node:crypto');
 const dates = require('../lib/dates.js');
+const { purchaseInstallmentOf } = require('../pluggy/payload.js');
 const { withDb, SAFE_TXN, _brlAccountSql, _transferExclusionSql } = require('./db.js');
 
 const WINDOW_DAYS = 400;          // 13 meses: um ano de série + a comparação do reajuste
@@ -279,12 +283,26 @@ function _idSql(db) {
   };
 }
 
-/** Saídas no perímetro do detector, entre as datas inteiras.
+/** O payload do banco de cada linha; na parte de um dividido, o do pai.
+ * @param {import('better-sqlite3').Database} db */
+function _payloadSql(db) {
+  const columns = new Set(db.prepare('PRAGMA table_info(transactions)').all().map(c => c.name));
+  if (!columns.has('raw_synced_data')) return { field: 'NULL', join: '' };
+  if (!columns.has('parent_id')) return { field: 't.raw_synced_data', join: '' };
+  return {
+    field: "COALESCE(NULLIF(t.raw_synced_data, ''), origem.raw_synced_data)",
+    join: 'LEFT JOIN transactions origem ON origem.id = t.parent_id AND origem.tombstone = 0',
+  };
+}
+
+/** Saídas no perímetro do detector, sem parcelas de compra, entre as datas inteiras.
  * @param {import('better-sqlite3').Database} db
  * @param {{from: number, to: number}} range @param {{fields: string, joins: string}} [extra] */
 function _readOutflows(db, { from, to }, extra = { fields: '', joins: '' }) {
+  const payload = _payloadSql(db);
   return db.prepare(`
     SELECT t.id, t.date, -t.amount AS amount, a.name AS account, c.name AS category,${extra.fields}
+      ${payload.field} AS payload,
       COALESCE(NULLIF(TRIM(p.name), ''), NULLIF(TRIM(t.imported_description), ''), '') AS description
     FROM transactions t
     JOIN accounts a ON a.id = t.acct
@@ -292,13 +310,15 @@ function _readOutflows(db, { from, to }, extra = { fields: '', joins: '' }) {
     LEFT JOIN category_groups g ON g.id = c.cat_group
     LEFT JOIN payees p ON p.id = t.description
     ${extra.joins}
+    ${payload.join}
     WHERE ${SAFE_TXN} AND ${_brlAccountSql()}
       AND a.tombstone = 0 AND a.offbudget = 0
       AND t.amount < 0 AND t.date >= ? AND t.date <= ?
       AND (p.transfer_acct IS NULL OR p.transfer_acct = '')
       AND (g.id IS NULL OR (g.is_income = 0 AND ${_transferExclusionSql('g')}))
   `).all(from, to)
-    .map(row => ({ ...row, date: dates.isoDate(dates.parseAbDate(row.date)) }));
+    .filter(row => !purchaseInstallmentOf(row.payload))
+    .map(({ payload: _payload, ...row }) => ({ ...row, date: dates.isoDate(dates.parseAbDate(row.date)) }));
 }
 
 /**

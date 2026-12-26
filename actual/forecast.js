@@ -1478,7 +1478,7 @@ function _compute(opts, db) {
   // com a marca de divergência: o valor já está no fluxo/saldo conhecido.
   const inferredOneoffs = knownEvents.filter(event => event.divergence === true).map(event => ({
     name: eventNames.get(event.id) || event.name || '',
-    occ: [_toMoInt(dates.parseIso(event.originalDueDate || event.date))],
+    occ: [_toMoInt(dates.parseIso(event.adjustedDueDate || event.originalDueDate || event.date))],
     amt: event.amount,
     catId: event.categoryId ?? null,
     divergence: true,

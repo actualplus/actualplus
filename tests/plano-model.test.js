@@ -1042,3 +1042,15 @@ test('plannedSections: alocação negativa entra com o sinal nas linhas e nos to
   assert.deepEqual(section.groups[0].categories, [
     { name: 'Aluguel', planned: 10000 }, { name: 'Obra', planned: -4000 }]);
 });
+
+test('payrollNotes diz quais holerites somam a contribuição do empregador quando são vários', () => {
+  const data = { payroll: { employer: 80000, employerParts: { fgts: 80000, patrocinadora: 0 },
+    employerTypes: ['mensal', 'decimoTerceiro'] } };
+  assert.match(payrollNotes(data).employerDetail, /\(mensal \+ 13º\)/);
+});
+
+test('payrollNotes de um holerite só não acrescenta os tipos', () => {
+  const data = { payroll: { employer: 80000, employerParts: { fgts: 80000, patrocinadora: 0 },
+    employerTypes: ['mensal'] } };
+  assert.doesNotMatch(payrollNotes(data).employerDetail, /mensal|\(/);
+});

@@ -3,13 +3,13 @@
 // @ts-check
 
 // Sidebar recolhida? A escolha do usuário vale ('1' recolhida, '0' aberta);
-// sem escolha, tablet de toque em RETRATO nasce recolhido: no iPad Pro 11 a
-// sidebar de 220px comia 26% da largura e deixava 566px de conteúdo — abaixo
-// da grade do Dashboard. Fonte única: `app.js` relê a mesma regra daqui.
+// sem escolha, janela entre o layout de telefone e 1200px nasce recolhida: a
+// sidebar de 220px deixava ~800px de conteúdo em 1024 (descrição de Transações
+// em 4 linhas, filtros cortados) e 566px no iPad Pro 11 em retrato.
+// Fonte única: `app.js` relê a mesma regra daqui.
 (function () {
   var KEY = 'actualplus-sidebar-collapsed';
-  var TABLET_PORTRAIT = '(any-pointer: coarse) and (orientation: portrait)'
-    + ' and (min-width: 769px) and (max-width: 1023px)';
+  var NARROW = '(min-width: 769px) and (max-width: 1199px)';
   /** @returns {string|null} */
   function stored() {
     try { return localStorage.getItem(KEY); } catch { return null; }
@@ -19,9 +19,9 @@
     var pref = stored();
     if (pref === '1') return true;
     if (pref === '0') return false;
-    return window.matchMedia(TABLET_PORTRAIT).matches;
+    return window.matchMedia(NARROW).matches;
   }
-  /** @type {any} */ (window).ActualSidebar = { KEY: KEY, TABLET_PORTRAIT: TABLET_PORTRAIT, stored: stored, startsCollapsed: startsCollapsed };
+  /** @type {any} */ (window).ActualSidebar = { KEY: KEY, NARROW: NARROW, stored: stored, startsCollapsed: startsCollapsed };
   if (startsCollapsed()) document.documentElement.classList.add('sidebar-collapsed');
 })();
 

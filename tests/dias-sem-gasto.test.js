@@ -84,7 +84,7 @@ test('view do card: 30 dias na manchete, sequências com período no tooltip, ga
   assert.equal(view.leadLabel, '8 de 30 dias', 'pausas nos dias 2, 3, 9–11, 17, 24 e 25');
   assert.equal(view.contextLabel, 'sem gasto livre até 11/06');
   assert.deepEqual(view.rows.map(row => [row.label, row.value]), [
-    ['Últimos 90 dias', '20 de 90'], ['Maior sequência em 90 dias', '4 dias'], ['Sequência atual', 'gasto livre ontem'],
+    ['Últimos 90 dias', '20 de 90'], ['Maior sequência em 90 dias', '4 dias'], ['Dias seguidos sem gasto livre até ontem', '0 dias'],
   ]);
   assert.match(view.rows[1].tooltip, /^\d{2}\/\d{2} a \d{2}\/\d{2}$/);
   const one = buildSpendFreeView({ configured: true, lastDay: LAST, last30: { days: 30, free: 1 },

@@ -61,7 +61,7 @@ O que entrou na conta.
 Previdência descontada nos holerites que não são mensal nem adiantamento — 13º, férias, PLR,
 rescisão e outros —, sem o que já foi lançado como aporte. É informativa: não entra na
 receita-base, no pilar Investimentos, na composição, no Não alocado nem na receita de Relatórios.
-A Taxa de poupança e a Taxa de aporte continuam a contá-la, e as dicas a mostram como termo
+A Taxa de aporte, com ou sem o holerite, continua a contá-la, e as dicas a mostram como termo
 próprio.
 
 **Despesas descontadas no holerite**:
@@ -167,9 +167,13 @@ Investimentos. Julgado por alvo. Completa é o que dá para resgatar hoje cobrir
 liquidez confirmada pelas posições da conta; o saldo cobrir o alvo é outro fato, dito ao lado.
 _Evitar_: economias, poupança (como nome do pilar), colchão, reservas e objetivos
 
-**Taxa de poupança**:
-O quanto da receita virou aporte no mês — Investimentos mais Reserva sobre a receita. É métrica,
-não pilar, e mantém o nome.
+**Taxa de aporte**:
+O quanto da receita-base virou aporte no mês. Entram os aportes líquidos de Investimentos e Reserva
+(resgate reduz) e a previdência descontada no holerite, inclusive a do 13º, férias ou PLR. Não olha
+caixa nem dívida: pode ser positiva num mês em que o caixa caiu, por isso o destaque de Relatórios
+mostra Ficou em caixa ao lado. A variante "com o holerite" soma a contrapartida da patrocinadora e o
+FGTS. É métrica, não pilar.
+_Evitar_: taxa de poupança
 
 **Outros**:
 Despesa categorizada que não pertence a nenhum pilar.
@@ -350,13 +354,30 @@ aporte mudam o caixa, não o resultado — aporte não é despesa. Positivo se l
 negativo, "Déficit do mês"; zero, "Resultado do mês". A mesma conta vale no mês fechado e no mês
 em andamento, com a receita e a despesa até hoje. Quando o holerite muda a receita ou a despesa, a
 tela diz "Resultado com o holerite" (e "Receita com o holerite", "Despesa com o holerite"); sem isso,
-o número é o mesmo de Transações.
+o número é o mesmo de Entradas − saídas nas contas.
 _Evitar_: sobra do mês, resultado operacional, déficit operacional
+
+**Entradas − saídas nas contas**:
+A manchete de Transações no mês: o que entrou menos o que saiu das contas do orçamento em reais, até
+hoje no mês em andamento. Ficam de fora transferências, contas fora do orçamento, outras moedas e os
+descontos do holerite, que não passam pelas contas. Não é o Resultado do mês: com holerite, os dois
+diferem pelos aportes e pela amortização do consignado descontados nele.
+
+**Contas do mês sem o dinheiro do dia 1º**:
+No Mês à frente, a parte das despesas do mês que o saldo do começo do mês não paga. Entram as
+despesas já feitas e as agendadas do mês inteiro, menos esse saldo. Ficam de fora a receita do mês e
+o gasto não agendado. Não é a Folga até o salário, que vai de hoje ao próximo salário.
+_Evitar_: falta para cobrir o mês
+
+**Contribuição do empregador**:
+FGTS e contrapartida da patrocinadora, fora da receita-base e dos pilares. No Plano soma todos os
+holerites do mês e, quando há mais de um, diz quais ("mensal + 13º"); a página Holerite mostra só o
+escolhido.
 
 **Poupança do mês**:
 Aportes líquidos de Investimentos e Reserva — aporte soma, resgate reduz — mais a poupança do
-holerite — contrapartida da patrocinadora e FGTS — quando existe, com a taxa de poupança ao lado.
-Valor e percentual usam a mesma base: a taxa de poupança com o holerite é a poupança líquida mais a
+holerite — contrapartida da patrocinadora e FGTS — quando existe, com a taxa de aporte ao lado.
+Valor e percentual usam a mesma base: a taxa de aporte com o holerite é a poupança líquida mais a
 do holerite dividida pela receita-base mais essa mesma poupança. Nela contam só a contrapartida da
 patrocinadora e o FGTS, diferente da "Poupança no holerite" da página, que inclui a previdência
 descontada. Não é a sobra do mês. Negativa, aparece com sinal.
@@ -535,7 +556,7 @@ categorias, favorecidos e notas do orçamento continuam no idioma em que foram e
 | Gasto livre | Guilt-free spending |
 | Investimentos | Investments |
 | Reserva | Emergency fund |
-| Taxa de poupança | Savings rate |
+| Taxa de aporte | Contribution rate |
 | Outros | Other |
 | Teto | Cap |
 | Alvo | Target |
@@ -567,6 +588,9 @@ categorias, favorecidos e notas do orçamento continuam no idioma em que foram e
 | Folga diária | Daily spending allowance |
 | Folga do mês | Monthly spending allowance |
 | Resultado do mês | Monthly result |
+| Entradas − saídas nas contas | Incoming − outgoing in accounts |
+| Contas do mês sem o dinheiro do dia 1º | Month's bills without money from day 1 |
+| Contribuição do empregador | Employer contribution |
 | Superávit do mês | Monthly surplus |
 | Déficit do mês | Monthly deficit |
 | Poupança do mês | Monthly savings |

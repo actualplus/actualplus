@@ -12,7 +12,7 @@ const Indicadores = require('./indicadores.js');
 
 // ─── RELATÓRIO EXECUTIVO MENSAL ──────────────────────────────────────────────
 
-const EXECUTIVE_PREHEADER = 'Resultado, poupança, patrimônio e reserva.';
+const EXECUTIVE_PREHEADER = 'Resultado, aportes, patrimônio e reserva.';
 const NO_EXECUTIVE_PRIORITIES = 'Nenhuma prioridade crítica neste fechamento.';
 
 function _execHelpers(context) {
@@ -268,7 +268,7 @@ function _showCashDrain(data) {
 }
 
 /**
- * KPIs do topo do Executivo: taxa de poupança e patrimônio. Extraído para a
+ * KPIs do topo do Executivo: taxa de aporte e patrimônio. Extraído para a
  * função principal caber no teto de 100 linhas.
  * @param {any} r @param {any} t @param {any} m @param {number|null} savingsRate
  * @param {number|null} savingsTarget @param {any} netWorth @param {string} netWorthSign
@@ -276,7 +276,7 @@ function _showCashDrain(data) {
 function _execKpisHtml(r, t, m, savingsRate, savingsTarget, netWorth, netWorthSign) {
   return r.renderKpiRow([
     {
-      label: m.t('kpi.savings', 'Poupança'),
+      label: m.t('kpi.savings', 'Taxa de aporte'),
       // Menos tipográfico, como todo o resto do e-mail: com receita menor que
       // a despesa o valor fica negativo (−167% em julho/2026) e o hífen ASCII
       // do Number destoava dos "−R$" ao lado.
@@ -449,8 +449,8 @@ function _executiveTextSections(data, theme, m = _execHelpers(null)) {
       }),
       m.t('text.income', 'Receita: {{amount}}.', { amount: m.fmtPlain(data.receita.total) }),
       m.t('text.expenses', 'Despesas: {{amount}}.', { amount: m.fmtPlain(opTotal) }),
-      savingsRate === null ? m.t('text.savingsNoIncome', 'Poupança: sem receita no mês.')
-        : m.t('text.savingsRate', 'Poupança: {{rate}}% da receita (aportes em Investimentos e Reserva).', { rate: savingsRate }),
+      savingsRate === null ? m.t('text.savingsNoIncome', 'Taxa de aporte: sem receita no mês.')
+        : m.t('text.savingsRate', 'Taxa de aporte: {{rate}}% da receita (aportes em Investimentos e Reserva).', { rate: savingsRate }),
     ] },
     { heading: m.t('sections.priorities', 'Prioridades'), lines: priorities.length > 0 ? priorities.map(priority => priority.text) : [m.t('priorities.none', NO_EXECUTIVE_PRIORITIES)] },
     // Mesmo par de seções do HTML, na mesma ordem — some junto quando não há

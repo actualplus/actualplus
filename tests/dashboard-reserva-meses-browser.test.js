@@ -148,7 +148,7 @@ test('RESERVA 390: cenários cabem na coluna e os dois valores usam o mesmo nív
   }
 });
 
-test('RESERVA 390: "Falta para cobrir o mês" abre a célula do valor, alinhada à da Reserva', async t => {
+test('RESERVA 390: "Contas do mês sem o dinheiro do dia 1º" abre a célula do valor, alinhada à da Reserva', async t => {
   const horizonte = {
     ...horizonteComReserva({}),
     oneMonthAhead: {
@@ -180,7 +180,7 @@ test('RESERVA 390: "Falta para cobrir o mês" abre a célula do valor, alinhada 
   });
   assert.equal(r.kickerNoRotulo, false, 'o kicker saiu da linha do rótulo');
   assert.equal(r.resto, 0, 'sem ponto separador');
-  assert.equal(r.texto, 'Falta para cobrir o mês');
+  assert.equal(r.texto, 'Contas do mês sem o dinheiro do dia 1º');
   assert.equal(r.acimaDoValor, true, 'kicker na linha acima do valor');
   assert.ok(Math.abs(r.topoValor - r.topoReserva) <= 0.5,
     `valor do Mês à frente na altura do valor da Reserva (${r.topoValor} / ${r.topoReserva})`);

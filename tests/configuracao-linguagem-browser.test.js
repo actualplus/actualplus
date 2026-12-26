@@ -41,11 +41,11 @@ test('faixa compacta: uma linha, sem chips, só quando há problema fora de Cone
 
 test('Avançado nasce recolhido e leva o nome que o usuário procura', async () => {
   await comPagina(async page => {
-    const grupo = page.locator('[data-options="folga"]');
+    const grupo = page.locator('[data-options="reserva"]');
     assert.equal(await grupo.count(), 1);
     assert.equal(await grupo.getAttribute('open'), null, 'Avançado não pode abrir sozinho');
     assert.match(await grupo.locator('summary').textContent(), /^Avançado/);
-    assert.equal(await page.locator('[data-path="plano.safetyMargin"]').isVisible(), false);
+    assert.equal(await page.locator('[data-path="plano.savingsTarget"]').isVisible(), false);
   });
 });
 

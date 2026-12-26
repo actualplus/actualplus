@@ -388,10 +388,105 @@
    * @returns {function(number): string}
    */
   function brlTick() {
+    return function (v, _index, ticks) {
+      // Eixo: valor redondo abaixo de mil sai sem centavos ("R$ 0" ao lado de "R$ 10 mil").
+      if (Number.isInteger(v) && Math.abs(v) < 1000) {
+        return maskMoney(_F.fmtMoneyReais(v).replace(/[.,]00$/, ''));
+      }
+      if (!ticks || !_F.formatBRLCompact) return compactMoney()(v);
+      return maskMoney(_F.formatBRLCompact(v, { decimals: _tickDecimals(v, ticks) }));
+    };
+  }
+
+  /** Divisor da escala compacta (mil/mi/bi). @param {number} v */
+  function _compactScale(v) {
+    var abs = Math.abs(v);
+    return abs >= 1e9 ? 1e9 : abs >= 1e6 ? 1e6 : abs >= 1e3 ? 1e3 : 1;
+  }
+
+  /** Casas do eixo: as mesmas em todas as marcas da mesma escala, o bastante
+   * para a mais fina delas ("R$ 2,10 mi" ao lado de "R$ 2,12 mi").
+   * @param {number} v @param {{value: number}[]} ticks @returns {number} */
+  function _tickDecimals(v, ticks) {
+    var scale = _compactScale(v);
+    return ticks.reduce(function (most, tick) {
+      if (_compactScale(tick.value) !== scale) return most;
+      var hundredths = Math.round(Math.abs(tick.value) / scale * 100);
+      return Math.max(most, hundredths % 100 === 0 ? 0 : hundredths % 10 === 0 ? 1 : 2);
+    }, 0);
+  }
+
+  /** Valor compacto com centavos abaixo de mil (rótulo de ponto, não de eixo). */
+  function compactMoney() {
     return function (v) {
       if (_F.formatBRLCompact) return maskMoney(_F.formatBRLCompact(v));
       return maskMoney(_formatBRL(v, { decimals: 0 }));
     };
+  }
+
+  // ─── RÓTULO FORA DA LINHA ───────────────────────────────────────────────────
+
+  /** Folga entre o texto e a linha da série. */
+  var LABEL_CLEARANCE = 2;
+
+  /** Caixa de um texto pela linha de base. `align` é o `ctx.textAlign`.
+   * @param {number} x @param {number} baseline @param {number} width
+   * @param {number} size @param {string} align */
+  function textBox(x, baseline, width, size, align) {
+    var left = align === 'right' ? x - width : align === 'center' ? x - width / 2 : x;
+    return { left: left, right: left + width, top: baseline - size * 0.8, bottom: baseline + size * 0.2 };
+  }
+
+  /** Pixels de uma série; ponto sem valor vira `null` e interrompe a linha.
+   * @param {any} chart @param {Array<number|null>} data @param {string} [scaleId] */
+  function linePoints(chart, data, scaleId) {
+    var y = chart.scales[scaleId || 'y'];
+    return data.map(function (v, i) {
+      return v == null ? null : { x: chart.scales.x.getPixelForValue(i), y: y.getPixelForValue(v) };
+    });
+  }
+
+  /** O trecho a–b passa por dentro da caixa? (recorte de Liang-Barsky)
+   * @param {{x:number,y:number}} a @param {{x:number,y:number}} b @param {any} box */
+  function _segmentHits(a, b, box) {
+    var from = 0, to = 1;
+    var dx = b.x - a.x, dy = b.y - a.y;
+    var edges = [
+      [-dx, a.x - box.left + LABEL_CLEARANCE], [dx, box.right + LABEL_CLEARANCE - a.x],
+      [-dy, a.y - box.top + LABEL_CLEARANCE], [dy, box.bottom + LABEL_CLEARANCE - a.y],
+    ];
+    return edges.every(function (edge) {
+      var p = edge[0], q = edge[1];
+      if (p === 0) return q >= 0;
+      if (p < 0) from = Math.max(from, q / p);
+      else to = Math.min(to, q / p);
+      return from <= to;
+    });
+  }
+
+  /** Quantos trechos das linhas cruzam a caixa.
+   * @param {any} box @param {Array<Array<{x:number,y:number}|null>>} lines */
+  function _lineHits(box, lines) {
+    return lines.reduce(function (total, points) {
+      return total + points.filter(function (point, i) {
+        var previous = points[i - 1] || point;
+        return point != null && _segmentHits(previous, point, box);
+      }).length;
+    }, 0);
+  }
+
+  /** Primeira posição candidata que nenhuma linha cruza; sem nenhuma livre, a
+   * menos cruzada (o rótulo nunca some).
+   * @template {{box: any}} T
+   * @param {T[]} candidates em ordem de preferência
+   * @param {Array<Array<{x:number,y:number}|null>>} lines @returns {T} */
+  function clearSpot(candidates, lines) {
+    var best = candidates[0], fewest = Infinity;
+    for (var i = 0; i < candidates.length && fewest > 0; i++) {
+      var hits = _lineHits(candidates[i].box, lines);
+      if (hits < fewest) { best = candidates[i]; fewest = hits; }
+    }
+    return /** @type {T} */ (best);
   }
 
   /**
@@ -418,8 +513,18 @@
         ctx.fillStyle = col || chartColors().text;
         ctx.textAlign = 'right';
         // Último ponto no topo da escala jogaria o rótulo para fora do canvas.
-        var labelY = v >= 0 ? Math.max(y - 8, CHART_VALUE_SIZE) : y + 14;
-        ctx.fillText(maskMoney((opts.fmt || brlTick())(v)), x + 2, labelY);
+        var text = maskMoney((opts.fmt || compactMoney())(v));
+        var width = ctx.measureText(text).width;
+        var above = Math.max(y - 8, CHART_VALUE_SIZE);
+        var below = y + 14;
+        var baselines = v >= 0 ? [above, below] : [below, above];
+        [1, 2, 3].forEach(function (step) { baselines.push(above - step * 14, below + step * 14); });
+        var spots = baselines
+          .filter(function (b, n) { return n === 0 || (b >= CHART_VALUE_SIZE && b <= chart.height - 4); })
+          .map(function (b) { return { baseline: b, box: textBox(x, b, width, CHART_VALUE_SIZE, 'right') }; });
+        var spot = clearSpot(spots, [linePoints(chart, data, opts.scaleId)]);
+        ctx.fillText(text, x, spot.baseline);
+        chart.$endLabelBox = spot.box;
         ctx.restore();
       },
     };
@@ -489,7 +594,8 @@
       scales: {
         x: {
           grid: { display: false },
-          ticks: { color: c.muted, font: chartFont() },
+          // Eixo de tempo: pula rótulo em vez de inclinar.
+          ticks: { color: c.muted, font: chartFont(), maxRotation: 0, autoSkipPadding: 8 },
         },
         y: {
           grid: { color: c.border },
@@ -656,6 +762,9 @@
     money:            money,
     maskMoney:        maskMoney,
     endLabelPlugin:   endLabelPlugin,
+    textBox:          textBox,
+    linePoints:       linePoints,
+    clearSpot:        clearSpot,
     yearBoundaryPlugin: yearBoundaryPlugin,
     weekendLabelsPlugin: weekendLabelsPlugin,
     periodChartLayout: periodChartLayout,

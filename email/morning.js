@@ -72,7 +72,7 @@ function _buildOverdueTableHtml(r, t, overdue, m) {
       { label: m.t('table.situation', 'Situação'), align: 'right', width: 96 },
     ],
     rows: overdue.map(s => {
-      const dueDateFmt = m.overdueDate(s.dueDate);
+      const dueDateFmt = m.overdueDate(s.adjustedDate ?? s.dueDate);
       const daysLabel  = m.context ? m.t('daysLate', '{{count}} dias', { count: s.daysLate })
     : (s.daysLate === 1 ? '1 dia' : `${s.daysLate} dias`);
       return [

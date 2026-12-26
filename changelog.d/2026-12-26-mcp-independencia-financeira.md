@@ -1,0 +1,1 @@
+- MCP: nova ferramenta `independencia_financeira`, somente leitura: custo de vida, patrimônio e aporte medidos e, com as premissas informadas, simulação de meta e prazo; o prazo usa só o aporte que chega ao patrimônio elegível.

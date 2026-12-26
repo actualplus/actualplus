@@ -160,7 +160,7 @@ test('AGENDAMENTOS (834×1210): grupo todo mensal esconde o "Por mês" repetido'
   assert.equal(r.porMes, 0, 'em largura curta a coluna Por mês sai quando repete o Valor');
 });
 
-test('AGENDAMENTOS (1920): largura plena mantém Repete e Por mês', async t => {
+test('AGENDAMENTOS (1920): largura plena mantém Repete; "Por mês" só fora das mensais', async t => {
   const env = await abrir(t);
   if (!env) return;
   const context = await env.browser.newContext({ viewport: { width: 1920, height: 1080 } });
@@ -168,11 +168,14 @@ test('AGENDAMENTOS (1920): largura plena mantém Repete e Por mês', async t => 
   await page.goto(`http://127.0.0.1:${env.port}/agendamentos`, { waitUntil: 'domcontentloaded' });
   await page.locator('#ag-content').waitFor({ state: 'visible', timeout: 15000 });
   const r = await page.evaluate(() => {
-    const tab = /** @type {HTMLElement} */ (document.querySelector('.ag-tab'));
-    return [tab.querySelector('.ag-rep'), tab.querySelector('.ag-pm-col')]
-      .map(el => !!el && getComputedStyle(el).display !== 'none');
+    const visivel = (/** @type {string} */ selector) => {
+      const el = document.querySelector(selector);
+      return !!el && getComputedStyle(el).display !== 'none';
+    };
+    return [visivel('#ag-tab-monthly .ag-rep'), visivel('#ag-tab-monthly .ag-pm-col'),
+      visivel('#ag-tab-weekly .ag-pm-col')];
   });
-  assert.deepEqual(r, [true, true]);
+  assert.deepEqual(r, [true, false, true]);
 });
 
 const PAGINAS_TOQUE = [

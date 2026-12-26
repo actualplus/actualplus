@@ -184,6 +184,14 @@
     return _reserveLiquidityParts(reserve).join(' · ');
   }
 
+  /** Janela da despesa média, em linha própria; sem ela no payload, nada.
+   * @param {{averageMonths?: number}} reserve */
+  function _reserveWindow(reserve) {
+    const months = reserve.averageMonths;
+    if (!months) return '';
+    return '\n' + t('safety.reserveWindow', { window: Fmt.fmtMonths(months, { trimZero: true }) });
+  }
+
   /**
    * Linha "Reserva" da Segurança. O tooltip só explica; quando parte das posições
    * está bloqueada, diz quanto dá para resgatar e por que pode diferir do saldo.
@@ -208,7 +216,7 @@
       ? '\n\n' + t('safety.reserveLiquidityNote', { figures: reserveLiquidityText(reserve) }) : '';
     return {
       value: t('safety.reserveValue', { current, target }),
-      tooltip: t('safety.reserveTip') + note,
+      tooltip: t('safety.reserveTip') + _reserveWindow(reserve) + note,
     };
   }
 

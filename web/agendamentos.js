@@ -26,6 +26,14 @@ function _rich(key, parts, values = {}) {
 const TrxModel = window.TransacoesModel;
 const WARN_SVG = '<svg width="14" height="14" fill="none" aria-hidden="true"><use href="#icon-warn"/></svg>';
 
+/** No computador cabem mais linhas por página que no telefone. */
+const WIDE = window.matchMedia('(min-width: 768px)');
+const _pageSize = () => (WIDE.matches ? Model.DESKTOP_PAGE_SIZE : Model.PAGE_SIZE);
+/** @param {number} count @param {number} page */
+const _pager = (count, page) => Model.pager(count, page, _pageSize());
+/** @param {any[]} list @param {number} page */
+const _slice = (list, page) => list.slice(page * _pageSize(), (page + 1) * _pageSize());
+
 /** @type {HTMLElement|null} */ let agLoading = null;
 /** @type {HTMLElement|null} */ let agError   = null;
 /** @type {HTMLElement|null} */ let agContent = null;
@@ -108,7 +116,9 @@ function _monthDates(item) {
 function _tags(item) {
   const end = Model.endText(item.recurrence, item.endsThisMonth);
   const tags = [];
-  if (end) tags.push(`<span class="ag-tag">${esc(end)}</span>`);
+  // "Termina neste mês" tira do custo: o selo explica, já que a coluna "Por mês" pode sair.
+  const why = item.endsThisMonth && !item.countsMonthly ? ` data-tooltip="${esc(Model.excludedTip(item))}"` : '';
+  if (end) tags.push(`<span class="ag-tag"${why}>${esc(end)}</span>`);
   if (item.amount === 0) tags.push(`<span class="ag-tag" data-tooltip="${tx('amount.zeroTip')}">${tx('amount.zero')}</span>`);
   if (!item.inCost) tags.push(`<span class="ag-tag" data-tooltip="${esc(Model.excludedTip(item))}">${tx('amount.outsideCost')}</span>`);
   return tags.join('');
@@ -125,20 +135,14 @@ function _nameCell(item) {
   </span></span>`;
 }
 
-/** "Por mês" repete o "Valor": mensal de intervalo 1 e contado no mês.
- * @param {any} item @returns {boolean} */
-function _perMonthIgual(item) {
-  return !!item.countsMonthly && item.recurrence.kind === 'monthly' && item.recurrence.interval === 1;
-}
-
 /** Linha da página; a ficha só nasce quando aberta (restaurada pelo ID).
  * @param {any} item @returns {string} */
 function _row(item) {
-  const pmLine = _perMonthIgual(item) ? ''
-    : item.countsMonthly ? `<span class="ag-pm-line">${_rich('amount.perMonth', { value: _money(item.perMonth) })}</span>`
+  const pmLine = Model.perMonthSame(item) ? ''
+    : item.countsMonthly ? `<span class="ag-pm-line" data-tooltip="${esc(Model.perMonthTip(item))}">${_rich('amount.perMonth', { value: _money(item.perMonth) })}</span>`
       : `<span class="ag-pm-line" data-tooltip="${esc(Model.perMonthTip(item))}">${tr('amount.outsideMonthly')}</span>`;
   const next = _month ? `<span class="ag-next ag-month-dates">${_monthDates(item)}</span>`
-    : item.next ? `<span class="ag-next">${esc(Model.nextText(item.next.dueDate))}${_status(item)}</span>` : '—';
+    : item.next ? `<span class="ag-next">${esc(Model.nextText(Model.dueShown(item.next)))}${_status(item)}</span>` : '—';
   const account = item.account ? txnAccountHtml({ accountName: item.account.name, accountType: item.account.type }) : '';
   return `<details class="ag-row" data-id="${esc(item.id)}" data-dobra="agendamentos.item.${esc(item.id)}" data-dobra-padrao="fechado"><summary class="dtable-row">
       ${_nameCell(item)}
@@ -196,7 +200,7 @@ function _divergenceSection(item) {
     const late = occurrence.daysLate !== null && occurrence.daysLate !== undefined
       ? ` · ${esc(tr('divergence.daysLate', { count: occurrence.daysLate }))}` : '';
     return `<div class="ag-divergence-row">
-      <span class="ag-divergence-date"><b>${esc(Model.listDate(occurrence.dueDate))}</b>${late}</span>${badge}
+      <span class="ag-divergence-date"><b>${esc(Model.listDate(Model.dueShown(occurrence)))}</b>${late}</span>${badge}
       <span class="ag-actions">
         <button type="button" class="btn btn--ghost" data-ag-div-link="${esc(item.id)}"
           data-div-name="${esc(item.name)}" data-div-date="${esc(occurrence.dueDate)}">${tx('divergence.link')}</button>
@@ -219,11 +223,7 @@ function _ficha(item) {
   const pillar = Model.pillarLabel(item.pillar);
   return `<div class="ag-ficha"><div class="ag-ficha-grid">
     <div>
-      <div class="ag-kpis">
-        <div><span>${tx('detail.amount')}</span><b>${_value(item)}</b></div>
-        <div><span>${tx('detail.perMonth')}</span><b>${_perMonth(item)}</b></div>
-        <div><span>${item.direction === 'in' ? tr('detail.type') : tr('detail.pillar')}</span><b>${esc(pillar)}</b></div>
-      </div>
+      <div class="kv-row"><span>${item.direction === 'in' ? tx('detail.type') : tx('detail.pillar')}</span><b>${esc(pillar)}</b></div>
       <h3 class="ag-f-h">${tx('detail.rule')}</h3><p class="ag-f-p">${esc(Model.ruleText(item))}</p>${outside}
       ${_divergenceSection(item)}
       <h3 class="ag-f-h">${tx('detail.nextDates')}</h3>${_dates(item)}${_skipAction(item)}
@@ -247,13 +247,18 @@ function _pagination(key, tableId, pager) {
 /** Só as linhas da página corrente.
  * @param {any} group @param {number} page @returns {string} */
 function _pageRows(group, page) {
-  return group.items.slice(page * Model.PAGE_SIZE, (page + 1) * Model.PAGE_SIZE).map(_row).join('');
+  return _slice(group.items, page).map(_row).join('');
+}
+
+/** @param {string} conversion @returns {string} */
+function _conversionAttr(conversion) {
+  return conversion ? ` data-tooltip="${esc(Model.conversionTip(conversion))}"` : '';
 }
 
 /** @param {any} group @returns {string} */
 function _groupCard(group) {
   const tableId = 'ag-tab-' + group.key;
-  const pager = Model.pager(group.items.length, _pages.get(group.key) || 0);
+  const pager = _pager(group.items.length, _pages.get(group.key) || 0);
   const page = pager?.page || 0;
   _pages.set(group.key, page);
   _view.set(group.key, group);
@@ -262,11 +267,11 @@ function _groupCard(group) {
       + (_filter === 'all' && group.monthIncome ? `${tx('group.inflows')}<b>${_money(group.monthIncome, true)}</b>` : '') + '</span>'
     : group.key === 'once'
     ? `<span class="ag-hd-sum">${tx('amount.outsideMonthly')}</span>`
-    : `<span class="ag-hd-sum">${_rich('amount.perMonth', { value: '<b>' + _money(group.perMonth) + '</b>' })}${group.conversion ? ` · ${esc(group.conversion)}` : ''}</span>`;
+    : `<span class="ag-hd-sum"${_conversionAttr(group.conversion)}>${_rich('amount.perMonth', { value: '<b>' + _money(group.perMonth) + '</b>' })}</span>`;
   return `<section class="card rpt-card ag-group" aria-label="${esc(group.label)}">
     <div class="rpt-hd ag-hd"><h2 class="rpt-title">${esc(group.label)}</h2><span class="pill pill--mute">${group.items.length}</span>${sum}</div>
     ${_pagination(group.key, tableId, pager)}
-    <div class="dtable ag-tab${group.items.every(_perMonthIgual) ? ' ag-pm-same' : ''}" id="${esc(tableId)}">
+    <div class="dtable ag-tab${Model.perMonthRedundant(group) ? ' ag-pm-same' : ''}" id="${esc(tableId)}">
       <div class="dtable-hd" aria-hidden="true"><span></span><span>${tx('table.schedule')}</span><span class="ag-wide">${tx('table.account')}</span>
         <span class="ag-wide ag-rep">${tx('table.repeats')}</span><span class="ag-wide">${_month ? esc(Model.monthColumnLabel(_month)) : tx('table.next')}</span><span class="num">${tx('detail.amount')}</span>
         <span class="num ag-wide ag-pm-col">${tx('detail.perMonth')}</span></div>
@@ -294,13 +299,13 @@ function _renderCompleted(details) {
   const body = details.querySelector('.ag-done-body');
   const list = Array.isArray(_data?.completed) ? _data.completed : [];
   if (!body || list.length === 0) return;
-  const pager = Model.pager(list.length, _completedPage);
+  const pager = _pager(list.length, _completedPage);
   const page = pager?.page || 0;
   _completedPage = page;
-  const rows = list.slice(page * Model.PAGE_SIZE, (page + 1) * Model.PAGE_SIZE).map(_completedRow).join('');
+  const rows = _slice(list, page).map(_completedRow).join('');
   const table = body.querySelector('#ag-completed');
   const bar = body.querySelector('.ag-pagination');
-  if (table && (bar || !pager)) {
+  if (table && Boolean(bar) === Boolean(pager)) {
     table.innerHTML = rows;
     if (bar && pager) {
       const status = bar.querySelector('.ag-page-status');
@@ -388,7 +393,7 @@ function _changePage(button) {
   const key = bar.getAttribute('data-group') || '';
   const group = _view.get(key);
   if (!group) return;
-  const pager = Model.pager(group.items.length, (_pages.get(key) || 0) + Number(button.getAttribute('data-ag-page')));
+  const pager = _pager(group.items.length, (_pages.get(key) || 0) + Number(button.getAttribute('data-ag-page')));
   if (!pager) return;
   _pages.set(key, pager.page);
   const table = document.getElementById('ag-tab-' + key);
@@ -412,11 +417,18 @@ function _changeCompletedPage(button) {
   const details = /** @type {HTMLDetailsElement|null} */ (button.closest('.ag-done'));
   const list = Array.isArray(_data?.completed) ? _data.completed : [];
   if (!details) return;
-  const pager = Model.pager(list.length, _completedPage + Number(button.getAttribute('data-ag-page')));
+  const pager = _pager(list.length, _completedPage + Number(button.getAttribute('data-ag-page')));
   if (!pager) return;
   _completedPage = pager.page;
   _renderCompleted(details);
   button.closest('.ag-pagination')?.scrollIntoView({ block: 'nearest' });
+}
+
+/** Cruzou a largura do computador: o tamanho da página mudou. */
+function _onWidth() {
+  _renderGroups();
+  const done = /** @type {HTMLDetailsElement|null} */ (agGroups?.querySelector('.ag-done[open]'));
+  if (done) _renderCompleted(done);
 }
 
 /** Monta a ficha da linha, uma vez.
@@ -599,8 +611,8 @@ function _summaryBlock(rows) {
 /** @returns {string} */
 function _frequencyBlock() {
   const freq = Model.frequencyRows(_data.items);
-  const rows = freq.rows.map(/** @param {any} r */ r => `<div class="glist-row"><span class="glist-lbl">${esc(r.label)}`
-    + ` <span class="ag-count">${r.count}</span>${r.conversion ? ` <span class="ag-rule">${esc(r.conversion)}</span>` : ''}</span>`
+  const rows = freq.rows.map(/** @param {any} r */ r => `<div class="glist-row"><span class="glist-lbl"${_conversionAttr(r.conversion)}>${esc(r.label)}`
+    + ` <span class="ag-count">${r.count}</span></span>`
     + `<span class="glist-val">${_money(r.total)}</span></div>`).join('');
   const notes = Model.costNotes(freq).map(/** @param {string} note */ note => `<p class="ag-note">${esc(note)}</p>`).join('');
   return `<div><h3 class="ag-sub">${tx('cost.byFrequency')}</h3><div class="glist ag-rows">${rows}`
@@ -616,8 +628,10 @@ function _monthsBlock() {
     + `<span class="ag-month-track" aria-hidden="true"><span style="height:${b.heightPct}"></span></span>`
     + `<span class="ag-month-label" aria-hidden="true">${esc(b.label)}</span></button>`).join('');
   const cap = Model.monthsCaption(bars, _month);
+  const scale = Model.monthScale(bars);
+  const axis = scale ? `<div class="ag-spark-axis" aria-hidden="true"><span class="prv">${esc(scale)}</span><span>0</span></div>` : '';
   return `<div class="ag-cost-months"><h3 class="ag-sub">${tx('months.heading')}</h3>`
-    + `<div class="ag-spark" role="group" aria-label="${tx('months.heading')}">${cols}</div>`
+    + `<div class="ag-spark-plot">${axis}<div class="ag-spark" role="group" aria-label="${tx('months.heading')}">${cols}</div></div>`
     + `<div class="ag-spark-cap"><span>${esc(cap.currentLabel)} <b>${_money(cap.current)}</b></span>`
     + (_month && cap.paid ? `<span>${_rich('months.status', { paid: _money(cap.paid), pending: _money(cap.pending) })}</span>`
       : cap.peakLabel ? `<span>${tx('months.peak')}${esc(cap.peakLabel)} <b>${_money(cap.peak)}</b></span>` : '') + '</div></div>';
@@ -627,7 +641,8 @@ function _render() {
   const head = Model.headline(_data);
   if (agHead) {
     mountPageHead(agHead, { label: head.label, value: fmtBRL(_data.monthlyCost), unit: tr('headline.unit'), tooltip: head.tooltip,
-      ctxHtml: _rich('headline.summary', { number: '<b>' + esc(context.number(head.count)) + '</b>' }, { count: head.count, context: head.context }) });
+      ctxHtml: _rich('headline.summary', { number: '<b>' + esc(context.number(head.count)) + '</b>' }, { count: head.count, context: head.context })
+        + (head.excluded ? ` · ${esc(head.excluded)}` : '') });
   }
   if (agCost) {
     // Sem nenhum agendamento ativo o card de custo não tem o que mostrar: as
@@ -680,6 +695,7 @@ function initAgendamentos(_root) {
   if (agCost) { agCost.addEventListener('click', _onMonth); agCost.addEventListener('click', _onCost); }
   document.getElementById('ag-pillar-clear')?.addEventListener('click', _onPillarClear);
   document.getElementById('ag-month-clear')?.addEventListener('click', _onMonth);
+  WIDE.addEventListener('change', _onWidth);
   initTooltip();
   initPullToRefresh(document.getElementById('ag-scroll'), _load);
   return _load();
@@ -687,6 +703,7 @@ function initAgendamentos(_root) {
 
 function teardownAgendamentos() {
   _loader.invalidate();
+  WIDE.removeEventListener('change', _onWidth);
   if (agFilter) agFilter.removeEventListener('click', _onFilter);
   if (agGroups) { agGroups.removeEventListener('click', _onPage); agGroups.removeEventListener('click', _onSkip); agGroups.removeEventListener('click', _onDivergence); agGroups.removeEventListener('click', _onSummaryClick); agGroups.removeEventListener('toggle', _onToggle, true); }
   if (agCost) { agCost.removeEventListener('click', _onMonth); agCost.removeEventListener('click', _onCost); }

@@ -1,0 +1,1 @@
+- Desktop: sem escolha gravada, a barra lateral nasce recolhida abaixo de 1200px; corrigidos os estouros horizontais do botão de recolher, da agenda do Dashboard, dos pilares de Agendamentos e das sparklines de Mercado.

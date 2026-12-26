@@ -1,7 +1,7 @@
 {
   "subject": "Monthly executive — {{month}}/{{year}}{{retroactive}}",
   "subject.retroactive": " (retroactive)",
-  "preheader": "Result, savings, net worth and emergency fund.",
+  "preheader": "Result, contributions, net worth and emergency fund.",
   "reportName": "Monthly executive",
   "period": {
     "retroactive": " · retroactive"
@@ -75,7 +75,7 @@
     "deficit": "Monthly deficit"
   },
   "kpi": {
-    "savings": "Savings",
+    "savings": "Contribution rate",
     "noIncome": "no income this month",
     "savingsHint": "contributions / income · target {{target}}",
     "netWorth": "Net worth",
@@ -102,8 +102,8 @@
     "monthResult": "{{kind}} for the month: {{sign}}{{amount}}.",
     "income": "Income: {{amount}}.",
     "expenses": "Expenses: {{amount}}.",
-    "savingsNoIncome": "Savings: no income this month.",
-    "savingsRate": "Savings: {{rate}}% of income (contributions to Investments and Emergency fund).",
+    "savingsNoIncome": "Contribution rate: no income this month.",
+    "savingsRate": "Contribution rate: {{rate}}% of income (contributions to Investments and Emergency fund).",
     "noPlan": "No Conscious Plan reading for this close.",
     "goalLine": "{{name}}: {{pct}}% — {{current}} of {{target}}.",
     "noGoals": "No target balance configured for this close.",

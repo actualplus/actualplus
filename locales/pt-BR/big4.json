@@ -85,7 +85,7 @@
     "emergencyTitle": "Reserva de emergência (hierarquia Ramit)",
     "readyPill": "Pronta",
     "buildingPill": "Em construção",
-    "detail": "{{balance}} de {{target}} · {{pct}}% do alvo ({{months}}× despesa média {{average}}/mês) · {{name}}",
+    "detail": "{{balance}} de {{target}} · {{pct}}% do alvo ({{months}}× despesa média · {{window}}: {{average}}/mês) · {{name}}",
     "text": "Reserva de emergência: {{coverage}} ({{pct}}% do alvo).",
     "textReady": "Reserva pronta.",
     "textCoveredByBalance": "O saldo cobre o alvo; {{liquidity}}.",

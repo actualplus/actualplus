@@ -141,7 +141,7 @@
       : spec.type === 'percent' ? Math.round(value * 10000) / 100 : value;
     const decimals = spec.type === 'money' || spec.type === 'percent' ? 2 : 20;
     return localeContext.number(display, {
-      useGrouping: false, minimumFractionDigits: spec.type === 'money' ? 2 : 0,
+      useGrouping: spec.type === 'money', minimumFractionDigits: spec.type === 'money' ? 2 : 0,
       maximumFractionDigits: decimals,
     });
   }
@@ -197,7 +197,7 @@
         // `chequeEspecial`, 0 significa "tem cheque especial sem limite" e
         // vazio significa "não tem cheque especial".
         return valor === null || valor === undefined
-          ? '' : (valor / 100).toFixed(2).replace('.', ',');
+          ? '' : (valor / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       case 'percent':
         return valor === null || valor === undefined ? '' : _percentText(valor);
       case 'number':
@@ -236,7 +236,7 @@
         if (valor.length === 0) return _temDefaultNaoVazio(spec) ? 'off' : '';
         return valor.join('\n');
       case 'pairs':
-        return Array.isArray(valor) ? valor.map(p => `${p.category}:${p.schedule}`).join('\n') : '';
+        return Array.isArray(valor) ? valor.map(p => `${p.category}: ${p.schedule}`).join('\n') : '';
       case 'categoryPairs':
         return Array.isArray(valor) ? valor.map(p => p.id).join('\n') : '';
       case 'boolean':

@@ -197,7 +197,7 @@ test('selos de crédito de 30 dias explicam a base com percentual inteiro e tool
 
   const inUse = { pct: 0.404, used: 404000, usageLast30d: { daysNegative: 22, maxPct: 0.404 } };
   const ptInUse = badge(pt, odProfile(inUse));
-  assert.equal(ptInUse.badge, '40% do cheque especial · 22/30 no negativo');
+  assert.equal(ptInUse.badge, '40% usado · negativo 22 dos últimos 30 dias');
   assert.match(ptInUse.badgeTooltip.replace(/\u00a0/g, ' '), /Usado: R\$ 4\.040,00/);
   assert.match(ptInUse.badgeTooltip.replace(/\u00a0/g, ' '), /Limite do cheque especial: R\$ 10\.000,00/);
   assert.match(ptInUse.badgeTooltip, /O percentual é o uso de hoje sobre o limite contratado\. A cor considera também os últimos 30 dias\./);
@@ -205,7 +205,7 @@ test('selos de crédito de 30 dias explicam a base com percentual inteiro e tool
   assert.equal(badge(en, odProfile(inUse)).badge, '40% of overdraft · negative 22 of 30 days');
 
   const noUseToday = { pct: 0, used: 0, usageLast30d: { daysNegative: 22, maxPct: 0.4 } };
-  assert.equal(badge(pt, odProfile(noUseToday)).badge, '22/30 dias no cheque especial · hoje sem uso');
+  assert.equal(badge(pt, odProfile(noUseToday)).badge, 'Negativo 22 dos últimos 30 dias · hoje sem uso');
   assert.equal(badge(en, odProfile(noUseToday)).badge, 'In overdraft 22 of 30 days · not in use today');
 
   const zeroDays = { pct: 0, used: 0, usageLast30d: { daysNegative: 0, maxPct: 0 } };
@@ -538,8 +538,8 @@ test('debtCardView: cartão do extrato — saldo positivo, juros com período, d
 test('debtCardView: juros e CET levam tooltip com o que a taxa inclui', () => {
   const view = debtCardView(CREDORA_CARD);
   const juros = view.metrics.find(m => m.label === 'Juros');
-  assert.match(juros?.tooltip || '', /Taxa contratada: 0,91% a\.m\. \+ INPC/);
-  assert.match(juros?.tooltip || '', /Não inclui correção nem outros encargos/);
+  assert.match(juros?.tooltip || '', /Taxa contratada de 0,91% a\.m\. \+ INPC/);
+  assert.match(juros?.tooltip || '', /sem correção nem outros encargos/);
 
   const cet = debtCardView({
     accountId: 'mp', name: 'Empréstimo A', balance: -3030000, source: 'pluggy', institution: 'Mercado Pago',
@@ -831,4 +831,42 @@ test('debtCardView: resumos por tipo, taxa anual, taxa Price com 4 casas e % do 
   assert.equal(summary({ ...base, tipo: 'indice', taxa: null, indice: { chave: 'cdi', percentualCdi: 110 } }), '110% do CDI');
   assert.equal(summary({ ...base, tipo: 'indice', taxa: null, indice: { chave: 'cdi', percentualCdi: 100 } }), 'CDI');
   assert.equal(summary({ ...base, tipo: 'indice', taxa: null, indice: { chave: 'poupanca', percentualCdi: null } }), 'Poupança');
+});
+
+test('resumo das seções: quantidade e total, com o que ficou de fora declarado', () => {
+  const { fgtsSectionSummary, debtSectionSummary, investmentSectionSummary } = require('../web/contas-model.js');
+  assert.deepEqual(fgtsSectionSummary([{ name: 'FGTS A', balance: 100000 }, { name: 'FGTS B', balance: null }]),
+    { count: '2 contas', total: 'R$\u00A01.000,00', partial: 'parcial: 1 sem saldo no total' });
+  // Saldo credor não abate o que se deve; contrato sem conta não tem saldo no razão.
+  assert.deepEqual(debtSectionSummary([{ name: 'A', balance: -5000 }, { name: 'B', balance: 2000 }], [{}]),
+    { count: '3 contas', total: 'R$\u00A050,00', partial: 'parcial: 1 sem saldo no total' });
+  assert.deepEqual(debtSectionSummary([], [{}]),
+    { count: '1 conta', total: null, partial: 'parcial: 1 sem saldo no total' });
+  assert.deepEqual(investmentSectionSummary([
+    { collectionComplete: true, subtotalCents: 278 }, { collectionComplete: false, subtotalCents: 100 },
+    { collectionComplete: false, subtotalCents: null }]),
+  { count: '3 contas', total: 'R$\u00A03,78', partial: 'parcial: 2 sem coleta completa' });
+  assert.equal(investmentSectionSummary([{ collectionComplete: false, subtotalCents: null }]).total, null,
+    'sem coleta não há total zero');
+});
+
+test('resumo de investimentos: coleta parcial sem razão continua declarada como parcial', () => {
+  const { investmentSectionSummary } = require('../web/contas-model.js');
+  const { buildInvestmentsView, publicInvestmentAccountView } = require('../actual/investments.js');
+  const contas = [{ id: 'acc-1', rotulo: 'Investimentos', papel: 'investimento',
+    investimentoItemIds: ['item-1', 'item-2'] }];
+  const item = { positions: [], lastAttemptAt: null, lastAttemptState: 'success',
+    lastSuccessAt: '2026-08-20T12:00:00Z' };
+  const summarize = items => investmentSectionSummary(
+    buildInvestmentsView(contas, { schemaVersion: 1, items }, null, 20260825)
+      .map(publicInvestmentAccountView));
+  assert.equal(summarize({ 'item-1': item }).partial, 'parcial: 1 sem coleta completa');
+  assert.equal(summarize({ 'item-1': item, 'item-2': item }).partial, null,
+    'razão indisponível não torna parcial uma coleta completa');
+});
+
+test('nome do banco sem acento é corrigido só na exibição', () => {
+  const { institutionName } = require('../web/contas-model.js');
+  assert.equal(institutionName('Caixa Economica Federal'), 'Caixa Econômica Federal');
+  assert.equal(institutionName('Banco Inter'), 'Banco Inter');
 });

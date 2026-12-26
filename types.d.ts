@@ -592,7 +592,6 @@ interface InvestmentSummary {
   lockedCents: number;
   lockedUntil: string | null;
   unknownLiquidityCents: number;
-  updatedAt: string | null;
 }
 
 interface InvestmentsEntry {
@@ -630,10 +629,12 @@ interface AccountInvestmentView {
    * provenance. An item missing from the catalog keeps an empty name. */
   linkedItems: Array<{ id: string; institutionName: string }>;
   state: 'no-link' | 'awaiting-sync' | 'partial-sync' | 'ledger-unavailable' | 'reconciled' | 'divergent';
-  summary: InvestmentSummary | null;
+  summary: (InvestmentSummary & { updatedAt: string }) | null;
   ledgerCents: number | null;
   diffCents: number | null;
   driftFingerprint: string | null;
+  /** Every linked item has been collected; independent of the reconciliation `state`. */
+  collectionComplete: boolean;
   candidateItems: Array<{ id: string; institutionName: string; suggested: boolean }>;
 }
 

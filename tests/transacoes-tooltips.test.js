@@ -39,6 +39,7 @@ test('fluxo do mês: receita e despesa em linhas próprias, sem repetir período
   assert.match(notes, /Transferências, contas fora do orçamento e lançamentos em outra moeda ficam fora do total\./);
   assert.match(notes, /O realizado termina hoje \(23\/09\): lançamentos com data futura não entram no total\./);
   assert.match(notes, /os filtros e o recorte da lista não mudam este número/);
+  assert.match(notes, /Os descontos do holerite ficam de fora/);
 });
 
 test('fluxo do mês: abatimento em categoria de despesa abate a despesa, não vira receita', () => {

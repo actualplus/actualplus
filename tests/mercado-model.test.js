@@ -21,19 +21,24 @@ test('sparkMarks: linha e pontos saem das mesmas coordenadas', () => {
   assert.deepEqual(out.marks.map(m => [m.left, m.width, m.dotX, m.dotY]),
     [[0, 25, 0, 0], [25, 50, 50, 50], [75, 25, 100, 100]]);
   assert.equal(out.marks.reduce((sum, m) => sum + m.width, 0), 100);
-  // Série diária: o último ponto é a leitura de hoje, não um fim de mês — o dia inteiro.
+  // Histórico usa sempre a mesma data completa e as mesmas casas percentuais.
   assert.deepEqual(out.marks.map(m => m.text),
-    ['31/07 · 14,25% a.a.', '31/08 · 14% a.a.', '28/09 · 13,75% a.a.']);
+    ['31/07/2026 · 14,25% a.a.', '31/08/2026 · 14,00% a.a.', '28/09/2026 · 13,75% a.a.']);
 });
 
 test('sparkMarks: série mensal diz a competência; dinheiro sai em reais', () => {
   const { sparkMarks } = require('../web/mercado-model.js');
   const ipca = sparkMarks([{ refDate: '2026-07-01', value: 0.26 }, { refDate: '2026-08-01', value: 0.24 }],
     { unit: 'no mês', cadencia: 'mensal' });
-  assert.deepEqual(ipca.marks.map(m => m.text), ['Jul/26 · 0,26% no mês', 'Ago/26 · 0,24% no mês']);
+  assert.deepEqual(ipca.marks.map(m => m.text), ['01/07/2026 · 0,26% no mês', '01/08/2026 · 0,24% no mês']);
   const dolar = sparkMarks([{ refDate: '2026-08-31', value: 5.2 }, { refDate: '2026-09-25', value: 5.2 }],
     { money: true, unit: '' });
-  assert.deepEqual(dolar.marks.map(m => m.text.replace(/\s/g, ' ')), ['31/08 · R$ 5,20', '25/09 · R$ 5,20']);
+  assert.deepEqual(dolar.marks.map(m => m.text.replace(/\s/g, ' ')), ['31/08/2026 · R$ 5,20', '25/09/2026 · R$ 5,20']);
+  // 15% e 14,75% em pontos diferentes com as mesmas duas casas.
+  const casas = sparkMarks([{ refDate: '2025-12-31', value: 15 }, { refDate: '2026-01-02', value: 14.75 }],
+    { unit: 'a.a.', cadencia: 'diaria' });
+  assert.deepEqual(casas.marks.map(m => m.text),
+    ['31/12/2025 · 15,00% a.a.', '02/01/2026 · 14,75% a.a.']);
   assert.equal(dolar.line, '0,20 100,20', 'série plana fica no chão, sem dividir por zero');
 });
 
@@ -54,8 +59,8 @@ test('pointRows: uma linha por ponto desenhado, com a mesma data e valor do tool
   const meta = { unit: 'no mês', cadencia: 'mensal' };
   const rows = pointRows('ipca', history, meta);
   assert.deepEqual(rows.map(r => [r.date, r.value]), [
-    ['Jul/26', '0,26% no mês'],
-    ['Ago/26', '0,24% no mês'],
+    ['01/07/2026', '0,26% no mês'],
+    ['01/08/2026', '0,24% no mês'],
   ]);
   const marks = sparkMarks('ipca', history, meta);
   assert.deepEqual(rows.map(r => `${r.date} · ${r.value}`), marks.marks.map(m => m.text));
@@ -129,6 +134,8 @@ test('presentIndicator: Selic e CDI variam contra ONTEM, não contra a última t
   const cdi = presentIndicator('cdi', { value: 13.65, prevValue: 13.9, refDate: '2026-10-02', since: '2026-09-17' },
     { label: 'CDI', unit: 'a.a.' });
   assert.equal(cdi.delta.text, 'estável');
+  assert.equal(cdi.ref.long, 'Referência 02/10', 'CDI é leitura diária: não diz "Vigente desde"');
+  assert.equal(cdi.ref.short, '02/10');
 
   const diaDaTroca = presentIndicator('cdi', { value: 13.65, prevValue: 13.9, refDate: '2026-09-17', since: '2026-09-17' },
     { label: 'CDI', unit: 'a.a.' });
@@ -175,6 +182,8 @@ test('presentIndicator: dinheiro, percentual com unidade, competência mensal e 
     { value: 4.22, prevValue: 4.44, refDate: '2026-08-01', firstSeen: '2026-09-10' },
     { label: 'IPCA · 12 meses', unit: '', cadencia: 'mensal' }, { today: '2026-09-10' });
   assert.equal(ipcaQueda.delta.text, '▼0,22 p.p.', 'era "▼5%" — confuso para inflação');
+  assert.equal(ipcaQueda.unit, 'em 12 meses');
+  assert.equal(ipcaQueda.valueWithUnit, '4,22% em 12 meses', 'IPCA 12 meses diz a janela da unidade');
 
   const cambioParado = presentIndicator('dolar', { value: 5.1, prevValue: 5.1, refDate: '2026-09-22' },
     { label: 'Dólar PTAX', money: true });
@@ -219,14 +228,14 @@ test('presentIndicator: série mensal só varia no dia em que a competência nov
 
   assert.deepEqual(on(lida, '2026-10-09'), { pct: 8.53, dir: 'up', text: '▲0,36 p.p.' }, 'dia da leitura');
   for (const day of ['2026-10-10', '2026-10-13', '2026-11-04']) {
-    assert.deepEqual(on(lida, day), { pct: null, dir: 'flat', text: 'sem novidade' }, `${day}: nada mudou hoje`);
+    assert.deepEqual(on(lida, day), { pct: null, dir: 'flat', text: 'estável' }, `${day}: nada mudou hoje`);
   }
   // Leitura que só chega num sábado (o BCB carrega com atraso) é notícia do sábado.
   assert.equal(on({ ...lida, firstSeen: '2026-10-10' }, '2026-10-10', false).text, '▲0,36 p.p.');
   // Documento anterior à regra, ou primeira execução: sem data de leitura nova.
-  assert.equal(on({ value: 4.58, prevValue: 4.22, refDate: '2026-09-01' }, '2026-10-09').text, 'sem novidade');
-  assert.equal(on({ ...lida, firstSeen: null }, '2026-10-09').text, 'sem novidade');
-  // Indisponível não é "sem novidade": o valor em falta continua travessão.
+  assert.equal(on({ value: 4.58, prevValue: 4.22, refDate: '2026-09-01' }, '2026-10-09').text, 'estável');
+  assert.equal(on({ ...lida, firstSeen: null }, '2026-10-09').text, 'estável');
+  // Indisponível não é "estável": o valor em falta continua travessão.
   const fora = presentIndicator('ipca12', { value: null, available: false }, meta, { today: '2026-10-13' });
   assert.equal(fora.value, '—');
   assert.equal(fora.delta.text, '');
@@ -270,7 +279,7 @@ test('inverse: a cotação ao contrário leva valor, variação e histórico jun
   assert.equal(view.delta.text, '▼0,7%');
   assert.equal(view.delta.dir, 'down');
   const marks = sparkMarks(flipped.serie.history, flipped.meta);
-  assert.deepEqual(marks.marks.map(m => m.text), ['30/09 · 1.250 guaranis por real', '09/10 · 1.138 guaranis por real']);
+  assert.deepEqual(marks.marks.map(m => m.text), ['30/09/2026 · 1.250 guaranis por real', '09/10/2026 · 1.138 guaranis por real']);
   assert.equal(marks.line, '0,0 100,20', 'a linha desce quando a leitura em reais sobe');
 
   const peso = inverse({ value: 0.003292, prevValue: 0.003292, refDate: '2026-10-09', history: [] },

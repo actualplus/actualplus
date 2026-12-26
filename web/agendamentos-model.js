@@ -81,6 +81,20 @@
     return `÷ ${Number((12 / r.perYear).toFixed(2)).toLocaleString(context.formatLocale)}`;
   }
 
+  /** Memória de cálculo do "por mês", para o tooltip. @param {string} conversion */
+  const conversionTip = conversion => tip({ composition: [t('conversion.tip', { conversion })] });
+
+  /** Mensal de intervalo 1 cujo "por mês" é o próprio valor; o dividido difere.
+   * @param {any} item @returns {boolean} */
+  const perMonthSame = item => !!item.countsMonthly && item.recurrence.kind === 'monthly'
+    && item.recurrence.interval === 1 && item.perMonth === item.amount;
+
+  /** A coluna "Por mês" só repete a "Valor": mensais em que nenhum contado difere. O que
+   * fica fora do custo diz isso no selo da linha.
+   * @param {{key: string, items: any[]}} group @returns {boolean} */
+  const perMonthRedundant = group => group.key === 'monthly'
+    && group.items.every(item => !item.countsMonthly || perMonthSame(item));
+
   /** @param {number} day @returns {string} */
   const _dayText = day => (day < 0 ? t('repeat.lastDay') : t('repeat.day', { day }));
 
@@ -416,11 +430,17 @@
    * @param {string} iso @returns {string} */
   const listDate = iso => Fmt.fmtDayMonth(iso);
 
-  /** Dia da semana da próxima data; quando o fim de semana a moveu, diz de onde.
-   * @param {{date: string, nominal: string|null}} d @returns {string} */
+  /** Vencimento a mostrar: o do dia útil. `dueDate` segue identificando a ocorrência nas ações.
+   * @param {{dueDate: string, adjustedDate?: string}} occurrence @returns {string} */
+  const dueShown = occurrence => occurrence.adjustedDate || occurrence.dueDate;
+
+  /** Dia da semana da próxima data; quando o fim de semana ou feriado a moveu, diz de onde.
+   * @param {{date: string, nominal: string|null, holiday?: boolean}} d @returns {string} */
   function dateNote(d) {
     const day = dayName(d.date);
-    return d.nominal ? t('date.moved', { weekday: day, date: Fmt.fmtDayMonth(d.nominal), nominalWeekday: dayName(d.nominal) }) : day;
+    if (!d.nominal) return day;
+    return t('date.moved', { weekday: day, date: Fmt.fmtDayMonth(d.nominal),
+      nominalWeekday: d.holiday ? t('date.holiday') : dayName(d.nominal) });
   }
 
   /**
@@ -529,6 +549,27 @@
     };
   }
 
+  /** Valor do topo da escala das barras; vazio quando não há o que medir.
+   * @param {Array<{total: number}>} bars @returns {string} */
+  function monthScale(bars) {
+    const max = Math.max(0, ...bars.map(bar => bar.total));
+    return max > 0 ? Fmt.fmtBRLCompact(max) : '';
+  }
+
+  /** Saídas que a aba conta e o custo mensal não, por motivo (os três se excluem).
+   * @param {any[]} items @returns {string} */
+  function _leftOut(items) {
+    const out = items.filter(item => item.direction === 'out' && !item.countsMonthly);
+    const inCost = out.filter(item => item.inCost);
+    const once = inCost.filter(item => item.recurrence.kind === 'once').length;
+    const counts = [['once', once], ['ending', inCost.length - once], ['outside', out.length - inCost.length]];
+    const parts = counts.filter(([, count]) => count)
+      .map(([key, count]) => t('headline.excluded.' + key, { count }));
+    if (!parts.length) return '';
+    const list = new Intl.ListFormat(context.formatLocale, { type: 'conjunction' }).format(parts);
+    return t('headline.excluded.list', { list });
+  }
+
   /**
    * Manchete: rótulo, contexto e o tooltip que explica o perímetro do custo
    * mensal, sem repetir as linhas por periodicidade nem o total logo abaixo.
@@ -537,15 +578,14 @@
   function headline(data) {
     const month = MONTH_NAME[Number(data.asOf.slice(5, 7)) - 1];
     const items = data.items || [];
-    const onceCount = items.filter(item => item.direction === 'out' && item.recurrence.kind === 'once').length;
     const zeroCount = items.filter(item => item.direction === 'out' && item.countsMonthly && item.amount === 0).length;
     const scope = [t('headline.tip.scope')];
-    if (onceCount > 0) scope.push(t('headline.tip.once', { count: onceCount }));
     if (zeroCount > 0) scope.push(t('headline.tip.zero', { count: zeroCount }));
     return {
       label: t('headline.label'),
       count: items.filter(item => item.direction === 'out' && item.countsMonthly).length,
       context: t('headline.context', { month }),
+      excluded: _leftOut(items),
       tooltip: tip({
         composition: [scope.join(' ')],
       }),
@@ -582,7 +622,7 @@
   function divergenceTip(item, occurrence) {
     return t('divergence.tooltip', {
       next: Fmt.fmtDayMonth(item.nextDate || ''),
-      date: Fmt.fmtDayMonth(occurrence.dueDate),
+      date: Fmt.fmtDayMonth(dueShown(occurrence)),
     });
   }
 
@@ -591,24 +631,27 @@
   }
 
   const PAGE_SIZE = 20;
+  const DESKTOP_PAGE_SIZE = 50;
 
   /** Página de uma lista longa; `null` quando cabe numa só (sem controles).
-   * @param {number} count @param {number} page índice pedido, preso ao intervalo válido */
-  function pager(count, page) {
-    if (count <= PAGE_SIZE) return null;
-    const last = Math.ceil(count / PAGE_SIZE) - 1;
+   * @param {number} count @param {number} page índice pedido, preso ao intervalo válido
+   * @param {number} [size] linhas por página */
+  function pager(count, page, size = PAGE_SIZE) {
+    if (count <= size) return null;
+    const last = Math.ceil(count / size) - 1;
     const current = Math.min(Math.max(page, 0), last);
-    const from = current * PAGE_SIZE + 1;
-    const to = Math.min((current + 1) * PAGE_SIZE, count);
+    const from = current * size + 1;
+    const to = Math.min((current + 1) * size, count);
     return { page: current, last, from, to, status: t('table.pageStatus', { from, to, count }) };
   }
 
   return {
-    createForLocale: locale => factory(locale.fmt, locale, TooltipBlocks), PAGE_SIZE, pager, emptyText, responseError, itemCurrency, formatItemAmount,
+    createForLocale: locale => factory(locale.fmt, locale, TooltipBlocks), PAGE_SIZE, DESKTOP_PAGE_SIZE, pager, emptyText,
+    conversionTip, perMonthSame, perMonthRedundant, monthScale, responseError, itemCurrency, formatItemAmount,
     PILLARS, groupKey, groupLabel, conversionText, repeatText, nextText, endText, ruleText,
     staleText, outsideText, excludedText, perMonthTip, excludedTip, groups, pillarRows, frequencyRows, monthBars,
     FILTERS, filterCounts,
-    pillarLabel, dayName, listDate, dateNote, paymentRows, averagePaid, skipTarget, completedText, pillarSummary, costNotes, monthsCaption, headline,
+    pillarLabel, dayName, listDate, dueShown, dateNote, paymentRows, averagePaid, skipTarget, completedText, pillarSummary, costNotes, monthsCaption, headline,
     divergenceTip, divergenceLabel,
     pillarItems, monthGroups, monthFilterCounts, monthTitle, monthColumnLabel, monthDatesText,
   };

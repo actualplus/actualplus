@@ -800,10 +800,16 @@ function _skippableRows(groups) {
   return out;
 }
 
+/** Nome como a tela e os diálogos o mostram (documento mascarado).
+ * @param {any} r @returns {string} */
+function _shownName(r) {
+  return /** @type {any} */ (globalThis).Fmt.maskDocuments(r.name || '');
+}
+
 /** @param {any} r */
 function _skipButtonHtml(r) {
-  const label = tr('agenda.skipLabel', { name: r.name || '' });
-  return `<button type="button" class="sched-skip" data-skip-id="${esc(r.id)}" data-skip-name="${esc(r.name || '')}"`
+  const label = tr('agenda.skipLabel', { name: _shownName(r) });
+  return `<button type="button" class="sched-skip" data-skip-id="${esc(r.id)}" data-skip-name="${esc(_shownName(r))}"`
     + ` data-skip-date="${esc(r.originalDueDate || r.date || '')}"${r.divergence ? ' data-skip-inferred="true"' : ''}`
     + ` aria-label="${esc(label)}">${tx('agenda.skip')}</button>`;
 }
@@ -816,7 +822,7 @@ function _payButtonHtml(r) {
   if ((r.divergence && !r.payable) || !r.accountName) return _paySlotHtml();
   const verb = r.amount > 0 ? 'receive' : 'pay';
   return `<button type="button" class="sched-pay" data-pay-id="${esc(r.id)}" data-pay-date="${esc(r.originalDueDate || r.date || '')}"`
-    + ` data-pay-verb="${verb}" aria-label="${esc(tr(`agenda.${verb}Label`, { name: r.name || '' }))}">${tx(`agenda.${verb}`)}</button>`;
+    + ` data-pay-verb="${verb}" aria-label="${esc(tr(`agenda.${verb}Label`, { name: _shownName(r) }))}">${tx(`agenda.${verb}`)}</button>`;
 }
 
 /** @returns {string} */
@@ -847,7 +853,7 @@ let _selectedSchedId = null;
  * do servidor e ganha o texto no idioma da tela; os demais caem em "—".
  * @param {any} r @returns {string} */
 function _schedName(r) {
-  if (r.name) return r.name;
+  if (r.name) return _shownName(r);
   return r.kind === 'future-transaction' ? tr('agenda.futureName') : '—';
 }
 
@@ -916,8 +922,8 @@ function _schedRowHtml(r, cls, labelHtml, skippable) {
   const divergence = r.divergence
     ? ` ` + `<span class="sched-label sched-label--divergence" role="img" aria-label="${esc(DM.agendaDivergenceTip(r))}"`
       + ` data-tooltip="${esc(DM.agendaDivergenceTip(r))}">${tx('agenda.divergence')}</span>`
-      + `<button type="button" class="sched-paid" data-paid-id="${esc(r.id)}" data-paid-name="${esc(r.name || '')}"`
-      + ` data-paid-date="${esc(r.originalDueDate || r.date || '')}" aria-label="${esc(tr('agenda.paidLabel', { name: r.name || '' }))}">${tx('agenda.paid')}</button>`
+      + `<button type="button" class="sched-paid" data-paid-id="${esc(r.id)}" data-paid-name="${esc(_shownName(r))}"`
+      + ` data-paid-date="${esc(r.originalDueDate || r.date || '')}" aria-label="${esc(tr('agenda.paidLabel', { name: _shownName(r) }))}">${tx('agenda.paid')}</button>`
     : '';
   // Compra parcelada leva o número da parcela na célula do nome, como em
   // Transações. A linha do Dashboard não edita, então o painel é só leitura.

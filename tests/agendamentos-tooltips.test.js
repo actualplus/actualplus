@@ -44,7 +44,9 @@ test('manchete: explica o perímetro do custo mensal sem repetir valores, linhas
   const text = flat(pt.headline(data).tooltip);
   assert.equal(text,
     'Quanto as saídas agendadas custam por mês, convertendo os demais períodos (diário, semanal, semestral, anual) para um mês. '
-    + 'Uma saída de uma vez só fica fora. Um agendamento sem valor conta como zero.');
+    + 'Um agendamento sem valor conta como zero.');
+  assert.equal(pt.headline(data).excluded,
+    'fora dessa conta: 1 de uma vez, 1 que termina no mês e 1 que não mexe no caixa');
   assert.doesNotMatch(text, /\(0\)|\(1\)|R\$|Mês:|Total mensal|÷ 12|× 52/);
 });
 
@@ -60,17 +62,20 @@ test('manchete: frases de exclusão e sem valor só aparecem com contagem maior 
     ],
   };
   const text = flat(pt.headline(data).tooltip);
-  assert.equal(text, base + ' 2 saídas de uma vez só ficam fora. 2 agendamentos sem valor contam como zero.');
+  assert.equal(text, base + ' 2 agendamentos sem valor contam como zero.');
+  assert.equal(pt.headline(data).excluded, 'fora dessa conta: 2 de uma vez');
   assert.doesNotMatch(text, /\(0\)|\(2\)/);
 
   const empty = flat(pt.headline({ asOf: '2026-06-12', items: [] }).tooltip);
   assert.equal(empty, base);
+  assert.equal(pt.headline({ asOf: '2026-06-12', items: [] }).excluded, '');
   assert.doesNotMatch(empty, /\(0\)|uma vez|sem valor/);
 
   const enText = flat(en.headline(data).tooltip);
   assert.equal(enText,
     'What scheduled outflows cost per month, converting the other periods (daily, weekly, semi-annual, yearly) to a month. '
-    + '2 one-time outflows stay out. 2 schedules without an amount count as zero.');
+    + '2 schedules without an amount count as zero.');
+  assert.equal(en.headline(data).excluded, 'left out of that: 2 one-time');
   assert.doesNotMatch(enText, /\(0\)|\(2\)/);
 
   const enEmpty = flat(en.headline({ asOf: '2026-06-12', items: [] }).tooltip);
@@ -180,7 +185,9 @@ test('inglês: os mesmos três blocos usam o formato e o vocabulário do shell',
   };
   assert.equal(flat(en.headline(data).tooltip),
     'What scheduled outflows cost per month, converting the other periods (daily, weekly, semi-annual, yearly) to a month. '
-    + 'A one-time outflow stays out. A schedule without an amount counts as zero.');
+    + 'A schedule without an amount counts as zero.');
+  assert.equal(en.headline(data).excluded,
+    'left out of that: 1 one-time, 1 ending this month, and 1 not affecting cash');
 
   const bars = en.monthBars([{ month: '2026-06', total: 5000, paid: 2000, pending: 3000 }]);
   assert.equal(blocks(bars[0].tooltip)[0], 'Month: Jun/26\nPaid: R$ 20.00\nPending: R$ 30.00');

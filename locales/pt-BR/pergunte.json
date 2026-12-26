@@ -59,6 +59,7 @@
       "historico_saldo": "Histórico de saldo",
       "fluxo_caixa_diario": "Fluxo de caixa diário",
       "indicadores_financeiros": "Indicadores financeiros",
+      "independencia_financeira": "Independência financeira",
       "simular_cenario": "Simulação de cenário"
     },
     "columns": {
@@ -109,6 +110,14 @@
       "irrfRetido": "IRRF retido",
       "foraDaCurva": "Fora da curva",
       "patrimonioLiquido": "Patrimônio líquido",
+      "custoDeVidaAnual": "Custo de vida anual",
+      "patrimonioElegivel": "Patrimônio elegível",
+      "aporteAnual": "Aporte anual",
+      "aporteElegivelAnual": "Aporte anual que entra no prazo",
+      "metaSimulada": "Meta (simulação)",
+      "progressoSimulado": "Progresso (simulação)",
+      "retiradaMensalSimulada": "Retirada mensal (simulação)",
+      "prazoSimulado": "Prazo (simulação)",
       "ativos": "Ativos",
       "passivos": "Passivos",
       "variacaoMes": "Variação no mês",

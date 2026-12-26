@@ -33,9 +33,19 @@ test('a tabela de contas reflete o arquivo, com o papel de cada uma', async () =
     assert.equal(await linhas.count(), 4);
     assert.equal(await linhas.nth(0).locator('[data-conta-field="rotulo"]').inputValue(), 'Conta Corrente A');
     assert.equal(await linhas.nth(0).locator('[data-conta-field="papel"]').inputValue(), 'corrente');
-    // Centavos no arquivo, reais no campo.
-    assert.equal(await linhas.nth(0).locator('[data-conta-field="chequeEspecial"]').inputValue(), '10000,00');
+    // Centavos no arquivo, reais com milhar no campo.
+    const chequeEspecial = linhas.nth(0).locator('[data-conta-field="chequeEspecial"]');
+    assert.equal(await chequeEspecial.inputValue(), '10.000,00');
     assert.equal(await linhas.nth(0).locator('[data-conta-field="pluggy"]').isChecked(), true);
+    // Ler e salvar o valor formatado preserva os centavos no arquivo.
+    await abrirContas(page);
+    await chequeEspecial.fill('10.000,00');
+    // Outra alteração qualquer habilita o Salvar; o campo já está com o texto formatado.
+    await linhas.nth(0).locator('[data-conta-field="chequeEspecialModo"]').selectOption('manual');
+    await page.click('#cfg-save');
+    await page.waitForFunction(() => /** @type {any} */ (window).__puts.length === 1);
+    const saved = await page.evaluate(() => /** @type {any} */ (window).__puts[0]);
+    assert.equal(saved.contas[0].chequeEspecial, 1000000);
   });
 });
 

@@ -73,7 +73,9 @@ async function sharedFlow(page, fixture, locale, name, base) {
       tick: w.Charts.brlTick()(value), compact: w.Locale.fmt.formatBRLCompact(value),
     }));
   });
-  for (const amount of amounts) { assert.equal(amount.dom, amount.canvas); assert.equal(amount.tick, amount.compact); }
+  for (const amount of amounts) { assert.equal(amount.dom, amount.canvas); assert.equal(amount.tick,
+    // Eixo: o zero sai sem centavos.
+    amount.compact.replace(/^(R\$\s0)[.,]00$/, '$1')); }
   await monthFlow(page, ctx);
   await page.locator('#shared-expand').click();
   assert.equal(await page.locator('#shared-expand').textContent(), ctx.t('actions.collapseAll'));

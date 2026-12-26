@@ -76,6 +76,13 @@ test('empregador sai só na linha própria, fora da base e dos pilares', () => {
   assert.equal(p.investment, 50_000);
 });
 
+test('empregador leva os tipos de holerite somados; sem eles, lista vazia', () => {
+  const employer = { patrocinadora: 0, fgts: 80_000, types: ['mensal', 'decimoTerceiro'] };
+  const p = buildPayrollMonth({ payslips: [mensal()], month: '2026-10', employer });
+  assert.deepEqual(p.employerTypes, ['mensal', 'decimoTerceiro']);
+  assert.deepEqual(buildPayrollMonth({ payslips: [mensal()], month: '2026-10' }).employerTypes, []);
+});
+
 test('mês sem holerite regular cai na regra atual e indica base sem holerite', () => {
   const only = buildPayrollMonth({ payslips: [bonus()], month: '2026-10' });
   assert.equal(only.state, 'none');

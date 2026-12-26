@@ -144,32 +144,31 @@ function _otherPartsSummary(view) {
   return ` ${esc(tr('other'))}: ${lines.join('; ')}.${partial}`;
 }
 
-// A legenda carrega só o que NÃO existe na tabela logo abaixo.
-//
-// Ela imprimia as seis parcelas, e quatro delas — os quatro pilares — eram
-// exatamente a coluna `${tx('score.value')}` da tabela a 30px de distância, com o mapa
-// cor→entidade também já lá, no dot de `.pl-score-name::before`. No celular
-// esse espelho custava 66px, mais que a própria barra que ele explica.
-//
-// O que fica, e por quê: `Outros`, `Não alocado` e o consignado fora da despesa
-// não são pilares (§3.2) e a legenda é a única casa deles em texto; e QUALQUER
-// parcela de resgate (`kind: 'source'`), porque hachura-é-entrada é semântica
-// que a tabela não codifica — o dot do pilar é sólido nos dois sentidos.
-//
-// Isto reverte a linha "as seis parcelas" da spec §6, com a decisão registrada
-// em PLAN.md (08/09/2026). O que aquela linha protegia continua de pé: nada
-// existe apenas dentro de um alvo de toque de 25px, que foi a regressão da
-// v2.122.0. O resumo para leitor de tela (`_compositionSummary`) segue com
-// TODAS as parcelas — repetição em texto acessível atende outra consulta e é
-// permitida.
-function _legendKeeps(segment) {
-  return segment.kind === 'source' || segment.key === 'other'
-    || segment.key === 'unallocated' || segment.key === 'amortization' || segment.key === 'unknownLoan';
+// A legenda nomeia TODA cor desenhada na barra, inclusive o contorno do déficit: a tabela de
+// pilares logo abaixo não explica a hachura nem o contorno, e sem a legenda a cor era adivinhada.
+
+/** Parcela cujo nome não diz tudo ganha explicação; nos pilares ela só repetiria o nome. */
+function _legendTipAttrs(segment) {
+  const tip = PlanoModel.compositionSegmentTip(segment);
+  return tip === segment.label ? '' : ` tabindex="0" data-tooltip="${esc(tip)}"`;
 }
 
-/** A legenda explica o que a tabela não tem; o segmento pode ser estreito demais para o toque. */
-function _legendTipAttrs(segment) {
-  return ` tabindex="0" data-tooltip="${esc(PlanoModel.compositionSegmentTip(segment))}"`;
+function _legendItemHtml(segment) {
+  const source = segment.kind === 'source';
+  return `<span class="pl-composition-item"${_legendTipAttrs(segment)}>
+    <span class="rpt-dot${source ? ' rpt-dot--hatch' : ''}" style="${source ? '--sw:' : 'background:'}var(${segment.colorKey})"></span>
+    <span>${esc(segment.label)}</span><b class="prv">${fmtSigned(segment.amount)}</b>
+  </span>`;
+}
+
+/** O contorno vermelho: quanto os usos passam do que entrou. */
+function _overLegendHtml(view) {
+  if (!view.available || view.deficitKind !== 'income') return '';
+  const label = view.extraordinaryIncome > 0 ? 'composition.overIncomeLegend' : 'composition.overBaseLegend';
+  return `<span class="pl-composition-item pl-composition-item--over" tabindex="0" data-tooltip="${tx('composition.tip.over')}">
+    <span class="rpt-dot pl-dot-over"></span>
+    <span>${tx(label)}</span><b class="prv">${fmtBRL(view.deficitAmount)}</b>
+  </span>`;
 }
 
 /** Marcos de eixo (tique na faixa + rótulo); sem nenhum visível o eixo some. */
@@ -230,16 +229,8 @@ function _compositionHtml(view) {
     ? `<span class="pl-composition-shortfall-rule" style="left:${view.incomeMarkerPct}%" aria-hidden="true"></span>`
     : '';
   const axis = _compositionAxisHtml(view);
-  // §3.1: "Sua legenda mostra nome, percentual e valor em reais. Segmentos
-  // estreitos não recebem texto interno; o dado completo continua na legenda."
-  // Com o scorecard restrito aos quatro pilares (§3.2), a legenda é a ÚNICA casa
-  // de `Outros` e `Não alocado` — e é ela que tira esses dois de um alvo de
-  // toque de 25px na barra.
-  const summary = view.segments.filter(segment => _legendKeeps(segment) && segment.amount !== 0)
-    .map(segment => `<span class="pl-composition-item"${_legendTipAttrs(segment)}>
-    <span class="rpt-dot${segment.kind === 'source' ? ' rpt-dot--hatch' : ''}" style="${segment.kind === 'source' ? '--sw:' : 'background:'}var(${segment.colorKey})"></span>
-    <span>${esc(segment.label)}</span><b class="prv">${fmtSigned(segment.amount)}</b>
-  </span>`).join('');
+  const summary = view.segments.filter(segment => segment.amount !== 0)
+    .map(_legendItemHtml).join('') + _overLegendHtml(view);
   const notes = _compositionNotes(view);
   const track = view.available
     ? `<div class="pl-composition-track">${segments}${overflow}${shortfall}${_compositionTicksHtml(view)}</div>`
@@ -452,6 +443,15 @@ function _mountBaseToggle() {
   Dobras.restore(bar);
 }
 
+/** Rótulo do "Expandir tudo"; coluna sem valor nem lançamento não o oferece (os grupos seguem
+ * abríveis). Compra e estorno que se anulam são movimento e mantêm o botão.
+ * @param {any[]} groups */
+function _expandLabel(groups) {
+  const moved = groups.some(group => (group.categories ?? [])
+    .some(c => c.spent || c.planned || c.transactions?.length));
+  return moved ? tr('category.expandAll') : '';
+}
+
 const _CATEGORY_COLORS = { fixed: '--seg-fixos', guiltFree: '--seg-guilt', other: '--seg-other' };
 const _CATEGORY_LABELS = { fixed: () => context.fmt.pillarLabel('fixed'), guiltFree: () => context.fmt.pillarLabel('guiltFree'), other: () => tr('other') };
 
@@ -466,15 +466,30 @@ function _categoryColumnHtml(key, groupsHtml, totalHtml, expandLabel) {
       <h3 class="rpt-title pl-cat-col-title">${esc(label)}</h3>
       <div class="pl-cat-col-meta">
         <div class="pl-cat-col-sums">${totalHtml}</div>
-        <button type="button" class="btn btn--ghost sec-expand-all">${esc(expandLabel)}</button>
+        ${expandLabel ? `<button type="button" class="btn btn--ghost sec-expand-all">${esc(expandLabel)}</button>` : ''}
       </div>
     </div>
     <div class="cat-group-grid">${groupsHtml}</div>
   </section>`;
 }
 
-function _categoryShell(mainHtml, otherHtml) {
+/** Legenda dos selos de grupo, só com os símbolos que estão na página.
+ * @param {string} html colunas já montadas @param {boolean} isEnvelope */
+function _pillLegendHtml(html, isEnvelope) {
+  const kinds = [
+    ['pill--bad', '#icon-warn', isEnvelope ? 'category.legendNegative' : 'category.legendOver'],
+    [isEnvelope ? 'pill--warn' : 'pill--action', '#icon-alert',
+      isEnvelope ? 'category.legendDrawdown' : 'category.legendNoBudget'],
+  ];
+  const items = kinds.filter(([cls]) => html.includes(`cat-gpill ${cls}`)).map(([cls, icon, key]) =>
+    `<li><span class="pl-legend-mark ${cls}"><svg width="10" height="10" fill="none" aria-hidden="true">`
+    + `<use href="${icon}"/></svg></span>${tx(key)}</li>`).join('');
+  return items ? `<ul class="pl-cats-legend">${items}</ul>` : '';
+}
+
+function _categoryShell(mainHtml, otherHtml, isEnvelope = false) {
   return `<h2 class="sec-title pl-cats-title">${tx('categories.title')}</h2>`
+    + _pillLegendHtml(mainHtml + otherHtml, isEnvelope)
     + `<div class="pl-cats-grid">${mainHtml}</div>`
     + (otherHtml ? `<div class="pl-cats-other">${otherHtml}</div>` : '');
 }
@@ -1056,6 +1071,13 @@ function _headBudgetHtml(expenses, current) {
   return _moneyText(current ? 'head.capacityCurrent' : 'head.capacityClosed', { value: expenses.funded });
 }
 
+/** "sem os descontos do holerite" só quando há desconto que ficou de fora.
+ * @param {{total: number, paid: number}} expenses @param {boolean} current */
+function _paidKey(expenses, current) {
+  const key = current ? 'head.paidCurrent' : 'head.paidClosed';
+  return expenses.paid === expenses.total ? key : key + 'ExceptPayslip';
+}
+
 function renderHead(data) {
   if (!plHead) return;
   if (data.regime === 'future') { renderFutureHead(data); return; }
@@ -1083,7 +1105,7 @@ function renderHead(data) {
     // sem dizer os dois horizontes, o dia 8 parecia 27% do orçado gasto.
     ctxHtml: (isEnvelope
       ? _moneyText(current ? 'head.expenseCurrent' : 'head.expenseClosed', { value: expenses.total })
-      : _moneyText(current ? 'head.paidCurrent' : 'head.paidClosed', { value: expenses.paid }))
+      : _moneyText(_paidKey(expenses, current), { value: expenses.paid }))
       + _headBudgetHtml(expenses, current),
     judgment: null,
   });
@@ -1144,7 +1166,7 @@ function renderPlannedCategories(data) {
       </div>`).join('');
     return _categoryColumnHtml(section.key, groups,
       `<span class="pl-cat-col-total">${_moneyText('category.planned', { value: section.planned })}</span>`,
-      tr('category.expandAll'));
+      _expandLabel(section.groups));
   };
   const main = sections.filter(section => section.key !== 'other').map(column).join('');
   const other = sections.filter(section => section.key === 'other').map(column).join('');
@@ -1155,8 +1177,7 @@ function renderPlannedCategories(data) {
  * só o excesso, para o nome caber. @param {ReturnType<typeof PlanoModel.categoryLineView>} line */
 function _trackingSubtext(line) {
   if (line.state === 'abatement') {
-    return `<span class="c-sub-abatement" tabindex="0" data-tooltip="${tx('category.netAbatementTip')}">`
-      + `${tx('category.netAbatement')}</span>`;
+    return `<span class="c-sub-abatement">${tx('category.netAbatement')}</span>`;
   }
   if (line.state === 'noBudget') return `<span class="c-sub-review">${tx('category.noBudget')}</span>`;
   if (line.state === 'empty') return '';
@@ -1272,10 +1293,11 @@ function _catRowHtml(c, ctx) {
     : _trackingLine(PlanoModel.categoryLineView(c, ctx.sectionKey));
   const state = view.state ? `<span class="sr-only">, ${esc(view.state)}</span>` : '';
   const rowClass = (empty ? ' cat-row--plan' : '') + (hasTxns ? ' cat-row--toggle' : '');
+  const valueTip = c.spent < 0 ? ` data-tooltip="${tx('category.netAbatementTip')}"` : '';
   return `
           <div class="cat-row${rowClass}"${rowAttrs}>
             <div class="c-name"><span class="c-name-text">${esc(c.name)}</span>${state}${chev}</div>
-            <div class="c-val prv">${isEnvelope ? fmtBRL(c.spent) : fmtSigned(c.spent)}</div>
+            <div class="c-val prv"${valueTip}>${isEnvelope ? fmtBRL(c.spent) : fmtSigned(c.spent)}</div>
             ${empty ? '' : `${view.bar}<div class="c-sub">${view.sub}</div>`}
           </div>`;
 }
@@ -1366,20 +1388,6 @@ function _payslipGroupHtml(data) {
     total: fmtSigned(view.total), rows });
 }
 
-/** "orçado R$ X" junto do total de Gasto livre (no Envelope, a capacidade). Em Fixos não: o
- * total inclui o holerite e o orçado não. @param {any} data */
-function _guiltFreeBudgetHtml(data) {
-  if (PlanoModel.envelopeUnavailable(data)) return '';
-  const isEnvelope = data.budgetSemantics?.mode === 'envelope';
-  const value = isEnvelope ? data.guiltFree?.capacity : data.guiltFree?.budgeted;
-  if (!Number.isFinite(value)) return '';
-  if (isEnvelope) {
-    return `<span class="pl-cat-col-budget">${_moneyText('category.capacityValue', { value })}</span>`;
-  }
-  return `<span class="pl-cat-col-budget" tabindex="0" data-tooltip="${tx('score.guiltFreeBudgetTip')}">`
-    + `${_moneyText('category.planned', { value })}</span>`;
-}
-
 /** Alvo que tinha o foco antes de regerar as categorias: o redesenho troca o
  * DOM, e o mesmo alvo é reencontrado depois pelo seletor e pela chave estável.
  * @returns {{selector: string, key: string}|null} */
@@ -1435,30 +1443,31 @@ function renderCategories(data) {
     });
   }
 
-  /** @param {any[]} groups @param {string} sectionKey @param {number} total @param {string} extra
+  /** @param {any[]} groups @param {string} sectionKey @param {number} total
    * @param {string} [tail] */
-  function columnHtml(groups, sectionKey, total, extra, tail = '') {
+  function columnHtml(groups, sectionKey, total, tail = '') {
     const rows = groups.map(group => catGroupHtml(group, sectionKey)).join('') + tail;
     return _categoryColumnHtml(sectionKey, rows,
-      `<span class="pl-cat-col-total prv">${fmtSigned(total)}</span>${extra}`,
-      tr('category.expandAll'));
+      `<span class="pl-cat-col-total prv">${fmtSigned(total)}</span>`,
+      tail ? tr('category.expandAll') : _expandLabel(groups));
   }
 
   const payslip = _payslipGroupHtml(data);
   const main = [
     data.fixos?.groups?.length || payslip
-      ? columnHtml(data.fixos?.groups ?? [], 'fixed', data.fixos.spent, '', payslip) : '',
+      ? columnHtml(data.fixos?.groups ?? [], 'fixed', data.fixos.spent, payslip) : '',
     data.guiltFree?.groups?.length
-      ? columnHtml(data.guiltFree.groups, 'guiltFree', data.guiltFree.spent, _guiltFreeBudgetHtml(data)) : '',
+      ? columnHtml(data.guiltFree.groups, 'guiltFree', data.guiltFree.spent) : '',
   ].join('');
   // Reembolso pode zerar ou negativar o total do grupo: o que decide a coluna é haver categoria
   // com movimento ou orçamento, não o sinal do total.
   const otherGroups = (data.other?.groups ?? []).filter(g => g.categories?.length);
   const otherCtx = { sectionKey: 'other', budgetMode };
   const hasOther = otherGroups.some(g => g.categories.some(c => !_isEmptyCategory(c, otherCtx)));
-  const other = hasOther ? columnHtml(otherGroups, 'other', data.other?.spent ?? 0, '') : '';
+  const other = hasOther ? columnHtml(otherGroups, 'other', data.other?.spent ?? 0) : '';
   // Sem grupos não há seção nem título vazio.
-  plCats.innerHTML = main || other ? _categoryShell(main, other) : '';
+  plCats.innerHTML = main || other
+    ? _categoryShell(main, other, budgetMode === 'envelope') : '';
   plCats.querySelectorAll('.cat-group').forEach(function (group) {
     const zeros = group.querySelector('.cat-zeros');
     if (zeros && openZeros.has(/** @type {HTMLElement} */ (group).dataset.groupKey)) {

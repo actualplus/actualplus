@@ -117,7 +117,7 @@ const _loader = createPageLoader({
 // ─── CABEÇALHO DE PÁGINA ─────────────────────────────────────────────────────
 
 // A página é só o histórico de 12 meses fechados (PLAN.md D1). A manchete é a
-// única leitura que resume a série inteira: a taxa de poupança MÉDIA dos meses
+// única leitura que resume a série inteira: a taxa de aporte MÉDIA dos meses
 // com dado. Sem parcial e sem veredito de mês — a série já é toda fechada.
 function renderHead(meses) {
   if (!relHead) return;
@@ -143,11 +143,22 @@ function renderHead(meses) {
     label: period ? t('head.averagePeriod', { period: period }) : t('head.average'),
     value: avg + '%',
     tooltip: Model.historyTip({ windowMonths: (meses || []).length, months: meses || [] }),
-    // Sem frase: a janela é a faixa "Histórico · N meses fechados" logo abaixo,
-    // e a meta é a linha tracejada do gráfico Taxa de poupança.
-    ctxHtml: '',
+    // A janela é a faixa "Histórico · N meses fechados" logo abaixo e a meta é a
+    // linha do gráfico: aqui só o caixa, que a taxa não mede.
+    ctxHtml: _leftInCashHtml(valid),
     judgment: avg >= target ? 'pos' : 'neg',
   });
+  prepareTooltipTargets(relHead);
+}
+
+/** Ficou em caixa somado nos meses da média; um mês sem valor deixa o total indisponível.
+ * @param {any[]} months */
+function _leftInCashHtml(months) {
+  const known = months.every(function (m) { return Number.isFinite(m.leftInCash); });
+  const total = known ? months.reduce(function (sum, m) { return sum + m.leftInCash; }, 0) : null;
+  const value = total === null
+    ? tx('head.cashLeftUnavailable') : '<b class="prv">' + esc(fmtSigned(total)) + '</b>';
+  return '<span data-tooltip="' + tx('head.cashLeftTip') + '">' + tx('head.cashLeft') + ': ' + value + '</span>';
 }
 
 // Anos por ponto, para a marca de virada de ano. A janela de 12 meses fechados
@@ -364,20 +375,35 @@ function renderReceitaDespesa(meses) {
 // Housel, juros compostos: retorno bom sustentado por muito tempo. Nota de
 // projeção a 10 anos — extrapolação do alvo de aporte do mês, com faixa de
 // sensibilidade. `null` sem aporte ou sem patrimônio.
+// Dez anos à frente não sustentam centavos: dois algarismos significativos.
+function _longRangeMoney(cents) {
+  var reais = Number((cents / 100).toPrecision(2));
+  return Fmt.formatBRLCompact(reais, { locale: Locale.formatLocale }).replace(/[,.]00(?=\D|$)/, '');
+}
+
 function _horizonteNote(h) {
   if (!h) return null;
   var ret = h.realReturn > 0 ? t('chart.horizonReturn', { rate: Math.round(h.realReturn * 100) }) : '';
   return t('chart.horizon', {
-    aporte: fmtBRL(h.monthlyAporteCents),
+    aporte: 'R$\u00a0' + Fmt.fmtReaisInteiros(h.monthlyAporteCents),
     ret: ret,
-    end: fmtBRL(h.endValueCents),
+    end: _longRangeMoney(h.endValueCents),
     years: h.years,
-    low: fmtBRL(h.bandLowCents),
-    high: fmtBRL(h.bandHighCents),
+    low: _longRangeMoney(h.bandLowCents),
+    high: _longRangeMoney(h.bandHighCents),
   });
 }
 
-function renderPatrimonio(netWorthHistory, horizonteLongo) {
+/** Frase de um mês em que o retrato do patrimônio mudou de composição. */
+function _netWorthEntryText(entry) {
+  var month = monthLabel(entry.month, 'short');
+  if (entry.unknown) return t('chart.nwUnknown', { month: month });
+  var items = entry.added.concat(entry.usd ? [t('chart.nwAbroad')] : []).join(', ');
+  return t('chart.nwEnters', { month: month, items: items })
+    + (entry.removed.length ? ' ' + t('chart.nwLeaves', { items: entry.removed.join(', ') }) : '');
+}
+
+function renderPatrimonio(netWorthHistory, horizonteLongo, netWorthEntries) {
   if (!nwCanvas) {
     relPatrimonio.innerHTML = '';
     return;
@@ -394,13 +420,17 @@ function renderPatrimonio(netWorthHistory, horizonteLongo) {
   var values = entries.map(function (e) { return e[1] == null ? null : e[1] / 100; });
 
   var horizNote = _horizonteNote(horizonteLongo);
+  var changes = netWorthEntries || [];
+  var marked = entries.map(function (e) { return changes.some(function (c) { return c.month === e[0]; }); });
   relPatrimonio.innerHTML = chartCard({
     ...RPT.patrimonio,
     tooltip: Model.netWorthTip({ history: netWorthHistory }),
+    after: changes.length ? '<p class="rpt-note">' + esc(changes.map(_netWorthEntryText).join(' ') + ' '
+      + t('chart.nwMarked')) + '</p>' : undefined,
     chips: horizNote ? '<span class="rpt-note">' + esc(horizNote) + '</span>' : undefined,
     summary: entries.map(function (e, i) {
       return { label: labels[i], value: values[i] === null ? null : fmtSigned(e[1]) };
-    }).concat(horizNote ? [{ label: t('chart.projection'), value: fmtBRL(horizonteLongo.endValueCents) }] : []),
+    }).concat(horizNote ? [{ label: t('chart.projection'), value: _longRangeMoney(horizonteLongo.endValueCents) }] : []),
   });
 
   var canvas = document.getElementById('nw-canvas');
@@ -425,7 +455,9 @@ function renderPatrimonio(netWorthHistory, horizonteLongo) {
         borderWidth: 2,
         tension: 0.25,
         borderJoinStyle: 'round',
-        pointRadius: 0,
+        // O ponto fixo marca o mês em que contas passaram a entrar (frase sob o gráfico).
+        pointRadius: marked.map(function (m) { return m ? 4 : 0; }),
+        pointBackgroundColor: c.blue,
         pointHoverRadius: 4,
         pointHitRadius: 12,
         segment: { borderColor: function (ctx) { return Charts.netWorthColor(ctx.p1.parsed.y, c); } },
@@ -682,8 +714,10 @@ function renderRigidez(meses, fixedRatioMax, tendencia, warnMarginPp) {
     ariaLabel: t('chart.rigidityAria', { target: target }),
     summary: meses.map(function (m, i) { return { label: labels[i], value: m.fixedRatioPct == null ? null : m.fixedRatioPct + '%' }; })
       .concat(trendRow ? [{ label: trendRow.label, value: trendRow.value }] : []),
-    legend: [{ label: t('chart.rigidityLegend', { target: target }), dash: true }]
-      .concat(trendRow ? [trendRow] : []),
+    // A tendência é um número calculado, sem série no gráfico: fica fora da legenda.
+    after: trendRow ? '<p class="rpt-note" tabindex="0" data-tooltip="' + esc(trendRow.tooltip) + '">'
+      + esc(trendRow.label + ': ' + trendRow.value) + '</p>' : undefined,
+    legend: [{ label: t('chart.rigidityLegend', { target: target }), dash: true }],
   });
 
   var canvas = document.getElementById('rig-canvas');
@@ -878,14 +912,22 @@ function _xfersDetailBody(view, catColor) {
 }
 
 // ─── COBERTURA E APORTES ─────────────────────────────────────────────────────
-// Três números sobre a janela fechada, ao lado da Taxa de poupança. Valor em
+// Três números sobre a janela fechada, ao lado da Taxa de aporte. Valor em
 // nível 2 da escala (`--type-value-kpi`); a definição fica no tooltip do número,
 // porque "1,15×" e "R$ 2.000" sozinhos não dizem a base nem a janela.
-function _indicatorHtml(label, valueText, tooltip, extraClass) {
+/** Leitura em palavras da razão salário ÷ despesa; `null` indisponível não explica nada. */
+function _coverageReading(ratio) {
+  if (ratio == null) return null;
+  if (ratio >= 1) return t('indicators.salary.covers');
+  return t('indicators.salary.coversPart', { percent: Math.min(99, Math.round(ratio * 100)) });
+}
+
+function _indicatorHtml(label, valueText, tooltip, extraClass, note) {
   return '<div class="rel-stat">'
     + '<span class="rel-stat-lbl">' + esc(label) + '</span>'
     + '<b class="rel-stat-val' + (extraClass ? ' ' + extraClass : '') + '" tabindex="0"'
-    + ' data-tooltip="' + esc(tooltip) + '">' + esc(valueText) + '</b></div>';
+    + ' data-tooltip="' + esc(tooltip) + '">' + esc(valueText) + '</b>'
+    + (note ? '<span class="rel-stat-lbl">' + esc(note) + '</span>' : '') + '</div>';
 }
 
 function renderIndicadores(meses) {
@@ -901,7 +943,7 @@ function renderIndicadores(meses) {
     ...RPT.indicadores,
     body: '<div class="rel-stats">'
       + _indicatorHtml(t('indicators.salary.label'), Model.formatRatio(view.salaryRatio),
-        Model.salaryCoverageTip(view))
+        Model.salaryCoverageTip(view), '', _coverageReading(view.salaryRatio))
       + _indicatorHtml(t('indicators.avg.label'), money(view.averageContribution),
         Model.averageContributionTip(view), signClass(view.averageContribution))
       + _indicatorHtml(t('indicators.year.label'), money(view.yearContribution),
@@ -1502,7 +1544,7 @@ function _renderHistorico(json, month) {
   renderSaldoAcumulado(json.saldos, unavailableBlock('saldos'));
   renderReceitaDespesa(history.months);
   renderOrcadoRealizado(history.months);
-  renderPatrimonio(json.netWorthHistory, json.horizonteLongo);
+  renderPatrimonio(json.netWorthHistory, json.horizonteLongo, json.netWorthEntries);
   renderTaxaPoupanca(history.months);
   renderIndicadores(history.months);
   renderRigidez(history.months, json.fixedRatioMax, json.tendencia, json.warnMarginPp);

@@ -59,7 +59,7 @@ test('próxima data com o ano só quando é outro ano; término em poucas palavr
 
 test('regra por extenso: fim de semana para antes ou depois, valor aproximado e término', () => {
   const after = Model.ruleText(item('a', { approx: true, amount: 68000, recurrence: rec('monthly', { weekend: 'after' }) }));
-  assert.match(after, /^Todo mês, no dia 15\. Quando a data cai em fim de semana, vai para o dia útil seguinte\./);
+  assert.match(after, /^Todo mês, no dia 15\. Quando a data cai em fim de semana ou feriado bancário, vai para o dia útil seguinte\./);
   assert.match(after, /valor perto de R\$\s680,00\./);
   assert.match(Model.ruleText(item('b', { recurrence: rec('monthly', { weekend: 'before' }) })), /dia útil anterior/);
   assert.match(Model.ruleText(item('c', { recurrence: rec('monthly', { lastDate: '2027-06-30' }) })), /última data possível é 30\/06\/2027/);
@@ -217,6 +217,27 @@ test('ocorrência pulada aparece no mês, mas não soma como desembolso', () => 
   const groups = Model.monthGroups([pulada], months, '2026-11', 'out');
   assert.equal(groups[0].monthTotal, 10000, 'só a paga entra no total');
   assert.equal(Model.monthFilterCounts([pulada], months, '2026-11').out, 1);
+});
+
+test('por mês repetido: só nas mensais em que nenhum contado difere do valor', () => {
+  const monthly = { kind: 'monthly', interval: 1 };
+  const same = { countsMonthly: true, amount: 100, perMonth: 100, recurrence: monthly };
+  const split = { ...same, perMonth: 90 };
+  const out = { ...same, countsMonthly: false, perMonth: null };
+  assert.equal(Model.perMonthRedundant({ key: 'monthly', items: [same, out] }), true);
+  assert.equal(Model.perMonthRedundant({ key: 'monthly', items: [same, split] }), false);
+  assert.equal(Model.perMonthRedundant({ key: 'weekly', items: [same] }), false);
+});
+
+test('escala dos 12 meses: o maior mês em forma compacta; tudo zero não tem escala', () => {
+  assert.match(Model.monthScale([{ total: 0 }, { total: 1643377 }]), /^R\$\s16,4\smil$/);
+  assert.equal(Model.monthScale([{ total: 0 }, { total: 0 }]), '');
+  assert.equal(Model.monthScale([]), '');
+});
+
+test('pager: página maior quando pedida', () => {
+  assert.equal(Model.pager(37, 0, Model.DESKTOP_PAGE_SIZE), null);
+  assert.equal(Model.pager(60, 1, 50).status, '51–60 de 60');
 });
 
 test('pager: sem controles até 20; páginas, intervalo e limites a partir de 21', () => {

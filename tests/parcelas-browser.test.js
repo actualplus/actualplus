@@ -69,7 +69,7 @@ for (const [label, mobile, viewport] of screens) {
     assert.ok(Math.abs(noteWidth.note - noteWidth.table) <= 1,
       'installments scope note uses the available card width: ' + JSON.stringify(noteWidth));
     assert.deepEqual(await summary.locator('.dtable-hd > span').allTextContents(), ['', 'Mês', 'Parcelas', 'Valor']);
-    assert.match(semNbsp(await summary.locator('.dtable-row--total').innerText()), /Total\s+2\s+−R\$ 350,00/);
+    assert.match(semNbsp(await summary.locator('.dtable-row--total').innerText()), /Total geral\s+2\s+−R\$ 350,00/);
     const gap = await page.evaluate(() => {
       const own = document.querySelector('#fc-installments .card').getBoundingClientRect();
       const next = document.querySelector('.fc-tables-grid .card').getBoundingClientRect();

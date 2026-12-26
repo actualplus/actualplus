@@ -61,7 +61,7 @@
     "replaces": "A {{type}} payslip for this pay period already exists and will be replaced (previous net pay {{net}}). Payslips of other types for the same period are kept.",
     "existing": "Already imported this year: {{list}}.",
     "existingItem": "{{month}} · {{type}} ({{net}})",
-    "changes": "What changes: the {{month}} payroll saving enters the savings rate with payroll{{loan}}.",
+    "changes": "What changes: the {{month}} payroll saving enters the contribution rate with payroll{{loan}}.",
     "changesLoan": ", and the payroll loan installment now comes from the payslip",
     "confirmNeeded": "Some items have no confirmed type (marked). Check the suggestions and check the confirmation to apply.",
     "confirmCheck": "I confirm the item types",
@@ -249,7 +249,7 @@
     "viewRubricTip": "Item by item: one bar for each payslip line."
   },
   "conference": {
-    "desc": "Each payslip net pay against the credit in the statement.",
+    "desc": "Compares each payslip net pay with the money that reached the account. A few cents of difference, or the credit landing a few days early or late, does not count as a problem.",
     "title": "{{month}} · {{type}}",
     "expected": "Net pay",
     "credited": "Credited",
@@ -317,6 +317,8 @@
   "fold": {
     "conference": "{{month}} · {{status}}",
     "conferenceType": "{{month}} · {{type}} · {{status}}",
+    "conferenceMonth": "{{month}} · {{items}}",
+    "conferenceItem": "{{type}}: {{status}}",
     "irpf": "{{label}}: {{value}}",
     "history_one": "{{count}} payslip · {{range}}",
     "history_other": "{{count}} payslips · {{range}}",

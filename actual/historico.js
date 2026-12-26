@@ -71,6 +71,14 @@ function _contributionsSummary(report) {
   };
 }
 
+/** Ficou em caixa do mês, o mesmo do Dashboard e do Mês. Sem relatório ou sem receita legível
+ * (Envelope) é `null`: ausência não é zero. @param {any} report */
+function _leftInCash(report) {
+  if (!report) return null;
+  const summary = require('./insights.js').buildAllocationSummary(report);
+  return summary.result === null ? null : summary.monthResult.cash;
+}
+
 /**
  * @param {string} monthStr
  * @param {object|null} report  result of fetchMonthlySpendingReport
@@ -165,6 +173,7 @@ function _summarizeMonth(monthStr, report, startingBalance = new Map(), payslipD
     totalExpenses,
     savingsRate,
     savingsRateWithPayroll,
+    leftInCash: _leftInCash(report),
     fixedRatioPct,
     fixedRatioMax,
     savingsRateTarget,

@@ -4,7 +4,8 @@
 |---|---|
 | `recorrentes_evidencia` | Uma linha por série mensal detectada, ativa ou parada: identidade, janela, frequência, valores, reajuste, lançamentos e relação com os agendamentos |
 
-- O detector vê só despesa mensal em BRL, em conta do orçamento e sem transferência: ao menos 3
+- O detector vê só despesa mensal em BRL, em conta do orçamento, sem transferência e sem compra parcelada
+  identificada pelo banco: ao menos 3
   cobranças com 25 a 35 dias entre elas, numa janela de 400 dias. Série parada há mais de 120
   dias deixa de aparecer.
 - `seriesId` se mantém enquanto uma série só do favorecido naquela faixa de valor cresce, mesmo

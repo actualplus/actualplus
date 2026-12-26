@@ -98,7 +98,7 @@ test('Plano localizes composition, rules, alerts, categories and history in both
             assert.equal(await page.locator('.pl-base-toggle').getAttribute('aria-expanded'), 'true',
               'trocar de mês mantém a escolha do aparelho para o cálculo da base');
             assert.equal(await page.locator('#pl-base-body').isVisible(), true);
-            assert.ok((await page.locator('#pl-head').textContent()).includes(locale === 'en' ? 'paid from the account' : 'pago pela conta'));
+            assert.ok((await page.locator('#pl-head').textContent()).includes(locale === 'en' ? 'spent in the month' : 'gasto no mês'));
             assert.ok(!(await page.locator('#pl-head').textContent()).includes(locale === 'en' ? 'through today' : 'até hoje'));
             await page.locator('#pl-nav-mount .month-label').click();
             await page.locator('.mp-cell[data-month="' + todayMonth() + '"]').click();

@@ -322,7 +322,7 @@ test('renderiza resumo, fila padrão sem baixa confiança e texto escapado', asy
   await withPage(async page => {
     assert.match(await page.locator('#ir-summary').textContent(), /18 lançamentos no orçamento/);
     assert.match(await page.locator('#ir-summary').textContent(), /2,4 s/);
-    assert.match(await page.locator('#ir-summary').textContent(), /3 novas · 1 de baixa confiança/);
+    assert.match(await page.locator('#ir-summary').textContent(), /2 novas · 1 de baixa confiança/);
     assert.match(await page.locator('#ir-summary').textContent(), /· 1 conflito$/);
     assert.equal(await page.locator('#ir-list .ir-proposal').count(), 2);
     assert.equal(await page.locator('#ir-list script').count(), 0, 'texto de regra virou HTML executável');
@@ -347,7 +347,8 @@ test('renderiza resumo, fila padrão sem baixa confiança e texto escapado', asy
 
 test('explica fila apenas em Analytics e CTA exibe as propostas de baixa confiança', async () => {
   await withPage(async page => {
-    assert.match(await page.locator('#ir-summary').textContent(), /3 novas · 3 de baixa confiança/);
+    assert.match(await page.locator('#ir-summary').textContent(), /0 novas · 3 de baixa confiança/);
+    assert.equal(await page.locator('#ir-batch').isVisible(), false, 'fila vazia não mostra a barra de lote');
     assert.equal(await page.locator('#ir-list .ir-proposal').count(), 0);
     assert.match(await page.locator('#ir-empty').textContent(), /3 novas de baixa confiança/);
     assert.equal(await page.locator('#ir-show-analytics').textContent(), 'Ver propostas de baixa confiança');
@@ -591,11 +592,11 @@ test('resumo preserva a divisão de Analytics ao recarregar fora de Propostas', 
     await page.click('#ir-analyze');
     await page.waitForFunction(() => document.getElementById('root').getAttribute('aria-busy') === 'false'
       && (/** @type {any} */ (window)).__requests.some(request => request.url.endsWith('/analyze')));
-    assert.match(await page.locator('#ir-summary').textContent(), /3 novas · 1 de baixa confiança/);
+    assert.match(await page.locator('#ir-summary').textContent(), /2 novas · 1 de baixa confiança/);
 
     await page.click('[data-ir-tab="proposals"]');
     await page.waitForFunction(() => document.getElementById('root').getAttribute('aria-busy') === 'false');
-    assert.match(await page.locator('#ir-summary').textContent(), /3 novas · 1 de baixa confiança/);
+    assert.match(await page.locator('#ir-summary').textContent(), /2 novas · 1 de baixa confiança/);
   });
 });
 
@@ -1329,9 +1330,35 @@ test('estado vazio explica contagens reais e abre o caminho dos favorecidos vazi
     assert.match(await empty.textContent(), /2 rejeitadas/);
     assert.match(await empty.textContent(), /1 com conflito/);
     assert.match(await empty.textContent(), /não prova cobertura total/);
+    assert.equal(await page.locator('#ir-batch').isVisible(), false, 'fila vazia no desktop sem barra de lote');
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert.equal(await page.locator('#ir-batch').isVisible(), false, 'fila vazia no telefone sem barra de lote');
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.click('#ir-show-payees');
     assert.equal(await page.locator('#ir-kind').inputValue(), 'payee');
   }, { status, proposals: [] });
+});
+
+test('seletor de tipo não corta "Favorecido e categoria" em 1440 nem em 1024', async () => {
+  await withPage(async page => {
+    for (const width of [1440, 1024]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.selectOption('#ir-kind', 'all');
+      const fit = await page.locator('#ir-kind').evaluate(el => {
+        const s = /** @type {HTMLSelectElement} */ (el);
+        const cs = getComputedStyle(s);
+        const canvas = document.createElement('canvas').getContext('2d');
+        if (canvas) canvas.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+        const text = s.options[s.selectedIndex].text;
+        const textWidth = canvas ? canvas.measureText(text).width : 0;
+        const available = s.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+        return { text, textWidth, available };
+      });
+      assert.equal(fit.text, 'Favorecido e categoria');
+      assert.ok(fit.textWidth <= fit.available + 1,
+        `${width}px: "${fit.text}" cortado (${fit.textWidth.toFixed(1)} > ${fit.available.toFixed(1)})`);
+    }
+  });
 });
 
 const RUNNING_STATUS = { ...STATUS, job: { id: 'job-1', status: 'running' } };

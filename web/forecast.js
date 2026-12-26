@@ -45,7 +45,7 @@ var PRJ_PAGE_SIZE = 15;
 // Parcelas futuras: meses por página e parcelas visíveis de cada mês antes do
 // "Mostrar todas". O DOM recebe só a página e os primeiros itens; o restante é
 // criado ao paginar ou ao clicar, a partir do payload em memória.
-var INST_MONTH_PAGE_SIZE = 6;
+var INST_MONTH_PAGE_SIZE = 12;
 var INST_ITEM_PAGE_SIZE = 10;
 
 // Mesmos pilares/cores do Histórico Big-4 do Plano Consciente (plano.js) —
@@ -1625,7 +1625,7 @@ function _yearBoundary(data) {
 // Linha do piso de liquidez: nível em que caixa e cheque especial acabam. É
 // limiar de estado (perigo), não série — por isso vermelho e tracejado, com
 // rótulo próprio. Sem o rótulo a linha seria cor sozinha carregando significado.
-function _pisoPlugin(runway) {
+function _pisoPlugin(runway, values) {
   return {
     id: 'fcPisoLiquidez',
     afterDraw: function (chart) {
@@ -1646,12 +1646,39 @@ function _pisoPlugin(runway) {
       ctx.fillStyle = Charts.cssVar('--red-h');
       var cf = Charts.chartFont();
       ctx.font = cf.size + 'px ' + cf.family;
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'bottom';
-      ctx.fillText(t('piso.creditEnds'), area.left + 4, y - 3);
+      var spot = _pisoLabelSpot(chart, y, t('piso.creditEnds'), values);
+      ctx.textAlign = spot.align;
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillText(t('piso.creditEnds'), spot.x, spot.baseline);
       ctx.restore();
     },
   };
+}
+
+/** Canto do rótulo do piso que a série e o valor do último ponto deixam livre:
+ * acima ou abaixo do piso, à esquerda, no meio ou à direita. */
+function _pisoLabelSpot(chart, y, text, values) {
+  var area = chart.chartArea;
+  var size = Charts.chartFont().size;
+  var width = chart.ctx.measureText(text).width;
+  var places = [['left', area.left + 4], ['center', (area.left + area.right) / 2], ['right', area.right - 4]];
+  var spots = [];
+  [y - 6, y + size + 3].forEach(function (baseline) {
+    places.forEach(function (place) {
+      var box = Charts.textBox(place[1], baseline, width, size, place[0]);
+      if (!spots.length || box.bottom <= area.bottom) {
+        spots.push({ align: place[0], x: place[1], baseline: baseline, box: box });
+      }
+    });
+  });
+  var lines = [Charts.linePoints(chart, values)];
+  var end = chart.$endLabelBox;
+  // As diagonais da caixa do outro rótulo entram como obstáculo.
+  if (end) {
+    lines.push([{ x: end.left, y: end.top }, { x: end.right, y: end.bottom }],
+      [{ x: end.left, y: end.bottom }, { x: end.right, y: end.top }]);
+  }
+  return Charts.clearSpot(spots, lines);
 }
 
 // Banda de incerteza: dois datasets sem linha, o de cima preenchendo até o de
@@ -1699,7 +1726,7 @@ function _renderChartAcum(data, cen) {
   var zeroCol = Charts.cssVar('--border3') || c.muted;
   var segColor = function (ctx) { return ctx.p1.parsed.y >= 0 ? c.green : c.red; };
   var lastValue = values[values.length - 1];
-  var plugins = [_yearBoundary(data), _pisoPlugin(cen.runway)];
+  var plugins = [_yearBoundary(data), _pisoPlugin(cen.runway, values)];
   if (lastValue != null) {
     plugins.push(Charts.endLabelPlugin({
       data: values,
@@ -1987,7 +2014,9 @@ function _renderChartNw(cen) {
       ? (Math.floor(firstYm / 100) - 1) * 100 + 12 : firstYm - 1;
     nwYms = [anchorYm].concat(cen.months.map(function (m) { return m.ym; }));
   }
-  var labels = nwYms ? Model.seriesLabels(nwYms) : (nw.labels || []);
+  var labels = (nwYms ? Model.seriesLabels(nwYms) : (nw.labels || [])).slice();
+  // O primeiro ponto é anterior à janela: sem dizer o que é, o gráfico parece começar no mês errado.
+  if (labels.length) labels[0] = t('chart.nwAnchor', { label: labels[0] });
   var rows = labels.map(function (label, i) {
     return reais[i] == null
       ? t('chart.noBudgetMonth', { label: label })
@@ -2035,10 +2064,15 @@ function _renderChartNw(cen) {
       },
       scales: {
         x: { grid: { display: false }, ticks: { color: c.muted, font: Charts.chartFont(), maxRotation: 0, autoSkipPadding: 8 } },
-        y: { grid: { color: c.border }, ticks: { color: c.muted, font: Charts.chartFont(), callback: Charts.brlTick() } },
+        y: { grid: { color: c.border }, ticks: { color: c.muted, font: Charts.chartFont(), maxTicksLimit: 6, callback: Charts.brlTick() } },
       },
     }),
   });
+}
+
+/** Tela de toque, pela mesma regra do app (`any-pointer: coarse`). */
+function _coarsePointer() {
+  return typeof window.matchMedia === 'function' && window.matchMedia('(any-pointer: coarse)').matches;
 }
 
 // ─── GRADE MÊS A MÊS ─────────────────────────────────────────────────────────
@@ -2377,7 +2411,7 @@ function _renderGrade(data, cen) {
     '<p class="dtable-note ' + (cen.envelope ? 'text-prose' : 'text-note') + '">' + (cen.envelope
       ? tx('grade.noteEnvelope')
       : tx('grade.noteTracking'))
-    + tx('grade.noteToggle') + '</p>' + transitionNote + '</div>' +
+    + tx(_coarsePointer() ? 'grade.noteToggle' : 'grade.noteToggleClick') + '</p>' + transitionNote + '</div>' +
     allocSummary + '</div>' +
     // --stick fica no valor estreito de propósito — só importa quando a grade
     // rola, e no ramo largo ela cabe; +12 meses é coberto pelo
@@ -2672,7 +2706,7 @@ function _cashViewNotes(selected, context) {
   }
   var salary = context.salary;
   notes.push('<p class="dtable-note text-note">' + esc(!salary ? t('cash.noSalary', { date: fmtDayMonth(contas.end) })
-    : salary.overdue ? t('cash.salaryOverdue', { date: fmtDayMonth(salary.originalDueDate) })
+    : salary.overdue ? t('cash.salaryOverdue', { date: fmtDayMonth(salary.adjustedDueDate || salary.originalDueDate) })
       : t('cash.nextSalary', { date: fmtDayMonth(salary.date) }))
     + ' ' + esc(t('cash.expensesOutside')) + '</p>');
   return notes.join('');

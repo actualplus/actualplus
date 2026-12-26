@@ -608,3 +608,30 @@ test('resumo do imposto de renda: saldo a pagar ou a restituir com o valor', () 
   assert.match(nbsp(owe), /^A pagar: R\$ 1\.234,56$/);
   assert.match(nbsp(m.foldsView({ irpf: { year: 2026, manual: {}, adjustment: adjustment(-50000) } }).irpf.summary), /^A restituir: .*R\$ 500,00$/);
 });
+
+const slip = (tipo, status, parcela = null) => ({ key: `2026-12:${tipo}`, month: '2026-12', tipo, parcela, status,
+  expected: 100, date: '2026-12-18', credit: null, difference: null });
+
+test('resumo da conferência cita todos os holerites do mês mais recente e abre se qualquer um diverge', () => {
+  const m = holeriteModelFor(createLocaleContext('pt-BR'));
+  const items = [slip('decimoTerceiro', 'ok', 2), slip('mensal', 'divergent'), { ...slip('mensal', 'missing'), month: '2026-11' }];
+  const fold = m.foldsView({ conference: { items } }).conference;
+  assert.equal(fold.summary, 'Dez/26 · 13º salário · 2ª parcela: Confere · Mensal: Diverge');
+  assert.equal(fold.autoOpen, true);
+});
+
+test('holerite do tipo Outro leva o nome do maior vencimento; sem item nenhum, fica só Outro', () => {
+  const m = holeriteModelFor(createLocaleContext('pt-BR'));
+  const item = (descricao, valor) => ({ codigo: descricao, descricao, valor });
+  const section = { tipo: 'outro', parcela: null, gross: 900, net: 900, blocks: [], changes: [],
+    grossItems: [item('AJUDA DE CUSTO', 100), item('PREMIO DE TEMPO', 800)], grossChanges: [], rubricas: [] };
+  const data = { conference: { items: [slip('outro', 'ok')] }, xray: { '2026-12': { sections: [section] } }, months: ['2026-12'],
+    history: [{ month: '2026-12', type: 'outro', parcel: null, net: 900, savings: {} }] };
+  const name = 'Outro · PREMIO DE TEMPO';
+  assert.equal(m.conferenceView(data).rows[0].title, `${m.payslipMonthLabel('2026-12')} · ${name}`);
+  assert.equal(m.competenceTypes(data, '2026-12').label, name);
+  assert.equal(m.historyView(data, '2026-12', null).rows[0].typeLabel, name);
+  assert.equal(m.xrayView(data).sections[0].title, name);
+  assert.match(m.foldsView(data).conference.summary, /Outro · PREMIO DE TEMPO/);
+  assert.equal(m.competenceTypes({ ...data, xray: {} }, '2026-12').label, 'Outro');
+});

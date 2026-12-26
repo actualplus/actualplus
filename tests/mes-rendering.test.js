@@ -735,7 +735,7 @@ test('Destino com grupo negativo: barra reparte o positivo e a nota nomeia o aba
   assert.equal(segs.length, 2, 'grupo negativo não vira segmento');
   assert.match(segs[0].getAttribute('aria-label'), /75,0%/);
   assert.match(segs[1].getAttribute('aria-label'), /25,0%/);
-  assert.match(html, /class="dtable-note [^"]*destino-note"[^>]*>[^<]*abatimento maior que o gasto[^<]*❤️ Saúde −R\$ 600,00/);
+  assert.match(html, /class="dtable-note [^"]*destino-note"[^>]*>[^<]*Voltou mais do que se gastou no mês em ❤️ Saúde \(\+R\$ 600,00\)/);
   // O percentual é da barra (R$ 4.000,00), não da Despesa do cabeçalho: o texto
   // diz qual é a base, e o leitor de tela recebe a conta que fecha no cabeçalho.
   assert.match(html, /aria-label="Despesa de R\$ 3\.400,00: R\$ 4\.000,00 na rosca menos R\$ 600,00 de abatimento maior que o gasto, dividida por grupo"/);
@@ -1198,8 +1198,10 @@ test('Fluxo do dinheiro: mesma cor por grupo na rosca, nas barras e no Sankey', 
   const host = renderDestinoFlow(api, flow, { monthResult: { income: 900000, expense: 600000 } });
   const html = host.innerHTML;
   const barBlock = html.match(/<nav class="destino-bar"[\s\S]*?<\/nav>/)[0];
+  // Com emoji, o nome vem em duas partes (coluna de ícone e texto).
   const bar = Object.fromEntries([...barBlock.matchAll(
-    /rpt-dot" style="background:([^"]+)"[\s\S]*?destino-leg-lbl">([^<]+)</g)].map(m => [m[2], m[1]]));
+    /rpt-dot" style="background:([^"]+)"[\s\S]*?destino-leg-lbl">([\s\S]*?)<span class="destino-leg-track/g)]
+    .map(m => [m[2].replace(/<[^>]+>/g, '').trim(), m[1]]));
   const sankey = Object.fromEntries([...html.matchAll(
     /mf-lbl--group mf-lbl--dst"[^>]*>[\s\S]*?mf-lbl-dot" style="background:([^"]+)"[\s\S]*?mf-lbl-name">([^<]+)</g)]
     .map(m => [m[2], m[1]]));

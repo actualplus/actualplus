@@ -4298,3 +4298,16 @@ test('_buildPlanoData: a frase é a mesma ao longo do dia, para a ETag não muda
     assert.equal(quotes.size, 1);
   });
 });
+
+test('_buildAgenda: atrasado antecipado por feriado mostra o dia útil e age pelo vencimento', async () => {
+  const overdue = [{ id: 'feriado', name: 'feriado', dueDate: '2026-12-25', adjustedDate: '2026-12-24',
+    amount: -100, daysLate: 2, divergence: false }];
+  await withMockActual(
+    baseMockActualHistorico({ fetchOverdueSchedules: async () => overdue }),
+    async ({ _buildAgenda }) => {
+      const [row] = (await _buildAgenda()).atrasados;
+      assert.equal(row.date, '2026-12-24');
+      assert.equal(row.originalDueDate, '2026-12-25');
+    },
+  );
+});

@@ -97,8 +97,8 @@ test('Insights: recorrências, fora do padrão e dias sem gasto localizam rótul
   const d = pt.buildOutliersView(outliers);
   assert.equal(c.countLabel, '6 purchases');
   assert.equal(d.countLabel, '6 compras');
-  assert.match(c.top[0].tags[0].tooltip, / the median of .* in the category$/);
-  assert.match(d.top[0].tags[0].tooltip, / a mediana de .* da categoria$/);
+  assert.match(c.top[0].tags[0].tooltip, /median entry of the category.*R\$.*145\.00$/);
+  assert.match(d.top[0].tags[0].tooltip, /mediana dos lançamentos da categoria.*R\$.*145,00$/);
   assert.equal(c.top.length, 5);
   assert.equal(d.top.length, 5);
 
@@ -109,8 +109,10 @@ test('Insights: recorrências, fora do padrão e dias sem gasto localizam rótul
   assert.match(f.leadLabel, /^\d+ de 30 dias$/);
   assert.match(e.contextLabel, /^no guilt-free spending through /);
   assert.match(f.contextLabel, /^sem gasto livre até /);
-  assert.deepEqual(e.rows.map(row => row.label), ['Last 90 days', 'Longest streak in 90 days', 'Current streak']);
-  assert.deepEqual(f.rows.map(row => row.label), ['Últimos 90 dias', 'Maior sequência em 90 dias', 'Sequência atual']);
+  assert.deepEqual(e.rows.map(row => row.label), ['Last 90 days', 'Longest streak in 90 days',
+    'Days in a row without guilt-free spending, through yesterday']);
+  assert.deepEqual(f.rows.map(row => row.label), ['Últimos 90 dias', 'Maior sequência em 90 dias',
+    'Dias seguidos sem gasto livre até ontem']);
   assert.equal(e.rows[1].value, f.rows[1].value.replace('dias', 'days'));
 
   const zero = { active: [], stopped: [recurring.active[0]], monthlyTotal: 0 };

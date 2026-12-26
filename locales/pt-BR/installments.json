@@ -30,7 +30,7 @@
   "billMonthHeader": "Mês",
   "countHeader": "Parcelas",
   "amountHeader": "Valor",
-  "total": "Total",
+  "total": "Total geral",
   "unavailable": "Não foi possível consultar as parcelas futuras.",
   "locked": "Uma parcela vinculada não pode ser editada. Altere no Actual.",
   "changed": "As parcelas mudaram. Atualize a página antes de editar.",

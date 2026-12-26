@@ -1,6 +1,7 @@
 'use strict';
 // @ts-check
 const { log }                                   = require('../lib/utils.js');
+const config                                    = require('../config/config.js');
 const { createRenderers, createFormatters, fmtPct, fmtPp, esc, getTheme, FS, FW, isPillarUnavailable, fmtReserveCoverage } = require('./theme.js');
 const FormatShared = require('../lib/format-shared.js');
 const { adherenceStanding, isNoCommitmentPillar, pillarLabel } = FormatShared;
@@ -405,9 +406,10 @@ function _buildBig4ReserveHtml(r, t, rh, m) {
         <td style="font-size:${FS.title}px;font-weight:${FW.extrabold};color:${t.text.primary}">${m.fmtReserveCoverage(rh.currentMonths, rh.targetMonths)}</td>
         <td style="text-align:right">${r.pill(pillLabel, status)}</td>
       </tr></table>
-      <p style="margin:6px 0 10px;font-size:${FS.small}px;color:${t.text.onMuted}">${m.t('reserve.detail', '{{balance}} de {{target}} · {{pct}}% da meta ({{months}}× despesa média {{average}}/mês) · {{name}}', {
+      <p style="margin:6px 0 10px;font-size:${FS.small}px;color:${t.text.onMuted}">${m.t('reserve.detail', '{{balance}} de {{target}} · {{pct}}% da meta ({{months}}× despesa média · {{window}}: {{average}}/mês) · {{name}}', {
         balance: m.fmt(rh.currentBalance), target: m.fmt(rh.targetAmount), pct: rh.pct,
         months: rh.targetMonths, average: m.fmt(rh.avgSpending), name: esc(rh.name),
+        window: m.f.fmtMonths(config.limits.avgSpendingMonths, { trimZero: true }),
       })}</p>
       ${meter}
       <p style="margin:10px 0 0;font-size:${FS.small}px;font-weight:${FW.semibold};color:${t.text.onMuted}">${lbl}</p>`,

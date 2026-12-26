@@ -295,7 +295,7 @@ for (const screen of SCREENS) {
     const ficha = page.locator('.ag-row[data-id="condominio"] .ag-ficha');
     await ficha.waitFor({ state: 'visible' });
     const text = await ficha.innerText();
-    assert.match(text, /Todo mês, no dia 15\. Quando a data cai em fim de semana, vai para o dia útil seguinte\./);
+    assert.match(text, /Todo mês, no dia 15\. Quando a data cai em fim de semana ou feriado bancário, vai para o dia útil seguinte\./);
     assert.match(text, /17\/08\s*segunda · 15\/08 é sábado/);
     assert.match(text, /Os 3 últimos pagamentos vieram acima do agendado/);
     assert.equal(await ficha.locator('.ag-pay .dtable-row').count(), 4);
@@ -309,9 +309,10 @@ for (const screen of SCREENS) {
   test(`agendamentos (${screen.label}): lista longa pagina por grupo, filtro volta à página 1`, async t => {
     const env = await openBrowser(t);
     if (!env) return;
+    const size = screen.mobile ? 20 : 50;
     const { page, errors } = await openPage(env, screen, data => {
       const monthly = data.items.filter(i => i.recurrence.kind === 'monthly' && i.recurrence.interval === 1 && i.direction === 'out');
-      const extra = Array.from({ length: 45 }, (_, n) => ({ ...monthly[0], id: `extra-${n}`, name: `Extra ${n}` }));
+      const extra = Array.from({ length: 5 * size / 2 }, (_, n) => ({ ...monthly[0], id: `extra-${n}`, name: `Extra ${n}` }));
       return { ...data, items: [...data.items, ...extra] };
     });
 
@@ -319,30 +320,30 @@ for (const screen of SCREENS) {
     assert.equal(await bar.count(), 1, 'só o grupo longo ganha controles');
     const total = Number(await page.locator('.ag-group', { has: bar }).locator('.pill').first().innerText());
     const visible = () => page.locator('.ag-group', { has: bar }).locator('.ag-row').count();
-    assert.ok(total > 40);
-    assert.equal(await visible(), 20, 'só as linhas da página são montadas');
+    assert.ok(total > 2 * size);
+    assert.equal(await visible(), size, 'só as linhas da página são montadas');
     assert.equal(await page.locator('.ag-row .ag-ficha').count(), 0, 'fichas só sob demanda');
-    assert.equal(await bar.locator('.ag-page-status').innerText(), `1–20 de ${total}`);
+    assert.equal(await bar.locator('.ag-page-status').innerText(), `1–${size} de ${total}`);
     assert.equal(await bar.locator('[data-ag-page="-1"]').isDisabled(), true);
 
     const first = page.locator('.ag-row[data-id="extra-0"] > summary');
     await first.click();
     await bar.locator('[data-ag-page="1"]').click();
-    assert.equal(await bar.locator('.ag-page-status').innerText(), `21–40 de ${total}`);
+    assert.equal(await bar.locator('.ag-page-status').innerText(), `${size + 1}–${2 * size} de ${total}`);
     assert.equal(await page.locator('.ag-row[data-id="extra-0"]').count(), 0, 'linha de outra página não existe no DOM');
     await bar.locator('[data-ag-page="-1"]').click();
     assert.equal(await page.locator('.ag-row[data-id="extra-0"]').evaluate(el => /** @type {HTMLDetailsElement} */ (el).open), true, 'ficha aberta sobrevive');
     assert.equal(await page.locator('.ag-row[data-id="extra-0"] .ag-ficha').count(), 1);
 
     while (!(await bar.locator('[data-ag-page="1"]').isDisabled())) await bar.locator('[data-ag-page="1"]').click();
-    assert.equal(await bar.locator('.ag-page-status').innerText(), `${Math.floor((total - 1) / 20) * 20 + 1}–${total} de ${total}`);
-    assert.equal(await visible(), total - Math.floor((total - 1) / 20) * 20);
+    assert.equal(await bar.locator('.ag-page-status').innerText(), `${Math.floor((total - 1) / size) * size + 1}–${total} de ${total}`);
+    assert.equal(await visible(), total - Math.floor((total - 1) / size) * size);
     await assertNoOverflow(page, { label: `paginação ${screen.label}` });
     const axe = await axeEmRepouso(page);
     assert.deepEqual(axe.violations.map(v => v.id), []);
 
     await page.locator('#ag-filter [data-filter="all"]').click();
-    assert.match(await page.locator('.ag-pagination .ag-page-status').first().innerText(), /^1–20 de /);
+    assert.match(await page.locator('.ag-pagination .ag-page-status').first().innerText(), new RegExp(`^1–${size} de `));
     assert.deepEqual(errors, []);
   });
   test(`agendamentos (${screen.label}): cadastro só com concluídos mostra o bloco de concluídos`, async t => {
@@ -394,42 +395,44 @@ for (const screen of SCREENS) {
   test(`agendamentos (${screen.label}): concluídos montam ao abrir, paginam e sobrevivem ao filtro`, async t => {
     const env = await openBrowser(t);
     if (!env) return;
+    const size = screen.mobile ? 20 : 50;
+    const total = 2 * size + 5;
     const data = buildAgendamentosFixture();
     const base = data.completed[0];
-    data.completed = Array.from({ length: 45 }, (_, n) => ({ ...base, id: `done-${n}`, name: `Concluído ${n}` }));
+    data.completed = Array.from({ length: total }, (_, n) => ({ ...base, id: `done-${n}`, name: `Concluído ${n}` }));
     const { page, errors } = await openPage(env, screen, () => data);
 
     const done = page.locator('.ag-done');
     assert.equal(await done.count(), 1);
     assert.equal(await done.locator('.glist-row').count(), 0, 'fechado não monta as linhas');
     if (screen.mobile) await done.locator('summary').tap(); else await done.locator('summary').click();
-    await page.waitForFunction(() => document.querySelectorAll('.ag-done .glist-row').length === 20);
+    await page.waitForFunction(() => document.querySelectorAll('.ag-done .glist-row').length === (window.innerWidth < 768 ? 20 : 50));
     const bar = done.locator('.ag-pagination');
-    assert.equal(await bar.locator('.ag-page-status').innerText(), '1–20 de 45');
+    assert.equal(await bar.locator('.ag-page-status').innerText(), `1–${size} de ${total}`);
     await done.evaluate(el => { /** @type {HTMLElement} */ (el).dataset.keep = '1'; });
     await bar.locator('[data-ag-page="1"]').click();
-    assert.equal(await bar.locator('.ag-page-status').innerText(), '21–40 de 45');
+    assert.equal(await bar.locator('.ag-page-status').innerText(), `${size + 1}–${2 * size} de ${total}`);
 
     await page.locator('#ag-filter [data-filter="in"]').click();
     assert.equal(await done.count(), 1, 'a seção não é recriada ao filtrar ativos');
     assert.equal(await done.evaluate(el => /** @type {HTMLElement} */ (el).dataset.keep), '1');
     assert.equal(await done.getAttribute('open'), '', 'continua aberta');
-    assert.equal(await bar.locator('.ag-page-status').innerText(), '21–40 de 45', 'mantém a página');
-    assert.equal(await done.locator('.glist-row').count(), 20);
+    assert.equal(await bar.locator('.ag-page-status').innerText(), `${size + 1}–${2 * size} de ${total}`, 'mantém a página');
+    assert.equal(await done.locator('.glist-row').count(), size);
 
     await bar.locator('[data-ag-page="1"]').click();
-    assert.equal(await bar.locator('.ag-page-status').innerText(), '41–45 de 45',
+    assert.equal(await bar.locator('.ag-page-status').innerText(), `${2 * size + 1}–${total} de ${total}`,
       'Próximo depois do filtro avança da 2ª para a 3ª página');
     assert.equal(await done.locator('.glist-row').count(), 5);
     await page.locator('#ag-filter [data-filter="all"]').click();
     await bar.locator('[data-ag-page="-1"]').click();
-    assert.equal(await bar.locator('.ag-page-status').innerText(), '21–40 de 45');
+    assert.equal(await bar.locator('.ag-page-status').innerText(), `${size + 1}–${2 * size} de ${total}`);
     await bar.locator('[data-ag-page="1"]').click();
 
     if (screen.mobile) await done.locator('summary').tap(); else await done.locator('summary').click();
     if (screen.mobile) await done.locator('summary').tap(); else await done.locator('summary').click();
     await page.waitForFunction(() => document.querySelectorAll('.ag-done .glist-row').length === 5);
-    assert.equal(await bar.locator('.ag-page-status').innerText(), '41–45 de 45',
+    assert.equal(await bar.locator('.ag-page-status').innerText(), `${2 * size + 1}–${total} de ${total}`,
       'fechar e reabrir conserva a página dos concluídos');
     assert.deepEqual(errors, []);
   });
@@ -437,7 +440,8 @@ for (const screen of SCREENS) {
   test(`agendamentos (${screen.label}): refresh que encolhe o grupo reconcilia a página`, async t => {
     const env = await openBrowser(t);
     if (!env) return;
-    let extras = 45;
+    const size = screen.mobile ? 20 : 50;
+    let extras = 5 * size / 2;
     const { page, errors } = await openPage(env, screen, data => {
       const monthly = data.items.filter(i => i.recurrence.kind === 'monthly' && i.recurrence.interval === 1 && i.direction === 'out');
       const extra = Array.from({ length: extras }, (_, n) => ({ ...monthly[0], id: `extra-${n}`, name: `Extra ${n}` }));
@@ -447,18 +451,19 @@ for (const screen of SCREENS) {
     const bar = page.locator('.ag-pagination');
     const status = () => bar.locator('.ag-page-status').innerText();
     const total = Number(await page.locator('.ag-group', { has: bar }).locator('.pill').first().innerText());
-    assert.ok(total > 40, 'três páginas antes do refresh');
+    assert.ok(total > 2 * size, 'três páginas antes do refresh');
     while (!(await bar.locator('[data-ag-page="1"]').isDisabled())) await bar.locator('[data-ag-page="1"]').click();
 
-    extras -= 30;
+    const removed = 3 * size / 2;
+    extras -= removed;
     await page.evaluate(() => /** @type {any} */ (window).Pages.agendamentos.init(document.body));
-    await page.waitForFunction(expected => document.querySelector('.ag-pagination .ag-page-status')?.textContent?.endsWith(` de ${expected}`), total - 30);
-    assert.match(await status(), /^21–/, 'página presa na última das duas');
+    await page.waitForFunction(expected => document.querySelector('.ag-pagination .ag-page-status')?.textContent?.endsWith(` de ${expected}`), total - removed);
+    assert.match(await status(), new RegExp(`^${size + 1}–`), 'página presa na última das duas');
 
     await bar.locator('[data-ag-page="-1"]').click();
-    assert.match(await status(), /^1–20 de /, 'Anterior age no primeiro clique');
+    assert.match(await status(), new RegExp(`^1–${size} de `), 'Anterior age no primeiro clique');
     await bar.locator('[data-ag-page="1"]').click();
-    assert.match(await status(), /^21–/);
+    assert.match(await status(), new RegExp(`^${size + 1}–`));
     assert.deepEqual(errors, []);
   });
 }

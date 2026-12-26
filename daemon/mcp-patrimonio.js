@@ -163,4 +163,4 @@ async function run(sources) {
   };
 }
 
-module.exports = { DEFINITION, run };
+module.exports = { DEFINITION, run, accountsOf, usdAllocations };

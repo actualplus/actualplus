@@ -100,7 +100,7 @@ for (const screen of SCREENS) {
     // Nível 4 da escala monetária: 14px no desktop, 13px no telefone; nunca acima do valor agendado.
     const size = await avg.locator('.prv').evaluate(el => parseFloat(getComputedStyle(el).fontSize));
     assert.equal(size, screen.mobile ? 13 : 14);
-    const scheduled = await ficha.locator('.ag-kpis b .prv').first().evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+    const scheduled = await page.locator('.ag-row[data-id="condominio"] > summary .ag-amount .prv').evaluate(el => parseFloat(getComputedStyle(el).fontSize));
     assert.ok(size <= scheduled, `média (${size}px) não passa do valor agendado (${scheduled}px)`);
     await assertNoOverflow(page, { label: `ficha com média ${screen.label}` });
     await shot(page, `ficha-media-${screen.label}`, ficha.locator('.ag-pay'));

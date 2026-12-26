@@ -58,8 +58,8 @@ digita um valor novo.
 
 | Caminho | Tipo | Padrão | Descrição |
 |---|---|---|---|
-| `plano.safetyMarginModo` | enum | `"manual"` | No Tracking, reserva o valor manual, o custo mensal do cabeçalho de Agendamentos ou a média de gastos dos últimos 3 meses completos. Se a leitura automática falhar, a folga fica parcial. — valores: `manual`, `agendado`, `media` (avançado) |
-| `plano.safetyMargin` | money (R$) | `null` | Valor usado na origem Manual, descontado do saldo bancário antes de calcular a folga diária. Vazio = margem não definida. Nas origens automáticas, o valor vem de Agendamentos ou da média de 3 meses. (mín 0) (avançado) |
+| `plano.safetyMarginModo` | enum | `"manual"` | No Tracking, reserva o valor manual, o custo mensal do cabeçalho de Agendamentos ou a despesa média · 3 meses completos (a do Executivo mensal). Se a leitura automática falhar, a folga fica parcial. — valores: `manual`, `agendado`, `media` |
+| `plano.safetyMargin` | money (R$) | `null` | Valor usado na origem Manual, descontado do saldo bancário antes de calcular a folga diária. Vazio = margem não definida. Nas origens automáticas, o valor vem de Agendamentos ou da média de 3 meses. (mín 0) |
 
 ### Como projetar o futuro
 

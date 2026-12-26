@@ -6521,6 +6521,101 @@
     ]
    }
   },
+  "independencia_financeira": {
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "taxaRetirada": {
+      "type": "number",
+      "minimum": 0.001,
+      "maximum": 1,
+      "description": "premissa da pessoa: fração anual do patrimônio retirada (0.04 = 4%); sem padrão"
+     },
+     "retornoReal": {
+      "type": "number",
+      "minimum": -0.5,
+      "maximum": 0.5,
+      "description": "premissa da pessoa: retorno anual acima da inflação, líquido (0.05 = 5%); sem padrão"
+     },
+     "janelaMeses": {
+      "type": "integer",
+      "minimum": 3,
+      "maximum": 12,
+      "description": "meses fechados medidos e anualizados; padrão: 12"
+     },
+     "incluirContas": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+       "type": "string",
+       "maxLength": 100
+      },
+      "description": "IDs de conta a somar no elegível só nesta chamada"
+     },
+     "excluirContas": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+       "type": "string",
+       "maxLength": 100
+      },
+      "description": "IDs de conta a tirar do elegível só nesta chamada"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "type": "object",
+    "properties": {
+     "currency": {
+      "const": "BRL"
+     },
+     "metodologia": {
+      "type": "string"
+     },
+     "corte": {
+      "type": "string"
+     },
+     "janela": {
+      "type": "object"
+     },
+     "premissas": {
+      "type": "object"
+     },
+     "custoDeVidaAnual": {
+      "type": "object"
+     },
+     "aporteAnual": {
+      "type": "object"
+     },
+     "taxaDeAportes": {
+      "type": "object"
+     },
+     "aporteElegivelAnual": {
+      "type": "object"
+     },
+     "aporteForaDoElegivel": {
+      "type": "object"
+     },
+     "aporteDestinoDesconhecido": {
+      "type": "object"
+     },
+     "foraDoCustoDeVida": {
+      "type": "object"
+     },
+     "patrimonio": {
+      "type": "object"
+     },
+     "simulacao": {
+      "type": "object"
+     }
+    },
+    "required": [
+     "currency"
+    ]
+   }
+  },
   "alteracoes_lancamentos": {
    "inputSchema": {
     "type": "object",
@@ -15425,6 +15520,323 @@
      }
     }
    ]
+  },
+  "independencia_financeira · default": {
+   "currency": "BRL",
+   "metodologia": "independencia-financeira/1",
+   "corte": "2026-06-12",
+   "janela": {
+    "meses": 12,
+    "de": "2025-06",
+    "ate": "2026-05"
+   },
+   "premissas": {
+    "taxaRetirada": null,
+    "retornoReal": null
+   },
+   "custoDeVidaAnual": {
+    "valor": null,
+    "unidade": "reais",
+    "natureza": "measured",
+    "formula": "despesa de caixa da janela × 12 ÷ meses; inclui parcela lançada como despesa",
+    "fontes": [
+     "indicadores_financeiros.capacidadeDeCaixa"
+    ],
+    "corte": "2026-06-12",
+    "cobertura": {
+     "status": "indisponivel",
+     "mesesAusentes": [
+      "2025-06",
+      "2025-07",
+      "2025-08",
+      "2025-09",
+      "2025-10",
+      "2025-11",
+      "2025-12",
+      "2026-01",
+      "2026-02",
+      "2026-03",
+      "2026-04",
+      "2026-05"
+     ]
+    },
+    "motivo": "há mês sem leitura na janela; nada é completado com zero ou média"
+   },
+   "aporteAnual": {
+    "valor": 0,
+    "unidade": "reais",
+    "natureza": "measured",
+    "formula": "(aporte líquido + previdência extraordinária) × 12 ÷ meses; sem FGTS e patrocinadora",
+    "fontes": [
+     "indicadores_financeiros.taxaDeAportes"
+    ],
+    "corte": "2026-06-12",
+    "cobertura": {
+     "status": "completa"
+    },
+    "motivo": null
+   },
+   "taxaDeAportes": {
+    "valor": null,
+    "unidade": "razao",
+    "natureza": "measured",
+    "formula": "soma dos aportes ÷ soma da receita-base (income.effective) da janela",
+    "fontes": [
+     "indicadores_financeiros.taxaDeAportes"
+    ],
+    "corte": "2026-06-12",
+    "cobertura": {
+     "status": "indisponivel"
+    },
+    "motivo": "falta aporte ou receita-base na janela, ou a receita-base é zero"
+   },
+   "foraDoCustoDeVida": {
+    "servicoDaDivida": {
+     "valor": null,
+     "unidade": "reais",
+     "natureza": "estimated",
+     "formula": "principal + juros fora da despesa de caixa e do holerite × 12 ÷ meses",
+     "fontes": [
+      "comprometimento"
+     ],
+     "corte": "2026-06-12",
+     "cobertura": {
+      "status": "indisponivel",
+      "mesesAusentes": [
+       "2025-06",
+       "2025-07",
+       "2025-08",
+       "2025-09",
+       "2025-10",
+       "2025-11",
+       "2025-12",
+       "2026-01",
+       "2026-02",
+       "2026-03",
+       "2026-04",
+       "2026-05"
+      ]
+     },
+     "motivo": "há mês sem leitura na janela; nada é completado com zero ou média"
+    },
+    "aportes": {
+     "valor": 0,
+     "unidade": "reais",
+     "natureza": "measured",
+     "formula": "aportes são transferência para guardar, não despesa",
+     "fontes": [
+      "indicadores_financeiros.taxaDeAportes"
+     ],
+     "corte": "2026-06-12",
+     "cobertura": {
+      "status": "completa"
+     },
+     "motivo": null
+    },
+    "transferencias": {
+     "valor": null,
+     "unidade": "reais",
+     "natureza": "measured",
+     "formula": "transferências entre contas próprias não são despesa",
+     "fontes": [
+      "razão"
+     ],
+     "corte": "2026-06-12",
+     "cobertura": {
+      "status": "indisponivel"
+     },
+     "motivo": "fora do custo de vida por definição; o total não é medido por esta ferramenta"
+    }
+   },
+   "aporteElegivelAnual": {
+    "valor": 0,
+    "unidade": "reais",
+    "natureza": "measured",
+    "formula": "aporteAnual − aporteForaDoElegivel − aporteDestinoDesconhecido",
+    "fontes": [
+     "aporteAnual",
+     "patrimonio.contasExcluidas",
+     "holerite"
+    ],
+    "corte": "2026-06-12",
+    "cobertura": {
+     "status": "completa"
+    },
+    "motivo": null
+   },
+   "aporteForaDoElegivel": {
+    "valor": 0,
+    "unidade": "reais",
+    "natureza": "measured",
+    "formula": "aporte para conta fora do patrimônio elegível × 12 ÷ meses",
+    "fontes": [
+     "aporteAnual",
+     "patrimonio.contasExcluidas",
+     "holerite"
+    ],
+    "corte": "2026-06-12",
+    "cobertura": {
+     "status": "completa"
+    },
+    "motivo": null,
+    "parcelas": []
+   },
+   "aporteDestinoDesconhecido": {
+    "valor": 0,
+    "unidade": "reais",
+    "natureza": "measured",
+    "formula": "aporte sem conta de destino identificada × 12 ÷ meses",
+    "fontes": [
+     "aporteAnual",
+     "patrimonio.contasExcluidas",
+     "holerite"
+    ],
+    "corte": "2026-06-12",
+    "cobertura": {
+     "status": "completa"
+    },
+    "motivo": null
+   },
+   "patrimonio": {
+    "liquidoTotal": {
+     "valor": 12530.71,
+     "unidade": "reais",
+     "natureza": "measured",
+     "formula": "ativos − passivos de todas as contas, como em patrimonio",
+     "fontes": [
+      "patrimonio"
+     ],
+     "corte": "2026-06-12",
+     "cobertura": {
+      "status": "completa"
+     },
+     "motivo": null
+    },
+    "financeiro": {
+     "valor": 12530.71,
+     "unidade": "reais",
+     "natureza": "measured",
+     "formula": "líquido total sem imóvel e outros bens e sem empréstimos",
+     "fontes": [
+      "patrimonio"
+     ],
+     "corte": "2026-06-12",
+     "cobertura": {
+      "status": "completa"
+     },
+     "motivo": null
+    },
+    "elegivel": {
+     "valor": 12530.71,
+     "unidade": "reais",
+     "natureza": "measured",
+     "formula": "corrente + poupança + investimentos − saldo negativo − cartão, com os ajustes por ID",
+     "fontes": [
+      "patrimonio"
+     ],
+     "corte": "2026-06-12",
+     "cobertura": {
+      "status": "completa"
+     },
+     "motivo": null
+    },
+    "dividaNaoAbatida": {
+     "valor": 0,
+     "unidade": "reais",
+     "natureza": "measured",
+     "formula": "saldo devedor de empréstimos e financiamentos fora do elegível",
+     "fontes": [
+      "patrimonio"
+     ],
+     "corte": "2026-06-12",
+     "cobertura": {
+      "status": "completa"
+     },
+     "motivo": null
+    },
+    "contasConsideradas": [
+     {
+      "id": "a1",
+      "name": "Banco Aurora",
+      "tipo": "checking",
+      "saldo": 12530.71
+     }
+    ],
+    "contasExcluidas": []
+   },
+   "simulacao": {
+    "meta": {
+     "valor": null,
+     "unidade": "reais",
+     "natureza": "simulated",
+     "formula": "meta = custo de vida anual ÷ taxaRetirada",
+     "fontes": [
+      "premissas informadas",
+      "custoDeVidaAnual"
+     ],
+     "corte": "2026-06-12",
+     "cobertura": {
+      "status": "indisponivel"
+     },
+     "motivo": "premissa taxaRetirada não informada"
+    },
+    "progresso": {
+     "valor": null,
+     "unidade": "razao",
+     "natureza": "simulated",
+     "formula": "progresso = patrimônio elegível ÷ meta",
+     "fontes": [
+      "premissas informadas",
+      "custoDeVidaAnual",
+      "patrimonio.elegivel"
+     ],
+     "corte": "2026-06-12",
+     "cobertura": {
+      "status": "indisponivel"
+     },
+     "motivo": "premissa taxaRetirada não informada"
+    },
+    "retiradaMensalPotencial": {
+     "valor": null,
+     "unidade": "reais",
+     "natureza": "simulated",
+     "formula": "retirada mensal = patrimônio elegível × taxaRetirada ÷ 12",
+     "fontes": [
+      "premissas informadas",
+      "custoDeVidaAnual",
+      "patrimonio.elegivel"
+     ],
+     "corte": "2026-06-12",
+     "cobertura": {
+      "status": "indisponivel"
+     },
+     "motivo": "premissa taxaRetirada não informada"
+    },
+    "prazo": {
+     "anos": null,
+     "unidade": "anos",
+     "estado": "indisponivel",
+     "natureza": "simulated",
+     "formula": "n = ln((P + A/r) ÷ (P0 + A/r)) ÷ ln(1 + r); r = 0: (P − P0) ÷ A; aporte no fim do ano",
+     "fontes": [
+      "premissas informadas",
+      "custoDeVidaAnual",
+      "patrimonio.elegivel",
+      "aporteElegivelAnual"
+     ],
+     "corte": "2026-06-12",
+     "cobertura": {
+      "status": "indisponivel"
+     },
+     "motivo": "premissa taxaRetirada não informada"
+    },
+    "avisos": [
+     "Meta, progresso, retirada e prazo são simulação com as premissas informadas, não promessa de resultado.",
+     "O prazo supõe retorno constante todos os anos e não considera o risco de sequência dos retornos.",
+     "O prazo usa aporteElegivelAnual: aporte para conta fora do elegível não entra.",
+     "Valores em poder de compra atual; retornoReal já desconta a inflação."
+    ]
+   }
   },
   "buscar_transacoes · default": {
    "currency": "BRL",
@@ -34286,6 +34698,295 @@
      }
     }
    ]
+  },
+  "independencia_financeira · com premissas, três meses": {
+   "currency": "BRL",
+   "metodologia": "independencia-financeira/1",
+   "corte": "2026-06-12",
+   "janela": {
+    "meses": 3,
+    "de": "2026-03",
+    "ate": "2026-05"
+   },
+   "premissas": {
+    "taxaRetirada": 0.04,
+    "retornoReal": 0.05
+   },
+   "custoDeVidaAnual": {
+    "valor": 72000,
+    "unidade": "reais",
+    "natureza": "estimated",
+    "formula": "despesa de caixa da janela × 12 ÷ meses; inclui parcela lançada como despesa",
+    "fontes": [
+     "indicadores_financeiros.capacidadeDeCaixa"
+    ],
+    "corte": "2026-06-12",
+    "cobertura": {
+     "status": "completa"
+    },
+    "motivo": null
+   },
+   "aporteAnual": {
+    "valor": 8400,
+    "unidade": "reais",
+    "natureza": "estimated",
+    "formula": "(aporte líquido + previdência extraordinária) × 12 ÷ meses; sem FGTS e patrocinadora",
+    "fontes": [
+     "indicadores_financeiros.taxaDeAportes"
+    ],
+    "corte": "2026-06-12",
+    "cobertura": {
+     "status": "completa"
+    },
+    "motivo": null
+   },
+   "taxaDeAportes": {
+    "valor": null,
+    "unidade": "razao",
+    "natureza": "estimated",
+    "formula": "soma dos aportes ÷ soma da receita-base (income.effective) da janela",
+    "fontes": [
+     "indicadores_financeiros.taxaDeAportes"
+    ],
+    "corte": "2026-06-12",
+    "cobertura": {
+     "status": "indisponivel"
+    },
+    "motivo": "falta aporte ou receita-base na janela, ou a receita-base é zero"
+   },
+   "foraDoCustoDeVida": {
+    "servicoDaDivida": {
+     "valor": 10000,
+     "unidade": "reais",
+     "natureza": "estimated",
+     "formula": "principal + juros fora da despesa de caixa e do holerite × 12 ÷ meses",
+     "fontes": [
+      "comprometimento"
+     ],
+     "corte": "2026-06-12",
+     "cobertura": {
+      "status": "completa"
+     },
+     "motivo": null
+    },
+    "aportes": {
+     "valor": 8400,
+     "unidade": "reais",
+     "natureza": "estimated",
+     "formula": "aportes são transferência para guardar, não despesa",
+     "fontes": [
+      "indicadores_financeiros.taxaDeAportes"
+     ],
+     "corte": "2026-06-12",
+     "cobertura": {
+      "status": "completa"
+     },
+     "motivo": null
+    },
+    "transferencias": {
+     "valor": null,
+     "unidade": "reais",
+     "natureza": "measured",
+     "formula": "transferências entre contas próprias não são despesa",
+     "fontes": [
+      "razão"
+     ],
+     "corte": "2026-06-12",
+     "cobertura": {
+      "status": "indisponivel"
+     },
+     "motivo": "fora do custo de vida por definição; o total não é medido por esta ferramenta"
+    }
+   },
+   "aporteElegivelAnual": {
+    "valor": null,
+    "unidade": "reais",
+    "natureza": "estimated",
+    "formula": "aporteAnual − aporteForaDoElegivel − aporteDestinoDesconhecido",
+    "fontes": [
+     "aporteAnual",
+     "patrimonio.contasExcluidas",
+     "holerite"
+    ],
+    "corte": "2026-06-12",
+    "cobertura": {
+     "status": "indisponivel"
+    },
+    "motivo": "nenhum aporte da janela tem conta de destino conhecida; não dá para separar o que chega ao elegível"
+   },
+   "aporteForaDoElegivel": {
+    "valor": null,
+    "unidade": "reais",
+    "natureza": "estimated",
+    "formula": "aporte para conta fora do patrimônio elegível × 12 ÷ meses",
+    "fontes": [
+     "aporteAnual",
+     "patrimonio.contasExcluidas",
+     "holerite"
+    ],
+    "corte": "2026-06-12",
+    "cobertura": {
+     "status": "indisponivel"
+    },
+    "motivo": "nenhum aporte da janela tem conta de destino conhecida; não dá para separar o que chega ao elegível",
+    "parcelas": null
+   },
+   "aporteDestinoDesconhecido": {
+    "valor": 8400,
+    "unidade": "reais",
+    "natureza": "estimated",
+    "formula": "aporte sem conta de destino identificada × 12 ÷ meses",
+    "fontes": [
+     "aporteAnual",
+     "patrimonio.contasExcluidas",
+     "holerite"
+    ],
+    "corte": "2026-06-12",
+    "cobertura": {
+     "status": "completa"
+    },
+    "motivo": null
+   },
+   "patrimonio": {
+    "liquidoTotal": {
+     "valor": 15000,
+     "unidade": "reais",
+     "natureza": "measured",
+     "formula": "ativos − passivos de todas as contas, como em patrimonio",
+     "fontes": [
+      "patrimonio"
+     ],
+     "corte": "2026-06-12",
+     "cobertura": {
+      "status": "completa"
+     },
+     "motivo": null
+    },
+    "financeiro": {
+     "valor": 15000,
+     "unidade": "reais",
+     "natureza": "measured",
+     "formula": "líquido total sem imóvel e outros bens e sem empréstimos",
+     "fontes": [
+      "patrimonio"
+     ],
+     "corte": "2026-06-12",
+     "cobertura": {
+      "status": "completa"
+     },
+     "motivo": null
+    },
+    "elegivel": {
+     "valor": 15000,
+     "unidade": "reais",
+     "natureza": "measured",
+     "formula": "corrente + poupança + investimentos − saldo negativo − cartão, com os ajustes por ID",
+     "fontes": [
+      "patrimonio"
+     ],
+     "corte": "2026-06-12",
+     "cobertura": {
+      "status": "completa"
+     },
+     "motivo": null
+    },
+    "dividaNaoAbatida": {
+     "valor": 0,
+     "unidade": "reais",
+     "natureza": "measured",
+     "formula": "saldo devedor de empréstimos e financiamentos fora do elegível",
+     "fontes": [
+      "patrimonio"
+     ],
+     "corte": "2026-06-12",
+     "cobertura": {
+      "status": "completa"
+     },
+     "motivo": null
+    },
+    "contasConsideradas": [
+     {
+      "id": "a1",
+      "name": "Banco Aurora",
+      "tipo": "checking",
+      "saldo": 15000
+     }
+    ],
+    "contasExcluidas": []
+   },
+   "simulacao": {
+    "meta": {
+     "valor": 1800000,
+     "unidade": "reais",
+     "natureza": "simulated",
+     "formula": "meta = custo de vida anual ÷ taxaRetirada",
+     "fontes": [
+      "premissas informadas",
+      "custoDeVidaAnual"
+     ],
+     "corte": "2026-06-12",
+     "cobertura": {
+      "status": "completa"
+     },
+     "motivo": null
+    },
+    "progresso": {
+     "valor": 0.008333,
+     "unidade": "razao",
+     "natureza": "simulated",
+     "formula": "progresso = patrimônio elegível ÷ meta",
+     "fontes": [
+      "premissas informadas",
+      "custoDeVidaAnual",
+      "patrimonio.elegivel"
+     ],
+     "corte": "2026-06-12",
+     "cobertura": {
+      "status": "completa"
+     },
+     "motivo": null
+    },
+    "retiradaMensalPotencial": {
+     "valor": 50,
+     "unidade": "reais",
+     "natureza": "simulated",
+     "formula": "retirada mensal = patrimônio elegível × taxaRetirada ÷ 12",
+     "fontes": [
+      "premissas informadas",
+      "custoDeVidaAnual",
+      "patrimonio.elegivel"
+     ],
+     "corte": "2026-06-12",
+     "cobertura": {
+      "status": "completa"
+     },
+     "motivo": null
+    },
+    "prazo": {
+     "anos": null,
+     "unidade": "anos",
+     "estado": "indisponivel",
+     "natureza": "simulated",
+     "formula": "n = ln((P + A/r) ÷ (P0 + A/r)) ÷ ln(1 + r); r = 0: (P − P0) ÷ A; aporte no fim do ano",
+     "fontes": [
+      "premissas informadas",
+      "custoDeVidaAnual",
+      "patrimonio.elegivel",
+      "aporteElegivelAnual"
+     ],
+     "corte": "2026-06-12",
+     "cobertura": {
+      "status": "indisponivel"
+     },
+     "motivo": "aporte elegível anual indisponível"
+    },
+    "avisos": [
+     "Meta, progresso, retirada e prazo são simulação com as premissas informadas, não promessa de resultado.",
+     "O prazo supõe retorno constante todos os anos e não considera o risco de sequência dos retornos.",
+     "O prazo usa aporteElegivelAnual: aporte para conta fora do elegível não entra.",
+     "Valores em poder de compra atual; retornoReal já desconta a inflação."
+    ]
+   }
   },
   "simular_cenario · quatro operações, projetado": {
    "currency": "BRL",

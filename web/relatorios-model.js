@@ -279,7 +279,7 @@
     return p && _num(p.rate) != null ? p : null;
   }
 
-  /** Taxa de poupança exibida no mês; mês sem dado não vale zero. */
+  /** Taxa de aporte exibida no mês; mês sem dado não vale zero. */
   function _savingsRate(month) {
     if (!_hasData(month)) return null;
     var value = _num(month?.savingsRateValue);
@@ -760,7 +760,7 @@
   // Três leituras sobre a série de meses fechados: salário ÷ despesa média,
   // aporte médio dos últimos 6 meses e aporte líquido no ano. Aporte é o fluxo
   // LÍQUIDO (aporte − resgate) das contas de Investimentos e Reserva, o mesmo
-  // `investSpent + reservaSpent` da Taxa de poupança: transferência entre as
+  // `investSpent + reservaSpent` da Taxa de aporte: transferência entre as
   // duas contas já sai neutra e nenhum lançamento é contado duas vezes.
 
   var AVERAGE_WINDOW = 6;

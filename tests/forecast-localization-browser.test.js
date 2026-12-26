@@ -167,24 +167,24 @@ test('PROJEÇÃO: fatura fechada com pagamentos renderiza modos e simulador a 14
   }
 });
 
-/** 8 meses de parcelas, o 1º com 12: passa de 6 meses e de 10 parcelas. */
+/** 14 meses de parcelas, o 1º com 12: passa de 12 meses e de 10 parcelas. */
 function manyInstallments(data) {
-  const months = Array.from({ length: 8 }, (_, m) => {
+  const months = Array.from({ length: 14 }, (_, m) => {
     const count = m === 0 ? 12 : 2;
     return {
-      month: `2026-${String(8 + m > 12 ? 8 + m - 12 : 8 + m).padStart(2, '0')}`, count, amount: count * 10000,
+      month: `${2026 + Math.floor((7 + m) / 12)}-${String((7 + m) % 12 + 1).padStart(2, '0')}`, count, amount: count * 10000,
       items: Array.from({ length: count }, (_, i) => ({
         date: '2026-08-10', name: `Compra ${m}.${i}`, number: i + 1, total: count, amount: 10000,
       })),
     };
   });
-  data.futureInstallments = { count: 26, amount: 260000, months };
+  data.futureInstallments = { count: 38, amount: 380000, months };
 }
 
 /** @type {['en'|'pt-BR', Record<string, string>][]} */
 const INSTALLMENT_CASES = [
-  ['en', { title: 'Future installments', status: '1–6 of 8', next: 'Next', more: 'Show all (2 more)', status2: '7–8 of 8' }],
-  ['pt-BR', { title: 'Parcelas futuras', status: '1–6 de 8', next: 'Próxima', more: 'Mostrar todas (mais 2)', status2: '7–8 de 8' }],
+  ['en', { title: 'Future installments', status: '1–12 of 14', next: 'Next', more: 'Show all (2 more)', status2: '13–14 of 14' }],
+  ['pt-BR', { title: 'Parcelas futuras', status: '1–12 de 14', next: 'Próxima', more: 'Mostrar todas (mais 2)', status2: '13–14 de 14' }],
 ];
 for (const [locale, expected] of INSTALLMENT_CASES) {
   test(`PROJEÇÃO: parcelas futuras paginadas seguem o idioma da página (${locale})`, async t => {
@@ -217,7 +217,7 @@ test('PROJEÇÃO: cache antigo sem netWorthProjection.months mantém o eixo loca
   const page = await browser.newPage();
   await renderForecast(page, 'en', data => { delete data.netWorthProjection.months; });
   const summary = await page.locator('#fc-summary-nw').textContent();
-  assert.match(summary, /^Projected\. Jun: balance/);
+  assert.match(summary, /^Projected\. Close Jun: balance/);
   assert.match(summary, /Dec: balance/);
   assert.doesNotMatch(summary, /Jun: balance.*Jun: balance/);
 });

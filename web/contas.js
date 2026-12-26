@@ -334,7 +334,7 @@ function _unlinkedDebtHtml(entry) {
       : `<p class="acct-debt-suggest">${tx('links.noLoanAccount')}</p>`;
   }
   return `<section class="card acct-debt" aria-label="${tx('debt.debt')}">
-    <p class="acct-bill-hd"><span class="acct-card-title trunc">${esc(l.institutionName || tr('debt.debt'))}</span>${pillHtml}</p>
+    <p class="acct-bill-hd"><span class="acct-card-title trunc">${esc(l.institutionName ? CM.institutionName(l.institutionName) : tr('debt.debt'))}</span>${pillHtml}</p>
     ${grid}${actionHtml}
   </section>`;
 }
@@ -364,9 +364,10 @@ function _debtInstallmentsHtml(view, key = '') {
  * @param {string} [key] id estável da conta */
 function _debtCostHtml(view, p = view.latestInstallment, latest = true, key = '') {
   if (!p) return '';
+  // A memória de cálculo sai da linha: fica no tooltip do percentual (docs/DESIGN.md).
   const rate = (label, value, available, formula) => `<div class="acct-cost-rate">`
-    + `<span>${esc(label)}</span><strong>${available ? esc(value) : tr('debt.unavailable')}</strong>`
-    + `<small>${_debtRateNoteHtml(formula)}</small></div>`;
+    + `<span>${esc(label)}</span><strong data-tooltip="${esc(formula)}" tabindex="0">`
+    + `${available ? esc(value) : tx('debt.unavailable')}</strong></div>`;
   const correctionLabel = view.indicator ? tr('debt.correctionIndex', { name: view.indicator.name }) : tr('debt.correctionApplied');
   const rates = rate(correctionLabel, p.rates.correction, p.rateAvailable.correction, p.rateNotes.correction)
     + rate(tr('debt.chargedInterest'), p.rates.interest, p.rateAvailable.interest, p.rateNotes.interest)
@@ -380,27 +381,13 @@ function _debtCostHtml(view, p = view.latestInstallment, latest = true, key = ''
       + `<span>${esc(p.effect.label)}</span><strong class="prv">${esc(p.effect.value)}</strong>`
       + `<small>${tx(p.effect.direction === 'up' ? 'debt.effectUp' : 'debt.effectDown')}</small></div>`
     : '';
-  // O indicador oficial vive só no chip do cabeçalho; aqui fica apenas a
-  // ressalva de que a correção do contrato pode divergir do índice oficial.
-  const correctionNote = view.indicator
-    ? `<p class="acct-cost-note">${tx('debt.correctionNote')}</p>`
-    : '';
   // Composição = encargos da parcela; resultado = taxas/custo resultantes e o
-  // efeito no saldo; método e ressalva anual fecham o painel.
+  // efeito no saldo. O método vale para a conta toda e aparece uma vez (_debtMethodHtml).
   return `<details class="acct-debt-cost"${key && p.dueDate ? ` data-dobra="contas.divida.${esc(key)}.parcela.${esc(p.dueDate)}"` : ''}><summary>${esc(latest ? p.title : p.parcelTitle)}</summary>`
     + `<div class="acct-cost-lines"><div><span>${tx('debt.previousBalance')}</span><strong class="prv">${esc(p.balanceBefore)}</strong></div>`
     + `${rows}<div class="acct-cost-total"><span>${tx('debt.totalCharges')}</span><strong class="prv">${esc(p.charges)}</strong></div>`
     + `<div><span>${tx('debt.paidPayment')}</span><strong class="prv">${esc(p.amount)}</strong></div></div>`
-    + `<div class="acct-cost-rates">${rates}</div>${effect}`
-    + _debtCostMethodHtml(view)
-    + `${correctionNote}`
-    + `${view.annualCostNote ? `<p class="acct-cost-note">${esc(view.annualCostNote)}</p>` : ''}</details>`;
-}
-
-/** Mascara só os operandos monetários; a fórmula e o período continuam legíveis.
- * @param {string} formula */
-function _debtRateNoteHtml(formula) {
-  return esc(formula).replace(/R\$[\s\u00a0]*[\d.,]+/g, value => `<span class="prv">${value}</span>`);
+    + `<div class="acct-cost-rates">${rates}</div>${effect}</details>`;
 }
 
 /** Método observado e anualização separados dos juros contratuais. @param {any} view */
@@ -411,6 +398,18 @@ function _debtCostMethodHtml(view) {
     + (view.contractRateNote ? `<p>${esc(view.contractRateNote)}</p>` : '')
     + (annual ? `<p>${esc(annual.sample)}</p><p>${esc(annual.average)}</p><p>${esc(annual.formula)}</p>` : '')
     + '</div>';
+}
+
+/** Explicação do custo, uma vez por conta: método, anualização e ressalvas. O indicador
+ * oficial vive só no chip do cabeçalho; aqui fica a ressalva de que a correção pode divergir.
+ * @param {any} view @param {string} key id estável da conta */
+function _debtMethodHtml(view, key) {
+  if (!view.latestInstallment && !view.installmentDetails.some(Boolean)) return '';
+  return `<details class="acct-debt-method" data-dobra="contas.divida.${esc(key)}.metodo">`
+    + `<summary>${tx('debt.methodTitle')}</summary>${_debtCostMethodHtml(view)}`
+    + (view.indicator ? `<p class="acct-cost-note">${tx('debt.correctionNote')}</p>` : '')
+    + (view.annualCostNote ? `<p class="acct-cost-note">${esc(view.annualCostNote)}</p>` : '')
+    + '</details>';
 }
 
 /**
@@ -436,7 +435,7 @@ function _debtCardHtml(card, ind) {
     <div class="acct-bill-hd"><h3 class="acct-card-title">${esc(view.title)}</h3>${chip}${flags}${badge}</div>
     ${view.subtitle ? `<p class="acct-debt-sub">${esc(view.subtitle)}</p>` : ''}
     <div class="acct-limit-grid acct-debt-metrics">${metrics}</div>
-    ${recon}${_payslipBalanceHtml(card)}${_debtCostHtml(view, view.latestInstallment, true, card.accountId)}${_debtInstallmentsHtml(view, card.accountId)}
+    ${recon}${_payslipBalanceHtml(card)}${_debtCostHtml(view, view.latestInstallment, true, card.accountId)}${_debtInstallmentsHtml(view, card.accountId)}${_debtMethodHtml(view, card.accountId)}
     <p class="acct-limit-source">${esc(view.sourceLabel)}</p>
     ${view.conditionsHint ? `<p class="acct-limit-source">${esc(view.conditionsHint)}</p>` : ''}
     ${card.statementSplit ? _statementSplitHtml(card) : ''}
@@ -457,7 +456,7 @@ function _payslipBalanceHtml(card) {
 /** "Atualizar pelo extrato": só nos cartões de conta `papel: emprestimo` (o servidor marca
  * `statementUpload`; a rota revalida). @param {any} card */
 function _statementActionHtml(card) {
-  return `<p class="acct-debt-suggest"><button type="button" class="btn btn--ghost" data-statement-upload`
+  return `<p class="acct-debt-suggest"><button type="button" class="btn btn--ghost btn--action" data-statement-upload`
     + ` data-account-id="${esc(card.accountId)}" data-account-name="${esc(card.name)}">${tx('debt.upload.action')}</button></p>`;
 }
 
@@ -577,7 +576,7 @@ function _statementSplitHtml(card) {
   return `<div class="acct-debt-split"><label><input type="checkbox" data-statement-split${id}`
     + `${card.statementSplit.enabled ? ' checked' : ''}> ${tx('debt.split.option')}</label>`
     + `<p class="acct-limit-source">${tx('debt.split.hint')}</p>`
-    + (card.statementSplit.past ? `<button type="button" class="btn btn--ghost" data-split-past${id}`
+    + (card.statementSplit.past ? `<button type="button" class="btn btn--ghost btn--action" data-split-past${id}`
       + ` data-account-name="${esc(card.name)}">${tx('debt.split.past')}</button>` : '')
     + `</div>`;
 }
@@ -669,7 +668,7 @@ function _openSplitPastDialog(accountId, name, opener) {
 function _conditionsActionHtml(card) {
   const terms = card.conditions
     ? JSON.stringify({ ...card.conditions.terms, separarJuros: card.conditions.splitPayments }) : '';
-  return `<p class="acct-debt-suggest"><button type="button" class="btn btn--ghost" data-conditions-edit`
+  return `<p class="acct-debt-suggest"><button type="button" class="btn btn--ghost btn--action" data-conditions-edit`
     + ` data-account-id="${esc(card.accountId)}" data-account-name="${esc(card.name)}"`
     + ` data-conditions="${esc(terms)}">${tx('debt.conditions.action')}</button></p>`;
 }
@@ -989,18 +988,27 @@ function _wireFgtsDialog(dlg, accountId) {
   });
 }
 
+/** Quantidade, total e o que falta, visíveis com a seção recolhida.
+ * @param {{count: string, total: string|null, partial: string|null}} s @param {string} tip */
+function _sectionSummaryHtml(s, tip) {
+  const total = s.total === null ? '' : ` · <b class="prv">${esc(s.total)}</b>`;
+  const partial = s.partial ? ` · ${esc(s.partial)}` : '';
+  return `<span class="acct-sec-sum" data-tooltip="${esc(tip)}">${esc(s.count)}${total}${partial}</span>`;
+}
+
 /** Bloco colapsável de uma seção expositiva (FGTS/Dívidas/Investimentos). O título é
  * o header lido pela delegação de `initCollapsibles`. A seção nasce recolhida; a escolha
  * do usuário fica por aparelho em `data-dobra` (web/dobras.js). `listHtml` é o miolo pronto.
  * `tagHtml` (opcional) entra no título, depois do nome — o selo fica visível com
- * a seção recolhida.
+ * a seção recolhida. `summary` é a quantidade e o total da seção.
  * @param {string} title @param {string} bodyId @param {string} listCls @param {string} listHtml
- * @param {{dobra: string, tagHtml?: string}} opts */
-function _collapsibleSectionHtml(title, bodyId, listCls, listHtml, { dobra, tagHtml = '' }) {
+ * @param {{dobra: string, tagHtml?: string, summaryTip: string,
+ *   summary: {count: string, total: string|null, partial: string|null}}} opts */
+function _collapsibleSectionHtml(title, bodyId, listCls, listHtml, { dobra, tagHtml = '', summary, summaryTip }) {
   return `<div class="acct-sec" data-dobra-container>`
     + `<h2 class="acct-section-heading"><button type="button" class="sec-title acct-sec-hd" aria-expanded="false"`
     + ` data-dobra="${esc(dobra)}" data-dobra-padrao="fechado"`
-    + ` aria-controls="${esc(bodyId)}">${esc(title)}${tagHtml}`
+    + ` aria-controls="${esc(bodyId)}">${esc(title)}${tagHtml}${_sectionSummaryHtml(summary, summaryTip)}`
     + `<svg class="chev" aria-hidden="true"><use href="#chev-icon"/></svg></button></h2>`
     + `<div class="acct-sec-body" id="${esc(bodyId)}" aria-hidden="true">`
     + `<div class="${esc(listCls)}">${listHtml}</div></div></div>`;
@@ -1014,7 +1022,7 @@ function _fgtsCardHtml(a) {
     ? `<p class="acct-limit-stale"><svg width="12" height="12" fill="none" aria-hidden="true">`
       + `<use href="#icon-warn"/></svg> ${esc(v.stale)}</p>` : '';
   const action = _data?.isCurrentMonth
-    ? `<p class="acct-debt-suggest"><button type="button" class="btn btn--ghost" data-fgts-upload`
+    ? `<p class="acct-debt-suggest"><button type="button" class="btn btn--ghost btn--action" data-fgts-upload`
       + ` data-account-id="${esc(a.id)}" data-account-name="${esc(a.name)}">${esc(v.action)}</button></p>` : '';
   return `<section class="card acct-fgts" aria-label="${esc(v.title)}" data-fgts-account="${esc(a.id)}">
     <div class="acct-bill-hd"><h3 class="acct-card-title">${esc(v.title)}</h3></div>
@@ -1032,7 +1040,8 @@ function renderFgts() {
   const contas = (_data?.accounts?.illiquid || []).filter((/** @type {any} */ a) => a.papel === 'fgts');
   if (!contas.length) { cntFgts.innerHTML = ''; return; }
   cntFgts.innerHTML = _collapsibleSectionHtml(tr('fgts.title'), 'acct-fgts-body', 'acct-fgts-list',
-    contas.map(_fgtsCardHtml).join(''), { dobra: 'contas.fgts' });
+    contas.map(_fgtsCardHtml).join(''),
+    { dobra: 'contas.fgts', summary: CM.fgtsSectionSummary(contas), summaryTip: tr('sections.fgtsTip') });
   initScrollShadow(cntFgts);
 }
 
@@ -1047,7 +1056,7 @@ function renderDebts(debts, ind, unavailable) {
     : cards.length || unlinked.length
     ? _collapsibleSectionHtml(tr('debt.title'), 'acct-debt-body', 'acct-debt-list',
       cards.map(c => _debtCardHtml(c, ind)).join('') + unlinked.map(_unlinkedDebtHtml).join(''),
-      { dobra: 'contas.dividas' })
+      { dobra: 'contas.dividas', summary: CM.debtSectionSummary(cards, unlinked), summaryTip: tr('sections.debtTip') })
     : '';
   cntDebts.innerHTML = debtHtml;
   if (debtHtml) initScrollShadow(cntDebts);
@@ -1076,14 +1085,15 @@ async function _confirmDebtLink(actualAccountId, dividaId) {
  * @param {string} accountId @param {string} itemId
  * @param {'link'|'unlink'} action @param {string} labelHtml */
 function _investLinkBtn(accountId, itemId, action, labelHtml) {
-  return `<button type="button" class="btn btn--ghost" data-invest-link data-action="${action}"`
+  const cls = action === 'unlink' ? 'btn btn--ghost btn--action' : 'btn btn--ghost';
+  return `<button type="button" class="${cls}" data-invest-link data-action="${action}"`
     + ` data-account-id="${esc(accountId)}" data-item-id="${esc(itemId)}">${labelHtml}</button>`;
 }
 
 /** Nome do item na página Contas; o apelido vem no institutionName e o MeuPluggy sem contas ganha o rótulo localizado. */
 function _investmentItemLabel(item) {
   const nome = item.institutionName || item.id;
-  return nome === 'MeuPluggy' ? tr('links.investmentsOnlyName') : nome;
+  return nome === 'MeuPluggy' ? tr('links.investmentsOnlyName') : CM.institutionName(nome);
 }
 
 /**
@@ -1116,10 +1126,17 @@ function _investmentLinksHtml(v) {
     linhas.push(`<details class="acct-invest-more" data-dobra="contas.investimentos.${esc(v.accountId)}.outros"><summary>${rotulo} (${outrosItens.length})</summary>`
       + `<p class="acct-debt-suggest">${outros}</p></details>`);
   }
-  if (!candidates.length && !linked) {
-    linhas.push(`<p class="acct-debt-suggest">${tx('links.noItems')}</p>`);
-  }
   return linhas.join('');
+}
+
+/** Selo de conciliado: diferença diferente de zero aparece, e o tooltip diz a tolerância.
+ * @param {any} v */
+function _reconciledPillHtml(v) {
+  const text = v.diffCents
+    ? tr('investments.reconciledDiff', { value: fmtSigned(v.diffCents, { plus: true }) })
+    : tr('investments.reconciled');
+  const tip = tr('investments.toleranceTip', { value: fmtBRL(v.toleranceCents) });
+  return `<span class="pill pill--ok" data-tooltip="${esc(tip)}" tabindex="0">${esc(text)}</span>`;
 }
 
 /**
@@ -1131,21 +1148,21 @@ function _investmentLinksHtml(v) {
  */
 function _investmentCardHtml(v, ind) {
   const seloPorEstado = {
-    reconciled: `<span class="pill pill--ok">${tx('investments.reconciled')}</span>`,
     // fmtSigned, nunca Math.abs: subtotal ABAIXO do razão é uma diferença
     // negativa, e o valor absoluto afirmaria o oposto do que aconteceu.
     divergent: `<span class="pill pill--warn">${tx('investments.divergent', { value: fmtSigned(v.diffCents) })}</span>`,
     'ledger-unavailable': `<span class="pill pill--mute">${tx('investments.noLedger')}</span>`,
     'partial-sync': `<span class="pill pill--warn">${tx('investments.partialSync')}</span>`,
   };
-  const selo = seloPorEstado[v.state] || '';
+  const selo = v.state === 'reconciled' ? _reconciledPillHtml(v) : seloPorEstado[v.state] || '';
   // Só a Reserva veste o chip de CDI: é a conta cuja liquidez o CDI referencia
   // (decisão de 19/09/2026). Investimentos = ações, sem taxa.
   const chip = v.papel === 'reserva' ? CM.cdiIndicatorChip(ind) : '';
 
   let corpo;
   if (v.state === 'no-link') {
-    corpo = '';
+    const falta = v.candidateItems?.length ? 'investments.noLink' : 'investments.noItem';
+    corpo = `<p class="acct-limit-source">${tx(falta)}</p>`;
   } else if (v.state === 'awaiting-sync') {
     corpo = `<p class="acct-limit-source">${tx('investments.awaiting')}</p>`;
   } else {
@@ -1169,7 +1186,9 @@ function _investmentCardHtml(v, ind) {
     // A contagem vai para o CSS: com `repeat(3, …)` fixo, as quatro células de
     // investimento deixavam a quarta sozinha numa faixa própria, e metade da
     // linha vazia dentro do card (F16 da revisão de design de 09/2026).
-    corpo = `<div class="acct-limit-grid" style="--cells:${celulas.length}">${celulas.join('')}</div>${bloqueio}`
+    const vazio = v.positionCount === 0
+      ? `<p class="acct-limit-source">${tx('investments.noActive')}</p>` : '';
+    corpo = `<div class="acct-limit-grid" style="--cells:${celulas.length}">${celulas.join('')}</div>${bloqueio}${vazio}`
       + `<p class="acct-limit-source">${tx('investments.source', { count: v.positionCount ?? 0, updated: v.updatedAt ? tr('investments.updated', { date: fmtDayMonth(v.updatedAt) }) : '' })}</p>`;
   }
 
@@ -1193,7 +1212,8 @@ function renderInvestments(investments, ind) {
   const tag = '<span class="beta-tag">Beta</span>';
   const note = `<p class="acct-beta-note text-note">${tx('investments.beta')}</p>`;
   cntInvestments.innerHTML = _collapsibleSectionHtml(tr('types.investment'), 'acct-invest-body', 'acct-invest-list',
-    note + investments.map(v => _investmentCardHtml(v, ind)).join(''), { dobra: 'contas.investimentos', tagHtml: tag });
+    note + investments.map(v => _investmentCardHtml(v, ind)).join(''), { dobra: 'contas.investimentos', tagHtml: tag,
+      summary: CM.investmentSectionSummary(investments), summaryTip: tr('sections.investmentTip') });
 }
 
 /** @param {string} actualAccountId @param {string} itemId @param {'link'|'unlink'} action */

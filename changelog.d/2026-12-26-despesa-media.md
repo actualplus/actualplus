@@ -1,0 +1,1 @@
+- Reserva de emergência, margem de segurança e e-mails: a despesa média é a do relatório mensal (líquida de estornos, com os descontos da folha, categorias ocultas e gastos sem categoria) e o rótulo diz a janela ("despesa média · 3 meses").

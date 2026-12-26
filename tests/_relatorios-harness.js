@@ -32,7 +32,7 @@ const { esc, legendHtml, schedStatusBadge, lateSeverity,
 
 /**
  * @param {{ensureChartJs?: () => Promise<void>, cachedFetch?: Function,
- *   onMountErrorState?: Function}} [options]
+ *   onMountErrorState?: Function, locale?: 'en'|'pt-BR'}} [options]
  *   `ensureChartJs`/`cachedFetch` deixam o teste controlar a carga da página
  *   (falha do Chart.js, desmonte durante a espera); `onMountErrorState`
  *   captura o retry oferecido no lugar do skeleton.
@@ -40,6 +40,7 @@ const { esc, legendHtml, schedStatusBadge, lateSeverity,
  *   pheadCalls: any[]}}
  */
 function loadRelatorios(options = {}) {
+  const locale = createLocaleContext(options.locale || 'pt-BR');
   const charts = [];
   const glassRows = [];
   // O cabeçalho é montado por app.js, que este harness não carrega — o que
@@ -99,7 +100,7 @@ function loadRelatorios(options = {}) {
     payslipBadge,
     NET_WORTH_SCOPE: Fmt.NET_WORTH_SCOPE,
     Fmt,
-    Locale: createLocaleContext('pt-BR'),
+    Locale: locale,
     fmtSigned,
     infoIcon,
     pct: Fmt.pct,
@@ -123,7 +124,7 @@ function loadRelatorios(options = {}) {
       Charts,
       RelatoriosModel,
       Fmt,
-      Locale: createLocaleContext('pt-BR'),
+      Locale: locale,
       Pages: {},
       matchMedia: () => ({ matches: false }),
     },

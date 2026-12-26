@@ -232,15 +232,8 @@
       + '<span class="ico-txt">' + esc(label) + '</span></span>';
   }
 
-  /** Texto principal da linha, na mesma ordem de fallback em Transações e no
-   * Dashboard: descrição → favorecido (só onde a tela não tem coluna de
-   * favorecido, `payeeFallback`) → rótulo "Transferência" quando é
-   * transferência → "—". Transações mostra o favorecido na coluna própria e
-   * não o repete aqui.
-   * @param {{transferAccount?: string|null, description?: string|null, descriptionText?: string|null, payeeName?: string|null}} t
-   * @param {{payeeFallback?: boolean}} [opts]
-   * @returns {string} */
-  function txnDescription(t, opts) {
+  /** @param {any} t @param {{payeeFallback?: boolean}} [opts] @returns {string} */
+  function _rawDescription(t, opts) {
     // `descriptionText` é a nota sem as hashtags nativas (campo `notes` do
     // Actual). Quando ele existe, a tag nunca vaza para o texto da linha.
     if (t.descriptionText !== undefined) {
@@ -253,6 +246,18 @@
     if (opts && opts.payeeFallback && t.payeeName) return t.payeeName;
     if (t.transferAccount) return message('transaction.transfer', 'Transferência');
     return '—';
+  }
+
+  /** Texto principal da linha, na mesma ordem de fallback em Transações e no
+   * Dashboard: descrição → favorecido (só onde a tela não tem coluna de
+   * favorecido, `payeeFallback`) → rótulo "Transferência" quando é
+   * transferência → "—". Transações mostra o favorecido na coluna própria e
+   * não o repete aqui.
+   * @param {{transferAccount?: string|null, description?: string|null, descriptionText?: string|null, payeeName?: string|null}} t
+   * @param {{payeeFallback?: boolean}} [opts]
+   * @returns {string} */
+  function txnDescription(t, opts) {
+    return Fmt.maskDocuments(_rawDescription(t, opts));
   }
 
   /** Bandeira da moeda só substitui o badge de categoria quando não há
@@ -380,7 +385,7 @@
       return '<li><span>' + esc(row.chip) + ' · ' + esc(row.date) + '</span>'
         + '<span class="prv num">' + esc(row.amount) + '</span></li>';
     }).join('');
-    return '<details class="txn-installment"><summary aria-label="' + esc(view.label) + '" data-tooltip="' + esc(view.label) + '">'
+    return '<details class="txn-installment" name="txn-installment"><summary aria-label="' + esc(view.label) + '" data-tooltip="' + esc(view.label) + '">'
       + '<span class="chip chip--sm txn-installment-chip">' + esc(view.chip) + '</span></summary><div class="txn-installment-panel">'
       + '<strong>' + esc(view.label) + '</strong>'
       + (view.purchaseDate ? '<p>' + esc(view.purchaseDate) + '</p>' : '')

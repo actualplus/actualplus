@@ -27,6 +27,7 @@ const { createFakeServer } = require('../tools/screenshots/' + 'generate.js');
 const { buildWeekendFixture } = require('../tools/screenshots/weekend-fixture.js');
 const { buildMoneyCostFixture } = require('../tools/screenshots/money-cost-fixture.js');
 const { buildOutliersFixture } = require('../tools/screenshots/outliers-fixture.js');
+const { buildRecurringFixture } = require('../tools/screenshots/recurring-fixture.js');
 const { chromiumLaunchOptions, assertNoOverflow, assertNoDesktopSqueeze } = require('./_web-harness.js');
 const { IPHONE_VIEWPORT } = require('../tools/screenshots/viewports.js');
 
@@ -260,9 +261,9 @@ const _MEASURE_SPLIT = () => {
 
 /**
  * Alturas medidas em 17/09/2026, com folga. Antes: 759px no desktop e 849px no
- * telefone. A 1024px de viewport o container é de 741px — abaixo do limiar de
- * 900px — e o card empilha: a coluna do detalhe ficaria com 271px e a tabela de
- * transações (312px de largura mínima) transbordaria a caixa.
+ * telefone. A 1024px a lateral nasce recolhida e o card passa do limiar de 900px,
+ * em duas colunas. Abaixo do limiar ele empilha: a coluna do detalhe ficaria com
+ * 271px e a tabela de transações (312px de largura mínima) transbordaria a caixa.
  *
  * O teto do desktop trava o defeito que a captura de fixture sintético pegou: com os dois
  * disclosures dentro da coluna da direita, o detalhamento ficava 124px mais alto
@@ -273,7 +274,7 @@ const _MEASURE_SPLIT = () => {
 const LAYOUT = [
   { width: 1920, columns: 2, maxHeight: 500 },
   { width: 1440, columns: 2, maxHeight: 500 },
-  { width: 1024, columns: 1, maxHeight: 760 },
+  { width: 1024, columns: 2, maxHeight: 500 },
   { width: IPHONE_VIEWPORT.width, columns: 1, maxHeight: 760 },
 ];
 
@@ -596,6 +597,41 @@ test('grade: colunas fixas sem esticar cards, ordem de leitura no telefone', asy
   }
 });
 
+test('grade: recorrentes longos cabem sem paginar no desktop e as colunas terminam perto', async t => {
+  const { browser, base } = await withServer(t);
+  const fixture = buildRecurringFixture(new Date('2026-06-12T14:00:00'));
+  fixture.active = Array.from({ length: 18 },
+    (_, i) => ({ ...fixture.active[0], key: `k${i}`, description: `Serviço ${i + 1}` }));
+  const open = async viewport => {
+    const page = await browser.newPage({ viewport });
+    await page.route('**/api/insights/recorrencias', route =>
+      route.fulfill({ contentType: 'application/json', body: JSON.stringify(fixture) }));
+    await page.goto(`${base}/insights`, { waitUntil: 'domcontentloaded' });
+    await waitGridCards(page);
+    return page;
+  };
+  const rows = '#ins-recorrencias .ins-table-wrap >> nth=0 >> .dtable-row';
+  const measure = () => [...document.querySelectorAll('.ins-column')].map(column => {
+    const last = column.lastElementChild;
+    return last ? last.getBoundingClientRect().bottom : column.getBoundingClientRect().top;
+  });
+
+  const desktop = await open(VIEWPORTS[2]);
+  assert.equal(await desktop.locator(rows).count(), 18);
+  const [left, right] = await desktop.evaluate(measure);
+  assert.ok(Math.abs(left - right) < 300, `buraco de ${Math.round(Math.abs(left - right))}px`);
+  // Ao estreitar para uma coluna, volta a ordem de leitura.
+  await desktop.setViewportSize(VIEWPORTS[0]);
+  await desktop.waitForFunction(() => [...document.querySelectorAll('.ins-grid section')]
+    .map(el => el.id).join() === 'ins-custo-dinheiro,ins-divida-reserva,ins-fora-do-padrao,'
+      + 'ins-dias-sem-gasto,ins-recorrencias');
+  await desktop.close();
+
+  const phone = await open(VIEWPORTS[0]);
+  assert.equal(await phone.locator(rows).count(), 10, 'no telefone segue paginado');
+  await phone.close();
+});
+
 test('fora do padrão: cinco à vista, o resto recolhido, múltiplo com a mediana no tooltip', async t => {
   const { browser, base } = await withServer(t);
   const { page } = await openInsights(browser, base, VIEWPORTS[0]);
@@ -604,8 +640,8 @@ test('fora do padrão: cinco à vista, o resto recolhido, múltiplo com a median
   assert.equal(await card.locator(':scope .ins-table').first().locator('.dtable-row').count(), 5);
   assert.match(await card.locator('.ins-disc:not(.ins-method) summary').innerText(), /Mais 1/);
   const tag = card.locator('.sched-label--up').first();
-  assert.equal(await tag.innerText(), '55,2×');
-  assert.match(await tag.getAttribute('data-tooltip') || '', /a mediana de R\$.145,00/);
+  assert.match(await tag.innerText(), /^55,2× o seu gasto típico em \S/);
+  assert.match(await tag.getAttribute('data-tooltip') || '', /mediana.*R\$.145,00/);
   await page.close();
 });
 

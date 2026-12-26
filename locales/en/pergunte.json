@@ -59,6 +59,7 @@
       "historico_saldo": "Balance history",
       "fluxo_caixa_diario": "Daily cash flow",
       "indicadores_financeiros": "Financial indicators",
+      "independencia_financeira": "Financial independence",
       "simular_cenario": "Scenario simulation"
     },
     "columns": {
@@ -109,6 +110,14 @@
       "irrfRetido": "Withheld tax",
       "foraDaCurva": "Outliers",
       "patrimonioLiquido": "Net worth",
+      "custoDeVidaAnual": "Annual cost of living",
+      "patrimonioElegivel": "Eligible net worth",
+      "aporteAnual": "Annual contributions",
+      "aporteElegivelAnual": "Annual contributions counted in the timeline",
+      "metaSimulada": "Target (simulation)",
+      "progressoSimulado": "Progress (simulation)",
+      "retiradaMensalSimulada": "Monthly withdrawal (simulation)",
+      "prazoSimulado": "Time to target (simulation)",
       "ativos": "Assets",
       "passivos": "Liabilities",
       "variacaoMes": "Change this month",

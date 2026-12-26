@@ -61,7 +61,7 @@
     "replaces": "Já existe holerite do tipo {{type}} desta competência: ele será substituído (líquido anterior {{net}}). Os de outros tipos da mesma competência ficam.",
     "existing": "Já importados neste ano: {{list}}.",
     "existingItem": "{{month}} · {{type}} ({{net}})",
-    "changes": "O que muda: a poupança do holerite de {{month}} entra na taxa de poupança{{loan}}.",
+    "changes": "O que muda: a poupança do holerite de {{month}} entra na taxa de aporte com o holerite{{loan}}.",
     "changesLoan": ", e a prestação do consignado passa a vir do holerite",
     "confirmNeeded": "Há itens sem tipo confirmado (marcados). Confira as sugestões e marque a confirmação para aplicar.",
     "confirmCheck": "Confirmo o tipo dos itens",
@@ -253,7 +253,7 @@
     "viewRubricTip": "Item por item: uma barra para cada linha do holerite."
   },
   "conference": {
-    "desc": "O líquido de cada holerite contra o crédito no extrato (tolerância e janela de dias ajustáveis em limites internos).",
+    "desc": "Compara o líquido de cada holerite com o dinheiro que caiu na conta. Uma diferença de centavos, ou o crédito cair alguns dias antes ou depois, não conta como problema.",
     "title": "{{month}} · {{type}}",
     "expected": "Líquido",
     "credited": "Creditado",
@@ -322,6 +322,8 @@
   "fold": {
     "conference": "{{month}} · {{status}}",
     "conferenceType": "{{month}} · {{type}} · {{status}}",
+    "conferenceMonth": "{{month}} · {{items}}",
+    "conferenceItem": "{{type}}: {{status}}",
     "irpf": "{{label}}: {{value}}",
     "history_one": "{{count}} holerite · {{range}}",
     "history_other": "{{count}} holerites · {{range}}",

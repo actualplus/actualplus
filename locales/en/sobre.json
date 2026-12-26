@@ -111,7 +111,7 @@
   "home.windowsAria": "Today's sync times",
   "home.nextCycle": "Next cycle:",
   "home.lastPluggy": "Last statement import",
-  "home.lastPluggyHint": "Imports the transactions Actual Budget already received through Pluggy, in the full windows and through the Budget data button. It does not ask the bank to collect: for newer data, trigger collection in Passport.",
+  "home.lastPluggyHint": "Imports the transactions Actual Budget already received through Pluggy, in the full windows and through the Budget data button. It does not ask the bank to collect: for newer data, trigger collection in Passport (passport.pluggy.ai), the Pluggy portal where you reconnect the bank and refresh the data.",
   "home.server": "Server",
   "home.rtt": "This device's response",
   "home.actualConnection": "Actual connection",

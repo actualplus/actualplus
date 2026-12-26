@@ -5,7 +5,7 @@
     "showHidden": "Show hidden",
     "new": "+ New tag",
     "loading": "Loading tags…",
-    "titleRange": "Tags from {{period}}",
+    "titleRange": "Tags over 12 months ({{period}})",
     "range": "{{from}} to {{to}}"
   },
   "empty": {

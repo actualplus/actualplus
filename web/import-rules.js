@@ -205,7 +205,7 @@ function renderSummary(m) {
     + '<strong>' + safe(dateTime(summary.completedAt)) + '</strong><span>' + safe(summary.jobLabel) + '</span></div>'
     + '<dl class="ir-summary-metrics"><div><dt>' + safe(t('page.eligible')) + '</dt><dd>' + safe(t('page.eligibleValue', { count: summary.transactions })) + '</dd></div>'
     + '<div><dt>' + safe(t('page.duration')) + '</dt><dd>' + safe(summary.duration) + '</dd></div>'
-    + '<div><dt>' + safe(t('page.queue')) + '</dt><dd>' + safe(t('page.queueValue', { count: queue.newCount })) + safe(analytics) + safe(conflicts) + '</dd></div></dl>';
+    + '<div><dt>' + safe(t('page.queue')) + '</dt><dd>' + safe(t('page.queueValue', { count: queue.reviewCount })) + safe(analytics) + safe(conflicts) + '</dd></div></dl>';
   /** @type {HTMLButtonElement} */ (el(m, 'ir-analyze')).textContent = summary.jobActive ? t('page.analyzeQueued') : t('page.analyze');
 }
 /** @param {any} proposal */
@@ -630,6 +630,7 @@ function renderList(m) {
     empty.hidden = false;
   }
   else { empty.innerHTML = ''; empty.hidden = true; }
+  el(m, 'ir-batch').hidden = (m.activeTab !== 'proposals' && m.activeTab !== 'conflicts') || (!visible.length && !m.selected.size);
   updateBatch(m);
 }
 

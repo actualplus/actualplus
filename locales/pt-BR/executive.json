@@ -1,7 +1,7 @@
 {
   "subject": "Executivo mensal — {{month}}/{{year}}{{retroactive}}",
   "subject.retroactive": " (retroativo)",
-  "preheader": "Resultado, poupança, patrimônio e reserva.",
+  "preheader": "Resultado, aportes, patrimônio e reserva.",
   "reportName": "Executivo mensal",
   "period": {
     "retroactive": " · retroativo"
@@ -76,7 +76,7 @@
     "deficit": "Déficit do mês"
   },
   "kpi": {
-    "savings": "Poupança",
+    "savings": "Taxa de aporte",
     "noIncome": "sem receita no mês",
     "savingsHint": "aportes / receita · alvo {{target}}",
     "netWorth": "Patrimônio",
@@ -103,8 +103,8 @@
     "monthResult": "{{kind}} do mês: {{sign}}{{amount}}.",
     "income": "Receita: {{amount}}.",
     "expenses": "Despesas: {{amount}}.",
-    "savingsNoIncome": "Poupança: sem receita no mês.",
-    "savingsRate": "Poupança: {{rate}}% da receita (aportes em Investimentos e Reserva).",
+    "savingsNoIncome": "Taxa de aporte: sem receita no mês.",
+    "savingsRate": "Taxa de aporte: {{rate}}% da receita (aportes em Investimentos e Reserva).",
     "noPlan": "Sem leitura do Plano Consciente para este fechamento.",
     "goalLine": "{{name}}: {{pct}}% — {{current}} de {{target}}.",
     "noGoals": "Sem patrimônio-alvo configurado para este fechamento.",

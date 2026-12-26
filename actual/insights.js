@@ -396,28 +396,24 @@ function fetchCategorizationHistory(monthsBack = config.limits.avgSpendingMonths
   });
 }
 
-// P2: Despesa mensal médio dos últimos N meses completos (excluindo o `referenceDate`).
-// Denominador da Reserva de emergência (meses de gasto).
-// `referenceDate` defaulta a `new Date()` (mês corrente). Em modo retroativo,
-// passar Date apontando para o **mês seguinte** ao mês reportado — o período
-// agregado vira [refMonth-N .. refMonth-1], incluindo assim o mês reportado.
+/**
+ * Despesa média mensal dos meses fechados anteriores a `referenceDate`: a média
+ * de `expenses.total` do relatório mensal (líquida de estornos, com os descontos
+ * da folha). É o denominador da Reserva de emergência. Em modo retroativo, passe
+ * o **mês seguinte** ao reportado para incluí-lo na janela.
+ *
+ * @param {number} [monthsBack] janela em meses fechados
+ * @param {Date} [referenceDate]
+ * @returns {number} centavos
+ */
 function fetchAvgMonthlySpending(monthsBack = config.limits.avgSpendingMonths, referenceDate = new Date()) {
-  const now       = referenceDate;
-  const startDate = dates.abDateInt(dates.monthsAgo(now, monthsBack));
-  const endDate   = dates.abDateInt(dates.startOfMonth(now));
-
+  const options = { includeAccounts: false, includeTransactions: false, referenceDate };
   return withDb(db => {
-    const row = db.prepare(`
-      SELECT SUM(-t.amount) AS total
-      FROM transactions t
-      JOIN accounts a ON a.id = t.acct
-      JOIN categories c ON t.category = c.id
-      JOIN category_groups g ON c.cat_group = g.id
-      WHERE t.date >= ? AND t.date < ?
-        AND ${_operationalSpendSql(db)}
-        AND t.amount < 0
-    `).get(startDate, endDate);
-    const total = row?.total || 0;
+    let total = 0;
+    for (let back = 1; back <= monthsBack; back++) {
+      const month = dates.monthKey(new Date(referenceDate.getFullYear(), referenceDate.getMonth() - back, 1));
+      total += fetchMonthlySpendingReport(month, db, 0, options).expenses.total;
+    }
     return Math.round(total / monthsBack);
   });
 }
@@ -628,8 +624,9 @@ async function computeReserveHealth({ savingsAccountName, avgSpending, reserveTa
       return null;
     }
   }
-  return reserveHealthFrom({ name: savingsAccountName, balance, avgSpending, reserveTargetMonths,
+  const health = reserveHealthFrom({ name: savingsAccountName, balance, avgSpending, reserveTargetMonths,
     liquidity: _reserveLiquidity() });
+  return { ...health, averageMonths: config.limits.avgSpendingMonths };
 }
 
 // P7: Deriva lista de conquistas do mês anterior a partir do Big 4.
@@ -2624,8 +2621,10 @@ function _buildMonthlySpendingReport(db, year, month, monthStr, scheduledIncome 
     };
     const investmentZone = { ...flowZone(investmentFlow,
       { ...alvos.investment, scheduled: aportes.investment, payroll: payrollInvestment }),
+      accountId: invAcct?.id ?? null,
       payrollExtraordinary: payrollInvestmentExtra, payrollForecast };
-    const savingsZone = flowZone(savingsFlow, { ...alvos.savings, scheduled: aportes.savings });
+    const savingsZone = { ...flowZone(savingsFlow, { ...alvos.savings, scheduled: aportes.savings }),
+      accountId: savAcct?.id ?? null };
     const fixedEvaluation = evaluatePillar({
       amount: future ? fixos.budgeted : fixos.spent,
       income: pillarIncome,
@@ -2709,11 +2708,13 @@ function _buildMonthlySpendingReport(db, year, month, monthStr, scheduledIncome 
         state: income.payroll.state,
         employer: payroll.employer,
         employerParts: payroll.employerParts,
+        employerTypes: payroll.employerTypes,
         employerNature: payroll.employerNature,
         fixed: payroll.fixed,
         investment: payroll.investment,
         regularInvestment: payroll.regularInvestment,
         extraordinaryInvestment: payroll.extraordinaryInvestment,
+        investmentItems: payroll.investmentItems,
         skippedLoanAccounts: payroll.skippedLoanAccounts,
       },
     };
@@ -2763,7 +2764,9 @@ function _loadContractsDoc() {
 /** Patrocinadora + FGTS do mês (competência), do mesmo cálculo da linha "poupança na folha". */
 function _employerOf(doc, monthStr) {
   try {
-    return require('./holerite.js').payrollSavingsFor(doc, monthStr);
+    const { payrollSavingsFor, employerPayslipTypes } = require('./holerite.js');
+    const savings = payrollSavingsFor(doc, monthStr);
+    return savings && { ...savings, types: employerPayslipTypes(doc, monthStr) };
   } catch (error) {
     warn(`⚠️  aporte do empregador indisponível em ${monthStr}: ${errMsg(error)}`);
     return null;

@@ -15,6 +15,7 @@ const SIMULACAO = { operation: 'add', definition: { conditionsOp: 'and',
 /** As ferramentas só com os argumentos obrigatórios: o que vale é o default. */
 const DEFAULTS = {
   indicadores_financeiros: {},
+  independencia_financeira: {},
   buscar_transacoes: {}, agregar: {}, comparar_periodos: {}, listar_categorias: {},
   listar_favorecidos: { busca: 'pa' }, listar_contas: {}, recorrentes: {}, livre_ate_salario: {},
   listar_tags: {}, favorecidos_duplicados: {},
@@ -298,6 +299,8 @@ const NULOS = [
 /** Indicadores financeiros: cenário sintético com mês fechado, denominador zero e mês em andamento. */
 const INDICADORES = [
   ['indicadores_financeiros', 'três meses, um com denominador zero', { de: '2026-04', ate: '2026-06' }, F.indicadores],
+  ['independencia_financeira', 'com premissas, três meses',
+    { taxaRetirada: 0.04, retornoReal: 0.05, janelaMeses: 3 }, F.indicadores],
 ];
 
 /** Simulação de cenário: as quatro operações nas duas bases e a recusa de alvo inexistente. */

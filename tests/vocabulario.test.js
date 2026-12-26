@@ -365,7 +365,7 @@ const EXPRESSOES = [
   { nome: 'entradas/saídas fora dos filtros', re: /(?<!\p{L})(?:entradas|saídas)(?!\p{L})/giu,
     // Inclui a frase do déficit do Plano, que nomeia o que conta como entrada, e o título da
     // barra do mês ("Entradas e usos do mês"), que mostra os dois lados.
-    ignora: FILTROS, teto: 23 },
+    ignora: FILTROS, teto: 22 },
 ];
 
 test('expressões ambíguas ficam no teto', () => {

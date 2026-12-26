@@ -101,9 +101,9 @@ test('RELATÓRIOS: inglês traduz cabeçalho, cards e grade sem perder o dado', 
   const page = await browser.newPage();
   await renderRelatorios(page, 'en');
   assert.equal(await page.locator('#rel-window-label').textContent(), 'History · 1 closed month');
-  assert.match(await page.locator('#rel-head').innerText(), /average savings rate/i);
+  assert.match(await page.locator('#rel-head').innerText(), /average contribution rate/i);
   const titles = await page.locator('#rel-content .rpt-title').evaluateAll(els => els.map(el => el.textContent.trim()));
-  for (const expected of ['Cash at month end', 'Income × Expenses', 'Net worth', 'Monthly savings rate',
+  for (const expected of ['Cash at month end', 'Income × Expenses', 'Net worth', 'Monthly contribution rate',
     'Budgeted vs Actual', 'Budget rigidity index', 'Income: recurring × variable', 'Transfers',
     'Spending concentration']) {
     assert.ok(titles.includes(expected), `${expected} ausente em ${titles.join(' | ')}`);
@@ -125,9 +125,9 @@ test('RELATÓRIOS: pt-BR continua com o vocabulário canônico', async t => {
   const page = await browser.newPage();
   await renderRelatorios(page, 'pt-BR');
   assert.equal(await page.locator('#rel-window-label').textContent(), 'Histórico · 1 mês fechado');
-  assert.match(await page.locator('#rel-head').innerText(), /taxa de poupança média/i);
+  assert.match(await page.locator('#rel-head').innerText(), /taxa de aporte média/i);
   const titles = await page.locator('#rel-content .rpt-title').evaluateAll(els => els.map(el => el.textContent.trim()));
-  for (const expected of ['Caixa no fechamento', 'Receita × Despesa', 'Patrimônio', 'Taxa de poupança mensal',
+  for (const expected of ['Caixa no fechamento', 'Receita × Despesa', 'Patrimônio', 'Taxa de aporte mensal',
     'Orçado vs Realizado', 'Índice de rigidez orçamentária', 'Receita: recorrente × variável', 'Transferências',
     'Concentração de gastos']) {
     assert.ok(titles.includes(expected), `${expected} ausente em ${titles.join(' | ')}`);

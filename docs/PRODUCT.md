@@ -89,6 +89,8 @@ o visual, no [DESIGN.md](DESIGN.md); a segurança, no [THREAT-MODEL.md](THREAT-M
   Investimentos.
 - **Não se cria indicador** para sorte e risco, mudança de gostos, status, pessimismo,
   "suficiente" ou taxa de retirada segura: o dado coletado não sustenta o número.
+  Resultado de simulação com premissa informada pela pessoa é permitido, sempre rotulado como
+  simulação; indicador do app com taxa escolhida pelo app, não.
 - **Nunca se sugere antecipar recebimento**: salário tem data.
 
 ## Escrita no orçamento

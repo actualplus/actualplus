@@ -2,7 +2,7 @@
 require('./_setup');
 
 // Transações: uma parada de foco na categoria editável (o tooltip fica no botão,
-// não no selo dentro dele) e totais da faixa de resumo na escala 18/15.
+// não no selo dentro dele) e totais da linha de contagem do tamanho do texto ao redor.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { openTransactionsPage } = require('./_transacoes-harness.js');
@@ -40,15 +40,14 @@ test('categoria editável: uma parada de foco, com o tooltip no próprio botão'
 });
 
 for (const width of [360, 390, 1440]) {
-  test(`faixa de resumo: .trx-total na escala do resumo e sem quebra de linha (${width}px)`, async t => {
+  test(`linha de contagem: .trx-total do tamanho do texto ao redor e sem quebra de linha (${width}px)`, async t => {
     const { browser, page } = await openTransactionsPage(payload(), { viewport: { width, height: 900 } });
     t.after(() => browser.close());
     await page.waitForSelector('.trx-total');
     const medida = await page.evaluate(() => {
-      const summary = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--type-value-summary'));
-      const root = parseFloat(getComputedStyle(document.documentElement).fontSize);
+      const around = parseFloat(getComputedStyle(document.getElementById('f-count')).fontSize);
       const spans = [...document.querySelectorAll('.trx-total')];
-      return { expected: summary * root, sizes: spans.map(el => parseFloat(getComputedStyle(el).fontSize)),
+      return { expected: around, sizes: spans.map(el => parseFloat(getComputedStyle(el).fontSize)),
         heights: spans.map(el => el.getClientRects().length) };
     });
     assert.ok(medida.sizes.length > 0);

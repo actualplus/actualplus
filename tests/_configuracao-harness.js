@@ -338,7 +338,7 @@ async function abrirConexao(page, id) {
 }
 
 /** @param {import('playwright').Page} page @param {string} [path] */
-async function abrirMaisOpcoes(page, path = 'plano.safetyMargin') {
+async function abrirMaisOpcoes(page, path = 'plano.savingsTarget') {
   const location = await page.evaluate(path => {
     const w = /** @type {any} */ (window);
     return w.ConfiguracaoModel.fieldLocation(w.__cfg.schema, path);

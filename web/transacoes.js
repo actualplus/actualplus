@@ -314,6 +314,9 @@ function _retryRangeMonths(state) {
 }
 
 function _setupFilterListeners() {
+  document.getElementById('f-count')?.addEventListener('click', event => {
+    if (/** @type {Element} */ (event.target).closest('[data-show-scope]')) _showAllScopes();
+  });
   _setupInstallmentFilter();
   const fSearch = document.getElementById('f-search');
   const fAcct = document.getElementById('f-acct');
@@ -633,7 +636,7 @@ function _scheduleIconHtml(link) {
 function _scheduleMarkHtml(link) {
   if (!link) return '';
   return `<span class="txn-sched" role="img" aria-label="${esc(link.label)}"`
-    + ` data-tooltip="${esc(link.label)}">${_scheduleIconHtml(link)}</span>`;
+    + ` data-tooltip="${esc(link.label)}">${_scheduleIconHtml(link)}<span>${htmlMessage('schedule.mark')}</span></span>`;
 }
 
 /** Ícone decorativo do vínculo no telefone: o rótulo do botão já traz a frase. */
@@ -691,7 +694,7 @@ function _txnRowHtml(t, largestId) {
 
 /** Nome principal da linha do telefone: o favorecido; sem ele, a descrição. */
 function _mobileRowName(t) {
-  return t.payeeName || txnDescription(t) || tr('noDescription');
+  return Fmt.maskDocuments(t.payeeName) || txnDescription(t) || tr('noDescription');
 }
 
 /** Rótulo textual da categoria/conta na segunda linha do telefone. */
@@ -779,13 +782,13 @@ function _payeeCellHtml(t) {
       + _jointEditAttributes(t)
       + ` aria-label="${htmlMessage('edit.payee', { name: tr('edit.noPayee') })}">—</button>`;
   }
-  const content = `<span class="sr-only">${htmlMessage('payeePrefix')}</span>${esc(t.payeeName)}`;
+  const content = `<span class="sr-only">${htmlMessage('payeePrefix')}</span>${esc(Fmt.maskDocuments(t.payeeName))}`;
   if (!editable) {
-    return `<span class="txn-payee trunc" data-tooltip="${esc(t.payeeName)}">${content}</span>`;
+    return `<span class="txn-payee trunc" data-tooltip="${esc(Fmt.maskDocuments(t.payeeName))}">${content}</span>`;
   }
   return `<button type="button" class="txn-payee txn-payee-edit trunc" data-payee-edit="${esc(t.id)}"`
-    + ` data-tooltip="${esc(t.payeeName)}"` + _jointEditAttributes(t)
-    + ` aria-label="${htmlMessage('edit.payee', { name: t.payeeName })}">${content}</button>`;
+    + ` data-tooltip="${esc(Fmt.maskDocuments(t.payeeName))}"` + _jointEditAttributes(t)
+    + ` aria-label="${htmlMessage('edit.payee', { name: Fmt.maskDocuments(t.payeeName) })}">${content}</button>`;
 }
 
 // ─── EDIÇÃO NA LINHA (DESKTOP) ───────────────────────────────────────────────
@@ -2594,12 +2597,36 @@ function _renderTransactionsList({ preserveEditor = false, deferCharts = false }
     if (payslip.length && payslip.length < list.length) {
       flowTxt += ` · <span>${htmlMessage('payslip.excluded')}</span>`;
     }
+    // O resultado do recorte só entra quando difere do que o cabeçalho já mostra.
+    const headNet = TrxModel.monthAggregate(_txns.filter(row => row.date.startsWith(viewMonth)), viewMonth).net;
     const totTxt = active && aggregate.eligible.length
+      && Math.round(aggregate.net * 100) !== Math.round(headNet * 100)
       ? ` · <span data-tooltip="${esc(listTip)}">${htmlMessage('netBudget')} <span class="trx-total prv">${fmtSigned(aggregate.net, { plus: true })}</span></span>`
       : '';
-    fCount.innerHTML = `${countTxt}${flowTxt}${totTxt}`;
+    fCount.innerHTML = `${countTxt}${_scopeHiddenHtml(counts.shown)}${flowTxt}${totTxt}`;
     prepareTooltipTargets(fCount);
   }
+}
+
+/** Quantas o escopo de orçamento esconde sob os demais filtros, com o botão que mostra todas.
+ * @param {number} shown */
+function _scopeHiddenHtml(shown) {
+  if (filterState.scope === 'all') return '';
+  const unscoped = { ...filterState, scope: 'all' };
+  const query = TrxModel.normalizeText(filterState.q).trim();
+  const count = _listCounts(_txns.filter(row => TrxModel.matchesTransaction(row, unscoped, query))).shown - shown;
+  if (count <= 0) return '';
+  const key = filterState.scope === 'on' ? 'hiddenOffBudget' : 'hiddenOnBudget';
+  return ` · ${htmlMessage(key, { count })} <button type="button" class="trx-scope-show" data-show-scope>`
+    + `${htmlMessage('showHidden')}</button>`;
+}
+
+function _showAllScopes() {
+  const select = /** @type {HTMLSelectElement|null} */ (document.getElementById('f-scope'));
+  if (!select) return;
+  select.value = 'all';
+  select.dispatchEvent(new Event('change'));
+  select.focus();
 }
 
 function loadTransacoes(month, options = {}) {
@@ -3036,7 +3063,7 @@ function _summaryText(groups, comparison, payees) {
       ? tr('charts.summary.accumulatedVs', { value: fmtBRL(s.accumulated), average: fmtBRL(s.average) })
       : tr('charts.summary.accumulated', { value: fmtBRL(s.accumulated) }));
   }
-  if (s.topPayee) parts.push(tr('charts.summary.payee', { name: s.topPayee.name || tr('charts.summary.noPayee') }));
+  if (s.topPayee) parts.push(tr('charts.summary.payee', { name: s.topPayee.name }));
   return parts.length ? parts.join(' · ') : tr('charts.summary.empty');
 }
 

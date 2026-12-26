@@ -83,13 +83,9 @@ function buildInvestmentSummary(positions, todayIso = dates.isoDate()) {
   let unknownLiquidityCents = 0;
   /** @type {string|null} */
   let lockedUntil = null;
-  /** @type {string|null} */
-  let updatedAt = null;
 
   for (const p of active) {
     subtotal += /** @type {number} */ (p.netValue);
-    if (updatedAt === null || (p.updatedAt && p.updatedAt > updatedAt)) updatedAt = p.updatedAt;
-
     if (p.amountWithdrawal === null) {
       unknownLiquidityCents += p.netValue;
       continue;
@@ -103,7 +99,21 @@ function buildInvestmentSummary(positions, todayIso = dates.isoDate()) {
     }
   }
 
-  return { subtotal, positionCount: active.length, availableTodayCents, lockedCents, lockedUntil, unknownLiquidityCents, updatedAt };
+  return { subtotal, positionCount: active.length, availableTodayCents, lockedCents, lockedUntil, unknownLiquidityCents };
+}
+
+/** Diferença até este valor conta como conciliada; a tela publica o número no tooltip. */
+const RECONCILE_TOLERANCE_CENTS = 500;
+
+/**
+ * Dia (Brasília) da coleta mais antiga entre os itens somados: é a idade real do subtotal. A
+ * data da posição (`updatedAt`) é a referência do banco e pode ser o próximo dia útil.
+ * @param {Array<{lastSuccessAt: string|null}>} entries
+ * @returns {string}
+ */
+function _collectedDay(entries) {
+  const oldest = Math.min(...entries.map(e => Date.parse(/** @type {string} */ (e.lastSuccessAt))));
+  return dates.isoDateBRT(new Date(oldest));
 }
 
 /**
@@ -114,7 +124,7 @@ function buildInvestmentSummary(positions, todayIso = dates.isoDate()) {
  * @param {{subtotalCents: number, ledgerCents: number, toleranceCents?: number}} input
  * @returns {{status: 'reconciled'|'divergent', diffCents: number}}
  */
-function reconcileInvestmentAccount({ subtotalCents, ledgerCents, toleranceCents = 500 }) {
+function reconcileInvestmentAccount({ subtotalCents, ledgerCents, toleranceCents = RECONCILE_TOLERANCE_CENTS }) {
   const diffCents = subtotalCents - ledgerCents;
   return { status: Math.abs(diffCents) <= toleranceCents ? 'reconciled' : 'divergent', diffCents };
 }
@@ -189,27 +199,32 @@ function _buildAccountView(conta, ctx) {
   // catálogo (conexão aposentada) sobrevive sem nome — apagá-lo aqui esconderia
   // um vínculo que continua valendo em contas[] e que só o usuário pode desfazer.
   const linkedItems = linkedItemIds.map(id => ({ id, institutionName: institutionByItem.get(id) || '' }));
-  const base = { accountId: conta.id, rotulo: conta.rotulo, papel: conta.papel, linkedItemIds, linkedItems, candidateItems };
+  const entries = linkedItemIds.map(id => investmentsDoc.items?.[id]);
+  const collected = entries.filter(e => e && e.lastSuccessAt !== null);
+  // Completude da coleta não depende do razão: vale em qualquer estado de conciliação.
+  const collectionComplete = linkedItemIds.length > 0 && collected.length === linkedItemIds.length;
+  const base = { accountId: conta.id, rotulo: conta.rotulo, papel: conta.papel, linkedItemIds, linkedItems, candidateItems, collectionComplete };
 
   if (!linkedItemIds.length) {
     return { ...base, state: 'no-link', summary: null, ledgerCents: null, diffCents: null, driftFingerprint: null };
   }
 
-  const entries = linkedItemIds.map(id => investmentsDoc.items?.[id]);
-  const collected = entries.filter(e => e && e.lastSuccessAt !== null);
   if (!collected.length) {
     return { ...base, state: 'awaiting-sync', summary: null, ledgerCents: null, diffCents: null, driftFingerprint: null };
   }
 
   const todayIso = dates.isoDate(dates.parseAbDate(todayInt));
-  const summary = buildInvestmentSummary(collected.flatMap(e => e.positions || []), todayIso);
+  const summary = {
+    ...buildInvestmentSummary(collected.flatMap(e => e.positions || []), todayIso),
+    updatedAt: _collectedDay(collected),
+  };
   const ledgerCents = fetchAccountLedgerBalance(db, conta.id, todayInt);
   if (ledgerCents === null) {
     return { ...base, state: 'ledger-unavailable', summary, ledgerCents: null, diffCents: null, driftFingerprint: null };
   }
 
   const { status, diffCents } = reconcileInvestmentAccount({ subtotalCents: summary.subtotal, ledgerCents });
-  if (collected.length < linkedItemIds.length) {
+  if (!collectionComplete) {
     // Subtotal de coleta parcial não é comparável ao razão: coincidir não prova nada.
     return { ...base, state: 'partial-sync', summary, ledgerCents, diffCents, driftFingerprint: null };
   }
@@ -291,6 +306,7 @@ function publicInvestmentAccountView(view) {
     accountId: view.accountId, rotulo: view.rotulo, papel: view.papel,
     linkedItems: view.linkedItems,
     state: view.state,
+    collectionComplete: view.collectionComplete,
     subtotalCents: view.summary ? view.summary.subtotal : null,
     positionCount: view.summary ? view.summary.positionCount : null,
     availableTodayCents: view.summary ? view.summary.availableTodayCents : null,
@@ -300,6 +316,7 @@ function publicInvestmentAccountView(view) {
     updatedAt: view.summary ? view.summary.updatedAt : null,
     ledgerCents: view.ledgerCents,
     diffCents: view.diffCents,
+    toleranceCents: RECONCILE_TOLERANCE_CENTS,
     candidateItems: view.candidateItems,
   };
 }

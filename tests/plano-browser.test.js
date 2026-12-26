@@ -689,9 +689,11 @@ test('PLANO: Big 3, indisponibilidade, reconciliação e revalidação preservam
       return text;
     };
     // Em andamento a despesa termina HOJE e o orçado é do mês inteiro.
-    assert.match(await ctxDe(null), /^pago pela conta até hoje R\$ [\d.,]+ · orçado no mês R\$ [\d.,]+$/);
+    assert.match(await ctxDe(null),
+      /^gasto até hoje, sem os descontos do holerite, R\$ [\d.,]+ · orçamento do mês inteiro R\$ [\d.,]+$/);
     // Fechado: os dois são do mês inteiro, sem qualificador.
-    assert.match(await ctxDe('2026-07'), /^pago pela conta R\$ [\d.,]+ · orçado R\$ [\d.,]+$/);
+    assert.match(await ctxDe('2026-07'),
+      /^gasto no mês, sem os descontos do holerite, R\$ [\d.,]+ · orçamento R\$ [\d.,]+$/);
   });
 
   await t.test('mês corrente mantém a Situação concisa e a ressalva em aria', async () => {
@@ -779,8 +781,8 @@ test('PLANO: scorecard mantém hierarquia e valores legíveis em desktop, tablet
     assert.equal(measurement.scrolls, false, `${width}px não pode rolar`);
     assert.equal(measurement.linhas, 4,
       `${width}px: o scorecard é só dos quatro pilares (spec §3.2)`);
-    assert.equal(measurement.legenda, 2,
-      `${width}px: o resumo carrega só o que a tabela não carrega (Outros, Não alocado)`);
+    assert.equal(measurement.legenda, 6,
+      `${width}px: a legenda nomeia as seis parcelas desenhadas`);
     // ─── O GUARDIÃO DESTA MUDANÇA ────────────────────────────────────────
     // Coluna de texto não pode voltar a esticar sobre conteúdo de tamanho
     // fixo. 140px é folgado para respiro de tabela e apertado o bastante para
@@ -905,17 +907,9 @@ test('PLANO: o arranjo compacto é escolhido pela largura do CARD, não da janel
   await assertNoOverflow(page, { label: 'plano card estreito' });
 });
 
-// A regra que a spec §6 realmente protege: NADA da composição pode existir só
-// dentro de um alvo de toque de 25px — foi a regressão da v2.122.0, quando a
-// legenda virou tooltip e `Outros`/`Não alocado` ficaram sem casa em texto.
-//
-// O #908 já tinha tirado dali o PERCENTUAL por pilar, que repetia a coluna
-// `Atual`. Esta mudança tira o resto da repetição: os quatro pilares saem do
-// resumo porque a tabela 30px abaixo imprime o mesmo valor, com o mesmo mapa
-// cor→entidade no dot do nome — 66px de espelho no celular (decisão em
-// PLAN.md, 08/09/2026). A regra sobrevive porque cada entidade tem UMA casa em
-// texto — resumo ou linha do scorecard —, e é isso que se afirma aqui.
-test('PLANO: cada parcela da composição tem uma casa em texto, e só uma', async t => {
+// NADA da composição pode existir só dentro de um alvo de toque de 25px, e toda cor desenhada na
+// barra tem nome na legenda: sem ela o leitor adivinha qual pilar é cada cor.
+test('PLANO: cada parcela da composição tem nome, cor e valor na legenda', async t => {
   const browser = await launchShared(chromium, chromiumLaunchOptions());
   t.after(() => browser.close());
   const page = await browser.newPage();
@@ -943,18 +937,9 @@ test('PLANO: cada parcela da composição tem uma casa em texto, e só uma', asy
   assert.equal(resumo.some(item => /%/.test(item.valor || '')), false,
     'percentual no resumo repete a coluna Atual');
 
-  // Uma casa por parcela: nem órfã (só no tooltip), nem repetida nas duas.
   for (const parcela of parcelas) {
-    const noResumo = resumo.some(item => item.rotulo === parcela);
-    const naTabela = scorecard.includes(parcela);
-    assert.ok(noResumo || naTabela,
-      `"${parcela}" só existe no tooltip — é a regressão da v2.122.0`);
-    assert.equal(noResumo && naTabela, false,
-      `"${parcela}" aparece no resumo E na tabela: 66px de espelho no celular`);
-  }
-  for (const fora of ['Outros', 'Não alocado']) {
-    assert.ok(resumo.some(item => item.rotulo === fora),
-      `${fora} não tem linha no scorecard — o resumo é a casa dele`);
+    assert.ok(resumo.some(item => item.rotulo === parcela),
+      `"${parcela}" está na barra sem nome na legenda`);
   }
 
   // Tooltips continuam — complementares, nunca a única fonte (§6).
@@ -1739,4 +1724,98 @@ test('PLANO: reembolso em gasto mostra o resgate sem a frase da sobra da receita
     assert.match(text, /R\$ ?700(,00)? resgatados/, JSON.stringify(parcels));
     assert.ok(!text.includes('sobraram da receita'), `${JSON.stringify(parcels)}: ${text}`);
   }
+});
+
+async function sinaisPage(t, data, opts = {}) {
+  const browser = await launchShared(chromium, chromiumLaunchOptions());
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await renderPlano(page, data, opts);
+  return page;
+}
+
+const sinaisData = () => JSON.parse(JSON.stringify(fixtures.plano));
+
+test('PLANO: os selos de grupo têm legenda visível, só com os símbolos presentes', async t => {
+  const page = await sinaisPage(t, sinaisData());
+  const legend = await page.locator('.pl-cats-legend').innerText();
+  assert.match(legend, /acima do orçado/);
+  assert.match(legend, /sem orçamento/);
+  assert.equal(await page.locator('.pl-cats-legend svg').count(), 2);
+
+  const clean = sinaisData();
+  for (const zone of ['fixos', 'guiltFree', 'other']) {
+    for (const group of clean[zone]?.groups ?? []) {
+      for (const category of group.categories) Object.assign(category, { spent: 0, budgeted: 100 });
+    }
+  }
+  const quiet = await sinaisPage(t, clean);
+  assert.equal(await quiet.locator('.pl-cats-legend').count(), 0);
+});
+
+test('PLANO: nem Fixos nem Gasto livre mostram o orçado no cabeçalho da coluna', async t => {
+  const page = await sinaisPage(t, sinaisData());
+  assert.equal(await page.locator('.pl-cat-col--fixed, .pl-cat-col--guiltFree').count(), 2);
+  assert.doesNotMatch((await page.locator('.pl-cat-col-hd').allInnerTexts()).join(' '), /orçado/);
+});
+
+test('PLANO: toda parcela desenhada na barra está na legenda', async t => {
+  const page = await sinaisPage(t, sinaisData());
+  const segments = await page.locator('.pl-composition-segment').count();
+  assert.ok(segments > 3, 'fixture sem parcelas suficientes');
+  assert.equal(await page.locator('.pl-composition-item').count(), segments);
+  assert.equal(await page.locator('.pl-composition-item--over').count(), 0);
+});
+
+test('PLANO: o contorno vermelho do déficit é explicado na legenda', async t => {
+  const page = await sinaisPage(t, planoWith({ income: 100000, fixed: 90000, guiltFree: 40000,
+    other: 0, investment: 0, savings: 0 }));
+  const item = page.locator('.pl-composition-item--over');
+  assert.match(await item.innerText(), /Além da receita-base\s*R\$\s*[\d.]+,\d\d/);
+  assert.match(await item.getAttribute('data-tooltip'), /contorno vermelho/);
+});
+
+test('PLANO: Outros sem valor nem lançamento não oferece Expandir tudo', async t => {
+  const data = sinaisData();
+  data.other = { spent: 0, budgeted: 100, groups: [{ group: 'Diversos', spent: 0,
+    categories: [{ name: 'Presentes', spent: 0, budgeted: 100, transactions: [] }] }] };
+  const page = await sinaisPage(t, data);
+  assert.equal(await page.locator('.pl-cat-col--other .cat-group').count(), 1);
+  assert.equal(await page.locator('.pl-cat-col--other .sec-expand-all').count(), 0);
+  assert.equal(await page.locator('.pl-cat-col--fixed .sec-expand-all').count(), 1);
+});
+
+test('PLANO: categoria de Fixos negativa explica o valor, no Tracking e no Envelope', async t => {
+  for (const mode of ['tracking', 'envelope']) {
+    const data = sinaisData();
+    if (mode === 'envelope') data.budgetSemantics = { mode, available: true };
+    data.fixos.groups[0].categories.push({ name: 'Reembolsada', spent: -160000, budgeted: 0,
+      allocated: 0, carriedIn: 0, capacity: 0, available: 160000, transactions: [] });
+    const page = await sinaisPage(t, data);
+    const value = page.locator('.cat-row', { hasText: 'Reembolsada' }).locator('.c-val');
+    assert.match(await value.getAttribute('data-tooltip'), /reembolso/i, mode);
+    assert.equal(await page.locator('.cat-row .c-val[data-tooltip]').count(), 1, mode);
+  }
+});
+
+test('PLANO: o cabeçalho diz em linguagem comum o que foi gasto e o que foi orçado', async t => {
+  const ctx = async (data, opts) => {
+    const page = await sinaisPage(t, data, opts);
+    return (await page.locator('#pl-head .phead-ctx').innerText()).replace(/\u00A0/g, ' ');
+  };
+  const semFolha = sinaisData();
+  delete semFolha.fixos.payroll;
+  assert.match(await ctx(semFolha), /^gasto até hoje R\$ [\d.,]+ · orçamento do mês inteiro R\$ [\d.,]+$/);
+  const comFolha = sinaisData();
+  comFolha.fixos.payroll = { total: 100000, consignado: 100000 };
+  assert.match(await ctx(comFolha),
+    /^gasto até hoje, sem os descontos do holerite, R\$ [\d.,]+ · orçamento do mês inteiro R\$ [\d.,]+$/);
+  assert.match(await ctx(comFolha, { month: '2026-07' }),
+    /^gasto no mês, sem os descontos do holerite, R\$ [\d.,]+ · orçamento R\$ [\d.,]+$/);
+});
+
+test('PLANO: sem receita-base não há barra, e a legenda não cita contorno', async t => {
+  const page = await sinaisPage(t, planoWith({ income: 0, fixed: 90000 }));
+  assert.equal(await page.locator('.pl-composition-track').count(), 0);
+  assert.equal(await page.locator('.pl-composition-item--over').count(), 0);
 });

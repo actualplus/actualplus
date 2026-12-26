@@ -29,3 +29,5 @@
 .pergunte-generic-detail{display:block;font-size:11px;color:var(--muted);font-weight:400;margin-top:2px;overflow-wrap:anywhere}
 .pergunte-generic td{font-size:var(--type-help)}
 .pergunte-consent-summary{display:block;width:100%;text-align:left;border:0;background:none;padding:0;margin:0 0 10px;font:inherit;font-size:12px;color:var(--muted);cursor:pointer}.pergunte-consent-summary span{color:var(--accent);text-decoration:underline}.pergunte-consent-summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.pergunte-disclosure[hidden],.pergunte-consent[hidden],.pergunte-consent-summary[hidden]{display:none}
+/* No desktop o botão flutuante fica ao lado dos valores das listas do Dashboard, não por cima: os dois cards cedem a calha à direita. */
+@media(min-width:761px){body:has(>.pergunte-fab) :is(#dash-today,#dash-upcoming)>.upc-card{padding-right:calc(var(--pergunte-size) + var(--space-2))}}

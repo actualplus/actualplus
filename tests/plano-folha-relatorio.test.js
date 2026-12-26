@@ -755,3 +755,63 @@ test('metas da folga: a previsão soma à folha realizada, só para a folga', ()
     assert.equal(dailyBudgetGoals({ investimento: { payroll: 30_000, payrollForecast: 0 } }).investmentPayroll, 30_000);
   });
 });
+
+/** A ferramenta lê o relatório real: três meses iguais ao de agosto, hoje em 10/09/2026. */
+function independencia(payslipDoc, args) {
+  const { runTool } = require('../daemon/mcp-tool-calls.js');
+  const conta = (id, name, balance) => ({ id, name, balance, offbudget: id !== 'chk' });
+  const accounts = { onBudget: [conta('chk', 'Checking', 100_000)],
+    offBudget: [conta('inv', 'Investimentos', 500_000), conta('pension', 'Previdencia', 700_000)] };
+  const mes = report('2026-08', payslipDoc); // lido já: o banco fictício some com `withTest`
+  return runTool({ today: () => '2026-09-10', plano: async () => mes,
+    cashMonth: async () => ({ receita: 950_000, despesa: 600_000 }), debtService: async () => null,
+    contas: async () => ({ month: '2026-09', accounts, ptax: null, netWorthHistory: {} }) },
+  'independencia_financeira', { janelaMeses: 3, ...args });
+}
+
+test('independência: o relatório real separa o aporte na corretora da previdência', async () => {
+  const saved = { ...config.actualBudget };
+  /** @type {Promise<any>[]} */
+  let chamadas = [];
+  withTest(db => {
+    config.actualBudget.contas = pensionContas();
+    const tx = db.prepare('INSERT INTO transactions (id, amount, date, category, tombstone, isParent, transferred_id, acct, description) VALUES (?,?,?,?,?,?,?,?,?)');
+    tx.run('inv-out', -200_000, 20260820, null, 0, 0, 'inv-in', 'chk', null);
+    tx.run('inv-in', 200_000, 20260820, null, 0, 0, 'inv-out', 'inv', null);
+    db.prepare('INSERT INTO accounts VALUES (?,?,?,?,?,?)').run('sav', 'Economias', 1, 0, 0, 4);
+    db.close();
+    const folha = linked({ 5: { natureza: 'previdencia', conta: 'pension' } }, mensal('2026-08', '30'));
+    chamadas = [independencia(folha, {}), independencia(folha, { incluirContas: ['pension'] })];
+  });
+  try {
+    config.actualBudget.contas = pensionContas();
+    const [padrao, comPrevidencia] = await Promise.all(chamadas);
+    assert.equal(padrao.aporteAnual.valor, 30_000);
+    assert.equal(padrao.aporteElegivelAnual.valor, 24_000);
+    assert.equal(padrao.aporteForaDoElegivel.valor, 6_000);
+    assert.equal(comPrevidencia.aporteElegivelAnual.valor, 30_000);
+  } finally { Object.assign(config.actualBudget, saved); }
+});
+
+test('despesa média: o desconto em folha entra igual ao relatório mensal e o estorno abate', t => {
+  const contractsDoc = { schemaVersion: 1, contas: { loan: { contrato: { numero: 'C1' }, prestacoes: [{
+    vencimento: '2026-08-30', pagamento: '2026-08-30', saldoAnterior: 500_000, juros: 20_000,
+    correcao: 0, iof: 0, seguro: 0, taxas: 0, mora: 0, amortizacao: 80_000,
+    amortizacaoJuros: 100_000, fgts: null, prestacao: 100_000, saldoApos: 420_000,
+  }] } } };
+  t.mock.method(require('../actual/holerite.js').payslipStore, 'read',
+    () => doc(mensal('2026-08', '30')));
+  t.mock.method(require('../actual/contratos-divida.js').debtContractsStore, 'read',
+    () => contractsDoc);
+  withTest(db => {
+    db.prepare(`INSERT INTO transactions (id, amount, date, category, tombstone, isParent,
+      transferred_id, acct) VALUES ('refund', 40000, 20260820, 'c_fix', 0, 0, NULL, 'chk')`).run();
+    db.close();
+    const average = require('../actual/insights.js').fetchAvgMonthlySpending(1, new Date(2026, 8, 1));
+    // aluguel 500.000 − estorno 40.000 + encargos do consignado 20.000 + lazer 100.000
+    assert.equal(average, 580_000);
+    const monthly = require('../actual/insights.js').fetchMonthlySpendingReport('2026-08',
+      undefined, 0, { referenceDate: new Date(2026, 8, 1) });
+    assert.equal(average, monthly.expenses.total);
+  });
+});

@@ -453,8 +453,8 @@ test('taxa de aporte com o holerite: aportes, FGTS e base na composição; taxa 
   assert.match(composition, /FGTS a recolher: R\$ 720,00/);
   assert.match(composition, /Base \(receita-base \+ holerite\): R\$ 10\.720,00/);
   assert.match(result, /Taxa de aporte do mês: 10%/);
-  assert.match(result, /Taxa de poupança com o holerite: 24%/);
-  assert.match(flat(en.savingsCardTip({ months: [mes({ savingsRateWithPayroll: withPayroll })] })), /Savings rate with payroll: 24%/);
+  assert.match(result, /Taxa de aporte com o holerite: 24%/);
+  assert.match(flat(en.savingsCardTip({ months: [mes({ savingsRateWithPayroll: withPayroll })] })), /Contribution rate with payroll: 24%/);
   assert.match(flat(en.savingsCardTip({ months: [mes({ savingsRateWithPayroll: withPayroll })] })), /Base \(base income \+ payroll\): R\$ 10,720\.00/);
 });
 

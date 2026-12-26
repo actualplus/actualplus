@@ -234,7 +234,7 @@ test('valores grandes: n50Share e top10Share entre 0 e 1, coerentes com os totai
   });
 });
 
-// ─── universo casa com fetchAvgMonthlySpending ──────────────────────────────
+// ─── universo do gasto operacional bruto ──────────────────────────────
 
 test('exclui off-budget, transferência, receita, categoria oculta, split-pai, transferido e mês parcial', () => {
   withTest(({ computeSpendConcentration }, tmpDir) => {

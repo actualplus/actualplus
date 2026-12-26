@@ -1,0 +1,2 @@
+- Holerite: o resumo da conferência do líquido cita todos os holerites do mês; o tipo "Outro" leva o nome do maior item; a explicação da conferência fala em linguagem comum.
+- Relatórios: a projeção do patrimônio diz que usa a meta de aporte e arredonda os valores; o card do patrimônio marca o mês em que contas passam a entrar; a tendência dos fixos sai da legenda; salário ÷ despesa média ganha explicação; a legenda do orçado × realizado perde a instrução interna.

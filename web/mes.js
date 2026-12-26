@@ -49,13 +49,15 @@ function _tlTodayPlugin(idx) {
       ctx.setLineDash([2, 3]);
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.moveTo(x, area.top + 10);
+      ctx.moveTo(x, area.top);
       ctx.lineTo(x, area.bottom);
       ctx.stroke();
       ctx.font = '600 ' + Charts.chartFont().size + 'px ' + Charts.fontFamily;
       ctx.fillStyle = muted;
       ctx.textAlign = 'center';
-      ctx.fillText(tr('flow.today'), x, area.top + 6);
+      // Acima da área: o rótulo não encosta na linha de grade do topo.
+      ctx.textBaseline = 'bottom';
+      ctx.fillText(tr('flow.today'), x, area.top - 4);
       ctx.restore();
     },
   };
@@ -435,7 +437,7 @@ function renderTimeline(tl, regime) {
     })],
     data: { labels: labels, datasets: datasets },
     options: Charts.defaultOptions({
-      layout: { padding: { top: 14 } },
+      layout: { padding: { top: 20 } },
       plugins: {
         legend: { display: false },
         tooltip: {
@@ -838,14 +840,25 @@ function _splitSegments(keys, totals) {
 
 function _renderDestinoNote(negative, totals, labelOf) {
   if (!negative.length) return '';
-  var items = negative.map(function (k) { return esc(labelOf(k)) + ' ' + fmtSigned(totals[k]); }).join(' · ');
+  var items = negative.map(function (k) {
+    return esc(tr('destination.refundItem', { label: labelOf(k), value: fmtBRL(totals[k]) }));
+  }).join(' · ');
   return '<p class="dtable-note text-note destino-note">' + tr('destination.refundNote', { items }) + '</p>';
+}
+
+/** Nome do grupo na legenda. Havendo emoji em algum, todos ganham a mesma
+ * coluna de ícone (vazia sem emoji), para os nomes alinharem.
+ * @param {string} label @param {boolean} [iconSlot] */
+function _legendLabelHtml(label, iconSlot) {
+  if (!iconSlot) return esc(label);
+  return '<span class="destino-leg-ico" aria-hidden="true">' + esc(_groupEmojiPrefix(label)) + '</span> '
+    + '<span class="destino-leg-name">' + esc(_stripEmojiPrefix(label)) + '</span>';
 }
 
 /** Linha da legenda: um link para as Transações do grupo (a fatia leva ao mesmo lugar).
  * @param {{label: string, value: number, color: string, href: string}} row @param {number} idx @param {number} base
  * @param {boolean} credit */
-function _legendRowHtml(row, idx, base, credit) {
+function _legendRowHtml(row, idx, base, credit, iconSlot) {
   var percent = context.number(base > 0 ? row.value / base * 100 : 0, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   // Com abatimento maior que o gasto o percentual é da rosca, não da Despesa do resumo.
   var share = tr(credit ? 'destination.shareGroups' : 'destination.shareExpense', { percent: percent });
@@ -853,7 +866,7 @@ function _legendRowHtml(row, idx, base, credit) {
     + ' data-tooltip="' + esc(row.label + ': ' + fmtSigned(row.value) + ' (' + share + ')') + '"'
     + ' aria-label="' + esc(tr('destination.openGroup', { label: row.label, value: fmtSigned(row.value), share: share })) + '">'
     + '<span class="rpt-dot" style="background:' + row.color + '"></span>'
-    + '<span class="destino-leg-lbl">' + esc(row.label) + '</span>'
+    + '<span class="destino-leg-lbl">' + _legendLabelHtml(row.label, iconSlot) + '</span>'
     + '<span class="destino-leg-track" aria-hidden="true"><span class="destino-leg-fill" style="width:'
       + Math.max(0, Math.min(100, base > 0 ? row.value / base * 100 : 0)).toFixed(1) + '%;background:' + row.color + '"></span></span>'
     + '<span class="destino-leg-value"><b class="prv">' + fmtSigned(row.value) + '</b>'
@@ -868,7 +881,10 @@ function _renderDestinoDonut(slices, base, refundTotal) {
   var barLabel = refundTotal < 0
     ? tr('destination.barCreditGroup', { net: fmtBRL(base + refundTotal), expense: fmtBRL(base), credit: fmtBRL(refundTotal) })
     : tr('destination.barGroup', { expense: fmtBRL(base) });
-  var rows = slices.map(function (row, i) { return _legendRowHtml(row, i, base, refundTotal < 0); }).join('');
+  var iconSlot = slices.some(function (row) { return !!_groupEmojiPrefix(row.label); });
+  var rows = slices.map(function (row, i) {
+    return _legendRowHtml(row, i, base, refundTotal < 0, iconSlot);
+  }).join('');
   return '<div class="destino-donut-layout">'
     + '<div class="destino-donut-wrap"><canvas class="destino-canvas" aria-hidden="true"></canvas>'
     + '<div class="destino-donut-center"><span>' + tx('destination.totalExpense') + '</span>'

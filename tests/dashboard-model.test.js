@@ -586,7 +586,7 @@ test('folga: margem zero é linha, não definida some, automática indisponível
   assert.doesNotMatch(manual.tooltip, /margem/i);
   const auto = folgaView(folgaBase({}, { margin: null, marginSource: 'agendado' }));
   assert.ok(folgaLines(auto).includes('Margem automática não calculada (custo mensal agendado); resultado incompleto'));
-  for (const [source, label] of Object.entries({ agendado: /custo mensal agendado/, media: /3 meses completos/, manual: /definida manualmente/ })) {
+  for (const [source, label] of Object.entries({ agendado: /custo mensal agendado/, media: /despesa média · 3 meses/, manual: /definida manualmente/ })) {
     assert.match(folgaView(folgaBase({}, { margin: 30000, marginSource: source })).tooltip, label);
   }
 });
@@ -872,12 +872,18 @@ test('mês fechado: o resultado é receita menos despesa em toda a classe de cas
 });
 
 test('Mês à frente: o tooltip explica sem a conta e diz quando falta dado', () => {
-  const base = 'Mostra se o dinheiro que havia no começo do mês paga as despesas dele, '
-    + 'já feitas e agendadas. Gasto não agendado fica fora.';
+  const base = 'Compara o dinheiro que havia no começo do mês com o que o mês custa. Entram as despesas '
+    + 'já feitas e agendadas; ficam de fora a receita do mês e o gasto não agendado.';
   assert.equal(oneMonthAheadTip({ hasData: true, achieved: false, shortfall: 1 }), base);
   assert.equal(oneMonthAheadTip({ hasData: false }),
     base + '\nsem despesa realizada nem agendada neste mês');
   assert.equal(oneMonthAheadTip(null), base + '\nSem dados de cobertura para este mês');
+});
+
+test('Reserva: o tooltip diz a janela da despesa média', () => {
+  const reserve = { currentBalance: 523000, avgSpending: 523000, averageMonths: 3, targetMonths: 6,
+    targetAmount: 3138000, currentMonths: 1, gapMonths: 5, gapAmount: 2615000 };
+  assert.match(semNbsp(reserveView(reserve).tooltip), /\ndespesa média · 3 meses$/);
 });
 
 test('Reserva: o tooltip explica e só cita o resgatável quando parte está bloqueada', () => {
@@ -887,7 +893,7 @@ test('Reserva: o tooltip explica e só cita o resgatável quando parte está blo
     liquidity: { state: 'confirmed', availableToday: 500000, locked: 23000, lockedUntil: '2026-12-31',
       unknown: 0, reason: null },
   };
-  const sentence = 'Dinheiro guardado para imprevistos, comparado com o gasto médio de um mês.';
+  const sentence = 'Dinheiro guardado para imprevistos, comparado com a despesa média mensal.';
   const view = reserveView(reserve);
   assert.equal(view.value, '1,0 mês de 6 meses');
   assert.equal(semNbsp(view.tooltip), sentence + '\n\nPelas posições do banco, que podem diferir '

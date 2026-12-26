@@ -209,6 +209,7 @@ function _flattenTxnsForRate(txns) {
  * dia efetivo; o que vence entre os dois fica fora da folga. A antecipação parte
  * de `salary.originalDueDate`: salário vencido em dia não útil já vem deslocado
  * para o dia útil seguinte (`_placePastDue`), e dele o crédito não se acharia.
+ * Quando o feriado já moveu a data pela regra do agendamento, vale a ajustada.
  * Sem salário (ou atrasado) os dois são o fim da janela.
  * @param {any} cash leitura de `fetchAccountCash`
  * @returns {{until: string, payday: string, salaryDate: string|null}} `until` é
@@ -218,7 +219,8 @@ function _flattenTxnsForRate(txns) {
 function folgaHorizon(cash) {
   const horizon = salaryHorizon(cash);
   if (!horizon.untilSalary) return { until: horizon.until, payday: horizon.until, salaryDate: null };
-  const payday = dates.salaryPayday(cash.salary.originalDueDate ?? horizon.until, cash.asOf);
+  const payday = dates.salaryPayday(
+    cash.salary.adjustedDueDate ?? cash.salary.originalDueDate ?? horizon.until, cash.asOf);
   return { until: dates.addDays(payday, -1), payday, salaryDate: horizon.until };
 }
 /**

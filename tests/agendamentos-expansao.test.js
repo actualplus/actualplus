@@ -103,7 +103,7 @@ test('diário atrasado há mais de 135 dias: a janela de 12 meses fica completa'
 test('próximas datas: a nominal vem do par da própria expansão, não do índice', () => {
   const next = byId(fetchSchedulesPage(undefined, NOW), 'ultimo').detail.nextDates;
   assert.deepEqual(next.slice(0, 3), [
-    { date: '2026-11-02', nominal: '2026-10-31' },
+    { date: '2026-11-03', nominal: '2026-10-31' },
     { date: '2026-12-31', nominal: null },
     { date: '2027-02-01', nominal: '2027-01-31' },
   ]);

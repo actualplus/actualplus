@@ -84,7 +84,7 @@ test('buildExecutiveEmailHtml: presents the executive first viewport before prio
   const positions = [
     html.indexOf('Executivo mensal'),
     html.indexOf('Superávit do mês'),
-    html.indexOf('Poupança'),
+    html.indexOf('Taxa de aporte'),
     html.indexOf('Patrimônio'),
     html.indexOf('Prioridades'),
   ];
@@ -130,14 +130,14 @@ test('buildExecutiveEmailHtml: hero tom neg quando saldo negativo', () => {
 
 // O Fôlego saiu em v2.197.0 (patrimônio líquido ÷ gasto médio, preso em zero
 // com dívida de longo prazo): nem KPI, nem alerta, nem rodapé, nem texto.
-test('buildExecutiveEmailHtml: KPI row resume poupança e patrimônio, sem fôlego', () => {
+test('buildExecutiveEmailHtml: KPI row resume aporte e patrimônio, sem fôlego', () => {
   const html = buildExecutiveEmailHtml(fullData(), theme);
-  assert.ok(html.includes('Poupança') && html.includes('Patrimônio'));
+  assert.ok(html.includes('Taxa de aporte') && html.includes('Patrimônio'));
   assert.doesNotMatch(html, /f[oô]lego/i);
-  assert.ok(html.includes('17%'), 'taxa de poupança calculada permanece visível');
+  assert.ok(html.includes('17%'), 'taxa de aporte calculada permanece visível');
 });
 
-test('sem receita, poupança fica indefinida no HTML e no texto', () => {
+test('sem receita, a taxa de aporte fica indefinida no HTML e no texto', () => {
   // "Sem receita" chega como savingsRate null: quem decide é computeSavingsRate
   // (`effective <= 0 → null`), não mais uma divisão por receita.total feita aqui
   // dentro. O e-mail consome o veredito, não o redescobre.
@@ -146,15 +146,15 @@ test('sem receita, poupança fica indefinida no HTML e no texto', () => {
     savingsRate: null,
   }), theme);
   const savingsCard = document.html.slice(
-    document.html.indexOf('>Poupança<'),
+    document.html.indexOf('>Taxa de aporte<'),
     document.html.indexOf('>Patrimônio<'),
   );
   assert.ok(savingsCard.includes('>—</p>'), 'KPI não inventa percentual');
   assert.ok(savingsCard.includes('sem receita no mês'));
   // `>0%<` e não `0%`: com dois KPIs a célula vizinha leva `width:50%`.
   assert.doesNotMatch(savingsCard, />\s*0%\s*</);
-  assert.match(document.text, /^Poupança: sem receita no mês\.$/m);
-  assert.doesNotMatch(document.text, /^Poupança: 0%/m);
+  assert.match(document.text, /^Taxa de aporte: sem receita no mês\.$/m);
+  assert.doesNotMatch(document.text, /^Taxa de aporte: 0%/m);
 });
 
 test('buildExecutiveEmailHtml: período anterior do patrimônio continua escapado no KPI', () => {
@@ -558,7 +558,7 @@ test('buildExecutiveEmailDocument: returns the required executive document field
 
   assert.deepEqual(Object.keys(document), ['subject', 'preheader', 'html', 'text']);
   assert.equal(document.subject, 'Executivo mensal — junho/2026');
-  assert.equal(document.preheader, 'Resultado, poupança, patrimônio e reserva.');
+  assert.equal(document.preheader, 'Resultado, aportes, patrimônio e reserva.');
   assert.doesNotMatch(document.text, /f[oô]lego/i);
   assert.ok(document.html.includes(document.preheader), 'HTML expõe o preheader');
   for (const heading of [

@@ -87,7 +87,7 @@ const INTENTIONALLY_INTERNAL = new Set([
   'costlyThreshold', // teto de dívida cara; núcleo puro testado em tests/
   'RESERVE_INCOME_TAX', // IR da Reserva na comparação; exportado para fixture e teste
   'NATURES', 'PAYSLIP_TYPES', 'PayslipError', 'validatePayslip', 'checkPayslip', 'resolveNatures', 'eligibleLoans', // núcleo do import (daemon/holerite.js)
-  'createPayslipStore', 'payslipStore', 'payrollSavings', 'payrollSavingsFor', 'latestSummary', // consumidores internos de actual/ e daemon/
+  'createPayslipStore', 'payslipStore', 'payrollSavings', 'payrollSavingsFor', 'latestSummary', 'employerPayslipTypes', // consumidores internos de actual/ e daemon/
   'payrollLoanInstallments', 'balanceDivergences', 'balanceDate', 'previewPayslip', 'applyPayslip', // idem; a facade publica só a API de leitura
   'monthlyInss', 'monthlyIrrf', // IRRF/INSS mensais separados: testes e `monthlyTax`; a facade publica monthlyTax
   'updateNature', 'setBankAccount', // escrita da página Holerite (daemon/holerite.js); fora da API de leitura

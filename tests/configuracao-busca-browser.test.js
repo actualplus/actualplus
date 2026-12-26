@@ -98,22 +98,22 @@ test('select de enum mostra o rótulo, não o valor do arquivo', async () => {
 test('busca: campo avançado abre sua aba e Mais opções', async () => {
   await comPagina(async (page) => {
     await page.click('#cfg-search-btn');
-    await page.keyboard.type('plano.safetyMargin');
+    await page.keyboard.type('plano.savingsTarget');
     await page.locator('#cfg-pal-opt-0').click();
-    assert.equal(await page.locator('[data-options="folga"][open]').count(), 1);
+    assert.equal(await page.locator('[data-options="reserva"][open]').count(), 1);
   });
 });
 
 test('busca: campo avançado abre Mais opções mesmo com a leitura salva como recolhida, sem gravar a abertura', async () => {
   await comPagina(async (page) => {
-    await page.evaluate(() => /** @type {any} */ (window).Dobras.set('configuracao.avancado.folga', false));
+    await page.evaluate(() => /** @type {any} */ (window).Dobras.set('configuracao.avancado.reserva', false));
     await page.click('#cfg-search-btn');
-    await page.keyboard.type('plano.safetyMargin');
+    await page.keyboard.type('plano.savingsTarget');
     await page.locator('#cfg-pal-opt-0').click();
     await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 50)));
-    assert.equal(await page.locator('[data-options="folga"][open]').count(), 1, 'o destino da busca ficou escondido');
-    assert.equal(await page.locator('[data-path="plano.safetyMargin"]').isVisible(), true);
-    assert.equal(await page.evaluate(() => /** @type {any} */ (window).Dobras.get('configuracao.avancado.folga')), false,
+    assert.equal(await page.locator('[data-options="reserva"][open]').count(), 1, 'o destino da busca ficou escondido');
+    assert.equal(await page.locator('[data-path="plano.savingsTarget"]').isVisible(), true);
+    assert.equal(await page.evaluate(() => /** @type {any} */ (window).Dobras.get('configuracao.avancado.reserva')), false,
       'a abertura forçada não é a escolha do usuário');
   });
 });

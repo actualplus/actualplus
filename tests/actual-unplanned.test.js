@@ -988,7 +988,7 @@ test('sem categoria: exclui contas USD explicitamente (defesa além de offbudget
   });
 });
 
-// ─── fetchAvgMonthlySpending: convergência com a definição de "despesa operacional" ─
+// ─── fetchAvgMonthlySpending: a despesa do relatório mensal ─────────────
 
 function getAvgSpending(monthsBack, refDate) {
   const { fetchAvgMonthlySpending } = require('../actual/insights.js');
@@ -1012,7 +1012,7 @@ test('fetchAvgMonthlySpending: exclui despesa de conta off-budget', () => {
   });
 });
 
-test('fetchAvgMonthlySpending: exclui categoria/grupo oculto', () => {
+test('fetchAvgMonthlySpending: categoria oculta entra, como no relatório mensal', () => {
   withTest(db => {
     db.prepare('INSERT INTO category_groups VALUES (?,?,?,?,?,?)').run('g1', 'Lazer', 0, 0, 0, 0);
     db.prepare('INSERT INTO categories VALUES (?,?,?,?,?,?,?)').run('c1', 'Cinema', 'g1', 0, 0, 0, 0);
@@ -1024,7 +1024,7 @@ test('fetchAvgMonthlySpending: exclui categoria/grupo oculto', () => {
     db.close();
 
     const avg = getAvgSpending(1, new Date(2026, 5, 1));
-    assert.equal(avg, 10000);
+    assert.equal(avg, 30000);
   });
 });
 
@@ -1042,5 +1042,20 @@ test('fetchAvgMonthlySpending: exclui grupo de transferência (Xfers)', () => {
 
     const avg = getAvgSpending(1, new Date(2026, 5, 1));
     assert.equal(avg, 10000);
+  });
+});
+
+test('fetchAvgMonthlySpending: estorno e gasto sem categoria entram líquidos na média', () => {
+  withTest(db => {
+    db.prepare('INSERT INTO category_groups VALUES (?,?,?,?,?,?)').run('g1', 'Lazer', 0, 0, 0, 0);
+    db.prepare('INSERT INTO categories VALUES (?,?,?,?,?,?,?)').run('c1', 'Cinema', 'g1', 0, 0, 0, 0);
+    const insert = db.prepare('INSERT INTO transactions (id, amount, date, category, tombstone, isParent, transferred_id, acct) VALUES (?,?,?,?,?,?,?,?)');
+    insert.run('buy', -90000, 20260510, 'c1', 0, null, null, 'acc1');
+    insert.run('refund', 30000, 20260520, 'c1', 0, null, null, 'acc1');
+    insert.run('loose', -6000, 20260410, null, 0, null, null, 'acc1');
+    db.close();
+
+    // abril 6.000 + maio 60.000 + março sem lançamento, na janela de 3 meses
+    assert.equal(getAvgSpending(3, new Date(2026, 5, 1)), 22000);
   });
 });

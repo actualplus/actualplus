@@ -27,7 +27,7 @@
   "billMonthHeader": "Month",
   "countHeader": "Installments",
   "amountHeader": "Amount",
-  "total": "Total",
+  "total": "Grand total",
   "unavailable": "Could not load future installments.",
   "locked": "A linked installment cannot be edited. Change it in Actual.",
   "changed": "The installments changed. Refresh the page before editing.",

@@ -53,6 +53,16 @@ test('custo líquido veste receita em verde com "+" e despesa em vermelho sem si
   assert.deepEqual(M.amountView('expense', null), { text: '—', cls: '' });
 });
 
+test('cards brutos não repetem o custo líquido quando só há um lado com valor', () => {
+  assert.deepEqual(M.grossCards({ expenses: 19000, income: 0 }), { expenses: false, income: true },
+    'sem receita, Despesas repetiria o Custo líquido');
+  assert.deepEqual(M.grossCards({ expenses: 0, income: 780000 }), { expenses: true, income: false },
+    'sem despesa, Receitas repetiria o Custo líquido');
+  assert.deepEqual(M.grossCards({ expenses: 19000, income: 5000 }), { expenses: true, income: true });
+  assert.deepEqual(M.grossCards({ expenses: null, income: null }), { expenses: true, income: true },
+    'ausência de valor não vira zero nem esconde card');
+});
+
 test('texto do Líquido de Tags confere com o valor exibido: custo sem sinal, entrada com "+"', () => {
   const cost = M.costView(12345);
   const inflow = M.costView(-5000);

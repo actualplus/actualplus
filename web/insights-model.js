@@ -193,14 +193,33 @@
     };
   }
 
+  /** Coluna (0 ou 1) de cada card, para as duas colunas terminarem o mais perto
+   * possível. Entre divisões parecidas (até `tolerance` px) vence a que muda menos
+   * cards da coluna do assunto (`home`).
+   * @param {number[]} heights @param {number[]} home
+   * @param {number} gap @param {number} [tolerance] @returns {number[]} */
+  function balanceColumns(heights, home, gap, tolerance = 80) {
+    const plans = Array.from({ length: 2 ** heights.length }, (_, mask) => {
+      const columns = heights.map((_height, i) => (mask >> i) & 1);
+      const ends = [0, 1].map(column => heights.reduce(
+        (sum, height, i) => (columns[i] === column ? sum + height + gap : sum), 0));
+      const moved = columns.filter((column, i) => column !== home[i]).length;
+      return { columns, uneven: Math.abs(ends[0] - ends[1]), moved };
+    });
+    const best = Math.min(...plans.map(plan => plan.uneven));
+    return plans.filter(plan => plan.uneven <= best + tolerance)
+      .sort((a, b) => a.moved - b.moved || a.uneven - b.uneven)[0].columns;
+  }
+
   /** Card "Compras fora do padrão": as cinco de maior excesso e o resto recolhido.
    * @param {any} payload */
   function buildOutliersView(payload) {
     const items = (payload.items || []).map(item => ({
       id: item.id, dateLabel: shortDate(item.date), description: item.description,
       detail: item.category + ' · ' + item.account, amountLabel: Fmt.fmtBRL(item.amount),
-      tags: [{ kind: 'up', text: Fmt.fmtMultiple(item.ratio),
-        tooltip: t('outliers.tag', { multiple: Fmt.fmtMultiple(item.ratio), median: Fmt.fmtBRL(item.median) }) }],
+      tags: [{ kind: 'up',
+        text: t('outliers.tag', { multiple: Fmt.fmtMultiple(item.ratio), category: item.category }),
+        tooltip: t('outliers.tip', { median: Fmt.fmtBRL(item.median) }) }],
     }));
     return {
       countLabel: t('outliers.count', { count: items.length }),
@@ -227,7 +246,7 @@
         { label: t('spendfree.longest', { count: payload.last90.days }),
           value: longest.days ? days(longest.days) : t('spendfree.none'),
           tooltip: longest.days ? dateRange(longest.start, longest.end) : '' },
-        { label: t('spendfree.current'), value: payload.current ? days(payload.current) : t('spendfree.yesterday'),
+        { label: t('spendfree.current'), value: days(payload.current),
           tooltip: payload.lastSpend ? t('spendfree.lastSpend', { date: fullDate(payload.lastSpend) }) : '' },
       ],
       nextRefreshAt: payload.nextRefreshAt,
@@ -458,8 +477,9 @@
   /** @param {any} payload @param {any} step @param {{before: number, after: number}} reserve */
   function reserveMeta(payload, step, reserve) {
     const target = step.reserveTarget;
-    const label = step.id !== 'reserva-minima' ? t('debt.reserve.monthsOfExpense', { months: monthCount(payload.reserve.targetMonths) })
-      : payload.reserve.minimumBasis === 'fixos' ? t('debt.reserve.fixedAverage') : t('debt.reserve.oneMonth');
+    const window = monthCount(payload.averageMonths || 3);
+    const label = step.id !== 'reserva-minima' ? t('debt.reserve.monthsOfExpense', { months: payload.reserve.targetMonths, window })
+      : payload.reserve.minimumBasis === 'fixos' ? t('debt.reserve.fixedAverage') : t('debt.reserve.oneMonth', { window });
     const missing = Math.max(0, target - reserve.after);
     return t('debt.reserve.meta', {
       amount: Fmt.fmtBRL(Math.min(reserve.after, target)), target: Fmt.fmtBRL(target), label,
@@ -642,13 +662,13 @@
     const months = payload.averageMonths || 3;
     const minimum = !reserve ? null : reserve.minimumBasis === 'fixos'
       ? t('debt.method.order.minimumFixed', { months, amount: Fmt.fmtBRL(reserve.minimum) })
-      : t('debt.method.order.minimumOneMonth', { amount: Fmt.fmtBRL(reserve.minimum) });
+      : t('debt.method.order.minimumOneMonth', { window: monthCount(months), amount: Fmt.fmtBRL(reserve.minimum) });
     const items = [t('debt.method.order.revolving')];
     if (reserve) items.push(t('debt.method.order.minimumReserve', { minimum }));
     items.push(t('debt.method.order.loans'));
     if (reserve) {
       items.push(t('debt.method.order.fullReserve', {
-        months: monthCount(reserve.targetMonths), amount: Fmt.fmtBRL(reserve.target),
+        months: reserve.targetMonths, window: monthCount(months), amount: Fmt.fmtBRL(reserve.target),
       }));
     }
     items.push(t(reserve ? 'debt.method.order.payroll' : 'debt.method.order.payrollNoReserve'));
@@ -749,6 +769,7 @@
 
   return {
     buildWeekendView, weekendAxisParts, buildMoneyCostView, buildRecurringView, buildOutliersView, buildSpendFreeView,
+    balanceColumns,
     buildDebtReserveView, buildDebtReserveMethod, allocateLadder, allocateByRate, parseSimAmount, monthlyRate,
     createForLocale: localeContext => factory(localeContext.fmt || baseFmt.createForLocale(localeContext), localeContext),
   };

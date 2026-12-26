@@ -10,10 +10,10 @@
 // grandes, e que é nelas que mexer move o ponteiro; um `n50` alto diz que o
 // gasto é difuso e nenhum corte isolado resolve.
 //
-// O universo é EXATAMENTE o de `fetchAvgMonthlySpending` (`_operationalSpendSql`,
-// conta BRL on-budget, fora de Xfers, categoria de despesa visível, `amount <
-// 0`, mês corrente parcial excluído). Casar o universo é o ponto inteiro: um
-// total que não bate com o resto da página vira dúvida sobre qual está certo.
+// O universo é o gasto operacional bruto (`_operationalSpendSql`, conta BRL
+// on-budget, fora de Xfers, categoria de despesa visível, `amount < 0`, mês
+// corrente parcial excluído). Não é a despesa líquida do relatório mensal:
+// estorno não é uma transação a concentrar.
 
 const dates = require('../lib/dates.js');
 const { withDb, _operationalSpendSql } = require('./db.js');

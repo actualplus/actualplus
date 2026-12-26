@@ -159,7 +159,7 @@
   "web/lib/cache.js": 4,
   "web/lib/page.js": 5,
   "web/liquidez-model.js": 11,
-  "web/mercado-model.js": 2,
+  "web/mercado-model.js": 1,
   "web/plano-model.js": 7,
   "web/privacy.js": 1,
   "web/relatorios-model.js": 3,

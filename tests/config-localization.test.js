@@ -202,8 +202,10 @@ test('configuration model contexts keep money, percentages, advice and search in
   assert.match(nextPt.pending[1].title, /Reserva/);
   const searchEn = english.buildSearchIndex(englishSchema.schema, englishSchema.tabs);
   const searchPt = portuguese.buildSearchIndex(portugueseSchema.schema, portugueseSchema.tabs);
-  assert.match(searchEn.find(x => x.path === 'plano.safetyMargin').where, /Advanced/);
-  assert.match(searchPt.find(x => x.path === 'plano.safetyMargin').where, /Avançado/);
+  assert.match(searchEn.find(x => x.path === 'plano.savingsTarget').where, /Advanced/);
+  assert.match(searchPt.find(x => x.path === 'plano.savingsTarget').where, /Avançado/);
+  assert.match(searchEn.find(x => x.path === 'plano.safetyMargin').where, /Daily spending allowance/);
+  assert.match(searchPt.find(x => x.path === 'plano.safetyMargin').where, /Folga diária/);
   assert.equal(english.searchSettings(searchEn, 'overdraft')[0].target, 'contas');
   assert.equal(english.CONSENT_STATE_LABEL.revoked, 'Revoked');
   assert.equal(portuguese.CONSENT_STATE_LABEL.revoked, 'Revogado');

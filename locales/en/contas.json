@@ -284,7 +284,8 @@
       },
       "indexCdi": "{{percent}}% of CDI",
       "nextPrefix": "{{date}}: ~"
-    }
+    },
+    "methodTitle": "How the cost is calculated"
   },
   "stale": "out of date",
   "attention": {
@@ -368,7 +369,6 @@
     "item": "Link Pluggy item",
     "saved": "Link saved.",
     "removed": "Link removed.",
-    "noItems": "No Pluggy item with investments available to link",
     "noLoanAccount": "Not reconciled · no loan account configured",
     "linkItemLabel": "Link Pluggy item:",
     "confirm": "Confirm link",
@@ -399,7 +399,12 @@
     "source_many": "Source: {{count}} positions{{updated}}",
     "source_other": "Source: {{count}} positions{{updated}}",
     "updated": ", updated {{date}}",
-    "beta": "Investment values come from Pluggy, which is being tested here: they may differ from the balance reported by the bank."
+    "beta": "Investment values come from Pluggy, which is being tested here: they may differ from the balance reported by the bank.",
+    "reconciledDiff": "Reconciled · difference {{value}}",
+    "toleranceTip": "The difference is the position subtotal minus the ledger. Up to {{value}} either way counts as reconciled.",
+    "noLink": "No positions: link this account's Pluggy item below to see the subtotal and compare it with the ledger.",
+    "noItem": "No positions: no Pluggy item with investments is available. Connect the institution in Settings and wait for the data to be collected.",
+    "noActive": "The linked items returned no active position."
   },
   "fgts": {
     "title": "FGTS",
@@ -651,5 +656,22 @@
     "futureInstallmentsIncomeUnavailable": "Monthly income base unavailable or zero",
     "formula": "Formula: {{value}}",
     "base": "Base: {{value}}"
+  },
+  "sections": {
+    "accounts_zero": "{{count}} accounts",
+    "accounts_one": "{{count}} account",
+    "accounts_many": "{{count}} accounts",
+    "accounts_other": "{{count}} accounts",
+    "noBalance_zero": "partial: {{count}} without a balance in the total",
+    "noBalance_one": "partial: {{count}} without a balance in the total",
+    "noBalance_many": "partial: {{count}} without a balance in the total",
+    "noBalance_other": "partial: {{count}} without a balance in the total",
+    "noPositions_zero": "partial: {{count}} without complete data",
+    "noPositions_one": "partial: {{count}} without complete data",
+    "noPositions_many": "partial: {{count}} without complete data",
+    "noPositions_other": "partial: {{count}} without complete data",
+    "fgtsTip": "Combined balance of the FGTS accounts in the month shown.",
+    "debtTip": "Total owed on debt accounts, from the Actual ledger. Credit balances are not deducted; contracts without a linked account are left out.",
+    "investmentTip": "Sum of the positions collected from Pluggy for Reserve and Investments; this is not the ledger balance."
   }
 }

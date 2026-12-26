@@ -30,9 +30,9 @@
     rotativo: { label: 'series.rotativo.label', unit: 'series.rotativo.unit' },
     poupanca: { label: 'series.poupanca.label', unit: 'series.poupanca.unit' },
     ipca: { label: 'series.ipca.label', unit: 'series.ipca.unit' },
-    ipca12: { label: 'series.ipca12.label' },
+    ipca12: { label: 'series.ipca12.label', unit: 'series.ipca12.unit' },
     inpc: { label: 'series.inpc.label', unit: 'series.inpc.unit' },
-    inpc12: { label: 'series.inpc12.label' },
+    inpc12: { label: 'series.inpc12.label', unit: 'series.inpc12.unit' },
     tr: { label: 'series.tr.label', unit: 'series.tr.unit' },
     btc: { label: 'series.btc.label' },
     eth: { label: 'series.eth.label' },
@@ -102,19 +102,19 @@
   function _coord(v) { return Math.round(v * 10) / 10; }
 
   /**
-   * Data de um ponto: competência nas séries mensais, dia nas diárias (o mesmo
-   * critério do tooltip da sparkline).
-   * @param {string} refDate @param {boolean} monthly @returns {string}
+   * Data de um ponto do histórico, num formato só para todas as séries:
+   * dia/mês/ano completo, como no resto da data completa do app.
+   * @param {string} refDate @returns {string}
    */
-  function _pointDate(refDate, monthly) {
-    return monthly ? Fmt.monthLabel(refDate.slice(0, 7), 'short') : Fmt.fmtDayMonth(refDate);
+  function _pointDate(refDate) {
+    return Fmt.fmtDateFull(refDate);
   }
 
-  /** @param {Array<{refDate:string, value:number}>} points @param {any} meta @param {boolean} monthly */
-  function _pointRows(points, meta, monthly) {
+  /** @param {Array<{refDate:string, value:number}>} points @param {any} meta */
+  function _pointRows(points, meta) {
     return points.map(p => ({
       refDate: p.refDate,
-      date: _pointDate(p.refDate, monthly),
+      date: _pointDate(p.refDate),
       value: _valueWithUnit(p.value, meta),
     }));
   }
@@ -130,7 +130,7 @@
    */
   function pointRows(key, history, rawMeta = {}) {
     const meta = key ? _seriesMeta(key, rawMeta) : (rawMeta || {});
-    return _pointRows(_drawn(history), meta, _isMonthly(key, rawMeta));
+    return _pointRows(_drawn(history), meta);
   }
 
   /**
@@ -177,8 +177,7 @@
       x: _coord((i / (points.length - 1)) * w),
       y: _coord(height - ((p.value - min) / span) * height),
     }));
-    const monthly = _isMonthly(key, meta);
-    const rows = _pointRows(points, displayMeta, monthly);
+    const rows = _pointRows(points, displayMeta);
     const marks = points.map((p, i) => {
       const from = i === 0 ? 0 : (xy[i - 1].x + xy[i].x) / 2;
       const to = i === points.length - 1 ? w : (xy[i].x + xy[i + 1].x) / 2;
@@ -294,9 +293,9 @@
    * decisão (Selic, CDI): desde quando vale — a última data da série é só o
    * dia em que o BCB a repetiu. Criptomoeda: dia e hora da cotação, porque o
    * preço é o da última sincronização. As outras: o dia da leitura.
-   * @param {any} serie @param {boolean} monthly
+   * @param {any} serie @param {boolean} monthly @param {string} key
    */
-  function _ref(serie, monthly) {
+  function _ref(serie, monthly, key) {
     const { refDate, since = null } = serie;
     if (!refDate) return null;
     const readAt = serie.readAt ? Fmt.fmtDateTime(serie.readAt) : '';
@@ -305,7 +304,7 @@
       const month = Fmt.monthLabel(refDate.slice(0, 7), 'short');
       return { monthly, long: t('ref.competence', { month }), short: month };
     }
-    if (since) return { monthly, long: t('ref.since', { date: Fmt.fmtDayMonth(since) }), short: t('ref.shortSince', { date: Fmt.fmtDayMonth(since) }) };
+    if (since && key === 'selic') return { monthly, long: t('ref.since', { date: Fmt.fmtDayMonth(since) }), short: t('ref.shortSince', { date: Fmt.fmtDayMonth(since) }) };
     return { monthly, long: t('ref.reference', { date: Fmt.fmtDayMonth(refDate) }), short: Fmt.fmtDayMonth(refDate) };
   }
 
@@ -326,7 +325,9 @@
       return reais >= 1000 ? Fmt.formatBRL(reais, { decimals: 0 }) : Fmt.fmtBRL(reais * 100);
     }
     if (meta.plain) return Fmt.fmtDecimal(value, value >= 1000 ? 0 : 2);
-    return Fmt.fmtPercent(value / 100, 2);
+    // Taxa sai sempre com duas casas ("15,00%", "14,75%"): casas fixas numa
+    // coluna permitem comparar na vertical e não misturam "15%" com "14,75%".
+    return Fmt.fmtDecimal(value, 2) + '%';
   }
 
   /**
@@ -377,7 +378,7 @@
    * Como um indicador aparece em qualquer superfície (página Mercado e Resumo
    * diário). A variação é a de HOJE: em dia não útil a série diária não varia
    * (a leitura de referência é a do último pregão), e a mensal só varia no dia
-   * em que a competência nova foi lida — fora dele, "sem novidade".
+   * em que a competência nova foi lida — fora dele, fica "estável" como a diária.
    * Criptomoeda varia sempre, contra 24 horas atrás.
    * @param {string} key
    * @param {any} serie  `{value, prevValue, refDate, firstSeen, available}`
@@ -404,7 +405,7 @@
     // Mensal fora do dia da leitura não tem variação, mas "—" lia como dado
     // ausente: o valor está ali, só não houve divulgação nova hoje.
     const noRelease = !unavailable && monthly && strictMonthly && !shown;
-    const change = shown ? _deltaText(shown, delta, quote) : (noRelease ? t('delta.noRelease') : '');
+    const change = shown ? _deltaText(shown, delta, quote) : (noRelease ? t('delta.stable') : '');
     // A janela da variação vai ao lado do número: "▲0,05 p.p." sozinho não diz
     // se foi no dia, no mês ou em 24 horas. Criptomoeda já carrega "em 24h" no
     // próprio texto; as demais recebem o período aqui.
@@ -423,7 +424,7 @@
       // Criptomoeda compara com 24 horas atrás, não com o pregão anterior: a base vai dita.
       delta: { ...delta, text: change && continuous ? `${change} ${t('delta.24h')}` : change },
       deltaPeriod: period,
-      ref: unavailable ? null : _ref(serie, monthly),
+      ref: unavailable ? null : _ref(serie, monthly, key),
       next,
       fonte: meta.fonte || '',
       unavailable,

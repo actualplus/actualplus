@@ -24,6 +24,7 @@ const { agruparItens, itensDistintos, itensParaVinculo, nomeDeExibicao } = requi
 const { warn, errMsg, loadState, isUSDAccount, historicalTotalNetWorth, todayStr, scheduleDisplayCategory, loadPreferences } = require('../lib/utils.js');
 const { nextMonth, monthRegime } = require('../lib/format-shared.js');
 const dates = require('../lib/dates.js');
+const { netWorthEntrants } = require('../lib/patrimonio-entradas.js');
 const { feriadosStore } = require('../lib/feriados.js');
 const { creditEnd: creditEndOf, cashOutlook, accountCash: accountCashView } = require('../web/liquidez-model.js');
 const { getDailyQuoteFacts } = require('../email/quotes.js');
@@ -1644,6 +1645,7 @@ async function _buildHistoricoData(month = _currentMonth()) {
     saldos,
     reservaSaldos,
     netWorthHistory: _resolveNetWorthHistory(state.netWorthHistory, historicalStartMonth, historicalEndMonth),
+    netWorthEntries: netWorthEntrants(state.netWorthHistory, historicalStartMonth, historicalEndMonth),
     xfers,
     concentracao,
     unavailableBlocks,
@@ -1708,7 +1710,9 @@ async function _buildAgenda(readSchedules = _pendingSchedulesReader(), today = t
     occurrenceRecords[id]?.occurrences[date]?.status === 'pendente' ? { payable: true } : {});
   const atrasados = overdue.map(s => ({
     id: s.id, occurrenceId: s.occurrenceId,
-    name: s.name, date: s.dueDate, amount: s.amount, daysLate: s.daysLate,
+    name: s.name, date: s.adjustedDate ?? s.dueDate, amount: s.amount, daysLate: s.daysLate,
+    // Data mostrada é a do dia útil; as ações seguem pelo vencimento do Actual.
+    ...(s.adjustedDate ? { originalDueDate: s.dueDate } : {}),
     transfer: s.transfer === true,
     ...(s.parts ? { parts: s.parts } : {}),
     divergence: s.divergence === true,

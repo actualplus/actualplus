@@ -41,13 +41,14 @@ function fetchAccountCash(position, now = new Date()) {
   // útil seguinte). Nunca passa do evento, que está na janela: sem busca estendida.
   const salaryEvent = salary && events.find(event => event.id === salary.id && event.date === salary.date);
   const dueDate = salaryEvent?.originalDueDate ?? salary?.date;
-  const payday = salary && !salary.overdue ? dates.salaryPayday(dueDate, asOf) : null;
+  const adjustedDueDate = salaryEvent?.adjustedDueDate;
+  const payday = salary && !salary.overdue ? dates.salaryPayday(adjustedDueDate ?? dueDate, asOf) : null;
   return {
     accounts: position.contas, asOf, end,
     events,
     ..._cardBillsAhead(position.contas, events, end, now),
     // `payday`: o dia efetivo do crédito, o mesmo que a folga usa como corte.
-    salary: salary ? { ...salary, originalDueDate: dueDate,
+    salary: salary ? { ...salary, originalDueDate: dueDate, ...(adjustedDueDate ? { adjustedDueDate } : {}),
       payday: payday ?? salary.date } : null,
   };
 }

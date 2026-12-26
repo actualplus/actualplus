@@ -710,7 +710,7 @@
       title: card.name,
       conditionsEditable: card.conditionsEditable === true,
       conditionsHint: card.conditionsEditable === true && !card.conditions ? t('debt.conditions.hint') : null,
-      subtitle: [card.institution, c?.numero ? t('debt.contract', { number: c.numero }) : null].filter(Boolean).join(' · '),
+      subtitle: [card.institution && institutionName(card.institution), c?.numero ? t('debt.contract', { number: c.numero }) : null].filter(Boolean).join(' · '),
       sourceLabel: card.source === 'extrato'
         ? t('debt.statement', { date: Fmt.fmtDayMonth(c.extratoEm) })
         : card.source === 'pluggy' ? 'Open Finance' : t('debt.noStatement'),
@@ -735,6 +735,61 @@
       installmentsNote: previousInstallmentsNote(installmentsFull),
       annualCostNote: c && card.effectiveAnnualCost == null && installmentsFull[0]?.breakdown
         ? t('debt.insufficientHistory') : null,
+    };
+  }
+
+  /** Grafia de exibição: a lista do BCB vem sem acento e é também identidade gravada, então
+   * só a tela corrige. @param {string} name */
+  function institutionName(name) {
+    return String(name).replace(/\bCaixa Economica\b/gi, 'Caixa Econômica');
+  }
+
+  /** @param {Array<number|null>} values centavos; `null` = valor desconhecido */
+  function _knownTotal(values) {
+    const known = values.filter(v => typeof v === 'number');
+    return known.length ? Fmt.fmtSigned(known.reduce((sum, v) => sum + /** @type {number} */ (v), 0)) : null;
+  }
+
+  /** Resumo do título de uma seção recolhível. Sem nenhum valor conhecido não há total; o que
+   * fica fora é declarado em `partial`.
+   * @param {Array<number|null>} values um por conta @param {string} missingKey */
+  function _sectionSummary(values, missingKey) {
+    const missing = values.filter(v => typeof v !== 'number').length;
+    return {
+      count: t('sections.accounts', { count: values.length }),
+      total: _knownTotal(values),
+      partial: missing ? t(missingKey, { count: missing }) : null,
+    };
+  }
+
+  /** @param {string} name @param {unknown} value @returns {number|null} */
+  function _brlCents(name, value) {
+    return typeof value === 'number' && Fmt.accountCurrency(name) !== 'USD' ? value : null;
+  }
+
+  /** @param {any[]} contas contas `papel: fgts` */
+  function fgtsSectionSummary(contas) {
+    return _sectionSummary(contas.map(a => _brlCents(a.name, a.balance)), 'sections.noBalance');
+  }
+
+  /** Total devido: saldo credor não abate. Contrato sem conta não tem saldo no razão.
+   * @param {any[]} cards @param {any[]} unlinked */
+  function debtSectionSummary(cards, unlinked) {
+    const values = cards.map(c => {
+      const cents = _brlCents(c.name, c.balance);
+      return cents === null ? null : Math.max(0, -cents);
+    });
+    return _sectionSummary([...values, ...unlinked.map(() => null)], 'sections.noBalance');
+  }
+
+  /** Soma das posições coletadas. Coleta parcial entra no total e marca o total como parcial.
+   * @param {any[]} views */
+  function investmentSectionSummary(views) {
+    const values = views.map(v => (typeof v.subtotalCents === 'number' ? v.subtotalCents : null));
+    const incomplete = views.filter((v, i) => values[i] === null || v.collectionComplete !== true).length;
+    return {
+      ..._sectionSummary(values, 'sections.noPositions'),
+      partial: incomplete ? t('sections.noPositions', { count: incomplete }) : null,
     };
   }
 
@@ -1111,6 +1166,7 @@
     createForLocale: locale => factory(locale.fmt, locale, TooltipBlocks, CreditTiers),
     responseError,
     netWorthTip,
+    institutionName, fgtsSectionSummary, debtSectionSummary, investmentSectionSummary,
     debtCardView,
     conditionRate,
     statementPreviewView,

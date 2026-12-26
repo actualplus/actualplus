@@ -85,6 +85,21 @@
     return { text: f.fmtBRL(cents), cls: kind === 'income' ? 'val-pos' : 'val-out' };
   }
 
+  /**
+   * Cards brutos que ainda acrescentam algo ao Custo líquido: quando só há um
+   * lado com valor, o líquido é igual à despesa (ou à receita) e o card
+   * repetiria o mesmo número do topo.
+   * @param {any} detail
+   */
+  function grossCards(detail) {
+    const expenses = detail?.expenses;
+    const income = detail?.income;
+    return {
+      expenses: !(income === 0 && expenses !== null && expenses !== undefined),
+      income: !(expenses === 0 && income !== null && income !== undefined),
+    };
+  }
+
   /** Contagem e datas do detalhe, com a data do lançamento (não do evento). @param {any} detail */
   function detailMeta(detail) {
     const tag = detail?.tag || {};
@@ -125,7 +140,7 @@
 
   return {
     periodForMonth, periodLabel, fold, searchTags, visibleTags, tagKeyOf, selectionOf,
-    costView, amountView, detailMeta, otherTagsText, emptyKind, formFromTag,
+    costView, amountView, grossCards, detailMeta, otherTagsText, emptyKind, formFromTag,
     createForLocale: locale => factory(locale),
   };
 }));

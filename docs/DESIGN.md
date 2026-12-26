@@ -56,6 +56,8 @@ de criar outra. Rótulos seguem o [CONTEXT.md](../CONTEXT.md).
   por fim `.tscroll` com identificador fixo e tracks em px. Nunca esconda coluna de dinheiro.
 - Compressão de tabela só em 480px. Largura disponível (a barra lateral muda) pede `@container`
   (ratchet T31 em `tests/frontend-design-system.test.js`).
+- Barra lateral: sem escolha do usuário, nasce recolhida entre 769 e 1199px (`web/boot.js`). Nenhuma
+  caixa estoura na horizontal entre 1024 e 1920px, nem por alvo de toque ou sangria de linha.
 - Vazio é `emptyState` (`web/components.js`); par rótulo–valor é `.kv-row`; barra de progresso é
   `.meter`.
 - Todo `<select>` leva `.sel` e campo usa `--type-input` (menos de 16px dá zoom no iOS). Seletor

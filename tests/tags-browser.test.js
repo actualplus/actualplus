@@ -148,8 +148,11 @@ test('página Tags mostra o catálogo, o detalhe da tag e o aviso de sobreposiç
   await page.locator('#tags-content:not([hidden])').waitFor();
   await page.getByText('Viagem', { exact: true }).first().waitFor();
   assert.equal(await page.locator('.tags-row').count(), 3, 'oculta fica fora por padrão');
-  assert.equal(await page.locator('#tags-title').textContent(), 'Tags de Jul/25 a Jun/26');
+  assert.equal(await page.locator('#tags-title').textContent(), 'Tags em 12 meses (Jul/25 a Jun/26)');
   assert.match(await page.locator('#tags-detail .tags-kpi-val').textContent(), /190,00/);
+  assert.equal(await page.locator('#tags-detail .tags-card').count(), 3,
+    'sem receita, Despesas não repete o Custo líquido');
+  assert.equal(await page.locator('#tags-detail .tags-card-label').allTextContents().then(list => list.includes('Despesas')), false);
   assert.equal(await page.getByText('Um lançamento pode ter várias tags', { exact: false }).isVisible(), true);
   assert.equal(await page.getByText('Fora do relatório', { exact: false }).isVisible(), true);
   assert.equal(await page.getByText('1 lançamento também em trabalho', { exact: false }).isVisible(), true);
@@ -157,8 +160,11 @@ test('página Tags mostra o catálogo, o detalhe da tag e o aviso de sobreposiç
   await page.locator('.tags-row[data-tag="trabalho"]').click();
   await page.waitForFunction(() => document.querySelector('#tags-detail .tags-chip-name')?.textContent === 'trabalho');
   assert.equal(await page.locator('.tags-row[aria-current="true"]').getAttribute('data-tag'), 'trabalho');
-  const link = await page.locator('#tags-detail a[data-action="view"]').getAttribute('href');
+  const viewLink = page.locator('#tags-detail a[data-action="view"]');
+  const link = await viewLink.getAttribute('href');
   assert.match(link, /\/transacoes\?mes=\d{4}-\d{2}&q=%23trabalho/);
+  assert.equal(await viewLink.evaluate(el => getComputedStyle(el).textDecorationLine), 'none',
+    'Ver transações é botão como os vizinhos, não link sublinhado');
 
   await page.locator('#tags-hidden').check();
   assert.equal(await page.locator('.tags-row').count(), 4, 'mostrar ocultas libera a tag');
@@ -404,13 +410,13 @@ test('título mostra o período somado no seletor em junho e em janeiro, não o 
   const { page, port } = await setup(t, { tagDoPeriodo: true, now: '2026-06-12T12:00:00' });
   await page.goto(`http://127.0.0.1:${port}/tags`);
   await page.locator('.tags-row').first().waitFor();
-  assert.equal(await page.locator('#tags-title').textContent(), 'Tags de Jul/25 a Jun/26');
+  assert.equal(await page.locator('#tags-title').textContent(), 'Tags em 12 meses (Jul/25 a Jun/26)');
 
   await page.locator('#tags-nav-mount .month-label').click();
   await page.locator('.mp-cell[data-month="2026-01"]').click();
   await page.waitForFunction(() => document.querySelector('#tags-nav-mount .month-label')?.getAttribute('data-view-month') === '2026-01');
-  await page.waitForFunction(() => document.querySelector('#tags-title')?.textContent === 'Tags de Fev/25 a Jan/26');
-  assert.equal(await page.locator('#tags-title').textContent(), 'Tags de Fev/25 a Jan/26');
+  await page.waitForFunction(() => document.querySelector('#tags-title')?.textContent === 'Tags em 12 meses (Fev/25 a Jan/26)');
+  assert.equal(await page.locator('#tags-title').textContent(), 'Tags em 12 meses (Fev/25 a Jan/26)');
 });
 
 test('no telefone a lista e o detalhe são telas empilhadas com Voltar', async t => {

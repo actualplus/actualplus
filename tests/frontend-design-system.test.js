@@ -193,14 +193,14 @@ function ruleBodyFor(cssText, cls) {
 
 /**
  * Bodies of every CSS rule whose selector is exactly `selector` (e.g.
- * '.toast.ok'), literal match — covers selectors that legitimately repeat
+ * '.toast.ok'), alone or heading a selector list, literal match — covers selectors that legitimately repeat
  * across multiple rule blocks (e.g. a base rule plus an @media override).
  * @param {string} cssText @param {string} selector @returns {string[]}
  */
 function allRuleBodiesFor(cssText, selector) {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const re = new RegExp(escaped + '\\s*\\{([^}]*)\\}', 'g');
-  return Array.from(cssText.matchAll(re), (m) => m[1]);
+  const re = new RegExp(escaped + '\\s*(?:,[^{}]*)?\\{([^}]*)\\}', 'g');
+  return Array.from(cssText.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(re), (m) => m[1]);
 }
 
 /** @returns {string[]} concatenated text of all web/*.js + web/partials/*.html */

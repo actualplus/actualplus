@@ -18,9 +18,9 @@
     "rotativo": { "label": "Average card revolving rate", "unit": "p.m." },
     "poupanca": { "label": "Savings", "unit": "p.m." },
     "ipca": { "label": "IPCA · monthly", "unit": "monthly" },
-    "ipca12": { "label": "IPCA · 12 months" },
+    "ipca12": { "label": "IPCA · 12 months", "unit": "over 12 months" },
     "inpc": { "label": "INPC · monthly", "unit": "monthly" },
-    "inpc12": { "label": "INPC · 12 months" },
+    "inpc12": { "label": "INPC · 12 months", "unit": "over 12 months" },
     "tr": { "label": "TR", "unit": "monthly" },
     "btc": { "label": "Bitcoin (BTC)" },
     "eth": { "label": "Ethereum (ETH)" },
@@ -29,10 +29,9 @@
   },
   "delta": {
     "stable": "stable",
-    "noRelease": "no news",
     "24h": "in 24h",
     "month": "in 30 days",
-    "day": "in 1 day"
+    "day": "on the day"
   },
   "ref": {
     "competence": "Reference month {{month}}",

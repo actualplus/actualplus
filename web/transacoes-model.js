@@ -224,6 +224,7 @@
       notes: [
         hasTotals ? null : t('tooltip.flowUnavailableReason'),
         t('tooltip.flowScope'),
+        t('tooltip.flowPayroll'),
         o.asOf ? t('tooltip.flowAsOf', { date: Fmt.fmtDayMonth(o.asOf) }) : null,
         t('tooltip.flowFilters'),
       ],
@@ -530,11 +531,13 @@
   /** Resumo de uma linha do painel recolhido. */
   function chartsSummary({ groups, comparison, payees }) {
     const last = comparison.days - 1;
+    // Favorecido vazio é ausência de cadastro, não um favorecido.
+    const named = payees.items.find(item => item.name);
     return {
       topGroup: groups.groups[0] ? { name: groups.groups[0].name, pct: groups.groups[0].pct } : null,
       accumulated: last >= 0 ? comparison.current[last] : null,
       average: last >= 0 && comparison.average ? comparison.average[last] : null,
-      topPayee: payees.items[0] ? { name: payees.items[0].name, value: payees.items[0].value } : null,
+      topPayee: named ? { name: named.name, value: named.value } : null,
     };
   }
 

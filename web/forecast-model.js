@@ -266,7 +266,7 @@
       ],
       notes: [
         o.endUnavailable ? t('titles.tip.nwEndUnavailable') : null,
-        context.fmt.NET_WORTH_SCOPE, t('titles.tip.nwNote'),
+        t('titles.tip.nwStart'), context.fmt.NET_WORTH_SCOPE, t('titles.tip.nwNote'),
       ],
     });
   }

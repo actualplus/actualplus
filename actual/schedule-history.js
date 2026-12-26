@@ -88,12 +88,12 @@ function _paymentsByDue(payments, paymentDueDates) {
  * Situação de um vencimento sem pagamento atribuído.
  * @param {number} date
  * @param {{derived: any, calendar: Calendar, completed: boolean,
- *   todayInt: number}} ctx
+ *   todayInt: number, rawDate: string|null}} ctx
  * @returns {{status: HistoryOccurrence['status'], evidence: string|null, reason: string|null}}
  */
-function _openState(date, { derived, calendar, completed, todayInt }) {
+function _openState(date, { derived, calendar, completed, todayInt, rawDate }) {
   const record = derived.records.get(date);
-  const due = () => (_placePastDue({ next_date: date }, todayInt).overdue ? 'atrasada' : 'pendente');
+  const due = () => (_placePastDue({ next_date: date, _date: rawDate }, todayInt).overdue ? 'atrasada' : 'pendente');
   if (derived.covered.get(date)?.status === 'pulada') {
     return { status: 'pulada', evidence: 'pular', reason: null };
   }
@@ -220,7 +220,7 @@ function _scheduleHistory(row, ctx) {
   const byDue = _paymentsByDue(payments, derived.paymentDueDates);
   const completed = Boolean(row.completed);
   const occurrenceCtx = { id: row.id, derived, calendar, completed, details: ctx.details,
-    todayInt: ctx.todayInt };
+    todayInt: ctx.todayInt, rawDate: row._date };
   const { due, offCalendar } = _dueDates(calendar, derived, ctx.range);
   const occurrences = due.map(date => _occurrenceOn(date, byDue.get(date) ?? [], occurrenceCtx));
   const unassigned = coverageTransactions(payments)

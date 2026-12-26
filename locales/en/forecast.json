@@ -36,6 +36,7 @@
     "cashTitleTip": "Projected balance at the end of each month.",
     "expenseLegend": "Expense",
     "incomeLegend": "Income",
+    "nwAnchor": "Close {{label}}",
     "nwAria": "Net worth projection by month",
     "nwTitle": "Net worth projection",
     "rdAria": "Projected income and expenses by month",
@@ -103,6 +104,7 @@
     "notAllocatedTip": "Income − operating expenses − contributions: the result left without a pillar.",
     "noteEnvelope": "The behavioral projection covers the whole horizon; numeric capacity is verifiable only in the month in progress. ",
     "noteToggle": "Tap a category to simulate removing it.",
+    "noteToggleClick": "Click a category to simulate removing it.",
     "noteTracking": "Your plan in four pillars. ",
     "otherTransfers": "Other transfers",
     "otherTransfersTip": "Transfers that are neither income nor spending; they only move cash.",
@@ -291,6 +293,7 @@
       "nwResult": "net worth at the end of the window: {{amount}}",
       "nwVariation": "change over the period: {{amount}}",
       "nwEndUnavailable": "the last month of the window has no net worth available; the result and the change are unavailable",
+      "nwStart": "the first point is the close of the month before the window, where the projection starts",
       "nwNote": "loans without recorded amortization count as a constant balance; property is valued without appreciation",
       "rdUnavailable": "income and expenses unavailable in this window"
     }

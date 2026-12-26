@@ -1,0 +1,5 @@
+- Mercado: a variação sem leitura nova diz "estável" em todas as séries e "no dia" no lugar de "em 1 dia"; o CDI passa a mostrar a data de referência em vez de "Vigente desde"; o histórico usa data completa e percentual com duas casas em todas as séries, e IPCA/INPC 12 meses mostram a unidade "em 12 meses".
+- Automação: o resumo conta só as propostas revisáveis da fila, deixando a baixa confiança à parte; a barra de lote some quando a fila está vazia; o seletor de tipo comporta "Favorecido e categoria" em 1024 e 1440 px.
+- Tags: o título deixa explícito o período de 12 meses; o card bruto que repetiria o custo líquido quando só há um lado com valor sai; "Ver transações" vira botão sem sublinhado.
+- Configuração: os campos em R$ mostram separador de milhar, os pares usam dois-pontos com espaço e o cartão da folga diária fica à vista fora do Avançado.
+- Sobre: a dica da última importação explica o que é o Passport (passport.pluggy.ai).

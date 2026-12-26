@@ -357,7 +357,7 @@ const SCHEMA_KEYS = [
     description: "schema.sections.folga.description",
     vars: [
       {
-        path: 'plano.safetyMarginModo', type: 'enum', choices: ['manual', 'agendado', 'media'], default: 'manual', tier: 'advanced',
+        path: 'plano.safetyMarginModo', type: 'enum', choices: ['manual', 'agendado', 'media'], default: 'manual', tier: 'core',
         choiceLabels: { manual: 'schema.fields.plano.safetyMarginModo.choices.manual',
           agendado: 'schema.fields.plano.safetyMarginModo.choices.agendado', media: 'schema.fields.plano.safetyMarginModo.choices.media' },
         label: 'schema.fields.plano.safetyMarginModo.label',
@@ -365,7 +365,7 @@ const SCHEMA_KEYS = [
       },
       {
         // `null` declarado: sem valor é "margem não definida", nunca zero presumido.
-        path: 'plano.safetyMargin', type: 'money', default: null, min: 0, unit: 'BRL', tier: 'advanced',
+        path: 'plano.safetyMargin', type: 'money', default: null, min: 0, unit: 'BRL', tier: 'core',
         label: "schema.fields.plano.safetyMargin.label",
         hint: "schema.fields.plano.safetyMargin.hint",
       },

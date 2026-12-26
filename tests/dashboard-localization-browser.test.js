@@ -70,8 +70,8 @@ test('dashboard presenters localize safety and agenda on desktop and iPhone, wit
             const safety = await section.textContent();
             assert.ok(safety.includes(locale === 'en' ? 'Safety' : 'Segurança'));
             const tips = await section.locator('[data-tooltip]').evaluateAll(els => els.map(el => el.getAttribute('data-tooltip')).join(' | '));
-            assert.ok(tips.includes(locale === 'en' ? 'Shows whether the money you had at the start of the month'
-              : 'Mostra se o dinheiro que havia no começo do mês'));
+            assert.ok(tips.includes(locale === 'en' ? 'Compares the money you had at the start of the month'
+              : 'Compara o dinheiro que havia no começo do mês'));
             assert.doesNotMatch(tips, /1[.,]234|−50%|actual \+ scheduled|realizada \+ agendada/);
             assert.ok(safety.includes(locale === 'en' ? 'R$\u00a03,703.68' : 'R$\u00a03.703,68'));
             assert.doesNotMatch(tips, /frase antiga|mês antigo|&lt;Banco&gt;|Conta <Banco>/);

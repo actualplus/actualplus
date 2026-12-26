@@ -208,7 +208,7 @@ test('indicadores: versão texto no mesmo formato e link para a página Mercado'
     data: { ...dailyData(), date: '2026-09-17', mercado: MERCADO_FIXTURE }, theme, variant: 'daily', publicUrl: 'https://a.example',
   });
   assert.match(document.text, /Dólar PTAX: R\$\s?5,16 \(▲0,4%, 18\/09\)/);
-  assert.match(document.text, /IPCA · 12 meses: 4,22% \(▲0,12 p\.p\., Ago\/26\)/);
+  assert.match(document.text, /IPCA · 12 meses: 4,22% em 12 meses \(▲0,12 p\.p\., Ago\/26\)/);
   assert.match(document.html, /href="https:\/\/a\.example\/mercado"[^>]*>Ver indicadores</);
   const semMercado = buildPeriodEmailDocument({ data: dailyData(), theme, variant: 'daily', publicUrl: 'https://a.example' });
   assert.doesNotMatch(semMercado.html, /Ver indicadores/);

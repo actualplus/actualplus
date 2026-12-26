@@ -18,9 +18,9 @@
     "rotativo": { "label": "Rotativo médio PF", "unit": "a.m." },
     "poupanca": { "label": "Poupança", "unit": "a.m." },
     "ipca": { "label": "IPCA · mensal", "unit": "no mês" },
-    "ipca12": { "label": "IPCA · 12 meses" },
+    "ipca12": { "label": "IPCA · 12 meses", "unit": "em 12 meses" },
     "inpc": { "label": "INPC · mensal", "unit": "no mês" },
-    "inpc12": { "label": "INPC · 12 meses" },
+    "inpc12": { "label": "INPC · 12 meses", "unit": "em 12 meses" },
     "tr": { "label": "TR", "unit": "no mês" },
     "btc": { "label": "Bitcoin (BTC)" },
     "eth": { "label": "Ethereum (ETH)" },
@@ -29,10 +29,9 @@
   },
   "delta": {
     "stable": "estável",
-    "noRelease": "sem novidade",
     "24h": "em 24h",
     "month": "em 30 dias",
-    "day": "em 1 dia"
+    "day": "no dia"
   },
   "ref": {
     "competence": "Competência {{month}}",

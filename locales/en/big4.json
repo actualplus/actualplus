@@ -83,7 +83,7 @@
     "emergencyTitle": "Emergency fund (Ramit hierarchy)",
     "readyPill": "Ready",
     "buildingPill": "Building",
-    "detail": "{{balance}} of {{target}} · {{pct}}% of target ({{months}}× average spending {{average}}/month) · {{name}}",
+    "detail": "{{balance}} of {{target}} · {{pct}}% of target ({{months}}× average spending · {{window}}: {{average}}/month) · {{name}}",
     "text": "Emergency fund: {{coverage}} ({{pct}}% of target).",
     "textReady": "Emergency fund complete.",
     "textCoveredByBalance": "The balance covers the target; {{liquidity}}.",

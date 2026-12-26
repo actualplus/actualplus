@@ -12,7 +12,7 @@ const assert = require('node:assert/strict');
 const { loadRelatorios } = require('./_relatorios-harness.js');
 const { semNbsp } = require('./_web-harness.js');
 
-test('renderHead: manchete é a taxa de poupança média dos meses fechados', () => {
+test('renderHead: manchete é a taxa de aporte média dos meses fechados', () => {
   const { api, pheadCalls } = loadRelatorios();
   api.setElements({ hosts: { head: { innerHTML: '' } }, canvas: null, host: { innerHTML: '' } });
 
@@ -22,13 +22,13 @@ test('renderHead: manchete é a taxa de poupança média dos meses fechados', ()
     { month: '2026-03', label: 'Mar/26', savingsRate: 30, savingsRateTarget: 20 },
   ]);
   let model = pheadCalls.at(-1);
-  assert.equal(model.label, 'taxa de poupança média · Jan–Mar/26');
+  assert.equal(model.label, 'taxa de aporte média · Jan–Mar/26');
   assert.equal(model.value, '20%');
   assert.equal(model.judgment, 'pos', '20% ≥ meta de 20%');
   assert.match(model.tooltip, /2 de 3 meses com dado; lacunas ficam fora da soma/);
   // A janela é a faixa "Histórico · N meses fechados" e a meta é a linha do
-  // gráfico Taxa de poupança: o cabeçalho não repete nenhuma das duas.
-  assert.equal(model.ctxHtml, '');
+  // gráfico Taxa de aporte: o cabeçalho não repete nenhuma das duas.
+  assert.doesNotMatch(model.ctxHtml.replace(/<[^>]*>/g, ''), /meses|meta/);
 
   // Média com média dos mesmos meses: (10 + 30)/2 = 20% contra (0 + 40)/2 = 20%.
   // Com a meta só do último mês (40%), os dois meses seriam julgados fora.
@@ -44,16 +44,43 @@ test('renderHead: manchete é a taxa de poupança média dos meses fechados', ()
 
   api.renderHead([{ month: '2026-01', label: 'Jan/26', savingsRate: 5, savingsRateTarget: 20 }]);
   model = pheadCalls.at(-1);
-  assert.equal(model.label, 'taxa de poupança média · Jan/26');
+  assert.equal(model.label, 'taxa de aporte média · Jan/26');
   assert.equal(model.value, '5%');
   assert.equal(model.judgment, 'neg');
-  assert.equal(model.ctxHtml, '');
 
   api.renderHead([{ month: '2026-01', label: 'Jan/26', savingsRate: null }]);
   model = pheadCalls.at(-1);
-  assert.equal(model.label, 'taxa de poupança média');
+  assert.equal(model.label, 'taxa de aporte média');
   assert.equal(model.value, '—');
   assert.equal(model.judgment, null);
+});
+
+test('renderHead: ao lado da taxa, Ficou em caixa somado nos mesmos meses da média', () => {
+  const { api, pheadCalls } = loadRelatorios();
+  api.setElements({ hosts: { head: { innerHTML: '' } }, canvas: null, host: { innerHTML: '' } });
+
+  api.renderHead([
+    { month: '2026-01', savingsRate: 10, leftInCash: -300000 },
+    { month: '2026-02', savingsRate: null, leftInCash: 999900 },
+    { month: '2026-03', savingsRate: 30, leftInCash: 100000 },
+  ]);
+  const ctx = semNbsp(pheadCalls.at(-1).ctxHtml);
+  assert.match(ctx, /Ficou em caixa no período/);
+  assert.match(ctx, /class="prv">−R\$ 2\.000,00</, 'mês fora da média fica fora da soma');
+  assert.match(ctx, /data-tooltip="[^"]+"/);
+});
+
+test('renderHead: Ficou em caixa de mês sem valor fica indisponível, nunca zero', () => {
+  const { api, pheadCalls } = loadRelatorios();
+  api.setElements({ hosts: { head: { innerHTML: '' } }, canvas: null, host: { innerHTML: '' } });
+
+  api.renderHead([
+    { month: '2026-01', savingsRate: 10, leftInCash: 100000 },
+    { month: '2026-02', savingsRate: 30, leftInCash: null },
+  ]);
+  const ctx = semNbsp(pheadCalls.at(-1).ctxHtml);
+  assert.match(ctx, /Ficou em caixa no período[\s\S]*indisponível/);
+  assert.doesNotMatch(ctx, /R\$/);
 });
 
 test('renderHead mostra o período dos meses fechados que entram na média (Jan–Nov/26)', () => {
@@ -67,7 +94,7 @@ test('renderHead mostra o período dos meses fechados que entram na média (Jan�
   }));
   api.renderHead(meses);
   const model = pheadCalls.at(-1);
-  assert.equal(model.label, 'taxa de poupança média · Jan–Nov/26');
+  assert.equal(model.label, 'taxa de aporte média · Jan–Nov/26');
   assert.equal(model.value, '15%');
 });
 
@@ -162,8 +189,8 @@ test('renderPatrimonio: horizonteLongo acrescenta a nota de projeção de 10 ano
     endValueCents: 30000000, bandLowCents: 24000000, bandHighCents: 38000000,
   });
   assert.match(host.innerHTML, /rpt-note/);
-  assert.match(semNbsp(host.innerHTML), /Mantendo R\$ 1\.000,00\/mês e 5% de retorno real/);
-  assert.match(semNbsp(host.innerHTML), /chega a ~R\$ 300\.000,00 em 10 anos/);
+  assert.match(semNbsp(host.innerHTML), /aportar todo mês R\$ 1\.000 \(a meta[^)]*\) e tiver 5% de retorno real/);
+  assert.match(semNbsp(host.innerHTML), /chega a ~R\$ 300 mil em 10 anos/);
   assert.match(host.innerHTML, /não é promessa/);
 });
 
@@ -205,7 +232,7 @@ test('cada canvas do histórico recebe resumo textual com valores e lacunas', ()
   assert.match(hosts.rigidez.innerHTML, /Índice de rigidez orçamentária: Fev\/26 114%; &lt;Mar\/26&gt; sem dados\./);
   // A meta entra no resumo textual porque varia de mês a mês — sem ela o leitor
   // de tela ouve o número e não sabe contra o que compará-lo.
-  assert.match(hosts.taxaPoupanca.innerHTML, /Taxa de poupança mensal: Fev\/26 114% \(alvo 5%\); &lt;Mar\/26&gt; 44% \(alvo 3%\)\./);
+  assert.match(hosts.taxaPoupanca.innerHTML, /Taxa de aporte mensal: Fev\/26 114% \(alvo 5%\); &lt;Mar\/26&gt; 44% \(alvo 3%\)\./);
 });
 
 // Os dois cards novos NÃO fecham entre si, e a página precisa dizer por quê.
@@ -402,7 +429,7 @@ test('Receita recorrente × variável: média ignora mês sem dado', () => {
     'a média recorrente é (1000+2000)/2 = 1500; incluir o mês sem dado daria 1000');
 });
 
-test('Taxa de poupança: meta e taxa do mês sem dado são lacuna', () => {
+test('Taxa de aporte: meta e taxa do mês sem dado são lacuna', () => {
   const { api, charts } = loadRelatorios();
   const host = { innerHTML: '' };
   api.setElements({ canvas: {}, host, hosts: { taxaPoupanca: host } });

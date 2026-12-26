@@ -5,7 +5,7 @@
     "showHidden": "Mostrar ocultas",
     "new": "+ Nova tag",
     "loading": "Carregando tags…",
-    "titleRange": "Tags de {{period}}",
+    "titleRange": "Tags em 12 meses ({{period}})",
     "range": "{{from}} a {{to}}"
   },
   "empty": {

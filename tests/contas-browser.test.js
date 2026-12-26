@@ -1392,7 +1392,7 @@ test('dívidas: juros, CET e efeito no saldo dizem o que são e de que período'
   const credora = page.locator('.acct-debt[data-debt-account="credora"]');
   const juros = credora.locator('.acct-debt-metrics > div').filter({ hasText: 'Juros' });
   assert.match(await juros.locator('span').first().getAttribute('data-tooltip') || '',
-    /Taxa contratada: 0,91% a\.m\. \+ INPC/);
+    /Taxa contratada de 0,91% a\.m\. \+ INPC/);
   const efeito = credora.locator('.acct-bill-hd .acct-flag').filter({ hasText: 'saldo' });
   assert.match(await efeito.innerText(), /em Ago\/26/, 'o efeito no saldo diz de qual prestação');
 
@@ -1465,6 +1465,42 @@ test('Dívidas empilha fichas mas mantém métricas em duas colunas no mobile', 
   });
   assert.ok(gap <= 1, `cartão no telefone não pode ter ${gap}px de vão depois do conteúdo`);
   await assertNoOverflow(page, { label: 'Contas dívidas 390px' });
+});
+
+test('CONTAS: seções recolhidas mostram total e quantidade; investimentos explicam estado e ação', async t => {
+  const browser = await launchShared(chromium, chromiumLaunchOptions());
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const payload = debtsInvestmentsPayload();
+  payload.accounts.illiquid = fgtsPayload().accounts.illiquid;
+  const base = investmentFixture();
+  payload.investments = [
+    { ...base, accountId: 'res', rotulo: 'Reserva', papel: 'reserva', state: 'reconciled',
+      subtotalCents: 278, ledgerCents: 276, diffCents: 2, toleranceCents: 500,
+      linkedItems: [{ id: 'item-1', institutionName: 'Caixa Economica Federal' }], candidateItems: [] },
+    { ...base, accountId: 'inv', rotulo: 'Investimentos', state: 'no-link', subtotalCents: null,
+      linkedItems: [], candidateItems: [{ id: 'item-2', institutionName: 'Corretora', suggested: false }] },
+  ];
+  await renderContas(page, payload, { realCss: true, secoesRecolhidas: true });
+
+  for (const host of ['#cnt-fgts', '#cnt-debts', '#cnt-investments']) {
+    const summary = page.locator(`${host} .acct-sec-hd .acct-sec-sum`);
+    assert.match(await summary.innerText(), /\d+ contas? · R\$/, host);
+    assert.ok(await summary.getAttribute('data-tooltip'), `${host}: o total diz o que soma`);
+  }
+  assert.match(await page.locator('#cnt-investments .acct-sec-sum').innerText(),
+    /2 contas · R\$\u00A02,78 · parcial: 1 sem coleta completa/);
+
+  await page.locator('#cnt-investments .acct-sec-hd').click();
+  const [reserve, empty] = await page.locator('#cnt-investments .acct-invest').all();
+  const pill = reserve.locator('.pill--ok');
+  assert.match(await pill.innerText(), /Conciliado · diferença \+R\$\u00A00,02/i);
+  assert.match(await pill.getAttribute('data-tooltip'), /Até R\$\u00A05,00/);
+  assert.match(await reserve.innerText(), /Caixa Econômica Federal/);
+  assert.match(await empty.innerText(), /Sem posições: vincule abaixo/);
+  const color = locator => locator.evaluate(el => getComputedStyle(el).borderTopColor);
+  assert.notEqual(await color(reserve.locator('[data-action="unlink"]')),
+    await color(empty.locator('[data-action="link"]').first()), 'ação não parece chip de vínculo');
 });
 
 /** Dívidas + Investimentos juntas, para provar o estado inicial das duas seções. */
@@ -1693,8 +1729,13 @@ test('seção Dívidas: um cartão por conta — credora pelo extrato, sem açã
   const idx = prefix => ordemCusto.findIndex(cls => cls.split(' ').includes(prefix));
   assert.ok(idx('acct-cost-lines') < idx('acct-cost-rates'));
   assert.ok(idx('acct-cost-rates') < idx('acct-cost-effect'));
-  assert.equal(ordemCusto.at(-1), 'acct-cost-note', 'as notas de método e reserva anual fecham o painel');
-  assert.equal(ordemCusto.filter(cls => cls === 'acct-cost-note').length, 2);
+  assert.equal(ordemCusto.at(-1).split(' ')[0], 'acct-cost-effect', 'o efeito no saldo fecha o painel da parcela');
+  // Método, ressalva da correção e reserva anual aparecem uma vez por conta, fora das parcelas.
+  const method = card.locator('.acct-debt-method');
+  assert.equal(await method.count(), 1);
+  assert.equal(await card.locator('.acct-cost-method').count(), 1);
+  assert.equal(await method.locator('.acct-cost-note').count(), 2);
+  assert.equal(await card.locator('.acct-debt-cost .acct-cost-method, .acct-debt-cost .acct-cost-note').count(), 0);
 });
 
 test('seção Dívidas: Últimas prestações declara as do contrato anterior', async t => {
@@ -1792,7 +1833,7 @@ function investmentFixture(overrides = {}) {
   return {
     accountId: 'a1', rotulo: 'Investimentos', papel: 'investimento',
     linkedItems: [{ id: 'item-1', institutionName: 'Toro Investimentos' }],
-    state: 'reconciled', subtotalCents: 500000, positionCount: 1, availableTodayCents: 500000,
+    state: 'reconciled', collectionComplete: true, subtotalCents: 500000, positionCount: 1, availableTodayCents: 500000,
     lockedCents: 0, lockedUntil: null, unknownLiquidityCents: 0, updatedAt: '2026-08-20',
     ledgerCents: 500000, diffCents: 0, candidateItems: [],
     ...overrides,
@@ -3498,14 +3539,19 @@ test('parcelas: abrir histórico preserva composição de cada mês e explica a 
   const card = page.locator('[data-debt-account="credora"]');
   await card.locator(':scope > .acct-debt-cost > summary').click();
   const recent = card.locator(':scope > .acct-debt-cost');
-  assert.match(await recent.locator('.acct-cost-rates').innerText(), /saldo anterior/);
+  const tips = locator => locator.locator('.acct-cost-rate strong')
+    .evaluateAll(els => els.map(el => el.getAttribute('data-tooltip')).join('\n'));
+  assert.match(await tips(recent), /saldo anterior/);
   assert.match(await recent.locator('.acct-cost-lines').innerText(), /16\.000,00/);
-  assert.match(await recent.innerText(), /3 parcelas/);
-  assert.match(await recent.innerText(), /12,68%/);
+  const method = card.locator('.acct-debt-method');
+  await method.locator('> summary').click();
+  assert.match(await method.innerText(), /3 parcelas/);
+  assert.match(await method.innerText(), /12,68%/);
   await card.locator('.acct-debt-inst > summary').click();
   const old = card.locator('.acct-debt-inst .acct-debt-cost').last();
   await old.locator('> summary').click();
-  assert.match(await old.innerText(), /29\.500,00.*÷.*1\.800\.000,00/s);
+  assert.match(await tips(old), /29\.500,00.*÷.*1\.800\.000,00/);
+  assert.doesNotMatch(await old.innerText(), /÷/, 'a memória de cálculo sai da linha');
   assert.doesNotMatch(await old.locator('> summary').innerText(), /Última/);
   if (process.env.PARCELA_QA) await page.screenshot({ path: '/tmp/parcela-qa-anual.png', fullPage: true });
 });
@@ -3539,11 +3585,12 @@ for (const width of [390, 1440]) {
           await card.locator('.acct-debt-inst > summary').click();
           const previous = card.locator('.acct-debt-inst .acct-debt-cost').last();
           await previous.locator('> summary').click();
-          assert.match(await previous.innerText(), /29\.500,00.*÷.*1\.800\.000,00/s);
+          assert.doesNotMatch(await previous.innerText(), /÷/);
         }
         if (process.env.PARCELA_QA) await page.screenshot({ path: `/tmp/parcela-qa-${width}-${count}.png`, fullPage: true });
-        const formulas = await card.locator('.acct-cost-rate small .prv').count();
-        if (count > 1) assert.ok(formulas > 0, 'fórmulas monetárias respeitam o modo privacidade');
+        const formulas = await card.locator('.acct-cost-rate strong[data-tooltip*="÷"]').count();
+        if (count > 1) assert.ok(formulas > 0, 'o percentual explica o cálculo no tooltip');
+        assert.equal(await card.locator('.acct-cost-method').count(), 1, 'método uma vez por conta');
       } else {
         assert.equal(await page.locator('.acct-debt-cost').count(), 0);
       }

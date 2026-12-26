@@ -1,0 +1,2 @@
+- Transações: no desktop, o "+ tag" não cobre mais o selo de parcela.
+- Plano: a legenda do que passou do mês diz "Além do que entrou".

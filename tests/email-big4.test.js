@@ -867,3 +867,8 @@ test('Plano Consciente: nome da reserva com <, > e & sai escapado uma única vez
     assert.ok(!html.includes('&amp;lt;'), `${label}: nome não é escapado duas vezes`);
   }
 });
+
+test('Plano Consciente: a Reserva diz a janela da despesa média', () => {
+  const html = buildBig4ReportHtml(reportData(), {}, getTheme());
+  assert.match(html.replace(/\u00a0/g, ' '), /6× despesa média · 3 meses: R\$ 1\.000,00\/mês/);
+});

@@ -645,6 +645,15 @@ function payrollSavingsFor(doc, month, contas = configuredPensions()) {
   return { previdencia, patrocinadora, fgts, extraordinaryInvestment, total: previdencia + patrocinadora + fgts };
 }
 
+/** Tipos de folha da competência que somam contribuição do empregador (FGTS ou contrapartida).
+ * @param {PayslipDocument} doc @param {string} month AAAA-MM
+ * @param {Array<any>} [contas] */
+function employerPayslipTypes(doc, month, contas = configuredPensions()) {
+  return payslipsOfMonth(doc, month)
+    .filter(p => (p.fgtsRecolher ?? 0) + counterpartTotal([p], contas, doc.naturezas) > 0)
+    .map(p => p.tipo);
+}
+
 /** O mês do holerite mais recente importado, para o cartão da tela. `fgtsBalance`: o saldo do FGTS só
  * vale no `mensal` (o das outras folhas é defasado), então vem do último mensal. @param {PayslipDocument} doc */
 function latestSummary(doc, contas = configuredPensions()) {
@@ -925,5 +934,5 @@ function setBankAccount({ store = payslipStore, banco, conta }) {
 
 module.exports = {
   LEGACY_PENSION_BASE, NATURES, PAYSLIP_TYPES, PayslipError, validatePayslip, checkPayslip, resolveNatures, eligibleLoans, createPayslipStore, payslipStore,
-  payrollSavings, payrollSavingsFor, confirmedNatures, updateNature, setBankAccount, latestSummary, historySummary, payrollLoanInstallments, payslipsOfMonth, payslipsOfYear, latestMonthly, natureTotals, balanceDivergences, balanceDate, previewPayslip, applyPayslip,
+  payrollSavings, payrollSavingsFor, employerPayslipTypes, confirmedNatures, updateNature, setBankAccount, latestSummary, historySummary, payrollLoanInstallments, payslipsOfMonth, payslipsOfYear, latestMonthly, natureTotals, balanceDivergences, balanceDate, previewPayslip, applyPayslip,
 };

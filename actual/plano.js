@@ -815,7 +815,7 @@ function _recordedLoans(budgeted, amounts) {
  * `previdencia`, para `investmentItems` saber a conta de destino de cada desconto. Sem essas
  * informações o destino fica `null` e o valor entra integralmente.
  *
- * @param {{payslips: any[], month: string, employer?: {patrocinadora?: number, fgts?: number}|null,
+ * @param {{payslips: any[], month: string, employer?: {patrocinadora?: number, fgts?: number, types?: string[]}|null,
  *   budgetedLoanAccounts?: Set<string>, budgetedLoanAmounts?: Map<string, number>,
  *   incomeCredits?: Array<number|IncomeCredit>|null,
  *   pensionLinks?: Record<string, {natureza?: string, conta?: string, manual?: boolean}|undefined>|null,
@@ -891,6 +891,7 @@ function buildPayrollMonth({ payslips, month, employer = null, budgetedLoanAccou
     employerParts: employer
       ? { patrocinadora: employer.patrocinadora ?? 0, fgts: employer.fgts ?? 0 }
       : null,
+    employerTypes: employer?.types ?? [],
     // Patrocinadora e FGTS são estimativas por construção (não há extrato que as comprove).
     employerNature: employer && ((employer.patrocinadora ?? 0) + (employer.fgts ?? 0)) > 0 ? 'estimated' : null,
     skippedLoanAccounts: [...budgeted.keys()],

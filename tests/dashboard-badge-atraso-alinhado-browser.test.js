@@ -1,8 +1,9 @@
 'use strict';
 require('./_setup');
 
-// Dashboard no navegador: o selo de atraso fica na mesma coluna nas linhas com
-// e sem o botão "Pular" (o mesmo agendamento atrasado em duas ocorrências).
+// Dashboard no navegador: o selo de atraso fica junto do nome no desktop e, no
+// telefone, na mesma coluna nas linhas com e sem o botão "Pular" (o mesmo
+// agendamento atrasado em duas ocorrências).
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { _loadDashboard } = require('./_dashboard-harness.js');
@@ -23,12 +24,14 @@ function seed(payload) {
 async function badgeEdges(page) {
   return page.locator(`${ROW} .sched-label`).evaluateAll(els => els.map(el => {
     const { left, right } = el.getBoundingClientRect();
-    return { row: el.closest('.sched-row').textContent.trim().slice(0, 12), left, right };
+    const row = el.closest('.sched-row');
+    const gap = left - row.querySelector('.sched-name-text').getBoundingClientRect().right;
+    return { row: row.textContent.trim().slice(0, 12), left, right, gap };
   }));
 }
 
 for (const width of [390, 1440]) {
-  test(`DASHBOARD: selo de atraso alinhado com e sem "Pular" a ${width}px`, async t => {
+  test(`DASHBOARD: selo de atraso com e sem "Pular" a ${width}px`, async t => {
     const page = await _loadDashboard(t, { width, height: 900 }, seed, { now: `${TODAY}T10:00:00` });
     await page.locator(ROW).first().waitFor();
     assert.equal(await page.locator(`${ROW} button.sched-skip`).count(), 2, 'só a 1ª ocorrência de cada id tem botão');
@@ -39,6 +42,10 @@ for (const width of [390, 1440]) {
 
     const edges = await badgeEdges(page);
     assert.equal(edges.length, 3);
+    if (width >= 1024) {
+      for (const e of edges) assert.ok(e.gap >= 0 && e.gap <= 12, `${e.row}: selo a ${e.gap}px do nome`);
+      return;
+    }
     for (const e of edges) {
       assert.ok(Math.abs(e.right - edges[0].right) < 1, `${width}px: right de ${e.row} difere`);
       assert.ok(Math.abs(e.left - edges[0].left) < 5, `${width}px: left de ${e.row} difere ${JSON.stringify(edges)}`);

@@ -57,8 +57,8 @@
     },
     "symbolic": "limite simbólico",
     "limitNotInformed": "limite não informado",
-    "overdraftBadge30": "{{today}} do cheque especial · {{days}}/30 no negativo",
-    "overdraftDaysBadge30": "{{days}}/30 dias no cheque especial · hoje sem uso",
+    "overdraftBadge30": "{{today}} usado · negativo {{days}} dos últimos 30 dias",
+    "overdraftDaysBadge30": "Negativo {{days}} dos últimos 30 dias · hoje sem uso",
     "cardBadge30": "{{today}} do limite · chegou a {{peak}} em 30 dias"
   },
   "debt": {
@@ -185,14 +185,14 @@
     "missingRateInputs": "Não é possível calcular o percentual: falta {{inputs}} no extrato.",
     "rateFormula": "{{amount}} ÷ {{base}} × 100 · no mês",
     "costMethod": "Encargos = juros + correção + IOF + seguro + taxas + mora. Amortização e FGTS não entram no custo. O total soma os componentes conhecidos; valor não informado não confirma ausência de cobrança.",
-    "contractRateNote": "Juros do contrato atual: {{rate}} {{period}}. Juros nominais e juros com benefício de relacionamento são taxas contratuais; o custo observado também inclui correção e outros encargos. Não é o CET informado pelo banco.",
+    "contractRateNote": "O contrato atual cobra juros de {{rate}} {{period}} (taxa contratual). Juros nominais e juros com benefício de relacionamento são taxas contratuais; o custo observado também inclui correção e outros encargos. Não é o CET informado pelo banco.",
     "annualSample_zero": "Custo observado anualizado da conta: {{count}} parcelas válidas, em {{from}}, na janela dos últimos 365 dias. Cada parcela tem o mesmo peso. Parcelas não pagas, sem saldo anterior ou sem juros conhecidos ficam fora.",
     "annualSample_one": "Custo observado anualizado da conta: {{count}} parcela válida, em {{from}}, na janela dos últimos 365 dias. Cada parcela tem o mesmo peso. Parcelas não pagas, sem saldo anterior ou sem juros conhecidos ficam fora.",
     "annualSample_many": "Custo observado anualizado da conta: {{count}} parcelas válidas, em {{from}}, na janela dos últimos 365 dias. Cada parcela tem o mesmo peso. Parcelas não pagas, sem saldo anterior ou sem juros conhecidos ficam fora.",
     "annualSample_other": "Custo observado anualizado da conta: {{count}} parcelas válidas, em {{from}}, na janela dos últimos 365 dias. Cada parcela tem o mesmo peso. Parcelas não pagas, sem saldo anterior ou sem juros conhecidos ficam fora.",
     "annualAverage": "Média mensal de encargos ÷ saldo anterior: {{rate}}.",
     "annualFormula": "Anualização: (1 + {{rate}} ÷ 100)¹² − 1 = {{annual}} a.a. Não representa necessariamente 12 parcelas observadas.",
-    "interestTip": "Taxa contratada: {{rate}} {{period}}{{indexer}}. Não inclui correção nem outros encargos; o custo observado está na gaveta da última prestação.",
+    "interestTip": "Taxa contratada de {{rate}} {{period}}{{indexer}}, sem correção nem outros encargos; o custo observado está na gaveta da última prestação.",
     "cetTip": "Custo total ao ano informado pelo banco: inclui juros, tarifas, seguros e impostos do contrato.",
     "balanceTip": "Saldo devedor no razão do Actual, lido como dívida positiva. O banco pode informar outro número; a divergência aparece ao lado quando existe.",
     "installmentTip": "Prestação contratada, sem os encargos variáveis do mês. O valor efetivamente pago está na última parcela.",
@@ -287,7 +287,8 @@
       },
       "indexCdi": "{{percent}}% do CDI",
       "nextPrefix": "{{date}}: ~"
-    }
+    },
+    "methodTitle": "Como o custo é calculado"
   },
   "stale": "desatualizada",
   "attention": {
@@ -373,7 +374,6 @@
     "item": "Vincular item Pluggy",
     "saved": "Vínculo salvo.",
     "removed": "Vínculo removido.",
-    "noItems": "Nenhum item Pluggy com investimento disponível para vincular",
     "noLoanAccount": "Não conciliada · nenhuma conta de empréstimo cadastrada",
     "linkItemLabel": "Vincular item Pluggy:",
     "confirm": "Confirmar vínculo",
@@ -404,7 +404,12 @@
     "source_many": "Fonte: {{count}} posições{{updated}}",
     "source_other": "Fonte: {{count}} posições{{updated}}",
     "updated": ", atualizado {{date}}",
-    "beta": "Os valores de investimento vêm da Pluggy, que está em teste aqui: podem divergir do saldo informado pelo banco."
+    "beta": "Os valores de investimento vêm da Pluggy, que está em teste aqui: podem divergir do saldo informado pelo banco.",
+    "reconciledDiff": "Conciliado · diferença {{value}}",
+    "toleranceTip": "A diferença é o subtotal das posições menos o razão. Até {{value}}, para mais ou para menos, conta como conciliado.",
+    "noLink": "Sem posições: vincule abaixo o item Pluggy desta conta para ver o subtotal e comparar com o razão.",
+    "noItem": "Sem posições: nenhum item Pluggy com investimento está disponível. Conecte a instituição em Configurações e aguarde a coleta.",
+    "noActive": "Os itens vinculados não trouxeram nenhuma posição ativa."
   },
   "fgts": {
     "title": "FGTS",
@@ -656,5 +661,22 @@
     "futureInstallmentsIncomeUnavailable": "Receita-base do mês indisponível ou zero",
     "formula": "Fórmula: {{value}}",
     "base": "Base: {{value}}"
+  },
+  "sections": {
+    "accounts_zero": "{{count}} contas",
+    "accounts_one": "{{count}} conta",
+    "accounts_many": "{{count}} contas",
+    "accounts_other": "{{count}} contas",
+    "noBalance_zero": "parcial: {{count}} sem saldo no total",
+    "noBalance_one": "parcial: {{count}} sem saldo no total",
+    "noBalance_many": "parcial: {{count}} sem saldo no total",
+    "noBalance_other": "parcial: {{count}} sem saldo no total",
+    "noPositions_zero": "parcial: {{count}} sem coleta completa",
+    "noPositions_one": "parcial: {{count}} sem coleta completa",
+    "noPositions_many": "parcial: {{count}} sem coleta completa",
+    "noPositions_other": "parcial: {{count}} sem coleta completa",
+    "fgtsTip": "Saldo somado das contas FGTS no mês exibido.",
+    "debtTip": "Total devido nas contas de dívida, pelo razão do Actual. Saldo credor não abate; contrato sem conta vinculada fica de fora.",
+    "investmentTip": "Soma das posições coletadas da Pluggy em Reserva e Investimentos; não é o saldo do razão."
   }
 }

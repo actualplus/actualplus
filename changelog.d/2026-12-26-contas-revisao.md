@@ -1,0 +1,1 @@
+- Contas: a data dos investimentos passa a ser a da coleta, o selo mostra a diferença aceita na conciliação, as seções recolhidas trazem quantidade e total, a explicação do custo do financiamento aparece uma vez por conta e as ações que alteram dados se distinguem dos chips de vínculo.

@@ -238,7 +238,7 @@ test('passo 1 com parcelada cara: título, motivo na linha e nota do passo', () 
 
 test('Reserva de 1 mês sem Fixos cai na despesa média e diz isso', () => {
   const v = view({ ...payload, reserve: { ...payload.reserve, minimumBasis: 'despesa' } });
-  assert.match(v.steps[1].meta, /\(1 mês de despesa média\)/);
+  assert.match(v.steps[1].meta, /\(1× despesa média · 3 meses\)/);
 });
 
 test('"Como é calculado" explica a ordem, o teto com os números de agora e a fonte de cada taxa', () => {
@@ -248,7 +248,7 @@ test('"Como é calculado" explica a ordem, o teto com os números de agora e a f
   assert.equal(method[0].ordered, true);
   assert.equal(method[0].items.length, 6, 'um item por passo da escada');
   assert.match(method[0].items[1], /média mensal dos Fixos nos últimos 3 meses fechados \(R\$ 14\.200,00\)/);
-  assert.match(method[0].items[3], /6 meses de despesa média \(R\$ 85\.200,00\)/);
+  assert.match(method[0].items[3], /6× despesa média · 3 meses \(R\$ 85\.200,00\)/);
   const threshold = method[1].paragraphs.join(' ');
   assert.match(threshold, /cheque especial \(8% a\.m\.\) e o rendimento da Reserva \(1% a\.m\.\), ou seja 4,5% a\.m\., 69,6% ao ano/);
   assert.match(threshold, /metade dos meses/);
@@ -262,7 +262,7 @@ test('"Como é calculado" sem taxa do cheque especial, sem CDI e sem Fixos diz o
     reserveYield: null, reserve: { ...payload.reserve, minimumBasis: 'despesa' } }));
   assert.match(method[1].paragraphs.join(' '), /não há taxa medida do cheque especial, então não há teto/);
   assert.match(method[2].items.join(' '), /CDI não está disponível agora/);
-  assert.match(method[0].items[1], /um mês de despesa média \(R\$ 14\.200,00\), porque não há Fixos configurados/);
+  assert.match(method[0].items[1], /um mês de despesa média · 3 meses \(R\$ 14\.200,00\), porque não há Fixos configurados/);
   const noReserve = plain(M.buildDebtReserveMethod({ ...payload, reserve: null }));
   assert.equal(noReserve[0].items.length, 4, 'sem conta de Reserva, os dois passos dela saem da explicação');
   assert.doesNotMatch(noReserve[0].items.join(' '), /depois da Reserva completa/,

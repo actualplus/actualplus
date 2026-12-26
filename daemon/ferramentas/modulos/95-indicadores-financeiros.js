@@ -111,7 +111,7 @@ const MES = {
 const definicoes = [
   { name: 'indicadores_financeiros', title: 'Indicadores financeiros por mês',
     description: 'Publica, mês a mês, os indicadores financeiros do orçamento com valor, numerador, denominador, fórmula, escopo e natureza (measured ou estimated): '
-      + 'capacidade antes de aportes (legado do Resultado do mês, com o ajuste só da folha regular), capacidade de caixa, capacidade econômica, taxa de aportes, poupança econômica, peso dos Fixos, serviço da dívida na renda, variação patrimonial, fluxo livre de caixa e o bloco creditoCurtoPrazo (cheque especial e cartão: dias no negativo, uso/pico, encargos, taxa implícita, fatura ÷ receita-base, parcelas futuras ÷ receita-base, fatura paga com cheque especial e uso combinado). O sinal de fatura paga com cheque especial usa o saldo no momento do débito e é null com motivo quando indeterminado. As ocorrências publicam o valor e os saldos em reais (BRL). Parcelas futuras incluem só faturas posteriores à aberta, delimitada pelo fechamento informado pelo banco. Sem ciclo conhecido, valor e razão são null com motivo. '
+      + 'capacidade antes de aportes (legado do Resultado do mês, com o ajuste só da folha regular), capacidade de caixa, capacidade econômica, taxa de aporte, poupança econômica, peso dos Fixos, serviço da dívida na renda, variação patrimonial, fluxo livre de caixa e o bloco creditoCurtoPrazo (cheque especial e cartão: dias no negativo, uso/pico, encargos, taxa implícita, fatura ÷ receita-base, parcelas futuras ÷ receita-base, fatura paga com cheque especial e uso combinado). O sinal de fatura paga com cheque especial usa o saldo no momento do débito e é null com motivo quando indeterminado. As ocorrências publicam o valor e os saldos em reais (BRL). Parcelas futuras incluem só faturas posteriores à aberta, delimitada pelo fechamento informado pelo banco. Sem ciclo conhecido, valor e razão são null com motivo. '
       + 'Cada indicador preserva a própria fórmula e declara a base do denominador: a taxa usa a receita-base do mês (income.effective), os pilares usam a receita-base dos pilares (income.pillarBase), a dívida usa a mediana de 3 meses fechados + folha; '
       + 'nenhum indicador mistura numerador de um escopo com denominador de outro. Capacidade de caixa e econômica publicam componentes e a separação de principal e encargos do consignado; sem composição, o econômico é null com motivo. Denominador zero não vira percentual: valor null com motivo, e o numerador continua publicado. '
       + `A variação patrimonial separa valorização e câmbio só quando há fonte; sem ela, null com motivo, sem estimar. O fluxo livre de caixa é ${FORMULAS.fluxoLivreDeCaixa}, antes dos aportes. `
@@ -313,7 +313,7 @@ function capacidadeEconomica(chave, regime, ctx) {
 /** O pilar não mede a previdência de folha extraordinária; as taxas de guardado a contam. */
 const guardadoDoMes = (data, aporte) => aporte + (data?.investimento?.payrollExtraordinary ?? 0);
 
-/** Taxa de aportes = (aporte líquido + previdência extraordinária) ÷ income.effective, a mesma
+/** Taxa de aporte = (aporte líquido + previdência extraordinária) ÷ income.effective, a mesma
  * conta da Taxa de aporte de Relatórios. */
 function taxaDeAportes(data, regime) {
   const aporte = aporteLiquido(data);
@@ -512,5 +512,5 @@ async function indicadoresFinanceiros(sources, args) {
 }
 
 module.exports = { definicoes, executores: { indicadores_financeiros: indicadoresFinanceiros },
-  poupancaDaFolha,
+  poupancaDaFolha, taxaDeAportes, lerPorMes, lerDividas, mesesDePlano, deslocarMes,
   argsDeTeste: { indicadores_financeiros: {} } };

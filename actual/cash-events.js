@@ -8,7 +8,7 @@ const { isTransferGroup, isUSDAccount } = require('../lib/utils.js');
 const { classifyEntry, isDebtExpense } = require('./classificacao.js');
 const { hasSplit, scheduleParts, mainPart } = require('./schedule-split.js');
 const { scheduleRowsSql, _scheduleRule } = require('./schedule-definitions.js');
-const { adjustWeekend, isIsoDate, lastCountedDate, nominalDates, ruleDates } = require('./schedule-calendar.js');
+const { adjustWeekend, businessDueDate, isIsoDate, lastCountedDate, nominalDates, ruleDates } = require('./schedule-calendar.js');
 const { futureInterest } = require('./parcela-extrato.js');
 const { conditionsStore, extractSplitOption } = require('./condicoes-divida.js');
 const { debtContractsStore } = require('./contratos-divida.js');
@@ -41,18 +41,48 @@ function _payByInt(dueInt) {
   return dates.abDateInt(dates.parseIso(dates.nextBusinessDayOnOrAfter(_dateIntToIso(dueInt))));
 }
 
+/** Folga para o feriado trazer uma data de fora da janela para dentro dela
+ * (o maior bloco sem expediente, o Carnaval, tem 4 dias). */
+const HOLIDAY_MARGIN_DAYS = 7;
+
+/** @param {number} int @param {1|-1} [direction] @returns {number} a data com a folga do feriado */
+const _withHolidayMargin = (int, direction = 1) => dates.abDateInt(
+  dates.parseIso(dates.addDays(_dateIntToIso(int), direction * HOLIDAY_MARGIN_DAYS)));
+
+/**
+ * Vencimento de uma ocorrência já no dia útil da regra (`businessDueDate`).
+ * @param {{next_date: number, _date?: string|null}} occurrence @returns {number}
+ */
+function _businessDueInt(occurrence) {
+  return businessDueDate(occurrence.next_date, _scheduleRule(occurrence._date));
+}
+
 /**
  * Ocorrência não paga com vencimento passado. Prazo útil ainda não passou ⇒ o
  * evento vai para o prazo útil, sem atraso; passou ⇒ vai para hoje, atrasado
  * (dia que passou só mostra o que aconteceu).
- * @template {{next_date:number}} T @param {T} occurrence @param {number} todayInt
- * @returns {T & {overdue?: boolean}}
+ * O vencimento é o do dia útil da regra; quando o feriado o muda, o evento leva
+ * `adjustedDueDateInt` (a data do Actual continua sendo a identidade).
+ * @template {{next_date:number, _date?: string|null}} T
+ * @param {T} occurrence @param {number} todayInt
+ * @returns {T & {overdue?: boolean, adjustedDueDateInt?: number}}
  */
 function _placePastDue(occurrence, todayInt) {
-  if (occurrence.next_date >= todayInt) return occurrence;
-  const payByInt = _payByInt(occurrence.next_date);
-  if (payByInt >= todayInt) return { ...occurrence, next_date: payByInt };
-  return { ...occurrence, next_date: todayInt, overdue: true };
+  const dueInt = _businessDueInt(occurrence);
+  const moved = dueInt === occurrence.next_date
+    ? occurrence : { ...occurrence, next_date: dueInt, adjustedDueDateInt: dueInt };
+  if (dueInt >= todayInt) return moved;
+  const payByInt = _payByInt(dueInt);
+  if (payByInt >= todayInt) return { ...moved, next_date: payByInt };
+  return { ...moved, next_date: todayInt, overdue: true };
+}
+
+/** Coloca cada ocorrência no dia em que mexe no caixa e descarta a que o dia útil
+ * levou para além do fim do mês. @param {any[]} pending
+ * @param {number} todayInt @param {number} monthEndInt */
+function _placeUntil(pending, todayInt, monthEndInt) {
+  return pending.map(occurrence => _placePastDue(occurrence, todayInt))
+    .filter(occurrence => occurrence.next_date <= monthEndInt);
 }
 
 /**
@@ -1249,18 +1279,18 @@ function _fetchKnownCashTimeline(db, { todayInt, endInclusiveInt, byAccount = fa
     categoryId: row.sourceCatId, isIncome: row.isIncome, transfer: row.transfer, aporteCatIds,
   });
   const externalOutflowIds = _externalOutflowCategoryIds(db);
-  const monthEndInt = _monthEndInt(endInclusiveInt);
-  const scheduleRows = _loadScheduleRows(db, categoryMap, monthEndInt, contributionNames,
+  const monthEndInt = _monthEndInt(endInclusiveInt), expandEndInt = _withHolidayMargin(monthEndInt);
+  const scheduleRows = _loadScheduleRows(db, categoryMap, expandEndInt, contributionNames,
     byAccount, externalOutflowIds, todayInt);
   const scheduleById = new Map(scheduleRows.map(row => [row.id, row]));
   const coverage = _fetchScheduleCoverage(db);
   const { divergences, occurrences: pending } = _reconciledScheduleOccurrences(
-    scheduleRows, coverage, scheduleOccurrencesStore.read(), monthEndInt, db);
+    scheduleRows, coverage, scheduleOccurrencesStore.read(), expandEndInt, db);
   const unassignedIds = _unassignedPaymentIds(coverage, divergences);
   // O rateio do holerite é por mês: expande até o fim do mês da janela e só
   // depois recorta (`filter` por `endIso` abaixo), senão a janela que corta o
   // mês dá o líquido inteiro à primeira parcela.
-  const occurrences = pending.map(occurrence => _placePastDue(occurrence, todayInt));
+  const occurrences = _placeUntil(pending, todayInt, monthEndInt);
 
   const futureCandidates = db.prepare(`
     SELECT t.id, t.date, t.amount, t.category AS catId, t.schedule AS scheduleId,
@@ -1342,6 +1372,8 @@ function _fetchKnownCashTimeline(db, { todayInt, endInclusiveInt, byAccount = fa
       group: occurrence.group,
       scheduleId: occurrence.id,
       overdue: occurrence.overdue === true,
+      ...(occurrence.adjustedDueDateInt
+        ? { adjustedDueDate: _dateIntToIso(occurrence.adjustedDueDateInt) } : {}),
       ...(occurrence.divergence ? { divergence: true } : {}),
       scheduleNextDate: _dateIntToIso(Number(scheduleById.get(occurrence.id)?.next_date) || occurrence.next_date),
       transfer: occurrence.transfer,
@@ -1600,6 +1632,11 @@ function fetchKnownCashEvents(days = 60, db, now = new Date()) {
 /** @typedef {{amount: number, categoryId: string|null, category: string|null, group: string|null,
  *   isIncome: number|null, transfer: boolean}} SchedulePart */
 
+/** @param {any} event @returns {{adjustedDueDate?: string}} */
+function _adjustedField(event) {
+  return event.adjustedDueDate ? { adjustedDueDate: event.adjustedDueDate } : {};
+}
+
 /** @param {any} event @returns {{parts?: SchedulePart[]}} */
 function _partsField(event) {
   if (!event.parts) return {};
@@ -1620,7 +1657,7 @@ function _partsField(event) {
  * @returns {Array<{id: string, name: string, date: string, originalDueDate: string,
  *   amount: number, account: string|null, categoryId: string|null,
  *   isIncome: number|null, transfer: boolean, overdue: boolean, divergence?: boolean, nextDate?: string|null,
- *   parts?: SchedulePart[],
+ *   adjustedDueDate?: string, parts?: SchedulePart[],
  *   source?: 'holerite', sourceMonth?: string, sourceDetail?: 'abono', sourceAbonoIncluded?: number}>}
  */
 function fetchPendingMonthSchedules(db, now = new Date()) {
@@ -1645,6 +1682,7 @@ function fetchPendingMonthSchedules(db, now = new Date()) {
         // nunca na receita esperada nem na base da taxa de poupança.
         transfer: Boolean(event.transfer),
         overdue: event.overdue,
+        ..._adjustedField(event),
         ..._partsField(event),
         ...(/** @type {any} */ (event).divergence ? { divergence: true } : {}),
         ...(/** @type {any} */ (event).scheduleNextDate ? { nextDate: /** @type {any} */ (event).scheduleNextDate } : {}),
@@ -1667,7 +1705,7 @@ function fetchPendingMonthSchedules(db, now = new Date()) {
  * @param {string} toIso YYYY-MM-DD @param {object} [db] @param {Date} [now]
  * @returns {Array<{id: string, name: string, date: string, originalDueDate: string, amount: number,
  *   account: string|null, categoryId: string|null, category: string|null, overdue: boolean, divergence?: boolean,
- *   parts?: SchedulePart[],
+ *   adjustedDueDate?: string, parts?: SchedulePart[],
  *   source?: 'holerite', sourceMonth?: string, sourceDetail?: 'abono', sourceAbonoIncluded?: number}>}
  */
 function fetchScheduleOccurrences(toIso, db, now = new Date()) {
@@ -1687,6 +1725,7 @@ function fetchScheduleOccurrences(toIso, db, now = new Date()) {
       categoryId: /** @type {any} */ (event).parts ? null : event.categoryId || null,
       category: /** @type {any} */ (event).parts ? null : event.category || null,
       overdue: event.overdue,
+      ..._adjustedField(event),
       ..._partsField(event),
       ...(/** @type {any} */ (event).divergence ? { divergence: true } : {}),
       ...(/** @type {any} */ (event).source
@@ -1769,7 +1808,8 @@ function fetchMonthKnownEvents(month, db, now = new Date()) {
  * passá-lo evita montar a linha do tempo uma segunda vez.
  * @param {object} [db] @param {Date} [now] @param {Array<any>} [pending]
  * @returns {Array<{id: string, occurrenceId: string, name: string, amount: number,
- *   transfer: boolean, dueDate: string, daysLate: number, divergence: boolean, nextDate: string|null}>}
+ *   transfer: boolean, dueDate: string, adjustedDate?: string, daysLate: number, divergence: boolean,
+ *   nextDate: string|null}>}
  */
 function fetchOverdueSchedules(db, now = new Date(), pending = undefined) {
   const today = dates.isoDate(now);
@@ -1783,7 +1823,9 @@ function fetchOverdueSchedules(db, now = new Date(), pending = undefined) {
       transfer: Boolean(event.transfer),
       ...(event.parts ? { parts: event.parts } : {}),
       dueDate: event.originalDueDate,
-      daysLate: Math.max(0, dates.daysBetween(dates.nextBusinessDayOnOrAfter(event.originalDueDate), today)),
+      ...(event.adjustedDueDate ? { adjustedDate: event.adjustedDueDate } : {}),
+      daysLate: Math.max(0, dates.daysBetween(
+        dates.nextBusinessDayOnOrAfter(event.adjustedDueDate || event.originalDueDate), today)),
       divergence: event.divergence === true,
       nextDate: /** @type {any} */ (event).nextDate ?? null,
     }))
@@ -1792,26 +1834,65 @@ function fetchOverdueSchedules(db, now = new Date(), pending = undefined) {
 }
 
 /**
- * Agendamentos com ocorrência não paga que venceu em dia não útil e cujo prazo
- * útil é hoje — vence no sábado, entra no Hoje de segunda.
+ * Ocorrências não pagas que mexem no caixa hoje: as que vencem hoje (no dia útil
+ * da regra) e as que venceram em dia não útil e cujo prazo útil é hoje — vence no
+ * sábado, entra no Hoje de segunda.
  * @param {object[]} occurrences @param {number} todayInt
- * @returns {Map<string, number>} id → vencimento original (inteiro Actual) da ocorrência
+ * @returns {Map<string, Set<number>>} id → vencimentos originais (inteiros Actual)
  */
-function _payByTodayDueDates(occurrences, todayInt) {
-  const dueDates = new Map();
-  for (const { id, originalDueDateInt } of occurrences) {
-    if (originalDueDateInt < todayInt && !dueDates.has(id) && _payByInt(originalDueDateInt) === todayInt) {
-      dueDates.set(id, originalDueDateInt);
-    }
+function _pendingTodayDates(occurrences, todayInt) {
+  const byId = new Map();
+  for (const occurrence of occurrences) {
+    const dueInt = _businessDueInt(occurrence);
+    if (dueInt !== todayInt && !(dueInt < todayInt && _payByInt(dueInt) === todayInt)) continue;
+    const found = byId.get(occurrence.id) ?? new Set();
+    byId.set(occurrence.id, found.add(occurrence.originalDueDateInt));
   }
-  return dueDates;
+  return byId;
+}
+
+/**
+ * Linhas de hoje de um agendamento, uma por ocorrência: as pendentes, da mais
+ * antiga à mais nova, e a de hoje já paga. Sem vencimento a exibir, mantém os
+ * pagamentos do dia na Agenda.
+ * @param {Set<number>|undefined} pending @param {boolean} settledToday
+ * @param {any[]} coverage @param {number} todayInt
+ * @returns {Array<{dueInt: number, paid: boolean}>}
+ */
+function _todayEntries(pending, settledToday, coverage, todayInt) {
+  const entries = [...(pending ?? [])].sort((a, b) => a - b)
+    .map(dueInt => ({ dueInt, paid: false }));
+  const paidToday = (settledToday && !pending?.has(todayInt))
+    || (entries.length === 0 && _coverageTransactions(coverage)
+      .some(payment => !payment.unsettled && payment.date === todayInt));
+  return paidToday ? [...entries, { dueInt: todayInt, paid: true }] : entries;
+}
+
+/** Linha do Hoje de uma ocorrência.
+ * @param {any} row @param {{dueInt: number, paid: boolean}} entry @param {string} today
+ * @param {Set<string>} contributionNames @param {Set<string>} externalOutflowIds */
+function _todayRow(row, { dueInt, paid }, today, contributionNames, externalOutflowIds) {
+  const parts = row.partsFor?.(_parseScheduleAmount(row._amount), dueInt)
+    .filter(part => _isCashBoundaryFlow(part, contributionNames, externalOutflowIds));
+  return {
+    id: row.id,
+    name: row.name || row.id.slice(0, 8),
+    date: today,
+    originalDueDate: _dateIntToIso(dueInt),
+    transfer: Boolean(row.transfer),
+    amount: parts ? _sumAmounts(parts) : _parseScheduleAmount(row._amount),
+    ..._partsField({ parts: parts?.map(part => ({ ...part, categoryId: part.scheduleCatId })) }),
+    account: row.sourceAccount || null,
+    categoryId: row.scheduleCatId ?? null,
+    paid,
+  };
 }
 
 /**
  * Agendamentos que mexem no caixa HOJE, com status — fonte única do "Hoje" da
- * Agenda e do pipeline. Entram o agendamento com ocorrência hoje, o vencido em
- * dia não útil cujo prazo útil é hoje e o que tem transação vinculada datada
- * de hoje. O status de um vencimento vem da atribuição de ocorrências.
+ * Agenda e do pipeline, uma linha por ocorrência. Entram a ocorrência de hoje, a
+ * vencida em dia não útil cujo prazo útil é hoje e a que tem transação vinculada
+ * datada de hoje. O status de um vencimento vem da atribuição de ocorrências.
  * @param {object} [db]
  * @param {Date} [now]
  * @returns {Array<{id: string, name: string, date: string, originalDueDate: string,
@@ -1828,35 +1909,12 @@ function fetchTodaySchedules(db, now = new Date()) {
       _db, _fetchCategoryMap(_db), 99991231, contributionNames, false, externalOutflowIds, todayInt);
     const coverage = _fetchScheduleCoverage(_db);
     const { divergences, occurrences } = _reconciledScheduleOccurrences(
-      scheduleRows, coverage, scheduleOccurrencesStore.read(), todayInt, _db, todayInt);
-    const dueToday = new Set(occurrences.filter(row => row.originalDueDateInt === todayInt).map(row => row.id));
-    const payByToday = _payByTodayDueDates(occurrences, todayInt);
+      scheduleRows, coverage, scheduleOccurrencesStore.read(), _withHolidayMargin(todayInt), _db, todayInt);
+    const pending = _pendingTodayDates(occurrences, todayInt);
     return scheduleRows
-      .map(row => {
-        const pendingToday = dueToday.has(row.id);
-        const settledToday = divergences.get(row.id)?.paidCounts.has(todayInt);
-        const dueInt = pendingToday || settledToday ? todayInt : payByToday.get(row.id);
-        // Sem vencimento a exibir, mantenha os pagamentos do dia na Agenda.
-        const paidToday = !pendingToday && Boolean(settledToday || (dueInt === undefined
-          && _coverageTransactions(coverage.get(row.id) || [])
-            .some(payment => !payment.unsettled && payment.date === todayInt)));
-        if (dueInt === undefined && !paidToday) return null;
-        const parts = row.partsFor?.(_parseScheduleAmount(row._amount), dueInt)
-          .filter(part => _isCashBoundaryFlow(part, contributionNames, externalOutflowIds));
-        return {
-          id: row.id,
-          name: row.name || row.id.slice(0, 8),
-          date: today,
-          originalDueDate: _dateIntToIso(dueInt ?? todayInt),
-          transfer: Boolean(row.transfer),
-          amount: parts ? _sumAmounts(parts) : _parseScheduleAmount(row._amount),
-          ..._partsField({ parts: parts?.map(part => ({ ...part, categoryId: part.scheduleCatId })) }),
-          account: row.sourceAccount || null,
-          categoryId: row.scheduleCatId ?? null,
-          paid: paidToday,
-        };
-      })
-      .filter(row => row !== null)
+      .flatMap(row => _todayEntries(pending.get(row.id),
+        Boolean(divergences.get(row.id)?.paidCounts.has(todayInt)), coverage.get(row.id) || [], todayInt)
+        .map(entry => _todayRow(row, entry, today, contributionNames, externalOutflowIds)))
       .sort((a, b) => (a.amount < 0 ? 1 : 0) - (b.amount < 0 ? 1 : 0));
   };
   return db ? compute(db) : withDb(compute);
@@ -1885,6 +1943,7 @@ module.exports = {
   _fetchLinkedTransactions,
   _coverageTransactions,
   _placePastDue,
+  _withHolidayMargin,
   _recurrenceEndDateInt,
   _recurrenceLastDateInt,
   _occurrencesInWindow,

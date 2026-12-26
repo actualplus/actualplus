@@ -76,7 +76,7 @@ const CAMINHOS_NAO_DINHEIRO = new Set(['diasSemGasto.current']);
 
 /** Indicadores e taxas cujo valor é razão decimal, não reais: nos fatos vira percentual. */
 const CAMINHOS_PERCENTUAL = new Set(['taxaDeAportes.valor', 'poupancaEconomica.valor',
-  'pesoDosFixos.valor', 'servicoDaDividaNaRenda.valor',
+  'pesoDosFixos.valor', 'servicoDaDividaNaRenda.valor', 'progresso.valor',
   // Cobertura do ensaio de regras (meta.coverage): taxas nullable, preservadas no MCP.
   'coverage.rules.baseline.supportedRate', 'coverage.rules.candidate.supportedRate',
   'coverage.rules.baseline.nonSchedule.supportedRate',
@@ -136,6 +136,7 @@ const FONTES = {
   historico_saldo: { href: '/contas', labelKey: 'contasSource' },
   fluxo_caixa_diario: { href: '/forecast', labelKey: 'forecastSource' },
   indicadores_financeiros: { href: '/plano', labelKey: 'planoSource' },
+  independencia_financeira: { href: '/contas', labelKey: 'contasSource' },
   simular_cenario: { href: '/forecast', labelKey: 'forecastSource' },
 };
 
@@ -164,6 +165,7 @@ const COLUNAS = {
   historico_saldo: COLUNAS_FLUXO,
   fluxo_caixa_diario: COLUNAS_FLUXO,
   indicadores_financeiros: ['valor'],
+  independencia_financeira: ['valor'],
   simular_cenario: ['antes', 'depois', 'diferenca'],
 };
 
@@ -391,7 +393,7 @@ const ROTULOS_INDICADOR = Object.freeze({
   capacidadeAntesDeAportes: 'Capacidade antes de aportes',
   capacidadeDeCaixa: 'Capacidade de caixa',
   capacidadeEconomica: 'Capacidade econômica',
-  taxaDeAportes: 'Taxa de aportes',
+  taxaDeAportes: 'Taxa de aporte',
   poupancaEconomica: 'Poupança econômica',
   pesoDosFixos: 'Peso dos Fixos',
   servicoDaDividaNaRenda: 'Serviço da dívida na renda',
@@ -416,6 +418,26 @@ function indicadoresFinanceiros(result) {
   return { linhas, ...(rows.length > linhas.length ? { truncado: rows.length } : {}) };
 }
 
+/** Medidas e simulação, cada uma com o motivo quando falta; o prazo vai no detalhe.
+ * @param {any} result */
+function independenciaFinanceira(result) {
+  const dinheiro = (labelKey, item) => linha(undefined,
+    [Number.isFinite(item.valor) ? valor(item.valor) : {}], item.motivo || undefined, labelKey);
+  const { meta, progresso, retiradaMensalPotencial, prazo } = result.simulacao;
+  return { linhas: [
+    dinheiro('custoDeVidaAnual', result.custoDeVidaAnual),
+    dinheiro('patrimonioElegivel', result.patrimonio.elegivel),
+    dinheiro('aporteAnual', result.aporteAnual),
+    dinheiro('aporteElegivelAnual', result.aporteElegivelAnual),
+    dinheiro('metaSimulada', meta),
+    linha(undefined, [Number.isFinite(progresso.valor) ? { percent: progresso.valor } : {}],
+      progresso.motivo || undefined, 'progressoSimulado'),
+    dinheiro('retiradaMensalSimulada', retiradaMensalPotencial),
+    linha(undefined, [], Number.isFinite(prazo.anos) ? `${String(prazo.anos).replace('.', ',')} anos` : prazo.motivo,
+      'prazoSimulado'),
+  ] };
+}
+
 /** Caixa de fechamento antes e depois; operação que ficou de fora aparece com o motivo.
  * @param {any} result */
 function simularCenario(result) {
@@ -430,7 +452,8 @@ function simularCenario(result) {
 const PROJECOES = { resumo_mes: resumoMes, previsao_saldo: previsaoSaldo, insights, holerite, agendamentos, pendencias,
   holerite_detalhe: holeriteDetalhe, irpf, irpf_simular: irpfSimular, irpf_deducoes: irpfDeducoes, auditoria_fechamento: auditoriaFechamento, plano, lancamento_origem: lancamentoOrigem, regras, listar_tags: listarTags, dividas, patrimonio,
   historico_saldo: historicoSaldo, fluxo_caixa_diario: fluxoCaixaDiario, conciliacao_remuneracao: conciliacaoRemuneracao,
-  indicadores_financeiros: indicadoresFinanceiros, simular_cenario: simularCenario };
+  indicadores_financeiros: indicadoresFinanceiros, independencia_financeira: independenciaFinanceira,
+  simular_cenario: simularCenario };
 
 /**
  * Bloco genérico de uma ferramenta sem bloco próprio. `titleKey` e as colunas são

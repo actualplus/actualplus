@@ -134,8 +134,8 @@ test('view do card: cinco no topo, resto recolhido, múltiplo com mediana e avis
   assert.equal(view.windowLabel, '14/05 a 12/06');
   assert.equal(view.top.length, 5);
   assert.equal(view.rest.length, 1);
-  assert.equal(view.top[0].tags[0].text, '55,2×');
-  assert.match(view.top[0].tags[0].tooltip, /^55,2× a mediana de R\$.145,00 da categoria$/);
+  assert.match(view.top[0].tags[0].text, /^55,2× o seu gasto típico em \S/);
+  assert.match(view.top[0].tags[0].tooltip, /mediana dos lançamentos da categoria.*R\$.145,00$/);
   assert.equal(view.top[0].detail, '🎁 Aniversário / Presentes · Conta Corrente A');
   assert.equal(view.fixedNote, null);
 

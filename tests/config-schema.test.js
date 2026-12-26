@@ -58,7 +58,7 @@ test('toda seção mora numa aba, tem id único e título legível', () => {
   }
 });
 
-test('todo campo tem nível, e a triagem é a do plano (34 · 27 · 32)', () => {
+test('todo campo tem nível, e a triagem é a do plano (36 · 27 · 30)', () => {
   const contagem = { core: 0, connection: 0, advanced: 0 };
   for (const v of allVars()) {
     assert.ok(v.tier in contagem, `${v.path}: nível inválido "${v.tier}"`);
@@ -70,7 +70,8 @@ test('todo campo tem nível, e a triagem é a do plano (34 · 27 · 32)', () => 
   // `email.secure` saiu quando a porta passou a decidir o TLS, e a porta
   // (`email.smtpPort`) subiu para o cartão do e-mail pelo mesmo motivo. Os pisos
   // de Investimentos e Reserva entraram à vista, ao lado dos tetos (01/10/2026).
-  // A margem de segurança da folga entrou nos avançados (12/10/2026). A chave
+  // A margem de segurança da folga entrou nos avançados (12/10/2026) e saiu
+  // para o cartão à vista com a origem e a margem juntas (26/12/2026). A chave
   // gratuita da CoinGecko entrou nas conexões (13/10/2026) e o idioma é o
   // vigésimo sétimo avançado desde a liberação do inglês (19/10/2026).
   // Sincronização e Frontend ficam visíveis nas abas Automação e Sistema. Os
@@ -80,7 +81,7 @@ test('todo campo tem nível, e a triagem é a do plano (34 · 27 · 32)', () => 
   // As três listas fiscais do IRPF entraram nos avançados (14/12/2026).
   // A data de geração do secret da Pluggy entrou nas conexões (15/12/2026).
   // A chave de API do Actual (`actual.apiKey`) entrou nas conexões, ao lado da senha.
-  assert.deepEqual(contagem, { core: 34, connection: 27, advanced: 32 });
+  assert.deepEqual(contagem, { core: 36, connection: 27, advanced: 30 });
 });
 
 test('campo de conexão fica em Conexões ou nos canais de Avisos', () => {

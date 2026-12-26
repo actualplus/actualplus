@@ -240,6 +240,15 @@
       ...(outside > 0 ? [item('outside', outside, true)] : [])] };
   }
 
+  /** Frase do empregador; com mais de um holerite somado, diz quais.
+   * @param {number} employer @param {string[]|undefined} types */
+  function _employerDetail(employer, types) {
+    const amount = Fmt.fmtBRL(employer);
+    if (!types || types.length < 2) return t('payroll.employer', { amount });
+    const names = types.map(type => t('payroll.type.' + type)).join(' + ');
+    return t('payroll.employerMany', { amount, types: names });
+  }
+
   /** Linha do empregador (fora da base e dos pilares) e o aviso de base sem holerite.
    * O valor agregado aparece como linha curta; a explicação e as parcelas de
    * FGTS/contrapartida só existem quando o cálculo canônico as entregou.
@@ -259,7 +268,7 @@
     return {
       employerAmount: employer > 0 ? employer : null,
       employerItems,
-      employerDetail: employer > 0 ? t('payroll.employer', { amount: Fmt.fmtBRL(employer) }) : '',
+      employerDetail: employer > 0 ? _employerDetail(employer, data.payroll.employerTypes) : '',
       noSlip: noSlip ? t('payroll.noSlip') : '',
     };
   }

@@ -201,7 +201,7 @@ for (const [label, viewport] of VIEWPORTS) {
           assert.match(tip || '', /Base:/);
         }
         const badges = (await page.locator('.acct-flag').allTextContents()).map(semNbsp);
-        assert.ok(badges.some(b => /18\/30 dias no cheque especial · hoje sem uso/.test(b)), badges.join(' | '));
+        assert.ok(badges.some(b => /Negativo 18 dos últimos 30 dias · hoje sem uso/.test(b)), badges.join(' | '));
         assert.ok(badges.some(b => /75% do limite do cartão/.test(b)), badges.join(' | '));
         assert.equal(await page.locator('.acct-credit-row strong.prv').count(), 3, 'valores das linhas novas são mascarados');
       }
@@ -213,8 +213,8 @@ for (const [label, viewport] of VIEWPORTS) {
       if (scenario === 'credito-uso') {
         const badges = (await page.locator('.acct-flag').allTextContents()).map(semNbsp);
         assert.ok(badges.some(b => /78% do limite · chegou a 89% em 30 dias/.test(b)), badges.join(' | '));
-        assert.ok(badges.some(b => /40% do cheque especial · 22\/30 no negativo/.test(b)), badges.join(' | '));
-        assert.ok(badges.some(b => /18\/30 dias no cheque especial · hoje sem uso/.test(b)), badges.join(' | '));
+        assert.ok(badges.some(b => /40% usado · negativo 22 dos últimos 30 dias/.test(b)), badges.join(' | '));
+        assert.ok(badges.some(b => /Negativo 18 dos últimos 30 dias · hoje sem uso/.test(b)), badges.join(' | '));
         for (const badge of await page.locator('.acct-flag').all()) {
           const lines = await badge.evaluate(el => {
             const range = document.createRange();
@@ -255,8 +255,8 @@ test('contas: selo de crédito sem corte em telefone de 360px (WebKit)', async t
   await renderContas(page, scenarioPayload('credito-uso'));
   const casos = /** @type {Array<[string, RegExp]>} */ ([
     ['cartao', /78% do limite · chegou a 89% em 30 dias/],
-    ['conta-uso', /40% do cheque especial · 22\/30 no negativo/],
-    ['conta', /18\/30 dias no cheque especial · hoje sem uso/],
+    ['conta-uso', /40% usado · negativo 22 dos últimos 30 dias/],
+    ['conta', /Negativo 18 dos últimos 30 dias · hoje sem uso/],
   ]);
   for (const [id, esperado] of casos) {
     const row = page.locator(`.acct-row[data-account-id="${id}"]`);

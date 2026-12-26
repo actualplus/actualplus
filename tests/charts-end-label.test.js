@@ -24,7 +24,7 @@ function drawEndLabel(pixelY, value) {
       y: { getPixelForValue: () => pixelY },
     },
     ctx: {
-      save() {}, restore() {},
+      save() {}, restore() {}, measureText: () => ({ width: 60 }),
       /** @param {string} _t @param {number} _x @param {number} y */
       fillText(_t, _x, y) { drawnAt.push(y); },
     },

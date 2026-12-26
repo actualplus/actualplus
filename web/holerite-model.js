@@ -45,14 +45,31 @@
   /** "Outubro 2026" — o mesmo rótulo do seletor de mês. @param {string} month AAAA-MM */
   const competenceLabel = month => Fmt.monthLabel(month);
 
-  /** Rótulo do tipo de folha; a parcela do 13º desempata duas folhas do mesmo tipo. */
-  const payslipTypeLabel = (/** @type {string} */ tipo, /** @type {number|null|undefined} */ parcela) =>
-    t('payslip.types.' + tipo) + (tipo === 'decimoTerceiro' && parcela ? ' · ' + t('payslip.installments.' + parcela) : '');
+  /** "Outro" não diz o que é: o nome vem do maior vencimento (sem vencimento, do maior item).
+   * `null` sem item. @param {any} section */
+  function otherName(section) {
+    const items = section?.grossItems?.length ? section.grossItems : section?.rubricas ?? [];
+    return [...items].sort(/** @param {any} a @param {any} b */ (a, b) => b.valor - a.valor)[0]?.descricao ?? null;
+  }
+
+  /** Rótulo do tipo de folha; a parcela do 13º desempata duas folhas do mesmo tipo e o tipo "Outro"
+   * leva o nome tirado da seção do raio-x. @param {string} tipo @param {number|null} [parcela]
+   * @param {any} [section] */
+  function payslipTypeLabel(tipo, parcela, section) {
+    const suffix = tipo === 'decimoTerceiro' && parcela ? t('payslip.installments.' + parcela)
+      : tipo === 'outro' ? otherName(section) : null;
+    return t('payslip.types.' + tipo) + (suffix ? ' · ' + suffix : '');
+  }
 
   /** Chave de um holerite dentro da competência: tipo + parcela do 13º. @param {any} section */
   const sectionKey = section => section.tipo + (section.parcela ?? '');
   /** @param {any} section */
-  const sectionTitle = section => payslipTypeLabel(section.tipo, section.parcela);
+  const sectionTitle = section => payslipTypeLabel(section.tipo, section.parcela, section);
+
+  /** Rótulo de um holerite citado só por competência, tipo e parcela (histórico e conferência).
+   * @param {any} data @param {{month: string, tipo: string, parcela?: number|null}} ref */
+  const typeLabelOf = (data, { month, tipo, parcela }) => payslipTypeLabel(tipo, parcela,
+    monthSections(data, month).find(/** @param {any} s */ s => s.tipo === tipo && (s.parcela ?? null) === (parcela ?? null)));
 
   /** Holerites de uma competência no raio-x (todos os tipos). @param {any} data @param {string} month */
   const monthSections = (data, month) => data?.xray?.[month]?.sections ?? [];
@@ -92,7 +109,7 @@
   function competenceTypes(data, month, type) {
     const sections = monthSections(data, month);
     const types = sections.length
-      ? sections.map(/** @param {any} s */ s => ({ key: sectionKey(s), label: sectionTitle(s), tab: t('payslip.types.' + s.tipo) }))
+      ? sections.map(/** @param {any} s */ s => ({ key: sectionKey(s), label: sectionTitle(s), tab: s.tipo === 'outro' ? sectionTitle(s) : t('payslip.types.' + s.tipo) }))
       : (data?.history ?? []).filter(/** @param {any} h */ h => h.month === month)
         .map(/** @param {any} h */ h => ({ key: h.type, label: payslipTypeLabel(h.type, h.parcel), tab: t('payslip.types.' + h.type) }));
     if (!types.length) return null;
@@ -172,7 +189,7 @@
     const tooltip = TooltipBlocks.tooltipText({
       composition: [t('head.tip.period', {
         month: competenceLabel(selectedMonth),
-        type: payslipTypeLabel(resolved.tipo, resolved.parcela),
+        type: payslipTypeLabel(resolved.tipo, resolved.parcela, resolved.section),
       })],
       result: [t('head.tip.result', { amount: Fmt.fmtBRL(net) })],
       notes: [t('head.tip.basis'), t('head.tip.outside')],
@@ -226,7 +243,7 @@
     return {
       rows: list.map(/** @param {any} row */ row => {
         const typeKey = historyTypeKey(data, row);
-        const typeLabel = payslipTypeLabel(row.type, row.parcel);
+        const typeLabel = typeLabelOf(data, { month: row.month, tipo: row.type, parcela: row.parcel });
         const savings = row.savings?.total ?? 0;
         return {
           key: `${row.month}:${row.type}`, month: row.month, typeKey,
@@ -372,8 +389,7 @@
 
   /** @param {any} section @param {string|null} previousMonth */
   function xraySection(section, previousMonth) {
-    const label = t('payslip.types.' + section.tipo)
-      + (section.tipo === 'decimoTerceiro' && section.parcela ? ' · ' + t('payslip.installments.' + section.parcela) : '');
+    const label = sectionTitle(section);
     const segments = section.blocks.map(/** @param {any} b */ b => ({
       key: b.key, label: t('xray.blocks.' + b.key), value: Fmt.fmtBRL(b.value), share: Fmt.fmtPercent(b.pct, 1),
       width: b.pct * 100, tone: XRAY_TONES[b.key], tooltip: blockTooltip(b, previousMonth),
@@ -576,7 +592,7 @@
 
   /** Conferência do líquido: uma linha por holerite, do mais recente. `null` sem leitura do extrato.
    * `autoOpen`: o mais recente diverge ou não tem crédito. Cada linha com crédito traz o nome da conta do Actual.
-   * @param {{conference?: {items: any[]}|null, accounts?: {id: string, name: string}[]}|null|undefined} data */
+   * @param {{conference?: {items: any[]}|null, accounts?: {id: string, name: string}[], xray?: Record<string, any>}|null|undefined} data */
   function conferenceView(data) {
     if (!data?.conference) return null;
     const accountName = (/** @type {string|null|undefined} */ id) => (data.accounts ?? []).find(a => a.id === id)?.name ?? null;
@@ -584,8 +600,7 @@
       autoOpen: ['divergent', 'missing'].includes(data.conference.items[0]?.status),
       rows: data.conference.items.map(/** @param {any} i */ i => ({
         key: i.key, status: i.status, tone: CONFERENCE_TONES[i.status], statusLabel: t('conference.status.' + i.status),
-        title: t('conference.title', { month: payslipMonth(i.month), type: t('payslip.types.' + i.tipo)
-          + (i.tipo === 'decimoTerceiro' && i.parcela ? ' · ' + t('payslip.installments.' + i.parcela) : '') }),
+        title: t('conference.title', { month: payslipMonth(i.month), type: typeLabelOf(data, i) }),
         expected: Fmt.fmtBRL(i.expected), date: i.date ? statementDate(i.date) : '—',
         credited: i.credit ? Fmt.fmtBRL(i.credit.amount) : '—',
         creditedLabel: accountName(i.credit?.accountId)
@@ -799,25 +814,38 @@
   /** "Out/2026" (o curto do idioma com o ano inteiro). @param {string} month AAAA-MM */
   const shortMonth = month => Fmt.monthLabel(month, 'short');
 
+  /** Fecho da conferência: todos os holerites da competência mais recente; qualquer um que diverge
+   * ou não tem crédito abre a seção. `null` sem item. @param {any} data */
+  function conferenceFold(data) {
+    const items = data?.conference?.items ?? [];
+    if (!items.length) return null;
+    const latest = items.filter(/** @param {any} i */ i => i.month === items[0].month);
+    const flagged = latest.filter(/** @param {any} i */ i => ['divergent', 'missing'].includes(i.status));
+    const month = shortMonth(latest[0].month);
+    const describe = (/** @type {any} */ i) => ({ type: typeLabelOf(data, i), status: t('conference.status.' + i.status) });
+    const [only] = latest;
+    const summary = latest.length > 1
+      ? t('fold.conferenceMonth', { month, items: latest.map(/** @param {any} i */ i => t('fold.conferenceItem', describe(i))).join(' · ') })
+      : t(only.tipo === 'mensal' ? 'fold.conference' : 'fold.conferenceType', { month, ...describe(only) });
+    return {
+      autoOpen: flagged.length > 0,
+      autoKey: flagged.length ? flagged.map(/** @param {any} i */ i => `${i.key}:${i.status}`).join('|') : null,
+      summary,
+    };
+  }
+
   /**
    * Resumo de uma linha de cada seção recolhível e se a conferência abre sozinha (`autoOpen`, que prevalece sobre
    * o estado salvo). Seção sem dado devolve `null`.
    * @param {any} data
    */
   function foldsView(data) {
-    const conference = conferenceView(data);
-    const latest = data?.conference?.items?.[0];
     const irpf = irpfView(data?.irpf);
     const history = data?.history ?? [];
     const codes = data?.natures?.length ?? 0;
     const banks = data?.banks?.length ?? 0;
     return {
-      conference: conference && latest ? {
-        autoOpen: conference.autoOpen,
-        autoKey: conference.autoOpen ? `${latest.key}:${latest.status}` : null,
-        summary: t(latest.tipo === 'mensal' ? 'fold.conference' : 'fold.conferenceType', {
-          month: shortMonth(latest.month), type: t('payslip.types.' + latest.tipo), status: t('conference.status.' + latest.status) }),
-      } : null,
+      conference: conferenceFold(data),
       irpf: irpf ? { summary: t('fold.irpf', { label: irpf.balance.label, value: irpf.balance.value }) } : null,
       history: history.length ? { summary: t('fold.history', { count: history.length, range: Fmt.monthRange(history.map(/** @param {any} h */ h => h.month)) }) } : null,
       adjust: codes || banks ? { summary: [codes ? t('fold.codes', { count: codes }) : null, banks ? t('fold.banks', { count: banks }) : null]

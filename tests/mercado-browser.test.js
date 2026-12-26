@@ -48,14 +48,14 @@ async function assertMercado(page, where) {
   assert.ok(selicDots >= 2, `${where}: sparkline sem pontos`);
   assert.equal(await page.locator('#indicador-selic .mkt-spark-dot').count(), selicDots);
   assert.match(await selicMarks.last().getAttribute('data-tooltip') ?? '',
-    /^\d{2}\/\d{2} · [\d,]+% a\.a\.$/, `${where}: tooltip do ponto diário`);
+    /^\d{2}\/\d{2}\/\d{4} · [\d,]+% a\.a\.$/, `${where}: tooltip do ponto diário`);
   // A sparkline é aria-hidden; a tabela <details> é a leitura acessível dos
   // mesmos pontos, com uma linha por marca.
   assert.equal(await page.locator('.mkt-tile details.mkt-points').count(), TILES, `${where}: tabela de pontos`);
   assert.equal(await page.locator('#indicador-selic details.mkt-points tbody tr').count(), selicDots,
     `${where}: uma linha por ponto desenhado`);
   assert.match(await page.locator('#indicador-ipca .mkt-spark-hit').last().getAttribute('data-tooltip') ?? '',
-    /^[A-Z][a-zç]{2}\/\d{2} · [\d,]+% no mês$/, `${where}: tooltip do ponto mensal`);
+    /^\d{2}\/\d{2}\/\d{4} · [\d,]+% no mês$/, `${where}: tooltip do ponto mensal`);
   // A camada é aria-hidden: ponto de gráfico não vira parada de Tab.
   assert.equal(await page.locator('.mkt-spark-hit[tabindex]').count(), 0, `${where}: ponto focável`);
   const body = await page.locator('body').innerText();
@@ -70,7 +70,11 @@ async function assertMercado(page, where) {
   assert.match(await page.locator('#indicador-inpc').innerText(), /INPC · mensal[\s\S]*0,26%/);
   // Série mensal lida hoje (fixture) traz a variação; a que não foi, nenhuma.
   assert.match(await page.locator('#indicador-ipca12 .mkt-dt').innerText(), /▼0,22 p\.p\./, `${where}: IPCA lido hoje`);
-  assert.equal(await page.locator('#indicador-poupanca .mkt-dt').innerText(), 'sem novidade', `${where}: poupança sem leitura nova hoje`);
+  assert.equal(await page.locator('#indicador-poupanca .mkt-dt').innerText(), 'estável', `${where}: poupança sem leitura nova hoje`);
+  assert.match(await page.locator('#indicador-cdi .mkt-meta').innerText(), /^Referência \d{2}\/\d{2}/, `${where}: CDI usa referência, não vigência`);
+  assert.doesNotMatch(await page.locator('#indicador-cdi .mkt-meta').innerText(), /Vigente desde/);
+  assert.match(await page.locator('#indicador-ipca12 .mkt-val').innerText(), /4,22%\s*em 12 meses/, `${where}: IPCA 12 meses com unidade`);
+  assert.match(await page.locator('#indicador-cdi details.mkt-points').textContent(), /01\/06\/2025[^\d]*10,40% a\.a\./, `${where}: histórico com data completa e duas casas`);
   assert.match(await page.locator('#indicador-tr .mkt-meta').innerText(), /Referência \d{2}\/\d{2}/, `${where}: a TR é diária`);
   assert.equal(await page.locator('.mkt-group').count(), 4);
   // Criptomoedas: única seção sem fonte oficial — a nota diz a fonte, cada
@@ -96,7 +100,7 @@ async function assertMercado(page, where) {
   assert.match(await page.locator('#indicador-xmr .mkt-meta .mkt-src').getAttribute('data-tooltip'), /CoinGecko/);
   // A variação diz o período a que se refere.
   assert.equal(await page.locator('#indicador-ipca12 .mkt-dt-when').innerText(), 'em 30 dias');
-  assert.equal(await page.locator('#indicador-tr .mkt-dt-when').innerText(), 'em 1 dia');
+  assert.equal(await page.locator('#indicador-tr .mkt-dt-when').innerText(), 'no dia');
   assert.doesNotMatch(await page.locator('#mkt-head').innerText(), /oficiais/i, `${where}: o cabeçalho não chama a página inteira de oficial`);
   assert.match(await page.locator('#mkt-foot').innerText(), /Juros, inflação e câmbio vêm de fontes oficiais/);
   // `.prv` é só dinheiro — o percentual fica visível (mesma lei das outras páginas).

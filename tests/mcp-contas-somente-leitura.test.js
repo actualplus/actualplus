@@ -202,3 +202,14 @@ after(() => {
   closeDb();
   fs.rmSync(tmp, { recursive: true, force: true });
 });
+
+test('independencia_financeira não grava no banco do orçamento nem cria o banco local', async () => {
+  resetAux();
+  const antes = fs.readFileSync(budgetDb);
+  const { result, writes } = await withWriteSpy(() => runTool(defaultSources(), 'independencia_financeira',
+    { taxaRetirada: 0.04, retornoReal: 0.05, incluirContas: ['card1'] }));
+  assert.equal(result.metodologia, 'independencia-financeira/1');
+  assert.deepEqual(writes, []);
+  assert.equal(fs.existsSync(auxDb), false);
+  assert.ok(antes.equals(fs.readFileSync(budgetDb)));
+});

@@ -400,7 +400,7 @@ test('RESUMO 360 e 390: falta de R$ 122.500,00 fica dentro da coluna', async t =
         cardDireita: card.getBoundingClientRect().right,
       };
     });
-    assert.equal(r.texto, 'Falta para cobrir o mêsR$ 122.500,00', `${width}px: "Faltam" e o valor na linha do valor`);
+    assert.equal(r.texto, 'Contas do mês sem o dinheiro do dia 1ºR$ 122.500,00', `${width}px: "Faltam" e o valor na linha do valor`);
     assert.match(r.rotulo, /^mês à frente$/i, `${width}px: o rótulo fica só com o nome`);
     assert.ok(r.scrollWidth <= r.coluna + 1,
       `${width}px: texto (${r.scrollWidth}px) cabe na coluna (${r.coluna}px)`);

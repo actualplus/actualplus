@@ -68,11 +68,31 @@ test('_summarizeMonth handles null report gracefully', () => {
   assert.equal(result.label, 'Jan/26');
   assert.equal(result.incomeEffective, 0);
   assert.equal(result.savingsRate, null);
+  assert.equal(result.leftInCash, null, 'sem relatório, caixa é ausência, não zero');
   assert.equal(result.fixedRatioPct, null);
   assert.equal(result.fixedRatioMax, null);
   assert.equal(result.savingsRateTarget, null);
   assert.deepEqual(result.fixosGroups, []);
   assert.deepEqual(result.guiltFreeGroups, []);
+});
+
+test('_summarizeMonth leva o Ficou em caixa do resumo do mês, o mesmo do Dashboard', () => {
+  const { buildAllocationSummary } = require('../actual/insights.js');
+  const report = {
+    income: { effective: 1000000, received: 1000000, budgeted: 1000000 },
+    fixos: { spent: 400000 }, guiltFree: { spent: 100000 },
+    investimento: { spent: 150000, netFlow: 150000 }, reserva: { spent: 50000, netFlow: 50000 },
+  };
+  assert.equal(_summarizeMonth('2026-01', report).leftInCash, 300000);
+  assert.equal(buildAllocationSummary(report).monthResult.cash, 300000);
+});
+
+test('_summarizeMonth: Envelope sem receita legível não inventa o Ficou em caixa', () => {
+  const report = {
+    budgetSemantics: { mode: 'envelope', available: false }, income: {},
+    fixos: { spent: 400000 },
+  };
+  assert.equal(_summarizeMonth('2026-01', report).leftInCash, null);
 });
 
 test('_summarizeMonth propaga fixedRatioMax do report (fonte única da meta)', () => {

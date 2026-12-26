@@ -36,6 +36,7 @@
     "cashTitleTip": "Saldo projetado no fim de cada mês.",
     "expenseLegend": "Despesa",
     "incomeLegend": "Receita",
+    "nwAnchor": "Fech. {{label}}",
     "nwAria": "Projeção de patrimônio por mês",
     "nwTitle": "Projeção de patrimônio",
     "rdAria": "Receita e despesa projetadas por mês",
@@ -103,6 +104,7 @@
     "notAllocatedTip": "Receita − despesa operacional − aportes: resultado não alocado a nenhum pilar.",
     "noteEnvelope": "A projeção comportamental cobre todo o horizonte; a capacidade numérica é verificável apenas no mês em andamento. ",
     "noteToggle": "Toque em uma categoria para simular sua retirada.",
+    "noteToggleClick": "Clique em uma categoria para simular sua retirada.",
     "noteTracking": "Seu plano em quatro pilares. ",
     "otherTransfers": "Outras transferências",
     "otherTransfersTip": "Transferências que não são receita nem despesa; só movem o caixa.",
@@ -293,6 +295,7 @@
       "nwResult": "patrimônio no fim da janela: {{amount}}",
       "nwVariation": "variação no período: {{amount}}",
       "nwEndUnavailable": "o último mês da janela está sem patrimônio disponível; o resultado e a variação ficam indisponíveis",
+      "nwStart": "o primeiro ponto é o fechamento do mês anterior à janela, de onde a projeção parte",
       "nwNote": "empréstimo sem amortização lançada entra como saldo constante; imóvel entra sem valorização",
       "rdUnavailable": "receita e despesa indisponíveis nesta janela"
     }

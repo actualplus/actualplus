@@ -10,8 +10,8 @@
 // longo da janela. **Fixos é o número que importa** — é a catraca: o que sobe em
 // fixo raramente volta a descer.
 //
-// Universo: o mesmo de `computeFixedRatio`/`fetchAvgMonthlySpending`
-// (`_operationalSpendSql`), para o total bater com Rigidez e taxa de poupança.
+// Universo: o mesmo de `computeFixedRatio` (`_operationalSpendSql`), para o total
+// bater com Rigidez e taxa de poupança.
 
 const config = require('../config/config.js');
 const dates = require('../lib/dates.js');
