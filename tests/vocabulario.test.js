@@ -29,7 +29,11 @@ const ROOT = path.join(__dirname, '..');
 // arquivo vira um registro de intenção em vez de um guardião.
 
 const SOURCE_DIRS = ['web', 'email', 'actual', 'integrations', 'config', 'lib',
-  'daemon', 'orchestration', 'pluggy', 'prompts', 'site', 'locales/pt-BR', 'locales/pt-BR-tars'];
+  'daemon', 'orchestration', 'pluggy', 'prompts', 'locales/pt-BR', 'locales/pt-BR-tars'];
+// site/ é opcional em cópias do repositório (ex.: espelho público): só entra quando existe.
+const SITE_DIR = 'site';
+const HAS_SITE = fs.existsSync(path.join(ROOT, SITE_DIR));
+const SEM_SITE = 'site ausente nesta cópia';
 const SOURCE_FILES = ['sync.js'];
 // Prompts em inglês usam o vocabulário canônico inglês (a tabela bilíngue do
 // CONTEXT.md, § glossário). O guardião PT mede texto em português; o inglês tem
@@ -103,7 +107,7 @@ const ALLOWLIST = [
   { file: 'daemon/mcp-plano-defs.js', snippet: 'retenções da folha aplicadas', motivo: 'descrição da tool MCP, não texto de tela' },
 ];
 
-function listFiles(dirs = SOURCE_DIRS, files = SOURCE_FILES, skip = SKIP) {
+function listFiles(dirs = HAS_SITE ? [...SOURCE_DIRS, SITE_DIR] : SOURCE_DIRS, files = SOURCE_FILES, skip = SKIP) {
   const out = [];
   const walk = (dir) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -288,8 +292,14 @@ test('nenhum termo evitado aparece acima do teto', () => {
     'termo evitado pelo CONTEXT.md voltou a crescer — use o termo canônico:\n' + offenders.join('\n'));
 });
 
-test('o teto acompanha a realidade (ratchet sem folga)', () => {
+test('o teto acompanha a realidade (ratchet sem folga)', (t) => {
   const { hits } = scan();
+  const orfaos = Object.keys(RATCHET).filter(term => !hits.has(term));
+  assert.deepEqual(orfaos, [],
+    'teto para termo que não está mais no CONTEXT.md — remova:\n' + orfaos.join('\n'));
+  // Sem site/ o teto continua exato com o site presente; numa cópia sem ele, a
+  // contagem só pode ter caído porque o site sumiu, não porque o termo recuou.
+  if (!HAS_SITE) { t.skip(`${SEM_SITE} — o teto cobre ocorrências de site/`); return; }
   const stale = [];
   for (const [term, list] of hits) {
     const teto = RATCHET[term];
@@ -298,14 +308,14 @@ test('o teto acompanha a realidade (ratchet sem folga)', () => {
   assert.deepEqual(stale, [],
     'ocorrências caíram e o teto não desceu junto — baixe em tests/fixtures/vocabulario-ratchet.json:\n'
     + stale.join('\n'));
-  const orfaos = Object.keys(RATCHET).filter(t => !hits.has(t));
-  assert.deepEqual(orfaos, [],
-    'teto para termo que não está mais no CONTEXT.md — remova:\n' + orfaos.join('\n'));
 });
 
 test('toda entrada da allowlist tem alvo', () => {
   const { allowed } = scan();
-  const mortas = ALLOWLIST.map((a, i) => ({ a, i })).filter(({ i }) => !allowed.has(i))
+  // Entrada que aponta para arquivo de site/ não tem alvo quando a pasta não veio.
+  const mortas = ALLOWLIST.map((a, i) => ({ a, i }))
+    .filter(({ a }) => HAS_SITE || !(a.file || '').startsWith(`${SITE_DIR}/`))
+    .filter(({ i }) => !allowed.has(i))
     .map(({ a }) => `${a.file || ''} ${a.term || ''} ${a.snippet || ''}`.trim());
   assert.deepEqual(mortas, [],
     'entrada de allowlist sem ocorrência correspondente — remova:\n' + mortas.join('\n'));
@@ -381,6 +391,14 @@ test('expressões ambíguas ficam no teto', () => {
   }
   for (const e of EXPRESSOES) {
     const lista = contagem.get(e.nome);
+    if (!HAS_SITE) {
+      // Sem site/ a contagem exata incluiria ocorrências ausentes; o teto ainda
+      // vale como teto para o que sobrou fora dele.
+      assert.ok(lista.length <= e.teto,
+        `"${e.nome}": ${lista.length} ocorrências fora de site/, teto ${e.teto}\n  `
+        + lista.slice(0, 12).join('\n  '));
+      continue;
+    }
     assert.equal(lista.length, e.teto,
       `"${e.nome}": ${lista.length} ocorrências, teto ${e.teto} (ajuste o teto se caiu)\n  `
       + lista.slice(0, 12).join('\n  '));

@@ -1941,6 +1941,7 @@ module.exports = {
   _fetchCategoryMap,
   _fetchAllScheduleRows,
   _fetchLinkedTransactions,
+  _fetchScheduleCoverage,
   _coverageTransactions,
   _placePastDue,
   _withHolidayMargin,

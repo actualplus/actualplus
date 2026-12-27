@@ -224,6 +224,7 @@
   "http.occurrenceNotFound": "Agendamento não encontrado.",
   "http.occurrenceCompleted": "O agendamento já está concluído.",
   "http.occurrenceNoNextDate": "O agendamento não tem próxima ocorrência.",
+  "http.occurrenceAlreadyResolved": "Esta ocorrência já foi resolvida. Recarregue e tente novamente.",
   "http.occurrenceDateMismatch": "A data não é uma ocorrência deste agendamento.",
   "http.occurrenceTransactionInvalid": "Lançamento inválido para esta ocorrência.",
   "http.occurrenceFailed": "Não foi possível resolver a ocorrência.",

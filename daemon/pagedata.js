@@ -776,10 +776,11 @@ function _buildMercadoData(today = todayStr()) {
 }
 
 /** Página /agendamentos: o catálogo e o custo mensal vêm prontos de
- * `actual/agendamentos.js`; aqui só entra o tipo da conta, que escolhe o logo. */
-async function _buildAgendamentosData() {
+ * `actual/agendamentos.js`; aqui só entra o tipo da conta, que escolhe o logo.
+ * @param {{projectionMs?: number, payloadMs?: number}} [timings] tempos das etapas */
+async function _buildAgendamentosData(timings) {
   const { fetchSchedulesPageProjected } = require('../actual/agendamentos.js');
-  const page = await fetchSchedulesPageProjected();
+  const page = await fetchSchedulesPageProjected(undefined, undefined, timings);
   /** @param {{id: string, name: string}|null} account */
   const withType = account => (account ? { ...account, type: _getAccountType(account.name, account.id) } : null);
   return {

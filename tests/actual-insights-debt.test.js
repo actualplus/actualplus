@@ -106,9 +106,10 @@ test('fetchDebtTimeline: com a API, a contagem são as datas reais (mês curto f
 
 test('fetchDebtTimeline: a API recusa o agendamento -> cai na contagem aproximada', async () => {
   const api = { getScheduleDates: async () => { throw { type: 'APIError', message: 'recusado' }; } };
-  const rule = { frequency: 'monthly', interval: 1, start: '2026-01-31', endMode: 'on_date', endDate: '2027-03-31' };
+  // Regra distinta da do teste anterior: o sucesso memorizado não é reutilizado aqui.
+  const rule = { frequency: 'monthly', interval: 1, start: '2026-01-30', endMode: 'on_date', endDate: '2027-03-30' };
   const insights = loadInsightsWithMockSchedules([{
-    id: 'sch31', name: 'Financ Dia 31', completed: false, amount: -50000, date: rule, next_date: '2026-12-31',
+    id: 'sch31', name: 'Financ Dia 31', completed: false, amount: -50000, date: rule, next_date: '2026-12-30',
   }], api);
   const [d] = await insights.fetchDebtTimeline();
   assert.equal(d.occurrencesLeft, 4);

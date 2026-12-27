@@ -562,34 +562,37 @@ function _completedItem(row, linked, contributionNames) {
 }
 
 /**
- * Payload da página Agendamentos, síncrono: as datas vêm da `projection` (da API,
- * ver `fetchSchedulesPageProjected`) e, sem ela para um agendamento, do cálculo local.
- * @param {any} [db]
- * @param {Date} [now]
- * @param {Map<string, Projection>} [projection]
+ * @param {any} db @param {Date} now @param {any[]} rows
+ * @param {Map<string, Projection>} projection
+ */
+function _buildSchedulesPage(db, now, rows, projection) {
+  const win = _window(now);
+  const linked = coverageBySchedule(_fetchLinkedTransactions(db, rows.map(row => row.id)));
+  const vivos = resolveCategories(db, config.actualBudget);
+  const sets = { ..._bucketSets(), investmentName: vivos.investmentName, savingsName: vivos.savingsName };
+  const ctx = { linked, sets, contributionNames: _contributionNames(db), win, projection,
+    namespace: _budgetNamespace(db), occurrenceDocument: scheduleOccurrencesStore.read(), observations: [] };
+  const items = rows.filter(row => !row.completed).map(row => _item(row, ctx))
+    .sort((a, b) => (a.next?.dueDate ?? '9999').localeCompare(b.next?.dueDate ?? '9999')
+      || a.name.localeCompare(b.name, 'pt-BR'));
+  try { scheduleOccurrencesStore.observeMany(ctx.observations); }
+  catch { /* leitura não pode falhar por cache indisponível */ }
+  return {
+    asOf: dates.isoDate(now),
+    ..._totals(items),
+    months: _months(items, win),
+    items: items.map(({ occurrences: _occurrences, rule: _rule, ...item }) => ({ ...item, countsMonthly: countsMonthly(item) })),
+    completed: rows.filter(row => row.completed).map(row => _completedItem(row, linked, ctx.contributionNames)),
+  };
+}
+
+/**
+ * Payload síncrono da página, com cálculo local para as regras sem projeção da API.
+ * @param {any} [db] @param {Date} [now] @param {Map<string, Projection>} [projection]
  */
 function fetchSchedulesPage(db, now = new Date(), projection = new Map()) {
-  const compute = (/** @type {any} */ _db) => {
-    const win = _window(now);
-    const rows = _fetchAllScheduleRows(_db, _fetchCategoryMap(_db), now);
-    const linked = coverageBySchedule(_fetchLinkedTransactions(_db, rows.map(row => row.id)));
-    const vivos = resolveCategories(_db, config.actualBudget);
-    const sets = { ..._bucketSets(), investmentName: vivos.investmentName, savingsName: vivos.savingsName };
-    const ctx = { linked, sets, contributionNames: _contributionNames(_db), win, projection,
-      namespace: _budgetNamespace(_db), occurrenceDocument: scheduleOccurrencesStore.read(), observations: [] };
-    const items = rows.filter(row => !row.completed).map(row => _item(row, ctx))
-      .sort((a, b) => (a.next?.dueDate ?? '9999').localeCompare(b.next?.dueDate ?? '9999')
-        || a.name.localeCompare(b.name, 'pt-BR'));
-    try { scheduleOccurrencesStore.observeMany(ctx.observations); }
-    catch { /* leitura não pode falhar por cache indisponível */ }
-    return {
-      asOf: dates.isoDate(now),
-      ..._totals(items),
-      months: _months(items, win),
-      items: items.map(({ occurrences: _occurrences, rule: _rule, ...item }) => ({ ...item, countsMonthly: countsMonthly(item) })),
-      completed: rows.filter(row => row.completed).map(row => _completedItem(row, linked, ctx.contributionNames)),
-    };
-  };
+  const compute = (/** @type {any} */ _db) =>
+    _buildSchedulesPage(_db, now, _fetchAllScheduleRows(_db, _fetchCategoryMap(_db), now), projection);
   return db ? compute(db) : withDb(compute);
 }
 
@@ -664,11 +667,19 @@ async function _projectOccurrences(rows, win, getDates) {
  * Qualquer agendamento sem projeção usa o cálculo local.
  * @param {Date} [now]
  * @param {import('./schedule-dates.js').GetScheduleDates} [getDates] injetável em testes
+ * @param {{projectionMs?: number, payloadMs?: number}} [timings] preenchido com o tempo de cada etapa
  */
-async function fetchSchedulesPageProjected(now = new Date(), getDates) {
-  const rows = withDb(db => _fetchAllScheduleRows(db, _fetchCategoryMap(db))).filter(row => !row.completed);
-  const projection = await _projectOccurrences(rows, _window(now), getDates);
-  return fetchSchedulesPage(undefined, now, projection);
+async function fetchSchedulesPageProjected(now = new Date(), getDates, timings) {
+  const rowsStart = performance.now();
+  const rows = withDb(db => _fetchAllScheduleRows(db, _fetchCategoryMap(db), now));
+  const rowsMs = performance.now() - rowsStart;
+  const projectionStart = performance.now();
+  const projection = await _projectOccurrences(rows.filter(row => !row.completed), _window(now), getDates);
+  if (timings) timings.projectionMs = performance.now() - projectionStart;
+  const payloadStart = performance.now();
+  const page = withDb(db => _buildSchedulesPage(db, now, rows, projection));
+  if (timings) timings.payloadMs = rowsMs + (performance.now() - payloadStart);
+  return page;
 }
 
 module.exports = {

@@ -17,7 +17,7 @@
 
 const path = require('node:path');
 const config = require('../config/config.js');
-const { createDocumentStore } = require('../lib/document-store.js');
+const { createDocumentStore, MANTER } = require('../lib/document-store.js');
 const calendar = require('../lib/dates.js');
 const { isReadOnlyDomain } = require('../lib/db.js');
 
@@ -121,6 +121,18 @@ function entryOf(document, scheduleId) {
   return document.schedules[scheduleId] || { nextDate: null, namespace: null, occurrences: {} };
 }
 
+/**
+ * Uma confirmação de pagamento sem lançamento também aceita um vínculo já gravado.
+ * @param {ScheduleOccurrenceRecord|undefined} current
+ * @param {string} status @param {string} [transactionId]
+ */
+function resolvedOccurrence(current, status, transactionId) {
+  if (!current || current.status === 'pendente') return false;
+  if (current.status === status && (transactionId === undefined || current.transactionId === transactionId
+    || current.additionalTransactionIds?.includes(transactionId))) return true;
+  throw Object.assign(new Error('a ocorrência já foi resolvida'), { code: 'SCHEDULE_OCCURRENCE_RESOLVED' });
+}
+
 /** Aplica as observações ao documento (que é alterado).
  * @param {ScheduleOccurrencesDocument} document
  * @param {Array<{scheduleId: string, date: string|null, namespace?: string,
@@ -147,6 +159,25 @@ function applyObservations(document, entries) {
   return changed;
 }
 
+/** Retira a referência das outras datas sem descartar os pagamentos restantes.
+ * @param {Record<string, ScheduleOccurrenceRecord>} occurrences
+ * @param {string} date @param {string} transactionId */
+function releasePreviousPayment(occurrences, date, transactionId) {
+  let changed = false;
+  for (const [due, entry] of Object.entries(occurrences)) {
+    if (due === date || entry.status !== 'paga' || !entry.transactionId) continue;
+    const ids = [entry.transactionId, ...(entry.additionalTransactionIds ?? [])];
+    if (!ids.includes(transactionId)) continue;
+    const [remaining, ...additionalTransactionIds] = ids.filter(id => id !== transactionId);
+    occurrences[due] = remaining
+      ? { status: 'paga', source: entry.source, transactionId: remaining,
+        ...(additionalTransactionIds.length ? { additionalTransactionIds } : {}) }
+      : { status: 'pendente', source: 'inferida' };
+    changed = true;
+  }
+  return changed;
+}
+
 /**
  * Registro persistido das ocorrências. Injetável (`filePath`, o JSON legado, e `db`)
  * para os testes; o singleton usa o CACHE_DIR da instalação.
@@ -168,11 +199,7 @@ function createScheduleOccurrencesStore({ filePath = DEFAULT_FILE, db, onWarning
   /** Marca barata do documento, para cache de leitura no frontend. */
   const stamp = () => documents.marca();
 
-  /**
-   * Último `next_date` observado do agendamento (YYYY-MM-DD) para o mesmo
-   * orçamento (`namespace`). É o que permite reconhecer o salto: guardado antes
-   * do avanço, ele delimita o intervalo em que podem aparecer divergências. Namespace diferente (outro orçamento,
-   * ou o banco de um teste) não herda a observação.
+  /** Último `next_date` observado no mesmo orçamento, âncora das divergências.
    * @param {string} scheduleId @param {string} [namespace] @returns {string|null}
    */
   function nextDateFor(scheduleId, namespace = '') {
@@ -181,11 +208,8 @@ function createScheduleOccurrencesStore({ filePath = DEFAULT_FILE, db, onWarning
   }
 
   /**
-   * Guarda vários `next_date` observados numa única escrita. É o caminho da
-   * leitura em lote (página, timeline, saúde): uma escrita por requisição, não
-   * uma por agendamento. Com `occurrences`, grava junto a evidência de quitação
-   * que a leitura seguinte não pode perder (o pagamento atribuído ao vencimento
-   * depois de a observação avançar); a mesma chave/valor do retry não muda nada.
+   * Guarda os `next_date` observados e a evidência de quitação numa única escrita.
+   * Repetir a observação com os mesmos valores não altera o documento.
    * @param {Array<{scheduleId: string, date: string|null, namespace?: string,
    *   occurrences?: OccurrenceObservation[]}>} entries
    */
@@ -209,23 +233,28 @@ function createScheduleOccurrencesStore({ filePath = DEFAULT_FILE, db, onWarning
   }
 
   /**
-   * Grava (ou substitui) a ocorrência exata. `transactionId` só faz sentido em
-   * `paga`; o restante é o mínimo que a derivação precisa.
-   * @param {{scheduleId: string, date: string, status: string, source: string, transactionId?: string}} occurrence
+   * Grava a ocorrência e move a referência do pagamento na mesma escrita.
+   * @param {{scheduleId: string, date: string, status: string, source: string, transactionId?: string,
+   *   preserveResolved?: (document: ScheduleOccurrencesDocument) => boolean}} occurrence
    */
-  function record({ scheduleId, date, status, source, transactionId }) {
+  function record({ scheduleId, date, status, source, transactionId, preserveResolved }) {
     assertScheduleId(scheduleId);
     assertIsoDate(date, 'data da ocorrência inválida (YYYY-MM-DD)');
     const entry = occurrenceRecord({ status, source, transactionId });
-    documents.atualizar(/** @param {ScheduleOccurrencesDocument} document */ document => {
+    const document = documents.atualizar(/** @param {ScheduleOccurrencesDocument} document */ document => {
       const current = entryOf(document, scheduleId);
+      const preserve = preserveResolved?.(document);
+      const occurrences = { ...current.occurrences };
+      const moved = status === 'paga' && transactionId
+        && releasePreviousPayment(occurrences, date, transactionId);
+      if (preserve && !moved) return MANTER;
+      if (!preserve) occurrences[date] = entry;
       document.schedules[scheduleId] = {
-        nextDate: current.nextDate, namespace: current.namespace,
-        occurrences: { ...current.occurrences, [date]: entry },
+        nextDate: current.nextDate, namespace: current.namespace, occurrences,
       };
       return document;
     });
-    return entry;
+    return entryOf(document, scheduleId).occurrences[date];
   }
 
   /**
@@ -473,6 +502,35 @@ function _supersededDates(claims, available) {
   return [...lost].filter(([, all]) => all).map(([dateInt]) => dateInt);
 }
 
+/** Primeiro pagamento em ou após a data, ou só depois dela se o limite for aberto.
+ * @param {LinkedPayment[]} payments @param {number} date @param {boolean} after */
+function paymentStart(payments, date, after) {
+  let low = 0;
+  let high = payments.length;
+  while (low < high) {
+    const mid = Math.floor((low + high) / 2);
+    const paid = payments[mid].date;
+    if (paid < date || (after && paid === date)) low = mid + 1;
+    else high = mid;
+  }
+  return low;
+}
+
+/** IDs dos membros vinculados que ficaram fora da contagem de pagamentos.
+ * @param {LinkedPayment[]} linked @param {Set<LinkedPayment>} representatives */
+function otherPaymentIds(linked, representatives) {
+  /** @type {Map<string, string[]>} */
+  const idsByKey = new Map();
+  for (const payment of linked) {
+    const key = paymentKey(payment);
+    if (!key || representatives.has(payment)) continue;
+    const ids = idsByKey.get(key) ?? [];
+    for (const id of [payment.id, ...(payment.aliasIds ?? [])]) if (id) ids.push(id);
+    idsByKey.set(key, ids);
+  }
+  return idsByKey;
+}
+
 /**
  * Registros de vínculo reservam a transação enquanto a FK existir. Todas as
  * demais atribuições passam primeiro pelas datas exatas, depois pela janela
@@ -507,12 +565,15 @@ function deriveOccurrences({ dates = [], nextDateInt, observedNextDateInt = null
   /** @type {Map<number, string[]>} */
   const latePayments = new Map();
   const settling = linked.filter(payment => !payment.unsettled);
-  const available = new Set(coverageTransactions(settling).sort((a, b) => a.date - b.date));
+  const payments = coverageTransactions(settling).sort((a, b) => a.date - b.date);
+  const available = new Set(payments);
+  const memberIds = otherPaymentIds(settling, available);
   const settle = (dateInt, payment) => {
     available.delete(payment);
     const key = paymentKey(payment);
-    // A outra perna de um lançamento futuro também é desta ocorrência.
-    for (const id of [key, ...(payment.aliasIds ?? [])]) if (id) paymentDueDates.set(id, dateInt);
+    const others = key ? memberIds.get(key) : undefined;
+    const ids = [key, payment.id, ...(payment.aliasIds ?? []), ...(others ?? [])];
+    for (const id of ids) if (id) paymentDueDates.set(id, dateInt);
     paidCounts.set(dateInt, (paidCounts.get(dateInt) ?? 0) + 1);
     if (!covered.has(dateInt)) covered.set(dateInt, { status: 'paga', source: 'vinculo',
       ...(payment.id ? { transactionId: payment.id } : {}) });
@@ -520,17 +581,21 @@ function deriveOccurrences({ dates = [], nextDateInt, observedNextDateInt = null
   const linkable = new Set(available);
   const { immediate, deferred } = _partitionRecords(records, offCalendar, covered);
   _reserve(recordClaims(immediate, settling, available), available, settle);
-  const assign = (matcherFor, late = false) => {
+  /** @param {(due: number, index: number) => [number, number]|null} rangeFor */
+  const assign = (rangeFor, late = false) => {
     for (const [index, due] of candidates.entries()) {
       if (available.size === 0) break;
       if (covered.get(due)?.status === 'pulada') continue;
       let remaining = dueCounts.get(due) - (paidCounts.get(due) ?? 0);
       if (late && due === anchorInt) remaining = Math.min(remaining, 1 - (paidCounts.get(due) ?? 0));
       if (remaining <= 0) continue;
-      const matches = matcherFor(due, index);
-      if (!matches) continue;
-      for (const payment of available) {
-        if (payment.date > maxPaymentDate || !matches(payment.date)) continue;
+      const range = rangeFor(due, index);
+      if (!range) continue;
+      const [start, end] = range;
+      for (let i = paymentStart(payments, start, late); i < payments.length; i++) {
+        const payment = payments[i];
+        if (payment.date > maxPaymentDate || (late ? payment.date >= end : payment.date > end)) break;
+        if (!available.has(payment)) continue;
         settle(due, payment);
         if (late && payment.id) {
           if (!latePayments.has(due)) latePayments.set(due, []);
@@ -540,21 +605,21 @@ function deriveOccurrences({ dates = [], nextDateInt, observedNextDateInt = null
       }
     }
   };
-  assign(due => paid => paid === due);
+  assign(due => [due, due]);
   assign(due => {
     const start = matchStart(due);
-    return start < due ? paid => paid >= start && paid <= due : null;
+    return start < due ? [start, due] : null;
   });
   assign((due, index) => {
     if (due < (anchorInt ?? nextDateInt) || due > nextDateInt || matchStart(due) === due) return null;
-    if (due === anchorInt && anchorEnd !== null) return paid => paid > due && paid < anchorEnd;
-    if (due === nextDateInt) return paid => paid > due;
+    if (due === anchorInt && anchorEnd !== null) return due < anchorEnd ? [due, anchorEnd] : null;
+    if (due === nextDateInt) return [due, Infinity];
     if (anchorInt === null) return null;
     const anchorResolved = covered.get(anchorInt)?.status === 'pulada' || isManualResolution(records.get(anchorInt))
       || (paidCounts.get(anchorInt) ?? 0) >= dueCounts.get(anchorInt);
     if (!anchorResolved) return null;
     const end = matchStart(Math.min(candidates[index + 1] ?? nextDateInt, nextDateInt));
-    return end > due ? paid => paid > due && paid < end : null;
+    return end > due ? [due, end] : null;
   }, true);
   const waiting = recordClaims(deferred, settling, linkable);
   const superseded = _supersededDates(waiting, available);
@@ -600,6 +665,7 @@ function recordsByDateInt(records) {
 const scheduleOccurrencesStore = createScheduleOccurrencesStore();
 
 module.exports = {
+  resolvedOccurrence,
   MATCH_ADVANCE_DAYS,
   SCHEMA_VERSION,
   coverageBySchedule,

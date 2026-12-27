@@ -216,3 +216,15 @@ test('término efetivo limita a projeção da última ocorrência', async () => 
   assert.ok(tresCount.some(call => call.options.start === '2026-08-31'));
   assert.equal(tresCount.some(call => 'end' in call.options), false);
 });
+
+test('página projetada carrega o catálogo uma única vez', async ({ mock }) => {
+  const prepare = Database.prototype.prepare;
+  let reads = 0;
+  mock.method(Database.prototype, 'prepare', function (sql) {
+    if (sql.includes('FROM v_schedules s') && sql.includes('ORDER BY s.next_date')) reads++;
+    return prepare.call(this, sql);
+  });
+  const page = await fetchSchedulesPageProjected(NOW, getDates);
+  assert.equal(page.items.length, Object.keys(NEXT).length);
+  assert.equal(reads, 1);
+});

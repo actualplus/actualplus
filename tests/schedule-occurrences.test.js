@@ -34,6 +34,22 @@ function recordsOf(dates, records = {}) {
   return map;
 }
 
+test('gravar um vínculo retira o ID das outras datas e preserva os demais pagamentos', () => {
+  const store = createScheduleOccurrencesStore({ filePath });
+  const scheduleId = 's';
+  const paid = { status: 'paga', source: 'vinculo' };
+  store.recordBatch({ scheduleId, occurrences: [
+    { ...paid, date: '2026-09-15', transactionId: 'tx', additionalTransactionIds: ['a', 'b'] },
+    { ...paid, date: '2026-10-15', transactionId: 'c', additionalTransactionIds: ['tx'] },
+  ] });
+  store.record({ ...paid, scheduleId, date: '2026-11-15', transactionId: 'tx' });
+  assert.deepEqual(store.read().schedules[scheduleId].occurrences, {
+    '2026-09-15': { ...paid, transactionId: 'a', additionalTransactionIds: ['b'] },
+    '2026-10-15': { ...paid, transactionId: 'c' },
+    '2026-11-15': { ...paid, transactionId: 'tx' },
+  });
+});
+
 test('pagamento atrasado em outubro cobre 15/10 e 15/11 vira pendente inferida', () => {
   const dates = [20261015, 20261115];
   const result = deriveOccurrences({
@@ -226,4 +242,34 @@ test('registro de quitação perde efeito quando a transação deixa de ter FK',
     }),
   });
   assert.equal(result.covered.has(20261101), false);
+});
+
+test('pareamento por intervalo mantém a ordem e os limites das três passadas', () => {
+  const result = deriveOccurrences({
+    dates: [20261115, 20261105, 20261030, 20261105, 20261109, 20261105],
+    nextDateInt: 20261115,
+    observedNextDateInt: 20261030,
+    maxPaymentDate: 20261117,
+    linked: [
+      { id: 'depois-do-limite', date: 20261118 },
+      { id: 'a-filho', date: 20261105, isChild: true, parentId: 'split', aliasIds: ['outra-perna'] },
+      { id: 'adiantado', date: 20261103 },
+      { id: 'z-exato', date: 20261105 },
+      { id: 'atraso-ancora', date: 20261101 },
+      { id: 'atraso-intermediario', date: 20261110 },
+      { id: 'atraso-atual', date: 20261117 },
+      { id: 'fora-do-historico', date: 20261001 },
+      { id: 'nao-quitado', date: 20261109, unsettled: true },
+    ],
+  });
+
+  assert.deepEqual([...result.paymentDueDates], [
+    ['z-exato', 20261105], ['split', 20261105], ['a-filho', 20261105], ['outra-perna', 20261105],
+    ['adiantado', 20261105], ['atraso-ancora', 20261030],
+    ['atraso-intermediario', 20261109], ['atraso-atual', 20261115],
+  ]);
+  assert.deepEqual([...result.latePayments], [
+    [20261030, ['atraso-ancora']], [20261109, ['atraso-intermediario']], [20261115, ['atraso-atual']],
+  ]);
+  assert.deepEqual(result.inferred, []);
 });

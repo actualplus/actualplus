@@ -11,9 +11,13 @@ const { withDb } = require('./db.js');
 const dates = require('../lib/dates.js');
 const sdk = require('./sdk.js');
 const {
-  _fetchAllScheduleRows, _fetchCategoryMap, _scheduleRule, isScheduleOccurrence,
+  _fetchAllScheduleRows, _fetchCategoryMap, _fetchScheduleCoverage, _scheduleRule, isScheduleOccurrence,
+  _deriveScheduleDivergence, _budgetNamespace, _scheduleNamespace, _scheduleDates,
 } = require('./cash-events.js');
-const { scheduleOccurrencesStore, dateIntToIso } = require('./schedule-occurrences.js');
+const { scheduleOccurrencesStore, dateIntToIso, resolvedOccurrence } = require('./schedule-occurrences.js');
+
+/** @typedef {import('./schedule-occurrences.js').ScheduleOccurrenceRecord} ScheduleOccurrenceRecord */
+/** @typedef {import('./schedule-occurrences.js').ScheduleOccurrencesDocument} ScheduleOccurrencesDocument */
 
 /** @param {string} code @param {string} message @returns {Error & {code: string}} */
 function scheduleActionError(code, message) {
@@ -51,6 +55,37 @@ function findScheduleRow(id) {
 }
 
 /**
+ * Só os pagamentos atribuídos a esta data protegem o registro e valem para um retry.
+ * @param {object|null} row @param {string} scheduleId @param {string} date
+ * @param {ScheduleOccurrencesDocument} [document]
+ * @returns {ScheduleOccurrenceRecord|undefined}
+ */
+function activeResolution(row, scheduleId, date, document = scheduleOccurrencesStore.read()) {
+  const current = document.schedules[scheduleId]?.occurrences[date];
+  if (current?.status !== 'paga') return current;
+  if (!current.transactionId) return current.source === 'manual' ? current : undefined;
+  if (!row) return undefined;
+  const due = toInt(date);
+  const rule = _scheduleRule(row._date);
+  const display = rule?.frequency ? undefined : { dates: _scheduleDates(row, due, due), fromInt: due, toInt: due };
+  const paymentDueDates = withDb(db => _deriveScheduleDivergence(row, rule,
+    _fetchScheduleCoverage(db).get(scheduleId) ?? [], document, _scheduleNamespace(_budgetNamespace(db), row),
+    display)?.paymentDueDates);
+  const [transactionId, ...additionalTransactionIds] =
+    [current.transactionId, ...(current.additionalTransactionIds ?? [])].filter(id => paymentDueDates?.get(id) === due);
+  if (!transactionId) return undefined;
+  return { ...current, transactionId, additionalTransactionIds };
+}
+
+/** @param {object|null} row
+ * @param {Omit<Parameters<typeof scheduleOccurrencesStore.record>[0], 'preserveResolved'>} occurrence */
+function recordResolution(row, occurrence) {
+  const { scheduleId, date, status, transactionId } = occurrence;
+  return scheduleOccurrencesStore.record({ ...occurrence,
+    preserveResolved: document => resolvedOccurrence(activeResolution(row, scheduleId, date, document), status, transactionId) });
+}
+
+/**
  * Pula uma ocorrência. Data igual ao `next_date` é o "Skip next date" do Actual
  * (avança a agenda) e também fica registrada como `pulada`; data anterior é
  * uma ocorrência que já ficou para trás — o registro a marca sem tocar no
@@ -67,29 +102,22 @@ async function skipScheduleOccurrence(id, isoDate, { skipNext = sdk.skipSchedule
     // com um `skipNext` injetado.
     if (skipNext === sdk.skipScheduleNextDate) throw error;
   }
-  if (!row) {
-    const result = await skipNext(id, isoDate);
-    if (result?.dryRun) return { previousDate: isoDate, nextDate: result.nextDate ?? null };
-    scheduleOccurrencesStore.record({ scheduleId: id, date: isoDate, status: 'pulada', source: 'pular' });
-    return { previousDate: result?.previousDate ?? isoDate, nextDate: result?.nextDate ?? null,
-      ...(result?.syncPending ? { syncPending: true } : {}) };
-  }
-  const rule = _scheduleRule(row._date);
   const dateInt = toInt(isoDate);
-  if (!isScheduleOccurrence(row, rule, dateInt)) {
+  // Série concluída não tem agenda para avançar: o pulo é só o registro.
+  const nextDate = !row || row.completed ? null : dateIntToIso(row.next_date);
+  const current = activeResolution(row, id, isoDate);
+  if (resolvedOccurrence(current, 'pulada')) return { previousDate: isoDate, nextDate };
+  if (row && !isScheduleOccurrence(row, _scheduleRule(row._date), dateInt)) {
     throw scheduleActionError('SCHEDULE_DATE_MISMATCH', 'a data não é uma ocorrência do agendamento');
   }
-  // Série concluída não tem agenda para avançar: o pulo é só o registro.
-  const nextDate = row.completed ? null : dateIntToIso(row.next_date);
-  if (!row.completed && dateInt === Number(row.next_date)) {
-    const result = await skipNext(id, isoDate);
-    if (result.dryRun) return { previousDate: isoDate, nextDate: result.nextDate ?? null };
-    scheduleOccurrencesStore.record({ scheduleId: id, date: isoDate, status: 'pulada', source: 'pular' });
-    return { previousDate: result.previousDate ?? isoDate, nextDate: result.nextDate ?? null,
-      ...(result.syncPending ? { syncPending: true } : {}) };
+  const advance = !row || (!row.completed && dateInt === Number(row.next_date));
+  const result = advance ? await skipNext(id, isoDate) : null;
+  if (!result?.dryRun) {
+    recordResolution(row, { scheduleId: id, date: isoDate, status: 'pulada', source: 'pular' });
   }
-  scheduleOccurrencesStore.record({ scheduleId: id, date: isoDate, status: 'pulada', source: 'pular' });
-  return { previousDate: isoDate, nextDate };
+  return { previousDate: result?.dryRun ? isoDate : result?.previousDate ?? isoDate,
+    nextDate: advance ? result?.nextDate ?? null : nextDate,
+    ...(!result?.dryRun && result?.syncPending ? { syncPending: true } : {}) };
 }
 
 /**
@@ -103,7 +131,7 @@ function markScheduleOccurrencePaid(id, isoDate) {
   if (!isScheduleOccurrence(row, _scheduleRule(row._date), toInt(isoDate))) {
     throw scheduleActionError('SCHEDULE_DATE_MISMATCH', 'a data não é uma ocorrência do agendamento');
   }
-  scheduleOccurrencesStore.record({ scheduleId: id, date: isoDate, status: 'paga', source: 'manual' });
+  recordResolution(row, { scheduleId: id, date: isoDate, status: 'paga', source: 'manual' });
   return { date: isoDate, status: 'paga' };
 }
 
@@ -156,14 +184,21 @@ async function linkScheduleOccurrence(id, isoDate, transactionId) {
   if (!isScheduleOccurrence(row, _scheduleRule(row._date), toInt(isoDate))) {
     throw scheduleActionError('SCHEDULE_DATE_MISMATCH', 'a data não é uma ocorrência do agendamento');
   }
-  const candidates = fetchSchedulePaymentCandidates(id, isoDate);
-  if (!isEligiblePayment(transactionId, row.sourceAccount)
-    || !candidates.some(candidate => candidate.id === transactionId)) {
+  const current = activeResolution(row, id, isoDate);
+  if (current?.status === 'paga' && (current.transactionId === transactionId
+    || current.additionalTransactionIds?.includes(transactionId))) {
+    return { date: isoDate, status: 'paga', transactionId };
+  }
+  if (!isEligiblePayment(transactionId, row.sourceAccount)) {
+    throw scheduleActionError('SCHEDULE_TRANSACTION_INVALID', 'lançamento não disponível para este agendamento');
+  }
+  resolvedOccurrence(current, 'paga', transactionId);
+  if (!fetchSchedulePaymentCandidates(id, isoDate).some(candidate => candidate.id === transactionId)) {
     throw scheduleActionError('SCHEDULE_TRANSACTION_INVALID', 'lançamento não disponível para este agendamento');
   }
   const result = await sdk.linkSchedulePayment(transactionId, id);
   if (result.dryRun) return { date: isoDate, status: 'paga', transactionId };
-  scheduleOccurrencesStore.record({ scheduleId: id, date: isoDate, status: 'paga', source: 'vinculo', transactionId });
+  recordResolution(row, { scheduleId: id, date: isoDate, status: 'paga', source: 'vinculo', transactionId });
   return { date: isoDate, status: 'paga', transactionId, ...(result.syncPending ? { syncPending: true } : {}) };
 }
 

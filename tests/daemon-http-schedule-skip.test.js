@@ -81,10 +81,10 @@ test('POST /api/schedule-skip recusa id ausente, vazio, não-string, campo extra
 test('POST /api/schedule-skip pula e devolve as datas', async () => {
   const { calls, skip } = recorder();
   await withActual({ skipScheduleNextDate: skip }, () => withServer(async port => {
-    const r = await post(port, { id: 's1', date: '2026-11-05' });
+    const r = await post(port, { id: 'skip-success', date: '2026-11-05' });
     assert.equal(r.status, 200);
     assert.deepEqual(JSON.parse(r.body), { ok: true, previousDate: '2026-11-05', nextDate: '2026-12-05' });
-    assert.deepEqual(calls, [['s1', '2026-11-05']], 'a data exibida segue para a revalidação');
+    assert.deepEqual(calls, [['skip-success', '2026-11-05']], 'a data exibida segue para a revalidação');
   }));
 });
 
@@ -123,11 +123,11 @@ test('POST /api/schedule-skip com o SDK ocupado é 409 e não grava; o gate não
     const release = tryAcquireSdk();
     assert.ok(release);
     try {
-      const r = await post(port, { id: 's1', date: '2026-11-05' });
+      const r = await post(port, { id: 'skip-gate', date: '2026-11-05' });
       assert.equal(r.status, 409);
       assert.equal(calls.length, 0);
     } finally { release(); }
-    assert.equal((await post(port, { id: 's1', date: '2026-11-05' })).status, 200);
+    assert.equal((await post(port, { id: 'skip-gate', date: '2026-11-05' })).status, 200);
   }));
 });
 

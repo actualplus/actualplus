@@ -523,6 +523,12 @@ const _telemetry = telemetry.createTelemetry({ onWarning: warn });
  */
 const _startedAt = new WeakMap();
 /**
+ * Etapas medidas pelo montador (ex.: projeção e payload de Agendamentos), em
+ * ms; o cabeçalho publica só nomes e durações, nunca dado do orçamento.
+ * @type {WeakMap<http.ServerResponse, Array<[string, number]>>}
+ */
+const _timingParts = new WeakMap();
+/**
  * Tamanho do corpo que `_json` escreveu. O `Content-Length` passado no
  * `writeHead` não volta por `getHeader`, e a telemetria gravava 0 bytes.
  * @type {WeakMap<http.ServerResponse, number>}
@@ -659,12 +665,29 @@ function _jsonText(res, status, data, extra = {}) {
 
 /**
  * O aparelho separa rede de servidor com este número (web/lib/telemetry.js).
+ * As etapas extras saem depois de `app`, só com nome e duração.
  * @param {http.ServerResponse} res
  * @returns {Record<string, string>}
  */
 function _serverTiming(res) {
   const t0 = _startedAt.get(res);
-  return t0 === undefined ? {} : { 'Server-Timing': `app;dur=${(performance.now() - t0).toFixed(1)}` };
+  const parts = [];
+  if (t0 !== undefined) parts.push(`app;dur=${(performance.now() - t0).toFixed(1)}`);
+  for (const [name, ms] of _timingParts.get(res) ?? []) parts.push(`${name};dur=${ms.toFixed(1)}`);
+  return parts.length ? { 'Server-Timing': parts.join(', ') } : {};
+}
+
+/**
+ * @param {http.ServerResponse} res
+ * @param {{projectionMs?: number, payloadMs?: number}} timings
+ */
+function _setStageTimings(res, timings) {
+  /** @param {unknown} value */
+  const ms = value => (typeof value === 'number' && Number.isFinite(value) ? Math.max(0, value) : 0);
+  _timingParts.set(res, [
+    ['projection', ms(timings.projectionMs)],
+    ['payload', ms(timings.payloadMs)],
+  ]);
 }
 
 /**
@@ -1032,6 +1055,7 @@ function _transactionError(res, status, context, code, params = {}) {
 /** Erros do "Pular agendamento": status e código por motivo de recusa.
  * @type {Record<string, [number, string]>} */
 const _SCHEDULE_SKIP_ERRORS = {
+  SCHEDULE_OCCURRENCE_RESOLVED: [409, 'skipAlreadyResolved'],
   SCHEDULE_NOT_FOUND: [404, 'skipNotFound'],
   SCHEDULE_COMPLETED: [409, 'skipCompleted'],
   SCHEDULE_NO_NEXT_DATE: [409, 'skipNoNextDate'],
@@ -1090,6 +1114,7 @@ async function _schedulePay(req, res, input, run) {
 /** Erros das ações de ocorrência (Pular/Já paga/Vincular pagamento).
  * @type {Record<string, [number, string]>} */
 const _SCHEDULE_OCCURRENCE_ERRORS = {
+  SCHEDULE_OCCURRENCE_RESOLVED: [409, 'occurrenceAlreadyResolved'],
   SCHEDULE_NOT_FOUND: [404, 'occurrenceNotFound'],
   SCHEDULE_COMPLETED: [409, 'occurrenceCompleted'],
   SCHEDULE_NO_NEXT_DATE: [409, 'occurrenceNoNextDate'],
@@ -1205,24 +1230,26 @@ const HORIZONTE_RECORTES = new Map(/** @type {Array<[string, () => Promise<any>]
  * @param {(...args: any[]) => any} build
  * @param {{month?: boolean, error?: string, cache?: boolean, page?: string, errorKey?: string,
  *   params?: (url: URL) => any[], variants?: any[][],
- *   canonicalMonth?: (month: string) => string}} [opts]
+ *   canonicalMonth?: (month: string) => string, timing?: boolean}} [opts]
  *   `params` acrescenta argumentos vindos da query (ex.: o recorte `recent=1` de
  *   Transações); eles entram na chave do cache. `canonicalMonth` normaliza o
  *   `?month=` ANTES da chave: duas entradas que descrevem a mesma janela (mês
  *   em andamento e anterior) compartilham a mesma resposta. `variants` lista os
  *   `params` que o recálculo do fim do tick cobre além do pedido sem parâmetro.
+ *   `timing` passa um objeto de tempos ao montador e publica as etapas medidas
+ *   no Server-Timing.
  * @returns {DataRoute}
  */
 function _dataRoute(build, {
   month = false, error = DATA_ERROR, cache = false, page, errorKey, params, variants = [],
-  canonicalMonth,
+  canonicalMonth, timing = false,
 } = {}) {
-  /** @param {any[]} rawArgs */
-  const cached = (pathname, rawArgs) => {
+  /** @param {string} pathname @param {any[]} rawArgs @param {{projectionMs?: number, payloadMs?: number}} [timings] */
+  const cached = (pathname, rawArgs, timings) => {
     const args = canonicalMonth && rawArgs.length ? [canonicalMonth(rawArgs[0])] : rawArgs;
     let partial = false;
     return _responses.get(`${pathname}?${args.join('&')}`, async () => {
-      const data = await build(...args);
+      const data = await build(...args, ...(timing ? [timings ?? {}] : []));
       // Agenda, bloco incompleto ou série auxiliar indisponível (falha
       // transitória): guardá-lo faria o "tentar de novo" da tela receber o
       // mesmo aviso até o cache vencer.
@@ -1237,8 +1264,16 @@ function _dataRoute(build, {
     try {
       const args = month ? [_monthParam(url.searchParams.get('month'))] : [];
       if (params) args.push(...params(url));
-      if (cache) _sendCached(req, res, await cached(url.pathname, args));
-      else _json(res, 200, { ok: true, ...await build(...args) });
+      const timings = timing ? {} : null;
+      if (cache) {
+        const entry = await cached(url.pathname, args, timings ?? undefined);
+        if (timings) _setStageTimings(res, timings);
+        _sendCached(req, res, entry);
+      } else {
+        const data = await build(...args, ...(timing ? [timings ?? {}] : []));
+        if (timings) _setStageTimings(res, timings);
+        _json(res, 200, { ok: true, ...data });
+      }
     } catch (e) {
       warn(`⚠️  ${url.pathname} erro: ${errMsg(e)}`);
       _json(res, 500, context
@@ -1730,7 +1765,9 @@ const ROUTES = {
 
   'GET /api/holerite': _dataRoute(_buildHoleriteData, { errorKey: 'holerite:http.dataFailed', cache: true }),
 
-  'GET /api/agendamentos': _dataRoute(_buildAgendamentosData, { errorKey: 'agendamentos:http.dataFailed', cache: true }),
+  'GET /api/agendamentos': _dataRoute(_buildAgendamentosData, {
+    errorKey: 'agendamentos:http.dataFailed', cache: true, timing: true,
+  }),
 
   'GET /api/dashboard': _dataRoute(_buildDashboardData, {
     month: true, cache: true, page: 'dashboard', errorKey: 'dashboard:http.dataFailed',
@@ -3087,6 +3124,7 @@ const ROUTES = {
   } },
 
   'GET /api/schedule-payment-candidates': { auth: true, handler: async (req, res, url) => {
+    res.setHeader('Cache-Control', 'no-store');
     const context = requestLocaleContext(config.localization, req.headers['accept-language'] || []);
     const id = url.searchParams.get('id') || '';
     const date = url.searchParams.get('date') || '';

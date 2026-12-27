@@ -357,7 +357,7 @@ service you configured, with your credential:
 - [Reference](docs/reference.en.md): commands, configuration, schedule, security, backup and architecture
 - [PARAMETERS.en.md](PARAMETERS.en.md): every Configuration parameter
 - [MCP.md](MCP.md): connector for Claude and ChatGPT (in Portuguese)
-- "Actual+ por dentro" presentation, on architecture and process (in Portuguese): [PDF](site/apresentacao/actualplus-por-dentro.pdf) and [PowerPoint](site/apresentacao/actualplus-por-dentro.pptx)
+- "Actual+ por dentro" presentation, on architecture and process (in Portuguese): [PDF](https://actualpl.us/apresentacao/actualplus-por-dentro.pdf) and [PowerPoint](https://actualpl.us/apresentacao/actualplus-por-dentro.pptx)
 - [CHANGELOG.md](CHANGELOG.md) and [releases](https://github.com/actualplus/actualplus/releases): what changed
 
 ## Contributing and reporting problems

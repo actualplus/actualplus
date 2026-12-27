@@ -302,6 +302,7 @@
   "http.skipNotFound": "Schedule not found.",
   "http.skipCompleted": "This schedule is already completed and has no next date.",
   "http.skipNoNextDate": "One-time schedule: there is no next date to skip to.",
+  "http.skipAlreadyResolved": "This occurrence has already been resolved. Reload and try again.",
   "http.skipDateMismatch": "The schedule moved on: the date shown is no longer its next occurrence. Reload and try again.",
   "http.skipFailed": "Could not skip the schedule. Try again.",
   "agenda.skip": "Skip",

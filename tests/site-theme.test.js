@@ -12,8 +12,13 @@ const path = require('path');
 // Extrai todo par --token: #hex do :root de site.css e confere contra o mesmo
 // token em web/app.css, para pegar automaticamente qualquer cor nova copiada
 // no futuro (não exige listar os tokens manualmente).
-test('site/site.css: paleta :root é idêntica aos tokens equivalentes em web/app.css', () => {
-  const siteCss = fs.readFileSync(path.join(__dirname, '..', 'site', 'site.css'), 'utf8');
+test('site/site.css: paleta :root é idêntica aos tokens equivalentes em web/app.css', (t) => {
+  const siteCssPath = path.join(__dirname, '..', 'site', 'site.css');
+  if (!fs.existsSync(siteCssPath)) {
+    t.skip('site ausente nesta cópia');
+    return;
+  }
+  const siteCss = fs.readFileSync(siteCssPath, 'utf8');
   const appCss = fs.readFileSync(path.join(__dirname, '..', 'web', 'app.css'), 'utf8');
 
   const siteRoot = siteCss.match(/:root\s*{([^}]*)}/s)[1];

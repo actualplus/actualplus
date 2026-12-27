@@ -15,9 +15,11 @@ const path = require('node:path');
 const ROOT = path.join(__dirname, '..');
 const WEB = path.join(ROOT, 'web');
 const SITE = path.join(ROOT, 'site');
+const HAS_SITE = fs.existsSync(SITE);
+const SEM_SITE = 'site ausente nesta cópia';
 
 const appCss = fs.readFileSync(path.join(WEB, 'app.css'), 'utf8');
-const siteCss = fs.readFileSync(path.join(SITE, 'site.css'), 'utf8');
+const siteCss = HAS_SITE ? fs.readFileSync(path.join(SITE, 'site.css'), 'utf8') : null;
 
 // ─── CSS ESTÁTICO: sem cópia nova do reset ─────────────────────────────────
 
@@ -46,7 +48,8 @@ test('web/app.css declara font-family/font só nos pontos permitidos', () => {
     'deveria haver só o reset único de controle — nova cópia de font:inherit voltou a aparecer');
 });
 
-test('site/site.css declara font-family/font só nos pontos permitidos', () => {
+test('site/site.css declara font-family/font só nos pontos permitidos', (t) => {
+  if (!siteCss) { t.skip(SEM_SITE); return; }
   const counts = fontDeclarationCounts(siteCss);
   assert.equal(counts.family, 6,
     `esperado 6 (5 @font-face + body), achei ${counts.family}`);
@@ -54,8 +57,19 @@ test('site/site.css declara font-family/font só nos pontos permitidos', () => {
     'deveria haver só o reset único de controle');
 });
 
-test('--font é textualmente idêntico entre web/app.css, site/site.css e Fmt.FONT_STACK', () => {
+test('--font de web/app.css é textualmente idêntico a Fmt.FONT_STACK', () => {
   const Fmt = require('../lib/format-shared.js');
+  const extract = cssText => {
+    const m = cssText.match(/--font:\s*([^;]+);/);
+    assert.ok(m, '--font não encontrado');
+    return m[1].trim();
+  };
+  const appFont = extract(appCss);
+  assert.equal(Fmt.FONT_STACK, appFont, 'lib/format-shared.js FONT_STACK diverge de --font — as duas stacks completas devem ser a mesma string');
+});
+
+test('--font de site/site.css é textualmente idêntico a web/app.css', (t) => {
+  if (!siteCss) { t.skip(SEM_SITE); return; }
   const extract = cssText => {
     const m = cssText.match(/--font:\s*([^;]+);/);
     assert.ok(m, '--font não encontrado');
@@ -64,7 +78,6 @@ test('--font é textualmente idêntico entre web/app.css, site/site.css e Fmt.FO
   const appFont = extract(appCss);
   const siteFont = extract(siteCss);
   assert.equal(siteFont, appFont, 'site/site.css diverge de web/app.css em --font');
-  assert.equal(Fmt.FONT_STACK, appFont, 'lib/format-shared.js FONT_STACK diverge de --font — as duas stacks completas devem ser a mesma string');
 });
 
 // ─── E-MAIL: Outlook não herda font-family em <table> a partir do <body> ───

@@ -312,6 +312,7 @@
   "http.skipNotFound": "Agendamento não encontrado.",
   "http.skipCompleted": "Este agendamento já foi concluído e não tem próxima data.",
   "http.skipNoNextDate": "Agendamento de data única: não há próxima data para onde pular.",
+  "http.skipAlreadyResolved": "Esta ocorrência já foi resolvida. Recarregue e tente novamente.",
   "http.skipDateMismatch": "O agendamento mudou: a data exibida não é mais a próxima ocorrência. Recarregue e tente novamente.",
   "http.skipFailed": "Não foi possível pular o agendamento. Tente novamente.",
   "agenda.skip": "Pular",

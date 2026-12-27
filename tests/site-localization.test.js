@@ -7,14 +7,23 @@ const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..');
 const SITE = path.join(ROOT, 'site');
+const HAS_SITE = fs.existsSync(SITE);
+const SEM_SITE = 'site ausente nesta cópia';
 const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8');
+/** Pula o teste quando a cópia não traz site/; true se pulou. */
+const semSite = t => {
+  if (HAS_SITE) return false;
+  t.skip(SEM_SITE);
+  return true;
+};
 
 const PAGES = [
   { file: 'site/index.html', lang: 'pt-BR', canonical: 'https://actualpl.us/', locale: 'pt_BR', other: 'en_US', shots: 'assets/shots/' },
   { file: 'site/en/index.html', lang: 'en', canonical: 'https://actualpl.us/en/', locale: 'en_US', other: 'pt_BR', shots: '/assets/shots/en/' },
 ];
 
-for (const page of PAGES) test(`site ${page.lang}: canonical, hreflang and Open Graph alternates`, () => {
+for (const page of PAGES) test(`site ${page.lang}: canonical, hreflang and Open Graph alternates`, (t) => {
+  if (semSite(t)) return;
   const html = read(page.file);
   assert.match(html, new RegExp(`<html lang="${page.lang}">`));
   assert.match(html, new RegExp(`<link rel="canonical" href="${page.canonical.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}">`));
@@ -26,7 +35,8 @@ for (const page of PAGES) test(`site ${page.lang}: canonical, hreflang and Open 
   assert.match(html, new RegExp(`"inLanguage":"${page.lang}"`));
 });
 
-test('site: each language links to the equivalent page and does not reuse the other language screenshots', () => {
+test('site: each language links to the equivalent page and does not reuse the other language screenshots', (t) => {
+  if (semSite(t)) return;
   const pt = read('site/index.html');
   const en = read('site/en/index.html');
   assert.match(pt, /class="lang-link" href="\/en\/" hreflang="en" lang="en">EN<\/a>/);
@@ -41,7 +51,8 @@ test('site: each language links to the equivalent page and does not reuse the ot
   for (const shot of ptShots) assert.match(shot, /^assets\/shots\/[^/]+$/, `${shot} is not the Portuguese capture`);
 });
 
-test('site: FAQ shown on the page matches the structured data', () => {
+test('site: FAQ shown on the page matches the structured data', (t) => {
+  if (semSite(t)) return;
   for (const { file } of PAGES) {
     const html = read(file);
     const faq = [...html.matchAll(/<script type="application\/ld\+json">\s*([\s\S]*?)<\/script>/g)]
@@ -53,7 +64,8 @@ test('site: FAQ shown on the page matches the structured data', () => {
   }
 });
 
-test('site: both languages count visits with the same Cloudflare token and say so in the footer', () => {
+test('site: both languages count visits with the same Cloudflare token and say so in the footer', (t) => {
+  if (semSite(t)) return;
   const tokens = PAGES.map(({ file }) => {
     const html = read(file);
     assert.match(html.match(/<footer[\s\S]*?<\/footer>/)[0], /Cloudflare Web Analytics/, `${file}: visitors are not told`);
@@ -66,7 +78,8 @@ test('site: both languages count visits with the same Cloudflare token and say s
   assert.equal(tokens[0], tokens[1]);
 });
 
-test('site: the FAQ promises no more connector tools than the catalog publishes', () => {
+test('site: the FAQ promises no more connector tools than the catalog publishes', (t) => {
+  if (semSite(t)) return;
   const { TOOLS } = require('../daemon/mcp-tools.js');
   for (const { file } of PAGES) {
     const promised = Number(read(file).match(/(?:mais de|More than) (\d+) (?:ferramentas|lookup tools)/)[1]);
@@ -75,7 +88,8 @@ test('site: the FAQ promises no more connector tools than the catalog publishes'
   assert.ok(TOOLS.every(tool => tool.annotations.readOnlyHint === true), 'the FAQ says every tool is read-only');
 });
 
-test('site: both languages have the same sections and keep previously published anchors', () => {
+test('site: both languages have the same sections and keep previously published anchors', (t) => {
+  if (semSite(t)) return;
   const ids = PAGES.map(({ file }) => [...read(file).matchAll(/\bid="([^"]+)"/g)].map(match => match[1]));
   assert.deepEqual(ids[0], ids[1]);
   assert.equal(new Set(ids[0]).size, ids[0].length, 'duplicate id');
@@ -83,13 +97,17 @@ test('site: both languages have the same sections and keep previously published 
     'sistema', 'open-finance', 'aparelhos', 'faq', 'demo', 'demo-guide']) assert.ok(ids[0].includes(id), `missing #${id}`);
 });
 
-test('every English capture referenced by the page and the README exists', () => {
+test('site: every English capture referenced by the page exists', (t) => {
+  if (semSite(t)) return;
   const en = read('site/en/index.html');
   const shots = new Set([...en.matchAll(/(?:src|srcset|data-shot)="([^"]*assets\/shots\/[^"]+)"/g)]
     .map(m => m[1].split(/\s+/)[0]));
   for (const shot of shots) {
     assert.ok(fs.existsSync(path.join(SITE, shot.replace(/^\//, ''))), `missing ${shot}`);
   }
+});
+
+test('every English capture referenced by the README exists', () => {
   const readme = read('README.en.md');
   for (const match of readme.matchAll(/assets\/screenshots\/en\/([\w.-]+\.png)/g)) {
     assert.ok(fs.existsSync(path.join(ROOT, 'assets', 'screenshots', 'en', match[1])),
@@ -97,7 +115,8 @@ test('every English capture referenced by the page and the README exists', () =>
   }
 });
 
-test('sitemap lists both languages with reciprocal alternates', () => {
+test('sitemap lists both languages with reciprocal alternates', (t) => {
+  if (semSite(t)) return;
   const xml = read('site/sitemap.xml');
   assert.match(xml, /xmlns:xhtml="http:\/\/www\.w3\.org\/1999\/xhtml"/);
   assert.match(xml, /<loc>https:\/\/actualpl\.us\/<\/loc>/);
@@ -107,7 +126,8 @@ test('sitemap lists both languages with reciprocal alternates', () => {
   assert.equal((xml.match(/hreflang="x-default"/g) || []).length, 2);
 });
 
-test('404 page carries both languages and switches by the explicit URL', () => {
+test('404 page carries both languages and switches by the explicit URL', (t) => {
+  if (semSite(t)) return;
   const html = read('site/404.html');
   assert.match(html, /data-pt="Página não encontrada\." data-en="Page not found\."/);
   assert.match(html, /data-pt="← Voltar ao início" data-en="← Back to the home page"/);

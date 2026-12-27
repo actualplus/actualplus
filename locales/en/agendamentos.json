@@ -222,6 +222,7 @@
   "http.occurrenceNotFound": "Schedule not found.",
   "http.occurrenceCompleted": "The schedule is already completed.",
   "http.occurrenceNoNextDate": "The schedule has no next occurrence.",
+  "http.occurrenceAlreadyResolved": "This occurrence has already been resolved. Reload and try again.",
   "http.occurrenceDateMismatch": "The date is not an occurrence of this schedule.",
   "http.occurrenceTransactionInvalid": "Invalid transaction for this occurrence.",
   "http.occurrenceFailed": "Could not resolve the occurrence.",

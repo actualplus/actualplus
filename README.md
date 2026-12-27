@@ -359,7 +359,7 @@ vai para um serviço que você configurou, com a sua credencial:
 - [Referência](docs/referencia.md): comandos, configuração, horários, segurança, backup e arquitetura
 - [PARAMETERS.md](PARAMETERS.md): cada parâmetro da Configuração
 - [MCP.md](MCP.md): conector para Claude e ChatGPT
-- Apresentação "Actual+ por dentro", com a arquitetura e o processo: [PDF](site/apresentacao/actualplus-por-dentro.pdf) e [PowerPoint](site/apresentacao/actualplus-por-dentro.pptx)
+- Apresentação "Actual+ por dentro", com a arquitetura e o processo: [PDF](https://actualpl.us/apresentacao/actualplus-por-dentro.pdf) e [PowerPoint](https://actualpl.us/apresentacao/actualplus-por-dentro.pptx)
 - [CHANGELOG.md](CHANGELOG.md) e [releases](https://github.com/actualplus/actualplus/releases): o que mudou
 
 ## Contribuir e relatar problemas
