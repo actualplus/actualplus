@@ -91,12 +91,12 @@ function _divergenceBadge(item, occurrence) {
   return `<span class="sched-label sched-label--divergence" role="img" aria-label="${tip}" data-tooltip="${tip}">${esc(Model.divergenceLabel())}</span>`;
 }
 
-/** @param {any} item @returns {string} */
-function _status(item) {
-  if (!item.next) return '';
-  if (item.next.divergence) return _divergenceBadge(item, item.next);
-  if (item.next.status === 'overdue') return schedStatusBadge({ daysLate: item.next.daysLate });
-  if (item.next.status === 'today') return `<span class="sched-label sched-label--pending">${tx('status.today')}</span>`;
+/** @param {any} item @param {any} [next] @returns {string} */
+function _status(item, next = item.next) {
+  if (!next) return '';
+  if (next.divergence) return _divergenceBadge(item, next);
+  if (next.status === 'overdue') return schedStatusBadge({ daysLate: next.daysLate });
+  if (next.status === 'today') return `<span class="sched-label sched-label--pending">${tx('status.today')}</span>`;
   return '';
 }
 
@@ -107,7 +107,7 @@ function _monthDates(item) {
   return dates.map(d => {
     const badge = d.status === 'paid' ? `<span class="sched-label sched-label--paid">${tx('status.paid')}</span>`
       : d.status === 'skipped' ? `<span class="sched-label sched-label--skipped">${tx('status.skipped')}</span>`
-        : _status({ next: d });
+        : _status(item, d);
     return `<span>${esc(Model.monthDatesText([{ ...d, status: 'upcoming' }]))}${badge}</span>`;
   }).join(', ');
 }
@@ -421,7 +421,11 @@ function _changeCompletedPage(button) {
   if (!pager) return;
   _completedPage = pager.page;
   _renderCompleted(details);
-  button.closest('.ag-pagination')?.scrollIntoView({ block: 'nearest' });
+  if (button.disabled) {
+    const target = details.querySelector(pager.page === 0 ? '[data-ag-page="1"]' : '[data-ag-page="-1"]');
+    /** @type {HTMLButtonElement|null} */ (target)?.focus({ preventScroll: true });
+  }
+  details.querySelector('.ag-pagination')?.scrollIntoView({ block: 'nearest' });
 }
 
 /** Cruzou a largura do computador: o tamanho da página mudou. */

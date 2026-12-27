@@ -118,7 +118,6 @@ function fetchSchedulePaymentCandidates(id, isoDate, db) {
   const compute = _db => {
     const row = _fetchAllScheduleRows(_db, _fetchCategoryMap(_db)).find(item => item.id === id);
     if (!row) throw scheduleActionError('SCHEDULE_NOT_FOUND', 'agendamento não encontrado');
-    const dueInt = toInt(isoDate);
     const fromInt = dates.abDateInt(dates.parseIso(dates.addDays(isoDate, -45)));
     const toIntDate = dates.abDateInt(dates.parseIso(dates.addDays(isoDate, 45)));
     const amount = Number(row._amount) || 0;
@@ -129,9 +128,13 @@ function fetchSchedulePaymentCandidates(id, isoDate, db) {
       WHERE ${PAYMENT_ELIGIBLE_SQL}
         AND t.acct = ? AND (t.schedule IS NULL OR t.schedule = '')
         AND t.date >= ? AND t.date <= ?
-      ORDER BY ABS(t.amount - ?), ABS(t.date - ?), t.date DESC
+      ORDER BY ABS(t.amount - ?),
+        ABS(julianday(substr(CAST(t.date AS TEXT), 1, 4) || '-'
+          || substr(CAST(t.date AS TEXT), 5, 2) || '-'
+          || substr(CAST(t.date AS TEXT), 7, 2)) - julianday(?)),
+        t.date DESC
       LIMIT 20
-    `).all(row.sourceAccount, fromInt, toIntDate, amount, dueInt)
+    `).all(row.sourceAccount, fromInt, toIntDate, amount, isoDate)
       .map(candidate => ({ id: candidate.id, date: dateIntToIso(candidate.date),
         amount: candidate.amount, payee: candidate.payee || '',
         currency: row.sourceUsd ? 'USD' : 'BRL' }));

@@ -1,0 +1,1 @@
+- Site: visitas contadas com o Cloudflare Web Analytics, sem cookies, com aviso no rodapé.

@@ -221,3 +221,11 @@ test('divergência: selo e tooltip dizem para onde o Actual avançou e qual ocor
   assert.equal(en.divergenceTip(divergent, occurrence),
     'Actual moved this schedule to Dec 15 without a recorded payment for Nov 15.');
 });
+
+test('divergência: ocorrência mensal sem dueDate usa a data da ocorrência no selo', () => {
+  const divergent = item('condominio', { nextDate: '2026-12-15' });
+  assert.equal(pt.divergenceTip(divergent, { date: '2026-11-16' }),
+    'O Actual avançou este agendamento para 15/12 sem pagamento registrado para 16/11.');
+  assert.equal(en.divergenceTip(divergent, { date: '2026-11-16' }),
+    'Actual moved this schedule to Dec 15 without a recorded payment for Nov 16.');
+});

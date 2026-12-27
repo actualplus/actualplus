@@ -99,6 +99,36 @@ test('Agendamentos: divergência em 360/390/412/440/1440', async t => {
   }
 });
 
+test('Agendamentos: selo de divergência no filtro mensal mostra as duas datas', async t => {
+  const server = createFakeServer();
+  await new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(undefined)));
+  t.after(() => server.close());
+  const port = /** @type {any} */ (server.address()).port;
+  const browser = await launchShared(chromium);
+  t.after(() => browser.close());
+  const data = buildAgendamentosFixture();
+  const item = data.items.find(entry => entry.id === 'condominio');
+  const occurrence = data.months.find(month => month.month === '2026-11')
+    .occurrences.find(entry => entry.id === item.id);
+  occurrence.status = 'overdue';
+  occurrence.divergence = true;
+  occurrence.daysLate = 5;
+  item.nextDate = '2026-12-15';
+  const expectedDate = `${occurrence.date.slice(8, 10)}/${occurrence.date.slice(5, 7)}`;
+  const { context, page, errors } = await openPage(browser, port, 1440);
+  await page.route('**/api/agendamentos', async route => route.fulfill({ json: data }));
+  await page.goto(`http://127.0.0.1:${port}/agendamentos`, { waitUntil: 'domcontentloaded' });
+  await page.locator('#ag-content').waitFor({ state: 'visible' });
+  await page.locator('[data-month="2026-11"]').click();
+  const badge = page.locator('.ag-row .sched-label--divergence:visible').first();
+  await badge.waitFor({ state: 'visible' });
+  const tip = semNbsp(await badge.getAttribute('data-tooltip'));
+  assert.equal(tip, `O Actual avançou este agendamento para 15/12 sem pagamento registrado para ${expectedDate}.`);
+  assert.equal(await badge.getAttribute('aria-label'), await badge.getAttribute('data-tooltip'));
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 test('Agendamentos: candidatos preservam sinal e moeda da conta', async t => {
   const server = createFakeServer();
   await new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(undefined)));

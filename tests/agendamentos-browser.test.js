@@ -437,6 +437,41 @@ for (const screen of SCREENS) {
     assert.deepEqual(errors, []);
   });
 
+  test(`agendamentos (${screen.label}): paginação dos concluídos transfere o foco ao desabilitar o botão`, async t => {
+    const env = await openBrowser(t);
+    if (!env) return;
+    const size = screen.mobile ? 20 : 50;
+    const total = 2 * size + 5;
+    const data = buildAgendamentosFixture();
+    const base = data.completed[0];
+    data.completed = Array.from({ length: total }, (_, n) => ({ ...base, id: `done-${n}`, name: `Concluído ${n}` }));
+    const { page, errors } = await openPage(env, screen, () => data);
+
+    const done = page.locator('.ag-done');
+    if (screen.mobile) await done.locator('summary').tap(); else await done.locator('summary').click();
+    await page.waitForFunction(() => document.querySelectorAll('.ag-done .glist-row').length === (window.innerWidth < 768 ? 20 : 50));
+    const bar = done.locator('.ag-pagination');
+    const previous = bar.locator('[data-ag-page="-1"]');
+    const next = bar.locator('[data-ag-page="1"]');
+
+    await next.click();
+    await next.focus();
+    await page.keyboard.press('Enter');
+    assert.equal(await bar.locator('.ag-page-status').innerText(), `${2 * size + 1}–${total} de ${total}`);
+    assert.equal(await next.isDisabled(), true);
+    assert.equal(await previous.evaluate(el => el === document.activeElement), true,
+      'foco vai para Anterior ao chegar à última página');
+
+    await page.keyboard.press('Enter');
+    assert.equal(await bar.locator('.ag-page-status').innerText(), `${size + 1}–${2 * size} de ${total}`);
+    await page.keyboard.press('Enter');
+    assert.equal(await bar.locator('.ag-page-status').innerText(), `1–${size} de ${total}`);
+    assert.equal(await previous.isDisabled(), true);
+    assert.equal(await next.evaluate(el => el === document.activeElement), true,
+      'foco vai para Próximo ao voltar à primeira página');
+    assert.deepEqual(errors, []);
+  });
+
   test(`agendamentos (${screen.label}): refresh que encolhe o grupo reconcilia a página`, async t => {
     const env = await openBrowser(t);
     if (!env) return;

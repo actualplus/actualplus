@@ -430,9 +430,10 @@
    * @param {string} iso @returns {string} */
   const listDate = iso => Fmt.fmtDayMonth(iso);
 
-  /** Vencimento a mostrar: o do dia útil. `dueDate` segue identificando a ocorrência nas ações.
-   * @param {{dueDate: string, adjustedDate?: string}} occurrence @returns {string} */
-  const dueShown = occurrence => occurrence.adjustedDate || occurrence.dueDate;
+  /** Vencimento a mostrar: o do dia útil. `dueDate` segue identificando a ocorrência nas ações;
+   * a ocorrência mensal já traz a data ajustada em `date`.
+   * @param {{dueDate?: string, adjustedDate?: string, date?: string}} occurrence @returns {string} */
+  const dueShown = occurrence => occurrence.adjustedDate || occurrence.dueDate || occurrence.date || '';
 
   /** Dia da semana da próxima data; quando o fim de semana ou feriado a moveu, diz de onde.
    * @param {{date: string, nominal: string|null, holiday?: boolean}} d @returns {string} */
@@ -618,7 +619,7 @@
 
   /** Tooltip do selo de divergência: para onde o Actual avançou e qual
    * ocorrência ficou sem pagamento. @param {{nextDate?: string|null}} item
-   * @param {{dueDate: string}} occurrence @returns {string} */
+   * @param {{dueDate?: string, adjustedDate?: string, date?: string}} occurrence @returns {string} */
   function divergenceTip(item, occurrence) {
     return t('divergence.tooltip', {
       next: Fmt.fmtDayMonth(item.nextDate || ''),

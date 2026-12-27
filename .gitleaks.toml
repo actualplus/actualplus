@@ -10,3 +10,10 @@ paths = ['''tests/webpush-crypto\.test\.js''']
 [[allowlists]]
 description = "Chave TLS descartável gerada para o servidor localhost dos testes de rede"
 paths = ['''tests/fixtures/netcheck-key\.pem''']
+
+[[allowlists]]
+description = "Token público do Cloudflare Web Analytics, visível no HTML do site"
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexes = ['''^b434d05b183e4274bf8fb1b3d320ec6d$''']
+paths = ['''^site/(en/)?index\.html$''']

@@ -53,6 +53,19 @@ test('site: FAQ shown on the page matches the structured data', () => {
   }
 });
 
+test('site: both languages count visits with the same Cloudflare token and say so in the footer', () => {
+  const tokens = PAGES.map(({ file }) => {
+    const html = read(file);
+    assert.match(html.match(/<footer[\s\S]*?<\/footer>/)[0], /Cloudflare Web Analytics/, `${file}: visitors are not told`);
+    const beacons = [...html.matchAll(/<script type="module" src="https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js" data-cf-beacon='([^']+)'><\/script>/g)];
+    assert.equal(beacons.length, 1, `${file}: expected one beacon`);
+    const { token } = JSON.parse(beacons[0][1]);
+    assert.match(token, /^[0-9a-f]{32}$/, `${file}: invalid token`);
+    return token;
+  });
+  assert.equal(tokens[0], tokens[1]);
+});
+
 test('site: the FAQ promises no more connector tools than the catalog publishes', () => {
   const { TOOLS } = require('../daemon/mcp-tools.js');
   for (const { file } of PAGES) {

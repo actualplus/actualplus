@@ -35,13 +35,13 @@ db.prepare('INSERT INTO categories (id, name, cat_group, is_income, hidden) VALU
   .run('cat', '🏠 Moradia', 'g', 0);
 db.prepare('INSERT INTO category_mapping (id, transferId) VALUES (?, ?)').run('cat', 'cat');
 
-/** @param {string} id @param {number} next @param {string} [start] */
-function schedule(id, next, start = '2026-01-15') {
+/** @param {string} id @param {number} next @param {string} [start] @param {number} [amount] */
+function schedule(id, next, start = '2026-01-15', amount = -10000) {
   db.prepare('INSERT INTO rules (id, stage, conditions, actions) VALUES (?, ?, ?, ?)').run(
     `r_${id}`, null,
     JSON.stringify([
       { field: 'account', op: 'is', value: 'conta' },
-      { field: 'amount', op: 'is', value: -10000 },
+      { field: 'amount', op: 'is', value: amount },
       { field: 'date', op: 'isapprox', value: { frequency: 'monthly', interval: 1, start, patterns: [], endMode: 'never' } },
     ]),
     JSON.stringify([{ field: 'category', op: 'set', value: 'cat' }]));
@@ -210,4 +210,21 @@ test('serviço: filho de split não é candidato e o vínculo é recusado sem es
     sdk.linkSchedulePayment = original;
   }
   assert.equal(calls, 0, 'a validação recusa antes de chamar o SDK');
+});
+
+test('serviço: candidatos ordenam pela distância em dias corridos antes do limite de 20', () => {
+  const { fetchSchedulePaymentCandidates } = require('../actual/schedule-occurrences-service.js');
+  schedule('virada', 20261101, '2026-01-01', -77777);
+  const insert = db.prepare(`INSERT INTO transactions (id, acct, category, amount, date, schedule,
+    isParent, isChild, parent_id, sort_order) VALUES (?, 'conta', 'cat', ?, ?, NULL, 0, 0, NULL, 0)`);
+  // Véspera (31/10) fica a 1 dia do vencimento (01/11); em AAAAMMDD a diferença é 70.
+  insert.run('virada-vespera', -77777, 20261031);
+  for (let day = 2; day <= 21; day++) insert.run(`virada-${day}`, -77777, 20261100 + day);
+
+  const candidates = fetchSchedulePaymentCandidates('virada', '2026-11-01');
+  assert.equal(candidates.length, 20);
+  assert.equal(candidates.some(candidate => candidate.id === 'virada-vespera'), true,
+    'a véspera do mês anterior está entre as 20 mais próximas');
+  assert.equal(candidates.some(candidate => candidate.id === 'virada-21'), false,
+    'o candidato a 20 dias fica de fora do limite');
 });
