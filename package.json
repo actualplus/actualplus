@@ -5,7 +5,7 @@
   "license": "MIT",
   "main": "sync.js",
   "scripts": {
-    "lint": "oxlint .",
+    "lint": "node scripts/lint-catraca.js",
     "test": "node scripts/test-subset.js all",
     "test:fast": "node scripts/test-subset.js fast",
     "test:browser": "node scripts/test-subset.js browser",

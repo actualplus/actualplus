@@ -1,8 +1,19 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["eslint", "typescript", "unicorn", "oxc", "import", "node", "promise"],
+  "jsPlugins": ["./scripts/lint/ap-plugin.mjs"],
   "categories": {
     "correctness": "error"
+  },
+  "rules": {
+    "ap/catch-mudo": "warn",
+    "ap/dia-utc": "warn",
+    "ap/escrita-direta": "warn",
+    "ap/html-sem-escape": "warn",
+    "ap/innerhtml": "warn",
+    "ap/mapa-objeto": "warn",
+    "ap/por-nome": "warn",
+    "ap/relogio": "warn"
   },
   "env": {
     "node": true,

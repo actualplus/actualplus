@@ -198,6 +198,10 @@ actualplus/
 └── tests/               # node:test — SQLite em memória e navegador (Chromium/WebKit)
 ```
 
+### Regras de lint
+
+O `npm run lint` roda o oxlint e uma catraca própria (`scripts/lint/ap-plugin.mjs` + `scripts/lint-baseline.json`) com oito regras para padrões que a história mostra virarem defeito: **catch-mudo** (erro capturado sem uso: trate ou registre com `warn(errMsg(e))` de `lib/utils.js`, ou `console.warn` no navegador); **innerhtml** (página troca o DOM direto: preserve o foco com `setMonthNavHtml`, `_syncCard` ou `_focusPage`); **relogio** (`new Date()`/`todayMonth()` direto: receba `now`/`hoje` por parâmetro e derive com `dates.monthKey`/`dates.isoDate`, ou use `currentMonth`/`currentToday` do payload no navegador); **por-nome** (casar ou indexar por nome: use o `id` estável em `Map`); **dia-utc** (`toISOString().slice()` e `new Date(texto)`: use `isoDate`/`parseIso`/`addDays` de `lib/dates.js`, ou `Fmt.fmtDayMonth`/`fmtDayHeader`); **escrita-direta** (`writeFile*` direto: use `saveState`, `saveParameters`, `documents.gravar`, `writeCredentials` ou tmp + `renameSync`); **mapa-objeto** (objeto literal como mapa: use `new Map()` ou `Object.create(null)` para chave de dado); e **html-sem-escape** (dado cru em HTML: use `esc()` de `web/components.js` ou `escapeHtml()` de `lib/localized-template.js`). As ocorrências herdadas estão congeladas por arquivo e regra: arquivo que piora reprova, arquivo novo entra limpo e quem melhora baixa o número com `node scripts/lint-catraca.js --update`. Exceção pontual só com `// ap-lint-disable-next-line <regra> -- motivo` (ou `ap-lint-disable-line`), e exceção sem motivo ou sem uso reprova.
+
 Estado em `~/.cache/actualplus/` (no Docker, `/data`):
 
 | Arquivo | Conteúdo |

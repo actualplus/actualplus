@@ -200,6 +200,10 @@ actualplus/
 └── tests/               # node:test — in-memory SQLite and browser (Chromium/WebKit)
 ```
 
+### Lint rules
+
+`npm run lint` runs oxlint and an own ratchet (`scripts/lint/ap-plugin.mjs` + `scripts/lint-baseline.json`) with eight rules for patterns that history shows becoming defects: **catch-mudo** (captured error never used: handle or log with `warn(errMsg(e))` from `lib/utils.js`, or `console.warn` in the browser); **innerhtml** (page replaces the DOM directly: preserve focus with `setMonthNavHtml`, `_syncCard` or `_focusPage`); **relogio** (`new Date()`/`todayMonth()` direct: receive `now`/`today` as a parameter and derive with `dates.monthKey`/`dates.isoDate`, or use the payload's `currentMonth`/`currentToday` in the browser); **por-nome** (match or index by name: use the stable `id` in a `Map`); **dia-utc** (`toISOString().slice()` and `new Date(text)`: use `isoDate`/`parseIso`/`addDays` from `lib/dates.js`, or `Fmt.fmtDayMonth`/`fmtDayHeader`); **escrita-direta** (`writeFile*` direct: use `saveState`, `saveParameters`, `documents.gravar`, `writeCredentials` or tmp + `renameSync`); **mapa-objeto** (object literal as a map: use `new Map()` or `Object.create(null)` for data keys); and **html-sem-escape** (raw data in HTML: use `esc()` from `web/components.js` or `escapeHtml()` from `lib/localized-template.js`). Inherited occurrences are frozen per file and rule: a file that gets worse fails, a new file enters clean, and an improvement requires lowering the number with `node scripts/lint-catraca.js --update`. A one-off exception is only allowed as `// ap-lint-disable-next-line <rule> -- reason` (or `ap-lint-disable-line`), and an exception without a reason or unused fails.
+
 State in `~/.cache/actualplus/` (in Docker, `/data`):
 
 | File | Contents |
