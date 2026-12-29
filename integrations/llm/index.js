@@ -15,11 +15,11 @@ const { resolveCategoryNames } = require('../../actual/categories.js');
 const suggestionStore = require('./suggestion-store.js');
 const { createLocaleContext } = require('../../lib/i18n.js');
 
-const anthropic = require('./anthropic.js');
 const { adapterFor, llmConfigured, providerChain } = require('./providers.js');
 const { validateReading } = require('./validate-reading.js');
 const { modelCapabilities } = require('./models.js');
 const { createExtractor } = require('./extract-statement.js');
+const { providerErrorDetail } = require('./error-detail.js');
 const { validateInput } = require('./tool-schema.js');
 const { foldKeepSpaces } = require('../../lib/text.js');
 
@@ -114,6 +114,7 @@ function _codigoErro(erro) {
  * não passa do prazo: o tempo limite de cada tentativa é o que sobra, e nova
  * tentativa que não cabe devolve a última resposta.
  * @param {any} adapter @param {string} url @param {any} opts @param {any} body @param {{ms: number}} [budget]
+ * @returns {Promise<any>} a resposta da última tentativa
  */
 async function tryModel(adapter, url, opts, body, budget) {
   let res;
@@ -165,6 +166,16 @@ const FALLBACK_MIN_MS = 60_000;
  * @param {number} status */
 const failoverStatus = status => status === 429 || status >= 500;
 
+/** `tryModel`, repetido uma vez com o teto do modelo quando o provedor recusa o pedido por ele.
+ * Devolve também o corpo que valeu.
+ * @param {any} adapter @param {string} url @param {any} opts @param {any} body @param {{ms: number}} [budget] */
+async function _postModel(adapter, url, opts, body, budget) {
+  const res = await tryModel(adapter, url, opts, body, budget);
+  const fitted = adapter.fitOutputLimit?.(body, res);
+  if (!fitted) return { res, sent: body };
+  return { res: await tryModel(adapter, url, opts, fitted, budget), sent: fitted };
+}
+
 /**
  * Opções da requisição pela CAPACIDADE do modelo, lida da API, nunca por
  * tabela de nomes:
@@ -199,17 +210,20 @@ async function _modelOptions(model, task, schema, provider = 'anthropic') {
  * (cada um com as opções de raciocínio das SUAS capacidades); e, esgotados, o provedor de
  * reserva com o modelo dele — tudo dentro do prazo `budget`. Erro de rede e timeout também
  * passam para a reserva. O provedor em backoff é pulado. A resposta traz `provider` (quem
- * respondeu): é com o adaptador dele que ela se lê (`parseLlm`).
- * `user` é texto ou, para PDF, a lista de blocos de conteúdo; `maxTokens` troca o teto padrão.
+ * respondeu): é com o adaptador dele que ela se lê (`parseLlm`). Falha HTTP vai ao log com o
+ * motivo saneado, que também volta em `detail`.
+ * `user` é texto, a lista de blocos de conteúdo ou uma função do adaptador que a monta (o PDF
+ * tem formato próprio em cada provedor); `maxTokens` troca o teto padrão.
  * `pdf` restringe a cadeia aos provedores que leem PDF.
  * `tools` e `messages` (turnos neutros, ver `llmToolLoop`) habilitam chamada de ferramentas e
  * substituem `user`; sem eles, a requisição é a de sempre.
  * `aoDespachar` avisa UMA vez, depois da preparação local e imediatamente antes do
  * primeiro POST: retry e fallback continuam sendo a mesma chamada lógica.
- * @param {{task: 'classify'|'reading'|'extract', system: string, user?: string|any[], schema?: any,
+ * @param {{task: 'classify'|'reading'|'extract', system: string,
+ *   user?: string|any[]|((adapter: any) => any[]), schema?: any,
  *   maxTokens?: number, pdf?: boolean, deadlineMs?: number, tools?: any[], messages?: any[],
  *   aoDespachar?: () => void}} req
- * @returns {Promise<{status: number, body: any, provider: string, model: string}>}
+ * @returns {Promise<{status: number, body: any, provider: string, model: string, detail?: string}>}
  */
 async function llmRequest({ task, system, user = '', schema, maxTokens = MAX_OUTPUT_TOKENS,
   pdf = false, deadlineMs, tools, messages, aoDespachar }) {
@@ -234,7 +248,7 @@ async function llmRequest({ task, system, user = '', schema, maxTokens = MAX_OUT
   const budget = total ? { ms: total } : undefined;
   const enoughBudget = () => !(budget && budget.ms < FALLBACK_MIN_MS);
 
-  /** @type {{status: number, body: any, provider: string, model: string}|null} */
+  /** @type {{status: number, body: any, provider: string, model: string, detail?: string}|null} */
   let last = null;
   /** @type {unknown} */
   let firstError = null;
@@ -252,18 +266,24 @@ async function llmRequest({ task, system, user = '', schema, maxTokens = MAX_OUT
         ...(tools?.length ? { tools } : {}),
         ...(messages ? { messages } : {}),
       };
-      const { url, headers, body } = adapter.buildRequest(system, user, model, maxTokens, options, cfg);
+      const content = typeof user === 'function' ? user(adapter) : user;
+      const { url, headers, body } = adapter.buildRequest(system, content, model, maxTokens, options, cfg);
       // Fronteira do despacho: a preparação local (capacidades, prompt, requisição)
       // terminou; daqui em diante timeout, rede ou HTTP são tentativas reais.
       if (!despachado) { despachado = true; aoDespachar?.(); }
-      const timeoutMs = Math.max(TASK_TIMEOUT_MS[task] ?? 0, cfg.timeoutMs ?? 0) || undefined;
-      const res = await tryModel(adapter, url, {
+      const timeoutMs = Math.max(
+        TASK_TIMEOUT_MS[task] ?? 0, adapter.minTimeoutMs ?? 0, cfg.timeoutMs ?? 0) || undefined;
+      const { res, sent } = await _postModel(adapter, url, {
         method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' },
         ...(timeoutMs ? { timeoutMs } : {}),
         // Repetir um timeout não faz o modelo (lento, local) responder mais rápido.
-        ...(budget || entry.id === 'custom' ? { noRetryTimeout: true } : {}),
+        ...(budget || entry.id === 'custom' || adapter.minTimeoutMs ? { noRetryTimeout: true } : {}),
       }, body, budget);
-      return { status: res.status, body: res.body, provider: entry.id, model };
+      const out = { status: res.status, body: res.body, provider: entry.id, model };
+      if (res.status === 200) return out;
+      const detail = providerErrorDetail(res.body, { status: res.status, sent, pdf });
+      warn(`⚠️  LLM ${entry.id} (${model}) respondeu HTTP ${res.status}${detail ? `: ${detail}` : ''}`);
+      return { ...out, detail };
     };
 
     let res;
@@ -292,8 +312,7 @@ async function llmRequest({ task, system, user = '', schema, maxTokens = MAX_OUT
       log(`  🤖 LLM ${task}: ${entry.id}${entry.role === 'backup' ? ' (reserva)' : ''} · ${res.model}`);
       return res;
     }
-    // Erro de requisição (400, chave inválida…): a reserva não o conserta; fica no aviso.
-    warn(`⚠️  LLM ${entry.id} (${res.model}) respondeu HTTP ${res.status}`);
+    // Erro de requisição (400, chave inválida…): a reserva não o conserta.
     if (!failoverStatus(res.status)) return res;
   }
 
@@ -1036,7 +1055,7 @@ async function generateReading(kind, facts, context = null) {
     const factsLabel = ctx.t('llm:reading.factsLabel');
     const res = await llmRequest({ task: 'reading', system, user: `${factsLabel}:\n${facts}` });
     if (res.status !== 200) {
-      warn(`⚠️  ${label}: LLM HTTP ${res.status} — ${JSON.stringify(res.body).slice(0, 200)}`);
+      warn(`⚠️  ${label}: LLM HTTP ${res.status}${res.detail ? ` — ${res.detail}` : ''}`);
       return none;
     }
     const parsed = parseLlm(res);
@@ -1056,7 +1075,7 @@ async function generateReading(kind, facts, context = null) {
 }
 
 /** PDF (extrato de dívida, holerite ou extrato do FGTS) → JSON ainda não validado. Só lê PDF o
- * provedor da cadeia que o suporta (hoje, a Anthropic): principal sem PDF e reserva com PDF
+ * provedor da cadeia que o suporta (Anthropic e OpenAI): principal sem PDF e reserva com PDF
  * segue pela reserva; sem nenhum, a extração avisa em vez de quebrar. A resposta é lida pelo
  * adaptador de quem respondeu. @param {'statement'|'payslip'|'fgts'} document */
 function _pdfExtractor(document) {
@@ -1064,7 +1083,8 @@ function _pdfExtractor(document) {
     request: req => llmRequest({ ...req, pdf: true }),
     adapter: {
       get supportsPdf() { return providerChain(config.llm).some(entry => entry.adapter.supportsPdf); },
-      pdfUserContent: anthropic.pdfUserContent,
+      pdfUserContent: (/** @type {Buffer} */ pdf, /** @type {string} */ text) =>
+        (/** @type {any} */ chosen) => chosen.pdfUserContent(pdf, text),
       parseResponse: (/** @type {any} */ body, /** @type {any} */ res) => adapterFor(res?.provider || 'anthropic').parseResponse(body),
     },
     provider: () => config.llm.provider,

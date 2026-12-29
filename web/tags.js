@@ -27,6 +27,7 @@ var _searchTimer = 0;
 
 function periodOf(month) { return Model.periodForMonth(month, todayISO()); }
 
+/** @param {string} month @returns {`/api/tags?${string}`} */
 function catalogoUrl(month) {
   var range = periodOf(month);
   return '/api/tags?from=' + encodeURIComponent(range.from) + '&to=' + encodeURIComponent(range.to) + '&ocultas=1';

@@ -477,10 +477,6 @@ function fetchXfersFlowHistory(n = 6, anchorMonth = _monthKey(new Date())) {
  * @param {{[catId:string]: {cat: string, grp: string}}} [catById]
  * @param {number} [saldoAbertura] Saldo em caixa (centavos) antes da 1ª ocorrência —
  *   sem isso o acumulado é só o líquido dos agendamentos, não um saldo projetado.
- * @returns {Array<{date: string, name: string, amount: number, cumulative: number, id?: string|null,
- *                  catId: string|null, category: string|null, group: string|null, kind?: string,
- *                  accountName?: string|null, scheduleId?: string|null, overdue?: boolean,
- *                  originalDueDate?: string|null}>}
  */
 function _buildProjecao(rows, catById = {}, saldoAbertura = 0) {
   const mapped = rows.map(r => {
@@ -519,7 +515,8 @@ function _buildProjecao(rows, catById = {}, saldoAbertura = 0) {
       Object.assign(result, { kind, accountName, scheduleId, overdue, originalDueDate });
     }
     if (parts) Object.assign(result, { parts });
-    return result;
+    return (/** @type {typeof result & Partial<Pick<typeof mapped[number],
+     *   'kind' | 'accountName' | 'scheduleId' | 'overdue' | 'originalDueDate' | 'parts'>>} */ (result));
   });
 }
 
@@ -827,7 +824,7 @@ function fetchOffBudgetProjectionInputs(anchorInt, histMonths, db) {
  * @param {object} [db]  handle SQLite pré-aberto — testes injetam `:memory:`;
  *   sem isso, abre a base de produção via withDb.
  * @param {Date} [now]
- * @returns {object[]}
+ * @returns {Array<ReturnType<typeof _buildProjecao>[number] & {installment?: LinkedPurchaseInstallment}>}
  */
 function fetchProjecaoCaixa(days = 60, db, now = new Date()) {
   const compute = (_db) => {
@@ -856,7 +853,7 @@ function fetchProjecaoCaixa(days = 60, db, now = new Date()) {
     return projecao.map(p => p.kind === 'future-transaction' && comParcela.has(p.id)
       ? { ...p, installment: comParcela.get(p.id) } : p);
   };
-  return db ? compute(db) : withDb(compute);
+  return db ? compute(db) : /** @type {ReturnType<typeof compute>} */ (withDb(compute));
 }
 
 /**

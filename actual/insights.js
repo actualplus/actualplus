@@ -1643,6 +1643,7 @@ function closingBalanceOf(account, closing) {
   return { balance: account.balance, balanceSource: 'razao' };
 }
 
+/** @param {string} monthStr @param {object} [db] @returns {ReturnType<typeof _buildAccountsReport>} */
 function fetchAccountsReport(monthStr, db) {
   const [year, month] = monthStr.split('-').map(Number);
   if (db) return _buildAccountsReport(db, year, month, monthStr);

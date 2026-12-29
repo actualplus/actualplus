@@ -253,6 +253,7 @@ function createDividaExtrato(overrides = {}) {
     } catch (e) {
       if (!(e instanceof core.StatementError)) throw e;
       const error = e;
+      if (error.issue) return { error: fail(422, error.issue.code, { statement: doc }, { date: error.issue.date }) };
       const extra = { statement: doc, errors: error.errors ?? [] };
       if (error.code === 'otherContract') {
         return { error: fail(422, 'otherContract', extra, { found: error.found, expected: error.expected }) };

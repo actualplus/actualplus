@@ -7,8 +7,8 @@
 const anthropic = require('./anthropic.js');
 const openai = require('./openai.js');
 
-/** Anthropic fala o Messages API; os demais, o chat completions compatível com OpenAI. */
-const ADAPTERS = { anthropic, openai, deepseek: openai, custom: openai };
+/** Anthropic fala o Messages API; os demais, chat completions (a OpenAI com o adaptador dela). */
+const ADAPTERS = { anthropic, openai: openai.official, deepseek: openai, custom: openai };
 
 /** @param {string} id */
 function adapterFor(id) {

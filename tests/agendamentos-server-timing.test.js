@@ -16,7 +16,7 @@ test('GET /api/agendamentos informa projeção e payload separados no Server-Tim
   agendamentos.fetchSchedulesPageProjected = async (_now, _getDates, timings) => {
     builds++;
     if (timings) { timings.projectionMs = 12.3; timings.payloadMs = 4.5; }
-    return {
+    const fixture = {
       asOf: '2026-10-20',
       monthlyCost: 0,
       monthlyIncome: 0,
@@ -25,6 +25,8 @@ test('GET /api/agendamentos informa projeção e payload separados no Server-Tim
       items: [{ id: 'secreto', name: 'Nome Pessoal Secreto', direction: 'out', pillar: 'fixed' }],
       completed: [],
     };
+    // Este stub só exercita os cabeçalhos, sem projetar ocorrências.
+    return /** @type {Awaited<ReturnType<typeof original>>} */ (/** @type {unknown} */ (fixture));
   };
   t.after(() => { agendamentos.fetchSchedulesPageProjected = original; });
 

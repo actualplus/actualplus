@@ -743,7 +743,7 @@
 
   // ─── EXPORTS ────────────────────────────────────────────────────────────────
 
-  window.Charts = {
+  const api = {
     ensureChartJs:    ensureChartJs,
     cssVar:            cssVar,
     chartColors:      chartColors,
@@ -772,4 +772,6 @@
     moneyShort:       moneyShort,
     destroyChart:     destroyChart,
   };
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  if (typeof window !== 'undefined') window.Charts = api;
 })();

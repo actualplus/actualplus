@@ -182,11 +182,74 @@ function _validateBankCharge(doc) {
   return errors;
 }
 
-/** Extrato recebido (antes de fundir ao store): `validateContract` mais a convenção da prestação do banco.
- * @param {any} doc @returns {string[]} */
-function validateStatement(doc) {
-  const errors = validateContract(doc);
-  return errors.length ? errors : _validateBankCharge(doc);
+/** @param {DebtContract} doc */
+function latestPaidInstallment(doc) {
+  return doc.prestacoes.reduce(/** @param {Installment|null} latest */ (latest, p) =>
+    p.pagamento !== null && (!latest || p.vencimento > latest.vencimento) ? p : latest, null);
+}
+
+/** @param {Installment} paid @param {Installment[]} open @param {number|null} header */
+function principalBalanceIssue(paid, open, header) {
+  const missingPrincipal = open.some(p => p.amortizacao === null);
+  const principal = open.reduce((total, p) => total + nz(p.amortizacao), 0);
+  const tolerance = open.length + 1; // Um centavo por amortização somada e pelo saldo.
+  if (header !== null && (missingPrincipal || paid.saldoApos !== header || Math.abs(header - principal) > tolerance)) {
+    return { code: 'headerBalance', date: paid.vencimento,
+      message: 'não foi possível confirmar o saldo do cabeçalho pelo principal das prestações em aberto' };
+  }
+  if (header === null && !missingPrincipal && Math.abs(nz(paid.saldoApos) - principal) > tolerance) {
+    return { code: 'principalBalance', date: paid.vencimento,
+      message: 'o saldo após o pagamento não bate com o principal das prestações em aberto' };
+  }
+  return null;
+}
+
+/** @param {DebtContract} doc @param {string[]} confirmedOpen @param {number|null} header */
+function receivedBalanceIssue(doc, confirmedOpen, header) {
+  const paid = latestPaidInstallment(doc);
+  if (!paid) return null;
+  const date = paid.vencimento;
+  const open = doc.prestacoes.filter(p => p.pagamento === null);
+  const unconfirmed = open.find(p => p.vencimento > date && p.vencimento <= doc.contrato.extratoEm
+    && !confirmedOpen.includes(p.vencimento));
+  if (unconfirmed) {
+    return { code: 'unconfirmedPayment', date: unconfirmed.vencimento,
+      message: 'não foi possível confirmar se a prestação foi paga ou está atrasada' };
+  }
+  if (paid.saldoApos === null) {
+    return { code: 'missingBalance', date, message: 'faltou o saldo da dívida após o pagamento desta prestação' };
+  }
+  if (paid.saldoApos === 0 && (open.length || (doc.contrato.prazoRemanescente ?? 0) > 0)) {
+    return { code: 'zeroBalance', date, message: 'o saldo após o pagamento veio zerado, mas ainda há prestações em aberto' };
+  }
+  // Sem cabeçalho, a soma só confere o saldo com o cronograma completo e sem correção monetária.
+  if (header === null && (!open.length || doc.contrato.prazoRemanescente !== open.length
+    || doc.contrato.indexador !== null || open.some(p => nz(p.correcao) !== 0))) return null;
+  return principalBalanceIssue(paid, open, header);
+}
+
+/** Os campos de conferência pertencem ao extrato recebido, não ao contrato gravado.
+ * @param {any} doc @param {boolean} [previous] */
+function validateReceivedStatement(doc, previous = false) {
+  if (!isRecord(doc)) return { errors: validateContract(doc) };
+  const { saldoDevedorAtualizado = null, prestacoesEmAberto = [], ...contract } = doc;
+  const errors = validateContract(contract);
+  if (errors.length) return { errors };
+  if (previous) return { errors: _validateBankCharge(contract) };
+  if (saldoDevedorAtualizado !== null && !isCents(saldoDevedorAtualizado)) {
+    return { errors: ['extrato: saldoDevedorAtualizado em centavos inteiros ou null'] };
+  }
+  if (!Array.isArray(prestacoesEmAberto) || prestacoesEmAberto.some(date =>
+    !contract.prestacoes.some(p => p.vencimento === date && date <= contract.contrato.extratoEm && p.pagamento === null))) {
+    return { errors: ['extrato: prestacoesEmAberto deve listar vencimentos até a emissão e sem pagamento'] };
+  }
+  const issue = receivedBalanceIssue(/** @type {DebtContract} */ (contract), prestacoesEmAberto, saldoDevedorAtualizado);
+  return issue ? { errors: [`prestação ${issue.date}: ${issue.message}`], issue } : { errors: _validateBankCharge(contract) };
+}
+
+/** @param {any} doc @param {boolean} [previous] */
+function validateStatement(doc, previous = false) {
+  return validateReceivedStatement(doc, previous).errors;
 }
 
 /**
@@ -218,23 +281,32 @@ function _overlay(base, incoming) {
   return out;
 }
 
+/** @param {DebtAccountRecord|null|undefined} existing @param {DebtContract} incoming */
+function isOlderStatement(existing, incoming) {
+  return !!existing && incoming.contrato.extratoEm < existing.contrato.extratoEm;
+}
+
 /**
- * Extrato novo sobre o anterior: vence campo a campo, `null` não apaga. Os contratos
- * anteriores do registro passam intactos. Extrato de OUTRO contrato é recusado: fundir
- * prestações de dois contratos misturaria saldos que não formam uma corrente.
+ * Extrato novo vence campo a campo, `null` não apaga. Extrato antigo do contrato atual
+ * mantém os termos gravados e só completa as prestações. Os contratos encerrados passam
+ * intactos. Extrato de OUTRO contrato é recusado.
  * @param {DebtAccountRecord|null|undefined} existing @param {DebtContract} incoming
+ * @param {boolean} [preserveStored]
  * @returns {DebtAccountRecord}
  */
-function mergeContract(existing, incoming) {
+function mergeContract(existing, incoming, preserveStored = isOlderStatement(existing, incoming)) {
   if (!existing) return incoming;
   if (existing.contrato.numero !== incoming.contrato.numero) {
     throw new TypeError(`contrato ${incoming.contrato.numero} ≠ registrado ${existing.contrato.numero};`
       + ' contrato encerrado vai com --anterior');
   }
   const byDue = new Map(existing.prestacoes.map(p => [p.vencimento, p]));
-  for (const p of incoming.prestacoes) byDue.set(p.vencimento, _overlay(byDue.get(p.vencimento) ?? p, p));
+  for (const p of incoming.prestacoes) {
+    const stored = byDue.get(p.vencimento) ?? p;
+    byDue.set(p.vencimento, preserveStored ? _overlay(p, stored) : _overlay(stored, p));
+  }
   return {
-    contrato: _overlay(existing.contrato, incoming.contrato),
+    contrato: preserveStored ? existing.contrato : _overlay(existing.contrato, incoming.contrato),
     prestacoes: [...byDue.values()].sort((a, b) => a.vencimento.localeCompare(b.vencimento)),
     ...(existing.anteriores ? { anteriores: existing.anteriores } : {}),
   };
@@ -257,7 +329,7 @@ function mergePrevious(record, incoming) {
   const index = anteriores.findIndex(c => c.contrato.numero === numero);
   const next = index === -1
     ? [...anteriores, incoming]
-    : anteriores.map((c, i) => (i === index ? mergeContract(c, incoming) : c));
+    : anteriores.map((c, i) => (i === index ? mergeContract(c, incoming, false) : c));
   return { ...record, anteriores: next };
 }
 
@@ -400,12 +472,13 @@ function createDebtContractsStore({ filePath = DEFAULT_FILE, db, onWarning } = {
 
   /** @param {string} accountId @param {DebtContract} incoming
    * @param {(record: DebtAccountRecord|undefined, incoming: DebtContract) => DebtAccountRecord} merge
+   * @param {boolean} [previous]
    * @returns {DebtAccountRecord} */
-  function save(accountId, incoming, merge) {
-    const errors = validateStatement(incoming);
+  function save(accountId, incoming, merge, previous = false) {
+    const errors = validateStatement(incoming, previous);
     if (errors.length) throw new TypeError(`extrato inválido:\n  ${errors.join('\n  ')}`);
     const next = documents.atualizar(/** @param {DebtContractsDocument} doc */ doc => {
-      const merged = merge(doc.contas[accountId], incoming);
+      const merged = merge(doc.contas[accountId], { contrato: incoming.contrato, prestacoes: incoming.prestacoes });
       const mergedErrors = validateAccountRecord(merged);
       if (mergedErrors.length) throw new TypeError(`extrato não fecha com o anterior:\n  ${mergedErrors.join('\n  ')}`);
       return { schemaVersion: SCHEMA_VERSION, contas: { ...doc.contas, [accountId]: merged } };
@@ -419,7 +492,7 @@ function createDebtContractsStore({ filePath = DEFAULT_FILE, db, onWarning } = {
 
   /** Funde o extrato de um contrato ENCERRADO da conta e grava.
    * @param {string} accountId @param {DebtContract} incoming */
-  const upsertPrevious = (accountId, incoming) => save(accountId, incoming, mergePrevious);
+  const upsertPrevious = (accountId, incoming) => save(accountId, incoming, mergePrevious, true);
 
   return { filePath, read, upsert, upsertPrevious, importarLegado: documents.importarLegado };
 }
@@ -427,6 +500,7 @@ function createDebtContractsStore({ filePath = DEFAULT_FILE, db, onWarning } = {
 const debtContractsStore = createDebtContractsStore();
 
 module.exports = {
-  validateContract, validateStatement, validateAccountRecord, mergeContract, mergePrevious, accountInstallments, installmentCharges, installmentAmortization, installmentCostBreakdown,
+  validateContract, validateStatement, validateReceivedStatement, validateAccountRecord, isOlderStatement, mergeContract, mergePrevious,
+  accountInstallments, installmentCharges, installmentAmortization, installmentCostBreakdown, latestPaidInstallment,
   lastPaidBalance, effectiveAnnualCost, annualCostDetails, planLedgerAdjustment, createDebtContractsStore, debtContractsStore,
 };

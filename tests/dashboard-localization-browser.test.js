@@ -128,8 +128,8 @@ test('dashboard presenters localize safety and agenda on desktop and iPhone, wit
             await page.waitForLoadState('networkidle');
             // Cached facts remain the same across language changes, including older text fields.
             offline = true; await context.setOffline(true);
-            const cached = await page.evaluate(async () => (await cachedFetch('/api/dashboard?month=' + todayMonth())).data);
-            assert.equal(cached.ok, true);
+            const cached = await page.evaluate(async () => (await cachedFetch(`/api/dashboard?month=${todayMonth()}`)).data);
+            assert.ok(cached?.ok && 'revolvingCards' in cached);
             assert.deepEqual(cached.revolvingCards, fixture.state.payload.revolvingCards);
             await page.locator('#dash-upcoming .glist-more').waitFor({ state: 'attached' });
             assert.equal(await page.locator('#dash-upcoming .glist-more').count(), 1,

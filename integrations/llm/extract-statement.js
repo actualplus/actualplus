@@ -60,8 +60,10 @@ const STATEMENT_SCHEMA = {
         additionalProperties: false,
       },
     },
+    saldoDevedorAtualizado: CENTS,
+    prestacoesEmAberto: { type: 'array', items: { type: 'string' } },
   },
-  required: ['contrato', 'prestacoes'],
+  required: ['contrato', 'prestacoes', 'saldoDevedorAtualizado', 'prestacoesEmAberto'],
   additionalProperties: false,
 };
 
@@ -185,17 +187,6 @@ const DOCUMENTS = {
   },
 };
 
-const DETAIL_MAX = 300;
-
-/** Causa do erro HTTP do provider (`error.type: error.message`), truncada; nunca o pedido.
- * @param {any} body @returns {string} */
-function providerDetail(body) {
-  const err = body?.error;
-  const text = typeof err === 'string' ? err
-    : [err?.type, err?.message].filter(x => typeof x === 'string' && x).join(': ');
-  return text.slice(0, DETAIL_MAX);
-}
-
 /** O JSON da resposta em texto: puro, ou cercado por bloco de código ou prosa.
  * @param {string} text */
 function parseJsonText(text) {
@@ -209,7 +200,7 @@ function parseJsonText(text) {
 }
 
 /** Erro de extração com código estável: `pdfUnsupported`, `llmFailed` ou `badResponse`.
- * `status` e `detail` (causa do provider, truncada) servem ao log do daemon. */
+ * `status` e `detail` (causa do provider, saneada) servem ao log do daemon. */
 class ExtractionError extends Error {
   /** @param {'pdfUnsupported'|'llmFailed'|'badResponse'} code @param {string} message @param {string} provider
    * @param {{status?: number, detail?: string}} [info] */
@@ -223,7 +214,7 @@ class ExtractionError extends Error {
 }
 
 /**
- * @param {{request: (req: any) => Promise<{status: number, body: any}>, adapter: any,
+ * @param {{request: (req: any) => Promise<{status: number, body: any, detail?: string}>, adapter: any,
  *   provider: () => string, document?: keyof typeof DOCUMENTS}} deps
  * @returns {(pdf: Buffer) => Promise<any>} o JSON lido, ainda não validado
  */
@@ -241,7 +232,7 @@ function createExtractor({ request, adapter, provider, document = 'statement' })
     const res = await request({ task: 'extract', system, user, maxTokens: EXTRACT_MAX_TOKENS });
     if (res.status !== 200) {
       throw new ExtractionError('llmFailed', `o LLM respondeu HTTP ${res.status}`, name,
-        { status: res.status, detail: providerDetail(res.body) });
+        { status: res.status, detail: res.detail });
     }
     const parsed = adapter.parseResponse(res.body, res);
     if (parsed.stopReason === 'max_tokens' || parsed.stopReason === 'refusal' || !parsed.text) {

@@ -81,7 +81,9 @@ Sem essas credenciais, o bank sync do Actual Budget continua funcionando normalm
   modelo e, se o servidor exigir, chave; o tempo limite padrão é maior, porque modelo local é
   lento. Escolha também um provedor de reserva (opcional, diferente do principal). O botão
   **Testar conexão** confere URL, chave e modelo sem salvar. Escreve as leituras do Resumo
-  semanal e do Executivo mensal (`prompts/`) e sugere categoria e favorecido.
+  semanal e do Executivo mensal (`prompts/`) e sugere categoria e favorecido. A leitura de PDF
+  (holerite, extratos de dívida e de FGTS) exige Anthropic ou OpenAI, esta com um modelo que
+  aceite imagem.
 - **E-mail:** servidor SMTP, remetente e destinatário.
 
 ## 3. Testar sem executar de verdade

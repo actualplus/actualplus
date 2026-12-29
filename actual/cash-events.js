@@ -1808,7 +1808,7 @@ function fetchMonthKnownEvents(month, db, now = new Date()) {
  * passá-lo evita montar a linha do tempo uma segunda vez.
  * @param {object} [db] @param {Date} [now] @param {Array<any>} [pending]
  * @returns {Array<{id: string, occurrenceId: string, name: string, amount: number,
- *   transfer: boolean, dueDate: string, adjustedDate?: string, daysLate: number, divergence: boolean,
+ *   transfer: boolean, dueDate: string, adjustedDate?: string, daysLate: number, divergence: boolean, parts?: SchedulePart[],
  *   nextDate: string|null}>}
  */
 function fetchOverdueSchedules(db, now = new Date(), pending = undefined) {
@@ -1897,7 +1897,7 @@ function _todayRow(row, { dueInt, paid }, today, contributionNames, externalOutf
  * @param {Date} [now]
  * @returns {Array<{id: string, name: string, date: string, originalDueDate: string,
  *   transfer: boolean, amount: number, account: string|null, categoryId: string|null,
- *   paid: boolean}>}
+ *   paid: boolean, parts?: SchedulePart[]}>}
  */
 function fetchTodaySchedules(db, now = new Date()) {
   const compute = _db => {

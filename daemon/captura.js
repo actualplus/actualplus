@@ -342,7 +342,7 @@ async function sugerirLancamento(compra, contaId) {
  * @param {string} contaId
  * @param {import('../actual/captura.js').CompraCapturada} compra
  * @param {(compra: import('../actual/captura.js').CompraCapturada, contaId: string) => Promise<{nota: string, categoria: string|null, favorecidoId?: string|null}>} [sugerir]
- * @returns {Promise<string>} id da transação
+ * @returns {Promise<ReturnType<typeof crypto.randomUUID>>} id da transação
  */
 async function gravarNoActual(contaId, compra, sugerir = sugerirLancamento) {
   let sugestao;
@@ -354,6 +354,7 @@ async function gravarNoActual(contaId, compra, sugerir = sugerirLancamento) {
   const nota = String(sugestao?.nota ?? '').trim() || notaPadraoCompra(compra, undefined, contaId);
   const categoria = sugestao?.categoria || null;
   const favorecidoId = sugestao?.favorecidoId || null;
+  /** @type {Pick<typeof import('@actual-app/api'), 'addTransactions' | 'sync'>} */
   const api = await require('../actual/sdk.js').loadActualAPI();
   const txId = crypto.randomUUID();
   if (!core.ehUuidTransacao(txId)) throw new Error(`Captura: id de transação inválido (${txId})`);

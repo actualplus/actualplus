@@ -31,7 +31,8 @@ function _setCatalog(list) {
 // guaranis): escolha de exibição por aparelho. Sem storage vale só a sessão.
 const FLIP_KEY = 'actualplus-mercado-invertidos';
 /** @type {Set<string>} */ let _flipped = new Set();
-/** @type {any} */ let _lastPayload = null;
+/** @typedef {import('./data-contract').DataSuccess<'/api/mercado'>} MercadoData */
+/** @type {MercadoData|null} */ let _lastPayload = null;
 // HTML de cada cartão na última renderização: a revalidação em segundo plano
 // só substitui o nó cujo conteúdo mudou, preservando foco e <details> abertos.
 /** @type {Map<string,string>} */ const _tileHtml = new Map();
@@ -193,7 +194,7 @@ function _syncCard(board, card, when) {
   if (focusSelector) /** @type {HTMLElement|null} */ (fresh.querySelector(focusSelector))?.focus();
 }
 
-/** @param {any} json */
+/** @param {MercadoData} json */
 function _render(json) {
   _lastPayload = json;
   _setCatalog(json.catalog);

@@ -123,7 +123,7 @@ test('extrato do contrato atual preserva os anteriores; número diferente é rec
     fs.writeFileSync(filePath, JSON.stringify({ schemaVersion: 1,
       contas: { 'credora-id': { ...CREDORA(), anteriores: [ANTERIOR()] } } }));
     const store = createDebtContractsStore(emBanco(filePath));
-    const next = CREDORA();
+    const next = { ...CREDORA(), prestacoesEmAberto: ['2026-09-25'] };
     next.contrato.extratoEm = '2026-10-16';
     store.upsert('credora-id', next);
     assert.equal(store.read().contas['credora-id'].contrato.extratoEm, '2026-10-16');
@@ -400,6 +400,20 @@ test('divida-extrato: --anterior grava o contrato encerrado sem abrir o SDK nem 
   const vazio = runWithStore(['--anterior', '--apply'], ANTERIOR());
   assert.equal(vazio.status, 1);
   assert.match(vazio.stderr, /sem contrato atual registrado/);
+});
+
+test('divida-extrato: --anterior aceita contrato encerrado com saldo ausente na última paga e prestação não paga', () => {
+  const incoming = ANTERIOR();
+  incoming.prestacoes[1].saldoApos = null;
+  incoming.prestacoes[2].pagamento = null;
+  const current = CREDORA();
+  const dry = runWithStore(['--anterior'], incoming, current);
+  assert.equal(dry.status, 0, dry.stderr);
+  assert.deepEqual(dry.stored, current);
+
+  const applied = runWithStore(['--anterior', '--apply'], incoming, current);
+  assert.equal(applied.status, 0, applied.stderr);
+  assert.deepEqual(applied.stored, { ...current, anteriores: [incoming] });
 });
 
 test('divida-extrato: --apply sem AB_DATA_DIR cria pasta própria e apaga no fim, mesmo com erro', t => {

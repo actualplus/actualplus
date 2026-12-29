@@ -87,6 +87,7 @@ function readSpendFreeDays(db, now = new Date(), ab = config.actualBudget) {
   };
 }
 
+/** @returns {ReturnType<typeof readSpendFreeDays>} */
 function fetchSpendFreeDays() {
   return withDb(db => readSpendFreeDays(db));
 }

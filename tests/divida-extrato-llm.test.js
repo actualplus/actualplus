@@ -92,13 +92,15 @@ test('extração: o JSON pode vir cercado por bloco ```json ou texto', async () 
 });
 
 test('extração: HTTP de erro leva status e mensagem do provider (truncada) no erro, sem o PDF', async () => {
-  const body = { error: { type: 'invalid_request_error', message: 'x'.repeat(500) } };
+  const body = { error: { type: 'invalid_request_error', message: 'invalid value '.repeat(100) } };
   await withLlm({ respond: () => ({ status: 400, body }) }, async llm => {
     await assert.rejects(llm.extractDebtStatement(PDF), (/** @type {any} */ e) => {
       assert.equal(e.code, 'llmFailed');
       assert.equal(e.status, 400);
-      assert.match(e.detail, /^invalid_request_error: x+$/);
+      assert.ok(e.detail.startsWith('invalid_request_error: invalid value'));
       assert.ok(e.detail.length <= 300);
+      assert.equal(e.detail.includes(PDF.toString('base64').slice(0, 16)), false);
+      assert.equal(e.detail.includes('PDF'), false);
       return true;
     });
   });

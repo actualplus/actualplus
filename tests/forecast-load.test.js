@@ -46,7 +46,7 @@ test('falha ao carregar o Chart.js mostra o erro com retry, sem rejeitar para o 
   const { ctx, api, refs } = loadPage();
   /** @type {any} */ (ctx.window.Charts).ensureChartJs = () => Promise.reject(new Error('chart fora'));
   let fetches = 0;
-  globalThis.cachedFetch = async () => { fetches++; return { data: { ok: true } }; };
+  globalThis.cachedFetch = async () => { fetches++; return { data: null, fromCache: false }; };
 
   await api.loadForecast();
 
@@ -64,7 +64,7 @@ test('o retry do erro de gráficos tenta carregar o Chart.js outra vez', async (
     attempts++;
     return attempts === 1 ? Promise.reject(new Error('chart fora')) : Promise.resolve();
   };
-  globalThis.cachedFetch = async () => ({ data: null });
+  globalThis.cachedFetch = async () => ({ data: null, fromCache: false });
 
   await api.loadForecast();
   await refs.__retry();
@@ -79,7 +79,7 @@ test('desmonte durante a espera do Chart.js não inicia o fetch da página que s
     page.__resolveChart = resolve;
   });
   let fetches = 0;
-  globalThis.cachedFetch = async () => { fetches++; return { data: null }; };
+  globalThis.cachedFetch = async () => { fetches++; return { data: null, fromCache: false }; };
 
   const pending = api.loadForecast();
   api.teardownForecast();

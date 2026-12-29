@@ -140,7 +140,7 @@ function warmCache(opts) {
   prunePageCache(Object.keys(window.Pages));
   const tarefas = Object.keys(window.Pages).flatMap(function (k) {
     const page = window.Pages[k];
-    return [cachedFetch('/api/page/' + k, { usable: _usablePage }), page.prefetch ? page.prefetch() : null];
+    return [cachedFetch(`/api/page/${k}`, { usable: _usablePage }), page.prefetch ? page.prefetch() : null];
   });
   _warming = Promise.allSettled(tarefas).finally(function () { _warming = null; });
   return _warming;

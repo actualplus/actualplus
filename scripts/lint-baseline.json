@@ -227,7 +227,7 @@
   "web/configuracao.js": {"catch-mudo":2,"html-sem-escape":1,"innerhtml":26,"por-nome":1},
   "web/contas-model.js": {"html-sem-escape":2,"relogio":1},
   "web/contas.js": {"catch-mudo":3,"innerhtml":19,"relogio":4},
-  "web/dashboard-model.js": {"dia-utc":6,"relogio":2},
+  "web/dashboard-model.js": {"dia-utc":6,"relogio":1},
   "web/dashboard.js": {"catch-mudo":10,"dia-utc":3,"innerhtml":13,"relogio":5},
   "web/dobras.js": {"catch-mudo":3,"por-nome":2},
   "web/forecast.js": {"innerhtml":27,"por-nome":6},

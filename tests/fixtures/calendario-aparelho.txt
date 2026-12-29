@@ -1,0 +1,6 @@
+/* Executado no contexto da página pelo harness. */
+_serverMonth = null;
+_serverToday = null;
+_applyDashboardRef(serverCalendar, true, 0);
+observedCalendar.month = _currentMonth();
+observedCalendar.today = _currentToday();

@@ -255,6 +255,7 @@ function readMoneyCost(db, now = new Date(), ab = config.actualBudget, contracts
   };
 }
 
+/** @returns {ReturnType<typeof readMoneyCost>} */
 function fetchMoneyCost() {
   return withDb(db => readMoneyCost(db));
 }

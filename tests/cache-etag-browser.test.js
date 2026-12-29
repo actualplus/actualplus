@@ -77,7 +77,7 @@ async function abre(t) {
  * @param {import('playwright').Page} page
  */
 function busca(page) {
-  return page.evaluate(async (rota) => {
+  return page.evaluate(async (/** @type {typeof ROTA} */ rota) => {
     /** @type {any[]} */
     const atualizacoes = [];
     const r = await cachedFetch(rota, { onUpdate: (d) => atualizacoes.push(d) });

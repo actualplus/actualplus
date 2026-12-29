@@ -11,7 +11,7 @@
 window.Pages = window.Pages || {};
 window.Pages['setup'] = { init: initSetup, teardown: teardownSetup };
 
-const M = /** @type {any} */ (window).SetupModel;
+const M = window.SetupModel;
 const t = (key, values = {}) => Locale.t('setup:' + key, values);
 
 /** @param {string} id @returns {HTMLElement} */
@@ -275,7 +275,7 @@ function _categoriesFilled() {
 
 /** Aba da Configuração que contém o caminho do erro. */
 function _tabForPath(path) {
-  const modelo = /** @type {any} */ (window).ConfiguracaoModel;
+  const modelo = window.ConfiguracaoModel;
   const onde = modelo?.fieldLocation?.(_payload?.schema || [], path);
   if (onde?.tab) return onde.tab;
   if (path === 'contas' || path.startsWith('contas[') || path.startsWith('contas.')) return 'contas';

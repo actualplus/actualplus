@@ -23,7 +23,10 @@ function wire(t, { tools }) {
   const data = { withDb: db.withDb, fetchMonthTransactions: actual.fetchMonthTransactions, fetchRecurring: actual.fetchRecurring };
   db.withDb = () => [];
   actual.fetchMonthTransactions = async () => [];
-  actual.fetchRecurring = async () => ({ active: [], monthlyTotal: 0, asOf: '2026-11-09' });
+  actual.fetchRecurring = () => ({
+    active: [], stopped: [], monthlyTotal: 0, asOf: '2026-11-09',
+    windowStart: '2025-11-09', nextRefreshAt: '2026-11-10T00:00:00Z',
+  });
   providers.llmConfigured = () => true;
   providers.toolsSupported = () => tools;
   /** @type {any} */ (llm).llmRequest = async (/** @type {any} */ req) => {

@@ -84,6 +84,7 @@ test('Agendamentos localizes full page, recurrence/details, filters, civil month
             await page.locator('#ag-month-clear').click();
             offline = true; await context.setOffline(true);
             const cached = await page.evaluate(async () => (await cachedFetch('/api/agendamentos')).data);
+            assert.ok(cached?.ok);
             assert.equal(cached.items.find(i => i.id === 'condominio').name, externalName);
             assert.equal(cached.monthlyCost, fixture.schedulesState.payload.monthlyCost);
             await page.locator('#ag-filter [data-filter="in"]').click();

@@ -76,6 +76,32 @@ test('GRADE HIST: Outros carrega as folhas sintéticas de oculto e sem categoria
   assert.equal(outros.values[0], 50000 + 30000 + 20000);
 });
 
+test('GRADE HIST: folhas sintéticas entram no grupo real Outros em toda a janela', () => {
+  const grade = buildHistoricalGrade([...UM_MES, {
+    month: '2026-08', label: 'ago/26', report: makeReport({
+      other: { spent: 50000, groups: [{ id: 'g1', group: 'Outros', categories: [
+        { id: 'c1', name: 'Avulsos', spent: 50000 },
+      ] }] },
+    }),
+  }]);
+  const outros = grade.buckets.find(b => b.key === 'outros');
+  const groups = outros.groups.filter(g => g.grp === 'Outros');
+  assert.equal(groups.length, 1);
+  assert.equal(groups[0].key, 'id:g1');
+  assert.deepEqual(Object.fromEntries(groups[0].cats.map(c => [c.cat, c.values])), {
+    Avulsos: [0, 50000], 'Gasto oculto': [30000, 30000], 'Sem categoria': [20000, 20000],
+  });
+  assert.deepEqual(outros.values, [100000, 100000]);
+});
+
+test('GRADE HIST: Outros real sem categorias mantém o ID em mês só com gasto sem categoria', () => {
+  const grade = buildHistoricalGrade([{ month: '2026-07', label: 'jul/26', report: {
+    other: { groups: [{ id: 'g1', group: 'Outros' }] }, expenses: { total: 200, uncategorized: 200 },
+  } }]);
+  const [outros] = grade.buckets;
+  assert.deepEqual(outros.groups.map(g => [g.key, g.grp, g.values]), [['id:g1', 'Outros', [200]]]);
+});
+
 test('GRADE HIST: resgate em Reserva preserva o sinal negativo', () => {
   const g = buildHistoricalGrade([{
     month: '2026-07', label: 'jul/26',

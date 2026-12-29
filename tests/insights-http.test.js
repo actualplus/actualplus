@@ -40,7 +40,13 @@ test('custo do dinheiro usa a mesma porta: autenticação, sem mês e erro sem v
   const server = await startTestServer();
   t.after(server.stop);
   let calls = 0;
-  actual.fetchMoneyCost = () => { calls++; return buildMoneyCostFixture(); };
+  actual.fetchMoneyCost = () => {
+    calls++;
+    const fixture = buildMoneyCostFixture();
+    return { ...fixture, transactions: fixture.transactions.map(row => ({
+      ...row, competencia: row.competencia ?? null, origem: row.origem ?? null,
+    })) };
+  };
   assert.equal((await req(server.port, '/api/insights/custo-do-dinheiro')).status, 401);
   assert.equal(calls, 0);
   const cookie = await login(server.port);

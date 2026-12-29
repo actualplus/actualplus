@@ -241,7 +241,8 @@ function gruposDeDescontos(serie) {
   }).filter(c => _temValor(c.values));
   if (!cats.length) return [];
   const values = serie(r => DESCONTOS.reduce((s, [key]) => s + (r.fixos?.payroll?.[key] || 0), 0));
-  return [{ grp: 'Despesas descontadas no holerite', labelKey: 'deductions', origin: 'payroll', values, cats }];
+  return [{ key: 'payroll:deductions', grp: 'Despesas descontadas no holerite',
+    labelKey: 'deductions', origin: 'payroll', values, cats }];
 }
 
 /**
@@ -266,7 +267,7 @@ function linhaDeInvestimentos(serie) {
       values: folha }, rubricas),
   ];
   return { key: 'inv', origin: 'transaction', values,
-    groups: [{ grp: 'Investimentos', origin: 'transaction', values, cats }] };
+    groups: [{ key: 'synthetic:investment', grp: 'Investimentos', origin: 'transaction', values, cats }] };
 }
 
 /**

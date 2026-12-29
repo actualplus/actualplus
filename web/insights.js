@@ -542,7 +542,9 @@ function _debtStepHtml(step) {
     + step.items.map(function (item) {
       return '<div class="ins-dr-item"><span class="ins-dr-item-name">' + esc(item.name) + '</span>'
         + '<span class="ins-dr-item-val num prv">' + esc(item.amountLabel) + '</span>'
-        + '<span class="ins-sub ins-dr-item-detail text-note">' + esc(item.detail) + '</span></div>';
+        + '<span class="ins-sub ins-dr-item-detail text-note"'
+        + (item.rateTooltip ? ' data-tooltip="' + esc(item.rateTooltip) + '"' : '')
+        + '>' + esc(item.detail) + '</span></div>';
     }).join('')
     + meter
     + (step.meta ? '<p class="ins-sub ins-dr-meta text-note">' + esc(step.meta) + '</p>' : '')
@@ -712,7 +714,10 @@ function _repaintDebtSim() {
   var ladder = el.querySelector('[data-dr-ladder]');
   var chips = el.querySelector('[data-dr-chips]');
   var result = el.querySelector('[data-dr-result]');
-  if (ladder) ladder.innerHTML = _debtStepsHtml(view);
+  if (ladder) {
+    ladder.innerHTML = _debtStepsHtml(view);
+    prepareTooltipTargets(ladder);
+  }
   if (chips) _syncDebtChips(chips, view);
   if (result) result.innerHTML = _debtResultHtml(view);
 }
@@ -748,7 +753,7 @@ function _debtSimPick(button) {
  * a ordem do DOM em web/partials/insights.html (custo · dívida ou Reserva ·
  * fora do padrão · dias sem gasto · recorrentes): a carga é paralela, mas quem
  * começa primeiro — e é retomado primeiro em _refreshAll — é quem aparece primeiro. */
-const CARDS = [
+const CARDS = /** @type {const} */ ([
   { slot: 'ins-custo-dinheiro', key: 'custo-dinheiro', url: '/api/insights/custo-do-dinheiro', title: t('card.money.title'),
     tooltip: MONEY_COST_TOOLTIP, render: _moneyCostBody,
     failure: t('card.money.failure') },
@@ -764,19 +769,25 @@ const CARDS = [
   { slot: 'ins-recorrencias', key: 'recorrencias', url: '/api/insights/recorrencias', title: t('card.recurring.title'),
     tooltip: RECURRING_TOOLTIP, render: _recurringBody,
     failure: t('card.recurring.failure') },
-];
+]);
+
+/** @typedef {typeof CARDS[number]['url']} CardUrl */
+/** @typedef {import('./data-contract').DataSuccess<CardUrl | '/api/insights/finais-de-semana'>} InsightPayload */
 
 /**
  * O guardado serve enquanto a janela dele vale. Depois da meia-noite, com o
  * servidor ao alcance, vai à rede: dado de ontem não aparece como em andamento.
  * Fora de alcance o guardado serve mesmo vencido — o banner já diz a data dele.
- * @param {any} payload
+ * @param {InsightPayload | import('./data-contract').DataFailure} payload
  */
 function _insightUsable(payload) {
-  return Boolean(payload && payload.ok) && Date.now() < Date.parse(payload.nextRefreshAt);
+  return Boolean(payload && payload.ok) && Date.now() < Date.parse(/** @type {InsightPayload} */ (payload).nextRefreshAt);
 }
 
-/** @param {typeof CARDS[number]} card */
+/**
+ * @param {typeof CARDS[number] & {tooltip?: string,
+ *   method?: (payload: import('./data-contract').DataSuccess<CardUrl>) => string}} card
+ */
 async function loadCard(card) {
   const el = document.getElementById(card.slot);
   if (!el) return;
@@ -784,7 +795,7 @@ async function loadCard(card) {
   _cardState.set(card.slot, state);
   const generation = ++state.generation;
   const meta = { key: card.key, title: card.title, tooltip: card.tooltip, headingLevel: /** @type {2} */ (2) };
-  /** @param {any} payload */
+  /** @param {import('./data-contract').DataSuccess<typeof card.url>} payload */
   const paint = (payload) => {
     state.payload = payload;
     el.innerHTML = _insightCard({ ...meta, body: card.render(payload),
@@ -1001,7 +1012,7 @@ window.Pages['insights'] = {
   init: initInsights,
   teardown: teardownInsights,
   prefetch: function () {
-    return Promise.all(['/api/insights/finais-de-semana'].concat(CARDS.map(function (card) { return card.url; }))
+    return Promise.all(/** @type {(CardUrl | '/api/insights/finais-de-semana')[]} */ (['/api/insights/finais-de-semana']).concat(CARDS.map(function (card) { return card.url; }))
       .map(function (url) { return cachedFetch(url); }));
   },
 };

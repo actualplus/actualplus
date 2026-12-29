@@ -31,20 +31,66 @@ const {
 /** Ordem canônica dos buckets Ramit — espelha FC_BUCKET_ORDER de forecast.js. */
 const BUCKET_ORDER = ['fixos', 'guilt', 'res', 'inv', 'outros'];
 
+/** @typedef {{cat: string, values: Array<number|null>}} GradeCategory */
+/** @typedef {Map<string, {grp: string, categories: Map<string, GradeCategory>}>} GradeGroups */
+
+/** Rótulos podem mudar ou se repetir. Snapshots sem ID conservam o agrupamento por nome.
+ * @param {GradeGroups} groups @param {{id?: string, group: string}} group */
+function _expenseGroup(groups, group) {
+  const groupKey = group.id ? 'id:' + group.id : 'name:' + group.group;
+  let found = groups.get(groupKey);
+  if (!found) {
+    found = { grp: group.group, categories: new Map() };
+    groups.set(groupKey, found);
+  }
+  found.grp = group.group;
+  return found.categories;
+}
+
+/** @param {Map<string, GradeCategory>} categories
+ * @param {{id?: string, name: string}} category @param {number} length */
+function _expenseCells(categories, category, length) {
+  const categoryKey = category.id ? 'id:' + category.id : 'name:' + category.name;
+  let row = categories.get(categoryKey);
+  if (!row) {
+    row = { cat: category.name, values: Array.from({ length }, () => null) };
+    categories.set(categoryKey, row);
+  }
+  row.cat = category.name;
+  return row.values;
+}
+
+/** Junta as folhas à identidade de Outros na janela inteira, inclusive quando
+ * o grupo não veio em algum mês. Entre homônimos, prioriza a menor chave.
+ * @param {GradeGroups} groups
+ * @param {(pick: (report: any) => number) => Array<number|null>} serie */
+function _comOutros(groups, serie) {
+  // ap-lint-disable-next-line por-nome -- "Outros" é nome reservado do grupo sintético, sem id; acha o grupo real para receber as linhas sintéticas
+  const real = [...groups.keys()].filter(key => groups.get(key)?.grp === 'Outros').sort()[0];
+  const group = groups.get(real) ?? { grp: 'Outros', categories: new Map() };
+  groups.set(real ?? 'synthetic:outros', group);
+  // As folhas completam expenses.total e têm chaves reservadas mesmo quando
+  // uma categoria do orçamento tem o mesmo nome.
+  group.categories.set('synthetic:hidden', { cat: 'Gasto oculto',
+    values: serie(r => r.hiddenExpenses || 0) });
+  group.categories.set('synthetic:uncategorized', { cat: 'Sem categoria',
+    values: serie(r => r.expenses?.uncategorized ?? r.unplanned?.uncategorized?.total ?? 0) });
+}
+
 /**
  * Um bucket de despesa: grupos → categorias com alguma célula diferente de zero,
  * e as somas por coluna. A grade é lista de consulta (onde está a conta de
  * luz?): grupos e categorias saem em ordem alfabética, não na de chegada do
  * relatório (que é por gasto e muda de mês para mês).
- * @param {string} key @param {Map<string, Map<string, Array<number|null>>>} mapa
+ * @param {string} key @param {GradeGroups} mapa
  * @param {(series: Array<Array<number|null>>) => Array<number|null>} somaSeries
  */
 function _bucketDespesa(key, mapa, somaSeries) {
-  const groups = sortByLabel([...mapa.entries()].map(([grp, cats]) => {
-    const catList = sortByLabel([...cats.entries()]
-      .map(([cat, values]) => ({ cat, origin: 'transaction', values }))
+  const groups = sortByLabel([...mapa].map(([groupKey, { grp, categories }]) => {
+    const catList = sortByLabel([...categories.values()]
+      .map(({ cat, values }) => ({ cat, origin: 'transaction', values }))
       .filter(c => c.values.some(v => v != null && v !== 0)), c => c.cat);
-    return { grp, origin: 'transaction', values: somaSeries(catList.map(c => c.values)), cats: catList };
+    return { key: groupKey, grp, origin: 'transaction', values: somaSeries(catList.map(c => c.values)), cats: catList };
   }).filter(g => g.cats.length > 0), g => g.grp);
   return { key, origin: 'transaction', values: somaSeries(groups.map(g => g.values)), groups };
 }
@@ -94,6 +140,7 @@ function _temDado(report, cashChange) {
     report.other?.spent,
     report.other?.budgeted,
     report.hiddenExpenses,
+    report.expenses?.uncategorized,
     report.unplanned?.uncategorized?.total,
     report.investimento?.spent,
     report.investimento?.budgeted,
@@ -282,44 +329,30 @@ function buildHistoricalGrade(monthReports) {
     .filter(s => s.values.some(v => v != null && v !== 0)), s => s.cat), ...folha.fontes];
 
   // ── Buckets de despesa operacional ─────────────────────────────────────────
-  /** @type {Record<string, Map<string, Map<string, Array<number|null>>>>} */
+  /** @type {Record<string, GradeGroups>} */
   const porBucket = { fixos: new Map(), guilt: new Map(), outros: new Map() };
   const zonaDe = { fixos: 'fixos', guilt: 'guiltFree', outros: 'other' };
-
-  const celula = (mapa, grp, cat) => {
-    if (!mapa.has(grp)) mapa.set(grp, new Map());
-    const cats = mapa.get(grp);
-    if (!cats.has(cat)) cats.set(cat, Array.from({ length: n }, () => null));
-    return cats.get(cat);
-  };
 
   meses.forEach((m, i) => {
     if (!vivo[i] || !m.report) return;
     for (const key of ['fixos', 'guilt', 'outros']) {
       const zona = m.report[zonaDe[key]] || {};
       for (const g of zona.groups || []) {
+        const categories = _expenseGroup(porBucket[key], g);
         for (const c of g.categories || []) {
-          celula(porBucket[key], g.group, c.name)[i] = c.spent || 0;
+          _expenseCells(categories, c, n)[i] = c.realized ?? c.spent ?? 0;
         }
       }
     }
-    // As duas folhas sintéticas de Outros. Sem elas, Σ buckets daria
-    // `totalOperational` e a linha "Total de despesas" ficaria MENOR que o
-    // gráfico Receita × Despesa ao lado, que plota `expenses.total`. A
-    // composição é a mesma que insights.js já define para aquele gráfico.
-    celula(porBucket.outros, 'Outros', 'Gasto oculto')[i] =
-      m.report.hiddenExpenses || 0;
-    // Com sinal, como `expenses.total`: o não planejado tem piso zero no envelope.
-    celula(porBucket.outros, 'Outros', 'Sem categoria')[i] =
-      m.report.expenses?.uncategorized ?? m.report.unplanned?.uncategorized?.total ?? 0;
   });
+  _comOutros(porBucket.outros, serie);
 
   // Mesmo backfill das fontes de receita: categoria que não aparece no
   // relatório de um mês vivo (bgt=0 e spent=0 naquele mês — rotina para
   // categoria pouco usada) precisa virar 0 ali, não ficar `null`.
   for (const mapa of Object.values(porBucket)) {
-    for (const cats of mapa.values()) {
-      for (const values of cats.values()) _backfillLive(values, lido);
+    for (const { categories } of mapa.values()) {
+      for (const { values } of categories.values()) _backfillLive(values, lido);
     }
   }
 

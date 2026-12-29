@@ -50,8 +50,8 @@ const { readIndicators } = require('./indicadores.js');
 
 /** IR da Reserva na comparação: a alíquota de aplicação acima de 720 dias. */
 const RESERVE_INCOME_TAX = 0.15;
-/** Janela da taxa medida do cheque especial: três cobranças mensais. */
-const RATE_WINDOW_DAYS = 90;
+/** Janela da taxa medida do cheque especial: três meses de uso completos. */
+const RATE_WINDOW_MONTHS = 3;
 /** Uso médio mínimo (centavos) para a razão juros ÷ uso não ser ruído. */
 const MIN_AVERAGE_USED = 10000;
 
@@ -79,30 +79,45 @@ function costlyThreshold(emergencyRate, netYield) {
   return annualFromMonthly(middle);
 }
 
+/** @typedef {{jurosConta: number, iof: number}} OverdraftCharges */
+
 /**
- * Taxa mensal medida do cheque especial: juros cobrados ÷ meses da janela ÷
- * saldo médio em uso. O uso de cada dia é o negativo do saldo ao fim dele.
- * @param {{opening: number, deltas: Map<string, number>, days: string[], charges: number}} input
- * @returns {number|null}
+ * Taxa mensal ponderada pelo uso: soma das cobranças ÷ soma dos saldos
+ * médios dos meses comparáveis. O saldo ao fim de cada dia inclui seus deltas.
+ * @param {{opening: number, deltas: Map<string, number>, months: Date[], charges: Map<string, OverdraftCharges>}} input
+ * @returns {{monthly: number|null, rateMonths: string[]}}
  */
-function measuredOverdraftRate({ opening, deltas, days, charges }) {
-  if (!(charges > 0) || !days.length) return null;
+function measuredOverdraftRate({ opening, deltas, months, charges }) {
+  const expectsIof = months.some(month => (charges.get(dates.monthKey(month))?.iof ?? 0) > 0);
   let balance = opening;
-  let used = 0;
-  for (const day of days) {
-    balance += deltas.get(day) || 0;
-    used += Math.max(0, -balance);
+  let totalUsed = 0;
+  let totalCharges = 0;
+  const rateMonths = [];
+  for (const month of months) {
+    const key = dates.monthKey(month);
+    const days = dates.endOfMonth(month).getDate();
+    let used = 0;
+    for (let day = 1; day <= days; day++) {
+      balance += deltas.get(key + '-' + String(day).padStart(2, '0')) || 0;
+      used += Math.max(0, -balance);
+    }
+    const charge = charges.get(key);
+    if (!charge || charge.jurosConta <= 0 || (expectsIof && charge.iof <= 0) || used <= 0) continue;
+    totalUsed += used / days;
+    totalCharges += charge.jurosConta + charge.iof;
+    rateMonths.push(key);
   }
-  const averageUsed = used / days.length;
-  if (averageUsed < MIN_AVERAGE_USED) return null;
-  return charges / (days.length / 30) / averageUsed;
+  if (!rateMonths.length || totalUsed / rateMonths.length < MIN_AVERAGE_USED) {
+    return { monthly: null, rateMonths: [] };
+  }
+  return { monthly: totalCharges / totalUsed, rateMonths };
 }
 
 /**
  * @typedef {{id: string, name: string, kind: 'chequeEspecial'|'rotativo'|'emprestimo'|'consignado',
  *   amount: number, annualRate: number|null,
  *   rateSource: 'medido'|'extrato'|'pluggy'|'condicoes'|'mercado'|null,
- *   installment: number|null, dueDate?: string, rateRefDate?: string|null}} DebtItem
+ *   installment: number|null, dueDate?: string, rateRefDate?: string|null, rateMonths?: string[]}} DebtItem
  * @typedef {{balance: number, minimum: number, minimumBasis: 'fixos'|'despesa', month: number,
  *   target: number, targetMonths: number}} ReserveInput
  * @typedef {{id: 'rotativo'|'reserva-minima'|'parceladas'|'reserva-completa'|'consignado'|'nao-antecipar',
@@ -184,6 +199,26 @@ function buildDestinationLadder({ overdrafts, revolving, loans, reserve, reserve
 }
 
 /**
+ * Juros e IOF da mesma conta podem cair em dias distintos do mês de cobrança.
+ * A competência de uso é o mês civil anterior ao lançamento.
+ * @param {ReturnType<typeof readPluggyCostRows>} rows
+ */
+function _chargesByUseMonth(rows) {
+  /** @type {Map<string, Map<string, OverdraftCharges>>} */
+  const accounts = new Map();
+  for (const row of rows) {
+    if (row.component !== 'jurosConta' && row.component !== 'iof') continue;
+    const month = dates.monthKey(dates.monthsAgo(dates.parseAbDate(row.date), 1));
+    const charges = accounts.get(row.accountId) ?? new Map();
+    const charge = charges.get(month) ?? { jurosConta: 0, iof: 0 };
+    charge[row.component] += row.amount;
+    charges.set(month, charge);
+    accounts.set(row.accountId, charges);
+  }
+  return accounts;
+}
+
+/**
  * Cheque especial: as contas em uso hoje viram dívida; a taxa é medida em toda
  * conta com limite, e a menor delas é o custo de ser pego sem Reserva.
  * @param {import('better-sqlite3').Database} db @param {Date} now
@@ -194,25 +229,30 @@ function _overdrafts(db, now) {
   const withLimit = fetchFinancialPosition(tomorrow, db).contas
     .filter(conta => conta.tipo === 'caixa' && conta.limite !== null);
   if (!withLimit.length) return { items: [], emergencyRate: null };
-  const window = dates.rollingWindow(now, RATE_WINDOW_DAYS);
-  const days = Array.from({ length: RATE_WINDOW_DAYS }, (_, i) => dates.addDays(window.start, i));
-  const costRows = readPluggyCostRows(db, window)
-    .filter(row => row.component === 'jurosConta' || row.component === 'iof');
+  const months = Array.from({ length: RATE_WINDOW_MONTHS },
+    (_, i) => dates.monthsAgo(now, RATE_WINDOW_MONTHS - i));
+  const startInt = dates.abDateInt(months[0]);
+  const lastUseDay = dates.abDateInt(new Date(now.getFullYear(), now.getMonth(), 0));
+  const costRows = readPluggyCostRows(db, {
+    startInt: dates.abDateInt(dates.monthsAgo(now, RATE_WINDOW_MONTHS - 1)),
+    endInt: dates.abDateInt(now),
+  });
+  const accountCharges = _chargesByUseMonth(costRows);
   const openingStmt = db.prepare(`SELECT COALESCE(SUM(amount), 0) AS balance FROM transactions
     WHERE acct = ? AND tombstone = 0 AND COALESCE(isParent, 0) = 0 AND date < ?`);
   const deltaStmt = db.prepare(`SELECT date, SUM(amount) AS delta FROM transactions
     WHERE acct = ? AND tombstone = 0 AND COALESCE(isParent, 0) = 0 AND date >= ? AND date <= ?
     GROUP BY date`);
   const measured = withLimit.map(conta => {
-    const opening = /** @type {{balance: number}} */ (openingStmt.get(conta.id, window.startInt)).balance;
-    const deltas = new Map(deltaStmt.all(conta.id, window.startInt, window.endInt)
+    const opening = /** @type {{balance: number}} */ (openingStmt.get(conta.id, startInt)).balance;
+    const deltas = new Map(deltaStmt.all(conta.id, startInt, lastUseDay)
       .map(row => [dates.isoDate(dates.parseAbDate(row.date)), row.delta]));
-    const charges = costRows.filter(row => row.accountId === conta.id).reduce((s, row) => s + row.amount, 0);
-    const monthly = measuredOverdraftRate({ opening, deltas, days, charges });
+    const charges = accountCharges.get(conta.id) ?? new Map();
+    const { monthly, rateMonths } = measuredOverdraftRate({ opening, deltas, months, charges });
     return {
       id: conta.id, name: conta.name, kind: /** @type {const} */ ('chequeEspecial'), amount: -conta.balance,
       annualRate: monthly === null ? null : annualFromMonthly(monthly),
-      rateSource: monthly === null ? null : /** @type {const} */ ('medido'), installment: null,
+      rateSource: monthly === null ? null : /** @type {const} */ ('medido'), installment: null, rateMonths,
     };
   });
   const rates = measured.map(item => item.annualRate).filter(rate => rate !== null);
@@ -422,7 +462,7 @@ async function fetchDebtOrReserve(now = new Date()) {
   return {
     asOf: window.asOf, nextRefreshAt: window.nextRefreshAt,
     reserve, reserveYield, emergencyRate, incomeTax: RESERVE_INCOME_TAX,
-    averageMonths: config.limits.avgSpendingMonths, rateWindowDays: RATE_WINDOW_DAYS,
+    averageMonths: config.limits.avgSpendingMonths, rateWindowMonths: RATE_WINDOW_MONTHS,
     ...buildDestinationLadder({ overdrafts: overdraft.items, revolving, loans, reserve, reserveYield, emergencyRate }),
   };
 }
@@ -442,6 +482,6 @@ module.exports = {
   extraordinaryDestination,
   fetchDebtOrReserve, buildDestinationLadder, measuredOverdraftRate, annualFromMonthly, costlyThreshold,
   fetchScenarioDebts,
-  _loans, _loanRate, _averageFixed,
-  RESERVE_INCOME_TAX, RATE_WINDOW_DAYS,
+  _loans, _loanRate, _averageFixed, _overdrafts,
+  RESERVE_INCOME_TAX, RATE_WINDOW_MONTHS,
 };

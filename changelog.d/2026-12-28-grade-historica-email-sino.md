@@ -1,0 +1,4 @@
+- Relatórios: na grade histórica, categorias e grupos com o mesmo nome aparecem em linhas separadas, em vez de um substituir o outro.
+- Relatórios: no modo Envelope, a grade histórica passa a descontar os estornos do gasto de cada categoria.
+- Resumo mensal por e-mail: a capacidade negativa de uma categoria aparece com o sinal de menos.
+- Dashboard: os links dos avisos do sino abrem o mesmo mês usado na contagem, mesmo quando o relógio do aparelho está em outro mês.

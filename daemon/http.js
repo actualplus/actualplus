@@ -39,18 +39,6 @@ const {
   _buildAgendamentosData, _liveConsentStatuses, _pluggySecretForEditor,
 } = require('./pagedata.js');
 
-// Cards da página Insights: janela móvel ancorada em hoje, sem parâmetro de
-// mês. A mensagem de erro é genérica de propósito — o detalhe vai para o log,
-// nunca para o browser.
-const INSIGHT_ROUTES = {
-  'GET /api/insights/finais-de-semana': [_buildWeekendSpendingData, 'insights:http.weekendFailed'],
-  'GET /api/insights/custo-do-dinheiro': [_buildMoneyCostData, 'insights:http.moneyFailed'],
-  'GET /api/insights/recorrencias': [_buildRecurringData, 'insights:http.recurringFailed'],
-  'GET /api/insights/fora-do-padrao': [_buildOutliersData, 'insights:http.outliersFailed'],
-  'GET /api/insights/dias-sem-gasto': [_buildSpendFreeDaysData, 'insights:http.spendFreeFailed'],
-  'GET /api/insights/divida-ou-reserva': [_buildDebtOrReserveData, 'insights:http.debtFailed'],
-};
-
 function _monthParam(raw) {
   return /^\d{4}-(0[1-9]|1[0-2])$/.test(raw ?? '') ? raw : _currentMonth();
 }
@@ -602,7 +590,7 @@ async function dataChanged() {
     const current = todayMonth();
     const next = nextMonth(current);
     const ceilings = _monthCeilings();
-    for (const [route, entry] of Object.entries(/** @type {Record<string, {cached?: any}>} */ (ROUTES))) {
+    for (const [route, entry] of Object.entries(routes)) {
       if (!entry.cached) continue;
       const pathname = route.slice('GET '.length);
       const months = [current, prevMonth(current)];
@@ -799,12 +787,13 @@ function _bootstrapData() {
   };
 }
 
+/** @typedef {ReturnType<typeof _pageData>} PagePayload */
+
 /**
  * Estrutura localizada da página. Clientes que declaram `templateOnly` recebem
  * só o template e traduzem no aparelho; os demais continuam recebendo o `html`
  * — cópias antigas no cache dependem dele.
  * @param {string} key @param {ReturnType<typeof requestLocaleContext>} context @param {boolean} [templateOnly]
- * @returns {{ok: boolean, build: string, html?: string, template: string, locale: string, meta: object}}
  */
 function _pageData(key, context, templateOnly = false) {
   const p = chrome.PAGES[key];
@@ -1190,12 +1179,13 @@ function _statementReply(res, context, result, group = 'statement') {
   _json(res, result.status, { ...result.body, error: context.t(`contas:http.${group}.` + result.code, result.params ?? {}) });
 }
 
-/** Corpo JSON precisa ser objeto simples (nulas, arrays e primitivos são inválidos). */
+/** @param {unknown} value @returns {value is Record<string, unknown>} */
 function _isPlainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-/** @param {any} body */
+/** @param {unknown} body
+ * @returns {body is {payslip: Record<string, unknown>, naturezas: Record<string, unknown>}} */
 function _validPayslipBody(body) {
   return _isPlainObject(body) && _isPlainObject(body.payslip) && _isPlainObject(body.naturezas);
 }
@@ -1212,7 +1202,7 @@ const EMAIL_RESEND_TRIGGERS = Object.freeze({
 });
 
 /** Recortes de `/api/horizonte?recorte=`; cada um tem a própria entrada de cache. */
-const HORIZONTE_RECORTES = new Map(/** @type {Array<[string, () => Promise<any>]>} */ ([
+const HORIZONTE_RECORTES = new Map(/** @type {Array<[string, typeof _buildSegurancaData | typeof _buildEvolucaoData]>} */ ([
   ['seguranca', () => _buildSegurancaData()],
   ['evolucao', () => _buildEvolucaoData()],
 ]));
@@ -1227,9 +1217,10 @@ const HORIZONTE_RECORTES = new Map(/** @type {Array<[string, () => Promise<any>]
  * arquivos do CACHE_DIR e da data — nunca da hora ou de quem pede.
  * `page` nomeia a página que navega para meses futuros (a chave dela em
  * `maxByPage`): o recálculo inclui o mês seguinte enquanto ela chegar lá.
- * @param {(...args: any[]) => any} build
+ * @template {(...args: never[]) => object} Build
+ * @param {Build} build
  * @param {{month?: boolean, error?: string, cache?: boolean, page?: string, errorKey?: string,
- *   params?: (url: URL) => any[], variants?: any[][],
+ *   params?: (url: URL) => unknown[], variants?: unknown[][],
  *   canonicalMonth?: (month: string) => string, timing?: boolean}} [opts]
  *   `params` acrescenta argumentos vindos da query (ex.: o recorte `recent=1` de
  *   Transações); eles entram na chave do cache. `canonicalMonth` normaliza o
@@ -1238,18 +1229,21 @@ const HORIZONTE_RECORTES = new Map(/** @type {Array<[string, () => Promise<any>]
  *   `params` que o recálculo do fim do tick cobre além do pedido sem parâmetro.
  *   `timing` passa um objeto de tempos ao montador e publica as etapas medidas
  *   no Server-Timing.
- * @returns {DataRoute}
+ * @returns {DataRoute & {readonly payload?: Awaited<ReturnType<Build>>}}
  */
 function _dataRoute(build, {
   month = false, error = DATA_ERROR, cache = false, page, errorKey, params, variants = [],
   canonicalMonth, timing = false,
 } = {}) {
-  /** @param {string} pathname @param {any[]} rawArgs @param {{projectionMs?: number, payloadMs?: number}} [timings] */
+  const invoke = /** @type {(...args: unknown[]) => ReturnType<Build>} */ (/** @type {unknown} */ (build));
+  /** @param {string} pathname @param {unknown[]} rawArgs @param {{projectionMs?: number, payloadMs?: number}} [timings] */
   const cached = (pathname, rawArgs, timings) => {
-    const args = canonicalMonth && rawArgs.length ? [canonicalMonth(rawArgs[0])] : rawArgs;
+    const args = canonicalMonth && rawArgs.length ? [canonicalMonth(/** @type {string} */ (rawArgs[0]))] : rawArgs;
     let partial = false;
     return _responses.get(`${pathname}?${args.join('&')}`, async () => {
-      const data = await build(...args, ...(timing ? [timings ?? {}] : []));
+      const data = /** @type {{agendaIncomplete?: boolean, incomplete?: boolean, unavailableBlocks?: unknown[]}} */ (
+        await invoke(...args, ...(timing ? [timings ?? {}] : []))
+      );
       // Agenda, bloco incompleto ou série auxiliar indisponível (falha
       // transitória): guardá-lo faria o "tentar de novo" da tela receber o
       // mesmo aviso até o cache vencer.
@@ -1262,6 +1256,7 @@ function _dataRoute(build, {
   return { auth: true, cached: precompute, handler: async (req, res, url) => {
     const context = errorKey ? requestLocaleContext(config.localization, req.headers['accept-language'] || []) : null;
     try {
+      /** @type {unknown[]} */
       const args = month ? [_monthParam(url.searchParams.get('month'))] : [];
       if (params) args.push(...params(url));
       const timings = timing ? {} : null;
@@ -1270,7 +1265,7 @@ function _dataRoute(build, {
         if (timings) _setStageTimings(res, timings);
         _sendCached(req, res, entry);
       } else {
-        const data = await build(...args, ...(timing ? [timings ?? {}] : []));
+        const data = await invoke(...args, ...(timing ? [timings ?? {}] : []));
         if (timings) _setStageTimings(res, timings);
         _json(res, 200, { ok: true, ...data });
       }
@@ -1553,9 +1548,8 @@ function _demoAccessBlock(context) {
 /**
  * @typedef {(req: http.IncomingMessage, res: http.ServerResponse, url: URL) => Promise<void>|void} RouteHandler
  * @typedef {{month: boolean, page?: string,
- *   get: (pathname: string, args: string[]) => Promise<unknown>}} CachedRoute
+ *   variants: unknown[][], get: (pathname: string, args: unknown[]) => Promise<unknown>}} CachedRoute
  * @typedef {{auth: boolean, handler: RouteHandler, cached?: CachedRoute}} DataRoute
- * @type {Record<string, DataRoute>}
  */
 /** Auditoria da importação manual; falha de registro nunca muda o resultado da atualização.
  * @param {any[]} newTransactions */
@@ -1631,6 +1625,8 @@ async function _mergeDuplicatePayees(req, res) {
   }
 }
 
+/** @typedef {typeof ROUTES & typeof INSIGHT_ROUTES} RouteTable */
+/** @satisfies {Record<string, DataRoute>} */
 const ROUTES = {
   'GET /': { auth: false, handler: async (req, res) => {
     if (config.setupNeeded) {
@@ -1870,7 +1866,7 @@ const ROUTES = {
   // `?recorte=evolucao`, o histórico da página Plano. Sem o parâmetro o
   // contrato completo do Horizonte segue intacto.
   'GET /api/horizonte': _dataRoute(
-    recorte => (HORIZONTE_RECORTES.get(recorte) ?? _buildHorizonteData)(),
+    (/** @type {string} */ recorte) => (HORIZONTE_RECORTES.get(recorte) ?? _buildHorizonteData)(),
     {
       cache: true, errorKey: 'dashboard:http.horizonFailed', variants: [['evolucao']],
       params: url => {
@@ -2171,7 +2167,7 @@ const ROUTES = {
     const context = requestLocaleContext(config.localization, req.headers['accept-language'] || []);
     const provider = url.searchParams.get('provider');
     const { LLM_PROVIDERS } = require('../config/config-schema.js');
-    if (!LLM_PROVIDERS.includes(provider)) {
+    if (!/** @type {(string|null)[]} */ (LLM_PROVIDERS).includes(provider)) {
       _json(res, 400, { ok: false, code: 'invalidProvider', error: context.t('config:http.invalidProvider') });
       return;
     }
@@ -2459,7 +2455,7 @@ const ROUTES = {
       publicKey:  config.webpush.publicKey,
       // O cliente compara com a subscription que o browser tem em mãos: iOS
       // pode rotacioná-la sem avisar, e aí o servidor guarda uma morta.
-      subscribed: Boolean(endpoint) && hasSubscription(endpoint),
+      subscribed: Boolean(endpoint) && hasSubscription(/** @type {string} */ (endpoint)),
     });
     return;
   } },
@@ -3323,6 +3319,7 @@ const ROUTES = {
   // `recalcular` refaz a prévia com a natureza e a conta escolhidas, a partir do JSON já lido (sem LLM).
   'POST /api/holerite/recalcular': { auth: true, handler: async (req, res) => {
     const context = requestLocaleContext(config.localization, req.headers['accept-language'] || []);
+    /** @type {unknown} */
     const body = await _readJson(req);
     if (!_validPayslipBody(body)) {
       _statementReply(res, context, { status: 400, code: 'badBody', body: { ok: false, code: 'badBody' } }, 'payslip');
@@ -3333,6 +3330,7 @@ const ROUTES = {
 
   'POST /api/holerite/aplicar': { auth: true, handler: async (req, res) => {
     const context = requestLocaleContext(config.localization, req.headers['accept-language'] || []);
+    /** @type {unknown} */
     const body = await _readJson(req);
     if (!_validPayslipBody(body)) {
       _statementReply(res, context, { status: 400, code: 'badBody', body: { ok: false, code: 'badBody' } }, 'payslip');
@@ -3444,11 +3442,23 @@ const ROUTES = {
     return;
   } },
 };
-ROUTES['GET /csp'] = ROUTES['GET /categorias'];
-for (const [route, entry] of Object.entries(INSIGHT_ROUTES)) {
-  const [build, errorKey] = /** @type {[() => any, string]} */ (entry);
-  ROUTES[route] = _dataRoute(build, { errorKey, cache: true });
-}
+
+/** @type {Record<string, DataRoute>} */
+const routes = ROUTES;
+routes['GET /csp'] = routes['GET /categorias'];
+
+// Cards da página Insights: janela móvel ancorada em hoje, sem parâmetro de
+// mês. A mensagem de erro é genérica de propósito — o detalhe vai para o log,
+// nunca para o browser.
+const INSIGHT_ROUTES = {
+  'GET /api/insights/finais-de-semana': _dataRoute(_buildWeekendSpendingData, { cache: true, errorKey: 'insights:http.weekendFailed' }),
+  'GET /api/insights/custo-do-dinheiro': _dataRoute(_buildMoneyCostData, { cache: true, errorKey: 'insights:http.moneyFailed' }),
+  'GET /api/insights/recorrencias': _dataRoute(_buildRecurringData, { cache: true, errorKey: 'insights:http.recurringFailed' }),
+  'GET /api/insights/fora-do-padrao': _dataRoute(_buildOutliersData, { cache: true, errorKey: 'insights:http.outliersFailed' }),
+  'GET /api/insights/dias-sem-gasto': _dataRoute(_buildSpendFreeDaysData, { cache: true, errorKey: 'insights:http.spendFreeFailed' }),
+  'GET /api/insights/divida-ou-reserva': _dataRoute(_buildDebtOrReserveData, { cache: true, errorKey: 'insights:http.debtFailed' }),
+};
+Object.assign(routes, INSIGHT_ROUTES);
 
 const _mcpHelpers = {
   authed: _authed, readForm: _readForm, readJson: _readJsonStrict, clientIp: _clientIp, isSecure: _isSecure,
@@ -3547,8 +3557,8 @@ async function _handle(req, res) {
       return;
     }
 
-    if (Object.hasOwn(ROUTES, route)) {
-      const { auth, handler } = ROUTES[route];
+    if (Object.hasOwn(routes, route)) {
+      const { auth, handler } = routes[route];
       if (auth && !_authed(req, res)) { _json(res, 401, { error: 'unauthorized' }); return; }
       await handler(req, res, url);
       return;
@@ -3614,4 +3624,4 @@ function startHttpServer(opts) {
 }
 
 module.exports = { startHttpServer, _llmDraftFrom, setNextWake, setActualProbe, dataChanged,
-  _checkRateLimit, _resetRateLimit, createLoginLimiter, _verifyLoginPassword, _clientIp, _allowedOrigin, ROUTES, _monthParam, _exitForRestart, _STATIC_MAP, _bustStaticUrls, _assetToken, _assetFiles, _computeAssetToken };
+  _checkRateLimit, _resetRateLimit, createLoginLimiter, _verifyLoginPassword, _clientIp, _allowedOrigin, ROUTES: routes, _monthParam, _exitForRestart, _STATIC_MAP, _bustStaticUrls, _assetToken, _assetFiles, _computeAssetToken };

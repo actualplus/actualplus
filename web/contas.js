@@ -14,7 +14,7 @@
 /** @type {HTMLElement|null} */ let cntInvestments = null;
 
 const context = /** @type {any} */ (globalThis).Locale;
-const CM = /** @type {any} */ (globalThis).ContasModel.createForLocale(context);
+const CM = globalThis.ContasModel.createForLocale(context);
 const tr = (key, params = {}) => context.t('contas:' + key, params);
 const tx = (key, params = {}) => esc(tr(key, params));
 
@@ -31,7 +31,8 @@ let viewMonth = todayMonth();
 // de volta em Favoritas. Sai da sessão junto com a página — o que persiste no
 // servidor é a marcação, não o modo de UI.
 /** @type {'fav'|'all'} */ let _view = 'fav';
-/** @type {any} */ let _data = null;
+/** @typedef {import('./data-contract').DataSuccess<'/api/contas'>} ContasData */
+/** @type {ContasData|null} */ let _data = null;
 /** @type {string[]} */ let _favorites = [];
 /** Linhas do extrato reveladas por conta (o payload traz a primeira página; o painel
  * mostra `TXN_PAGE_SIZE` e revela mais a cada "Carregar mais"). Vale só para o
@@ -1233,6 +1234,8 @@ async function _confirmInvestmentLink(actualAccountId, itemId, action) {
   }
 }
 
+/** @param {ContasData['accounts']} accounts
+ * @param {ContasData['netWorthHistory']} netWorthHistory @param {ContasData['ptax']} ptax */
 function renderHead(accounts, netWorthHistory, ptax) {
   if (!cntHead) return;
   const rate = ptax && validPtax(ptax.value) ? ptax.value : null;
@@ -1917,7 +1920,7 @@ function loadContas(month) {
   // (retry, atualizar) mantém o que o usuário já abriu.
   if (_shownMonth !== month) { _shownTxns = new Map(); _fetchedTxns = new Map(); _shownMonth = month; }
   let previousFocus = _data?.month === month ? _captureFocus() : null;
-  return _loader.load('/api/contas?month=' + month, {
+  return _loader.load(`/api/contas?month=${month}`, {
     onData: json => {
       _renderContas(json, previousFocus);
       previousFocus = null;
@@ -1982,7 +1985,7 @@ function _keepStatementPages(previous, next) {
   return kept;
 }
 
-/** @param {any} json @param {string|null} previousFocus */
+/** @param {ContasData} json @param {string|null} previousFocus */
 function _renderContas(json, previousFocus) {
   _cntNav.render(viewMonth);
   // Revalidação do MESMO mês repinta por cima do que o usuário abriu; mês novo começa limpo.
@@ -2005,7 +2008,7 @@ function _renderContas(json, previousFocus) {
 
 /** Depois de um payload novo, busca de novo as linhas além da 1ª página que o usuário
  * já tinha revelado e repinta; o revelado (`_shownTxns`) fica como estava.
- * @param {any} json */
+ * @param {ContasData} json */
 async function _refetchRevealed(json) {
   const gen = _gen;
   const all = [...(json.accounts?.onBudget || []), ...(json.accounts?.offBudget || [])];
@@ -2074,9 +2077,9 @@ function teardownContas() {
 }
 
 /** URLs que a página busca para um mês — o que o aquecimento deixa no aparelho.
- * @param {string} month @returns {string[]} */
+ * @param {string} month @returns {import('./data-contract').CacheUrl[]} */
 function _monthUrls(month) {
-  return ['/api/contas?month=' + month];
+  return [`/api/contas?month=${month}`];
 }
 
 // ─── PAGES REGISTRY ──────────────────────────────────────────────────────────

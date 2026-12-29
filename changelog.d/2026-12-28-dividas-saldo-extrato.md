@@ -1,0 +1,1 @@
+- Dívidas: a prévia mostra qual prestação ficou sem pagamento confirmado ou sem saldo confiável e bloqueia a gravação. O Documento Descritivo de Crédito pode usar o saldo do cabeçalho quando ele bate com o principal em aberto.

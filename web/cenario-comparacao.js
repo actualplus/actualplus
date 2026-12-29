@@ -293,5 +293,7 @@
     else event.currentTarget.querySelector('.fc-cmp-more').classList.toggle('is-open', open[name]);
   }
 
-  window.CenarioComparacao = { render: render, clear: clear, onClick: onClick };
+  const api = { render: render, clear: clear, onClick: onClick };
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  if (typeof window !== 'undefined') window.CenarioComparacao = api;
 }());

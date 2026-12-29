@@ -238,6 +238,7 @@ test('tela: o tooltip da linha diz o que é e onde está o destino dos descontos
 
 test('tela: a categoria de um destino abre em rubricas, num grupo dentro do grupo', () => {
   const html = render(gradeOf(report({ credits: [600_000], rent: 100_000, payslips: doc(mensal()) })));
-  assert.match(html, /data-grp="fixos::payroll::Despesas descontadas no holerite::saude"/);
-  assert.match(html, /data-dobra="relatorios\.grade\.fixos::payroll::Despesas descontadas no holerite::saude" data-dobra-padrao="fechado"/);
+  assert.match(html, /data-grp="grupo::fixos::payroll:deductions::saude"/);
+  assert.match(html, /data-dobra="relatorios\.grade\.grupo::fixos::payroll:deductions::saude" data-dobra-padrao="fechado"/);
+  assert.match(html, /data-dobra-legado="relatorios\.grade\.fixos::payroll::Despesas descontadas no holerite::saude"/);
 });

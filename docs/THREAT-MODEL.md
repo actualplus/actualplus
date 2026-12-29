@@ -64,6 +64,10 @@ provedor configurado agindo de má-fé; aparelho comprometido; dependência mali
 - Resposta não é confiável: categoria precisa existir no catálogo (`applyCategorizations`,
   `actual/sdk.js`), número citado no Pergunte precisa existir nos dados
   (`daemon/pergunte-facts.js`), e PDF lido passa por prévia antes de gravar.
+- PDF só vai à Anthropic e à OpenAI, dentro da própria requisição, sem upload de arquivo. DeepSeek e
+  servidor customizado não o recebem (no DeepSeek o provedor teria de receber e armazenar o arquivo).
+- Falha HTTP do provedor vai ao log com o motivo saneado (`integrations/llm/error-detail.js`):
+  sem chave, sem o conteúdo enviado e, em leitura de PDF, só até a primeira citação.
 - O Pergunte só recebe ferramentas de leitura; entrada do modelo não vira SQL, código nem caminho.
 
 ### Daemon ↔ assistente (MCP)

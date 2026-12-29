@@ -7,7 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { createDebtContractsStore } = require('../actual/contratos-divida.js');
+const { createDebtContractsStore, validateStatement } = require('../actual/contratos-divida.js');
 const core = require('../actual/divida-extrato.js');
 const { emBanco } = require('./_documentos.js');
 
@@ -15,6 +15,23 @@ const fixture = name => JSON.parse(fs.readFileSync(path.join(__dirname, 'fixture
 const CREDORA = () => fixture('credora-exemplo.json');
 const BANCO = () => fixture('banco-exemplo.json');
 const ANTERIOR = () => fixture('credora-anterior-exemplo.json');
+
+function simpleStatement() {
+  const doc = BANCO();
+  Object.assign(doc.contrato, { extratoEm: '2026-12-18', numero: 'CONTRATO-TESTE-DDC',
+    instituicao: 'Crédito Exemplo', amortizacao: 'PRICE', indexador: null, prazoRemanescente: null, prestacao: 12500 });
+  const row = (vencimento, pagamento, saldoApos) => ({
+    vencimento, pagamento, saldoApos, saldoAnterior: null, amortizacao: 10000, juros: 2500,
+    correcao: null, iof: null, seguro: null, taxas: null, mora: null, amortizacaoJuros: null,
+    fgts: null, prestacao: 12500,
+  });
+  doc.prestacoes = [
+    row('2026-11-15', '2026-11-15', 20000),
+    row('2026-12-15', '2026-12-18', 10000),
+    row('2027-01-15', null, null),
+  ];
+  return doc;
+}
 
 function tmpStore(record) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'divida-core-'));
@@ -145,4 +162,200 @@ test('previewStatement: extrato do banco com prestação líquida do FGTS ⇒ in
   for (const p of liquido.prestacoes) if (p.fgts !== null) p.prestacao -= p.fgts;
   assert.throws(() => core.previewStatement({ contaId: 'c1', incoming: liquido, store, readLedger: () => ({ ledgerAtDate: 0, entriesAfter: 0 }) }),
     (/** @type {any} */ e) => e.code === 'invalid' && /encargo total, antes da dedução do FGTS/.test(e.message));
+});
+
+test('prévia e aplicar completam o histórico do banco com os dados e o alvo do registro mais novo', async () => {
+  const stored = BANCO();
+  const incoming = BANCO();
+  const august = stored.prestacoes.find(p => p.vencimento === '2026-08-01');
+  incoming.prestacoes = incoming.prestacoes.filter(p => p.vencimento <= august.vencimento);
+  incoming.prestacoes.at(-2).saldoApos = 212200000;
+  Object.assign(incoming.prestacoes.at(-1), {
+    pagamento: null, saldoAnterior: 212200000, juros: 1079000, amortizacao: 1100000,
+    seguro: 108600, fgts: null, prestacao: 2287600, saldoApos: 211100000,
+  });
+  Object.assign(incoming.contrato, { extratoEm: '2026-07-16', prazoRemanescente: 242, prestacao: 2287600 });
+  const expected = BANCO();
+  expected.prestacoes.at(-4).saldoApos = 212200000;
+  Object.assign(expected.prestacoes.at(-3), {
+    saldoAnterior: 212200000, juros: 1079000, amortizacao: 1100000, saldoApos: 211100000,
+  });
+  const store = tmpStore(stored);
+  const input = { contaId: 'c1', incoming, store };
+  const api = fakeApi(-210000000);
+  const preview = core.previewStatement({ ...input, readLedger: date => {
+    assert.equal(date, '2026-09-01');
+    return { ledgerAtDate: -210000000, entriesAfter: 0 };
+  } });
+  assert.deepEqual(preview.merged, expected);
+  assert.deepEqual(store.read().contas.c1, stored);
+  assert.equal(preview.plan.target, -210000000);
+  assert.equal(preview.plan.action, 'none');
+
+  const applied = await core.applyStatement({ ...input, api });
+  assert.deepEqual(applied.plan, preview.plan);
+  assert.deepEqual(applied.merged, expected);
+  assert.deepEqual(store.read().contas.c1, expected);
+  assert.equal(api.entries.length, 1);
+});
+
+for (const { label, extratoEm, prestacao, code } of [
+  { label: 'mais novo sem a última prestação registrada como paga', extratoEm: '2026-12-19',
+    prestacao: [], code: 'staleBalance' },
+  { label: 'da mesma emissão sem o saldo da última paga', extratoEm: '2026-12-18',
+    prestacao: [{ ...simpleStatement().prestacoes[1], saldoApos: null }], code: 'missingBalance' },
+]) {
+  test(`prévia e aplicar recusam extrato ${label}`, async () => {
+    const stored = simpleStatement();
+    const incoming = simpleStatement();
+    incoming.contrato.extratoEm = extratoEm;
+    incoming.prestacoes.splice(1, 1, ...prestacao);
+    const store = tmpStore(stored);
+    const input = { contaId: 'c1', incoming, store };
+    const readLedger = () => assert.fail('consultou o razão');
+    const hasExpectedIssue = error => error instanceof core.StatementError
+      && error.issue?.code === code && error.issue.date === '2026-12-15';
+    assert.throws(() => core.previewStatement({ ...input, readLedger }), hasExpectedIssue);
+    await assert.rejects(core.applyStatement({ ...input, api: { getTransactions: readLedger } }), hasExpectedIssue);
+    assert.deepEqual(store.read().contas.c1, stored);
+  });
+}
+
+for (const { fields, message } of [
+  { fields: { saldoApos: null }, message: /prestação 2026-12-15: faltou o saldo/ },
+  { fields: { saldoApos: 0 }, message: /prestação 2026-12-15: o saldo.*veio zerado/ },
+  { fields: { pagamento: null }, message: /prestação 2026-12-15: não foi possível confirmar se a prestação foi paga ou está atrasada/ },
+]) {
+  test(`prévia e aplicar recusam ${JSON.stringify(fields)} antes de consultar o razão ou gravar`, async () => {
+    const stored = simpleStatement();
+    stored.contrato.extratoEm = '2026-11-18';
+    stored.prestacoes = stored.prestacoes.slice(0, 1);
+    const store = tmpStore(stored);
+    const incoming = simpleStatement();
+    Object.assign(incoming.prestacoes[1], fields);
+    const readLedger = () => assert.fail('consultou o razão');
+    const api = { getTransactions: readLedger, addTransactions: () => assert.fail('lançou no razão') };
+
+    assert.match(validateStatement(incoming).join('\n'), message);
+    assert.throws(() => core.previewStatement({ contaId: 'c1', incoming, store, readLedger }), message);
+    await assert.rejects(core.applyStatement({ contaId: 'c1', incoming, store, api }), message);
+    assert.deepEqual(store.read().contas.c1, stored);
+  });
+}
+
+test('prestação atrasada é aceita quando o documento confirma que ainda está em aberto', () => {
+  const statement = simpleStatement();
+  Object.assign(statement.prestacoes[1], { pagamento: null, saldoApos: null });
+  const readLedger = () => ({ ledgerAtDate: -20000, entriesAfter: 0 });
+  const input = { contaId: 'c1', store: tmpStore(), readLedger };
+  const incoming = { ...statement, prestacoesEmAberto: ['2026-12-15'] };
+  assert.equal(core.previewStatement({ ...input, incoming }).plan.target, -20000);
+  assert.throws(() => core.previewStatement({ ...input, incoming: { ...incoming, prestacoesEmAberto: ['2027-01-15'] } }),
+    /prestacoesEmAberto/);
+
+  const stored = simpleStatement();
+  assert.throws(() => core.previewStatement({ ...input, incoming, store: tmpStore(stored) }),
+    /prestação já registrada de 2026-12-15/);
+});
+
+test('última prestação quitada aceita saldo zero', async () => {
+  const incoming = simpleStatement();
+  incoming.prestacoes.pop();
+  incoming.prestacoes[1].saldoApos = 0;
+  const { plan, ledgerAfter } = await core.applyStatement({ contaId: 'c1', incoming, store: tmpStore(), api: fakeApi(-10000) });
+  assert.equal(plan.action, 'post');
+  assert.equal(plan.date, '2026-12-15');
+  assert.equal(ledgerAfter, 0);
+});
+
+test('sem nenhuma prestação paga, o extrato pode ser registrado sem lançamento', async () => {
+  const incoming = simpleStatement();
+  for (const p of incoming.prestacoes) Object.assign(p, { pagamento: null, saldoApos: null });
+  const store = tmpStore();
+  const readLedger = () => assert.fail('consultou o razão');
+  const { plan } = core.previewStatement({ contaId: 'c1', incoming, store, readLedger });
+  assert.equal(plan.action, 'no-target');
+  const result = await core.applyStatement({ contaId: 'c1', incoming, store, api: {} });
+  assert.equal(result.plan.action, 'no-target');
+  assert.deepEqual(store.read().contas.c1, incoming);
+});
+
+test('sem saldo no cabeçalho, prévia e aplicação conferem a soma do principal em aberto', async () => {
+  const incoming = { ...simpleStatement(), saldoDevedorAtualizado: null };
+  const open = incoming.prestacoes[2];
+  incoming.prestacoes.push({ ...open, vencimento: '2027-02-15' });
+  incoming.contrato.prazoRemanescente = 2;
+  const store = tmpStore();
+  const readLedger = () => assert.fail('consultou o razão');
+  const message = /prestação 2026-12-15: o saldo após o pagamento não bate com o principal das prestações em aberto/;
+
+  assert.throws(() => core.previewStatement({ contaId: 'c1', incoming, store, readLedger }), message);
+  await assert.rejects(core.applyStatement({ contaId: 'c1', incoming, store, api: { getTransactions: readLedger } }), message);
+  assert.deepEqual(store.read().contas, {});
+
+  incoming.prestacoes[1].saldoApos = 20001;
+  assert.deepEqual(validateStatement(incoming), []);
+  incoming.prestacoes[1].saldoApos = 10000;
+  open.amortizacao = null;
+  assert.deepEqual(validateStatement(incoming), []);
+});
+
+test('extrato parcial do banco com prazo desconhecido aceita o saldo total com uma prestação em aberto', () => {
+  const incoming = BANCO();
+  incoming.contrato.prazoRemanescente = null;
+  const { plan } = core.previewStatement({ contaId: 'c1', incoming, store: tmpStore(),
+    readLedger: () => ({ ledgerAtDate: -210000000, entriesAfter: 0 }) });
+  assert.equal(plan.target, -210000000);
+});
+
+for (const { label, indexador, correcao, saldoApos } of [
+  { label: 'TR e correção informada', indexador: 'TR', correcao: 1000, saldoApos: 0 },
+  { label: 'correção informada sem indexador', indexador: null, correcao: 1000, saldoApos: 0 },
+  { label: 'TR com correção não detalhada', indexador: 'TR', correcao: null, saldoApos: null },
+]) {
+  test(`extrato completo sem saldo no cabeçalho aceita ${label}`, () => {
+    const incoming = BANCO();
+    Object.assign(incoming.contrato, { prazoRemanescente: 1, indexador });
+    incoming.prestacoes.at(-2).saldoApos = 1100000;
+    Object.assign(incoming.prestacoes.at(-1), { saldoAnterior: 1100000, correcao,
+      amortizacao: 1101000, amortizacaoJuros: 2175800, prestacao: 2286500, saldoApos });
+
+    const { plan } = core.previewStatement({ contaId: 'c1', incoming, store: tmpStore(),
+      readLedger: () => ({ ledgerAtDate: -1100000, entriesAfter: 0 }) });
+    assert.equal(plan.target, -1100000);
+  });
+}
+
+test('conferência do principal tolera o arredondamento das prestações e do saldo', () => {
+  const doc = simpleStatement();
+  const open = doc.prestacoes[2];
+  doc.prestacoes.push({ ...open, vencimento: '2027-02-15' }, { ...open, vencimento: '2027-03-15' });
+  doc.contrato.prazoRemanescente = 3;
+  const paid = doc.prestacoes[1];
+  paid.saldoApos = 30004;
+  assert.deepEqual(validateStatement(doc), []);
+  assert.deepEqual(validateStatement({ ...doc, saldoDevedorAtualizado: paid.saldoApos }), []);
+
+  paid.saldoApos = 30005;
+  assert.match(validateStatement(doc).join('\n'), /não bate com o principal/);
+  assert.match(validateStatement({ ...doc, saldoDevedorAtualizado: paid.saldoApos }).join('\n'), /saldo do cabeçalho/);
+});
+
+test('documento descritivo usa o valor lido no cabeçalho quando o principal confere', async () => {
+  const doc = simpleStatement();
+  doc.prestacoes[0].saldoApos = null;
+  doc.prestacoes[1].saldoApos = 10001;
+  const incoming = { ...doc, saldoDevedorAtualizado: 10001, prestacoesEmAberto: [] };
+  const store = tmpStore();
+  const result = await core.applyStatement({ contaId: 'c1', incoming, store, api: fakeApi(-12000) });
+  assert.equal(result.plan.target, -10001);
+  assert.equal(result.ledgerAfter, -10001);
+  assert.deepEqual(store.read().contas.c1, doc, 'os campos de conferência só existem no extrato recebido');
+
+  doc.contrato.extratoEm = '2026-12-20';
+  doc.prestacoes[1].saldoApos = incoming.saldoDevedorAtualizado = 10200;
+  assert.match(validateStatement(incoming).join('\n'), /não foi possível confirmar o saldo do cabeçalho/);
+  doc.prestacoes[1].saldoApos = incoming.saldoDevedorAtualizado = 10001;
+  doc.prestacoes[2].amortizacao = null;
+  assert.match(validateStatement(incoming).join('\n'), /não foi possível confirmar o saldo do cabeçalho/);
 });

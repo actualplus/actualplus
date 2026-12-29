@@ -395,8 +395,8 @@ function _categoryDeviationRows(t, categories, entityColor, mode = 'tracking', p
       ? t.valNeg
       : category.deviation < 0 ? t.valPos : t.text.muted;
     const reference = mode === 'envelope'
-      ? m.t('category.capacityReference', '{{spent}} de {{budgeted}} de capacidade', { spent: m.fmtPlain(category.spent), budgeted: m.fmt(category.budgeted) })
-      : m.t('category.budgetReference', '{{spent}} de {{budgeted}} orçado', { spent: m.fmtPlain(category.spent), budgeted: m.fmt(category.budgeted) });
+      ? m.t('category.capacityReference', '{{spent}} de {{budgeted}} de capacidade', { spent: m.fmtPlain(category.spent), budgeted: m.fmtPlain(category.budgeted) })
+      : m.t('category.budgetReference', '{{spent}} de {{budgeted}} orçado', { spent: m.fmtPlain(category.spent), budgeted: m.fmtPlain(category.budgeted) });
     const state = mode === 'envelope' ? _envelopeStateText(category, m) : _trackingGapText(category, partial, m);
     return `<table width="100%" cellpadding="0" cellspacing="0" role="presentation"><tr>
       <td width="4" style="background:${entityColor}"></td>
@@ -642,11 +642,11 @@ function _deviationTextLines(data, m) {
     definition.categories.map(category => mode === 'envelope'
       ? m.t('category.textEnvelope', '{{pillar}} — {{name}}: gasto {{spent}}; capacidade {{budgeted}}; saldo {{balance}}.', {
         pillar: definition.label, name: category.name, spent: m.fmtPlain(category.spent),
-        budgeted: m.fmt(category.budgeted), balance: _signedAmount(category.available ?? 0, m),
+        budgeted: m.fmtPlain(category.budgeted), balance: _signedAmount(category.available ?? 0, m),
       })
       : m.t('category.textTracking', '{{pillar}} — {{name}}: realizado {{spent}} de {{budgeted}} orçado; {{gap}}.', {
         pillar: definition.label, name: category.name, spent: m.fmtPlain(category.spent),
-        budgeted: m.fmt(category.budgeted), gap: _trackingGapText(category, partial, m),
+        budgeted: m.fmtPlain(category.budgeted), gap: _trackingGapText(category, partial, m),
       }),
     ));
   return lines.length > 0 ? lines : [m.t('deviations.empty', 'Sem desvios de categoria neste período.')];

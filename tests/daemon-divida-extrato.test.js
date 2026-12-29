@@ -77,6 +77,21 @@ test('previsualizar: prestação que não fecha ⇒ recusa com os erros e o JSON
   assert.deepEqual(store.read().contas, {});
 });
 
+test('prévia e aplicar recusam o saldo ausente da última prestação sem abrir o worker', async () => {
+  const store = tmpStore(BANCO());
+  const incoming = BANCO();
+  const latest = incoming.prestacoes.find(p => p.vencimento === '2026-09-01');
+  latest.saldoApos = null;
+  const { svc, calls } = make({ store, extract: async () => incoming });
+  for (const reply of [await svc.preview('c1', PDF), await svc.apply('c1', incoming)]) {
+    assert.equal(reply.status, 422);
+    assert.equal(reply.code, 'missingBalance');
+    assert.deepEqual(reply.params, { date: '2026-09-01' });
+  }
+  assert.deepEqual(calls.worker, []);
+  assert.deepEqual(store.read().contas.c1, BANCO());
+});
+
 test('previsualizar: contrato de outro número ⇒ recusa citando os dois números, sem registrar como anterior', async () => {
   const store = tmpStore(CREDORA());
   const { svc } = make({ store, extract: async () => BANCO() });

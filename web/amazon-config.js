@@ -130,5 +130,7 @@
     void load();
   }
   function reset() { unmount(); draft = ''; state = { connected: false, state: 'none' }; storageError = false; loaded = false; failed = false; }
-  window.AmazonConfig = { mount, unmount, reset, dirty };
+  const api = { mount, unmount, reset, dirty };
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  if (typeof window !== 'undefined') window.AmazonConfig = api;
 })();

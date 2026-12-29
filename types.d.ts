@@ -299,7 +299,16 @@ interface PluggyAccountSnapshot {
   currencyCode: string | null;
   updatedAt: string | null;
   bankData: object | null;
-  creditData: object | null;
+  creditData: PluggyCreditData | null;
+}
+
+interface PluggyCreditData {
+  disaggregatedCreditLimits?: unknown[];
+  creditLimit?: unknown;
+  availableCreditLimit?: unknown;
+  isLimitFlexible?: unknown;
+  customizedCreditLimit?: unknown;
+  customCreditLimit?: unknown;
 }
 
 interface FinancialCreditLine {
@@ -1257,8 +1266,7 @@ interface FeriadosDocument {
 // components.js) são carregados por `require` nos testes e por isso caem no
 // programa do tsc. Eles consomem helpers que web/app.js reexpõe ao escopo
 // global — declarados aqui para o typecheck enxergar o contrato.
-declare function cachedFetch(url: string, opts?: { onUpdate?: (fresh: any) => void; usable?: (data: any) => boolean }):
-  Promise<{ data: any; fromCache?: boolean }>;
+declare var cachedFetch: typeof import('./web/lib/cache.js').cachedFetch;
 /** Garante a resposta no aparelho; o que já está guardado não gera pedido (web/lib/cache.js). */
 declare function ensureCached(url: string): Promise<void>;
 /** Apaga os parciais guardados de páginas fora de `keys`. */

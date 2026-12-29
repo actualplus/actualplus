@@ -227,5 +227,7 @@
     estado = { tokens: [], cartoes: [], pendentes: [], contas: [], atalhoUrl: '' };
   }
 
-  window.CapturaConfig = { mount, unmount, dirty, reset };
+  const api = { mount, unmount, dirty, reset };
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  if (typeof window !== 'undefined') window.CapturaConfig = api;
 })();

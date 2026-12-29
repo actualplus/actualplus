@@ -88,5 +88,7 @@
   }
   const dirty = () => services().some(service => service.panel().dirty());
 
-  window.ComprasConfig = { element, expand, release, reset, dirty };
+  const api = { element, expand, release, reset, dirty };
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  if (typeof window !== 'undefined') window.ComprasConfig = api;
 })();

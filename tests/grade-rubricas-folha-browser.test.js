@@ -13,7 +13,7 @@ const { historyPayload } = require('./fixtures/holerite-rubricas-cenario.js');
 const { createFakeServer } = require('../tools/screenshots/' + 'generate.js');
 
 const GRUPOS = ['receita::payroll::net', 'receita::payroll::net13',
-  'fixos::payroll::Despesas descontadas no holerite'];
+  'grupo::fixos::payroll:deductions'];
 
 test('GRADE: grupos da folha nascem recolhidos e a escolha persiste', async t => {
   const server = createFakeServer();

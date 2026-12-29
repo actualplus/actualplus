@@ -25,7 +25,8 @@ var _chartAcum  = null;
 var _chartRd    = null;
 var _chartB4    = null;
 var _chartNw    = null;
-var _lastData   = null;
+/** @typedef {import('./data-contract').DataSuccess<'/api/forecast'>} ForecastData */
+/** @type {ForecastData|null} */ var _lastData = null;
 // Cenário da última renderização completa: trocar só a visão do quadro de 60
 // dias reaproveita este cálculo em vez de refazer a página.
 var _lastScenario = null;
@@ -128,6 +129,7 @@ function _resolveBase(data) {
 // desfazê-la em silêncio; só caem para Projetado quando o payload novo não
 // oferece mais a série orçada.
 var _baseChosen = false;
+/** @param {ForecastData} data */
 function _resolveBaseOnce(data) {
   if (!_baseChosen) {
     _resolveBase(data);
@@ -781,6 +783,7 @@ function _syncBaseTitles(data, cen) {
 // Um estado só: as categorias desligadas na grade e as operações
 // (web/cenario-model.js). O painel lista as duas coisas e é onde se acrescenta
 // e se remove; quem recalcula a página é `_renderScenarioParts`.
+/** @param {ForecastData} data */
 function _cenarioView(data) {
   var applied = window.CenarioModel.apply(data, Alternativas.activeOps(_cenario), _gradeDisabled);
   _cenarioResults = applied.results;
@@ -3101,6 +3104,7 @@ function _renderFutureInstallments(summary) {
   _refreshInstNodes(element);
 }
 
+/** @param {ForecastData} data */
 function _renderAll(data) {
   _resolveBaseOnce(data);
   // As operações do cenário sobrevivem à recarga: a que não casa mais com a
@@ -3138,6 +3142,7 @@ function _openCenDebt(asked) {
 
 /** Insights ("Ver impacto no caixa") deixa em memória a dívida e o valor da
  * simulação; a Projeção abre o painel com o formulário preenchido, uma dívida por vez. */
+/** @param {ForecastData} data */
 function _takeCenHandoff(data) {
   var asked = window.CenarioModel.handoff;
   window.CenarioModel.handoff = null;

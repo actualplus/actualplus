@@ -82,6 +82,7 @@ const INTENTIONALLY_INTERNAL = new Set([
   'readSpendFreeDays', // consulta injetável para testes; facade expõe fetchSpendFreeDays
   'summarizeSpendDays', // núcleo puro das contagens e sequências; consumido por tests/
   'buildDestinationLadder', // núcleo puro da escada; consumido pela fixture de screenshot e tests/
+  '_overdrafts', // medição por conta exercitada com SQLite em tests/
   'measuredOverdraftRate', // taxa medida do cheque especial; núcleo puro testado em tests/
   'annualFromMonthly', // conversão de taxa; consumida pela fixture de screenshot
   'costlyThreshold', // teto de dívida cara; núcleo puro testado em tests/
@@ -91,7 +92,7 @@ const INTENTIONALLY_INTERNAL = new Set([
   'payrollLoanInstallments', 'balanceDivergences', 'balanceDate', 'previewPayslip', 'applyPayslip', // idem; a facade publica só a API de leitura
   'monthlyInss', 'monthlyIrrf', // IRRF/INSS mensais separados: testes e `monthlyTax`; a facade publica monthlyTax
   'updateNature', 'setBankAccount', // escrita da página Holerite (daemon/holerite.js); fora da API de leitura
-  'RATE_WINDOW_DAYS', // janela da taxa medida; exportada para teste e documentação
+  'RATE_WINDOW_MONTHS', // janela da taxa medida; compartilhada com a fixture de screenshot
   'unrecordedPayrollInvestment', // núcleo puro do pilar Investimentos; consumido por insights.js e tests/
   'unrecordedPayrollInvestmentByGroup', // repartição por folha do mesmo núcleo; consumida por insights.js e tests/
   'aporteContributions', // núcleo puro do fluxo de aportes; consumido por fluxo.js e tests/

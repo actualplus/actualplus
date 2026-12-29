@@ -192,5 +192,7 @@
     void load();
   }
   function reset() { unmount(); draft = null; unlocked = null; settings = {}; connected = false; loaded = false; failed = false; }
-  window.MercadoLivreConfig = { mount, unmount, reset, capture, dirty };
+  const api = { mount, unmount, reset, capture, dirty };
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  if (typeof window !== 'undefined') window.MercadoLivreConfig = api;
 })();

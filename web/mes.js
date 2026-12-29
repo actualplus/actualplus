@@ -1827,7 +1827,7 @@ function destroy() {
   _chartDestino = null;
 }
 
-/** @type {any} */ (window).MesView = {
+const api = {
   render: render,
   destroy: destroy,
   setElements: setElements,
@@ -1847,4 +1847,6 @@ function destroy() {
     _moneyFlowColorTokens: MONEYFLOW_COLOR_TOKENS,
   },
 };
+if (typeof module === 'object' && module.exports) module.exports = api;
+if (typeof window !== 'undefined') window.MesView = api;
 })();

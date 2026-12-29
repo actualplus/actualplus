@@ -12,12 +12,12 @@
 }(function createModel(context) {
   'use strict';
 
-  /** @param {any} obj @param {string} path */
+  /** @param {unknown} obj @param {string} path */
   function getPath(obj, path) {
     let cur = obj;
     for (const key of path.split('.')) {
       if (cur === null || typeof cur !== 'object') return undefined;
-      cur = cur[key];
+      cur = /** @type {Record<string, unknown>} */ (cur)[key];
     }
     return cur;
   }
@@ -25,13 +25,14 @@
   /**
    * Categoria gravada como string ou referência `{id, rotulo, tipo}` (editor de
    * Configuração): o campo de texto mostra sempre o nome.
-   * @param {any} ref @returns {string}
+   * @param {unknown} ref @returns {string}
    */
   function categoryLabel(ref) {
     if (typeof ref === 'string') return ref;
     if (ref && typeof ref === 'object' && !Array.isArray(ref)) {
-      const label = typeof ref.rotulo === 'string' ? ref.rotulo : '';
-      return label || (typeof ref.id === 'string' ? ref.id : '');
+      const category = /** @type {{rotulo?: unknown, id?: unknown}} */ (ref);
+      const label = typeof category.rotulo === 'string' ? category.rotulo : '';
+      return label || (typeof category.id === 'string' ? category.id : '');
     }
     return '';
   }
@@ -94,7 +95,7 @@
     const valores = payload?.values || {};
     const actual  = valores.actual && typeof valores.actual === 'object' ? valores.actual : {};
     const stored = getPath(valores, 'localization.locale');
-    const locale = stored === 'pt_BR' ? 'pt-BR' : ['en', 'pt-BR'].includes(stored)
+    const locale = stored === 'pt_BR' ? 'pt-BR' : ['en', 'pt-BR'].includes(/** @type {string} */ (stored))
       ? stored : payload?.localization?.locale || context.locale;
     return {
       locale, initialLocale: locale,

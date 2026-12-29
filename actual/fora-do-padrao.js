@@ -121,7 +121,7 @@ function readOutliers(db, now = new Date(), { days = CARD_DAYS, ab = config.actu
   };
 }
 
-/** @param {Date} [now] @param {{days?: number}} [opts] */
+/** @param {Date} [now] @param {{days?: number}} [opts] @returns {ReturnType<typeof readOutliers>} */
 function fetchOutliers(now = new Date(), opts = {}) {
   return withDb(db => readOutliers(db, now, opts));
 }

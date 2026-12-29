@@ -348,6 +348,7 @@ function readRecurringEvidence(db, now = new Date()) {
   };
 }
 
+/** @returns {ReturnType<typeof readRecurring>} */
 function fetchRecurring(now = new Date()) {
   return withDb(db => readRecurring(db, now));
 }

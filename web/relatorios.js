@@ -1184,6 +1184,45 @@ function _gradeCatRow(c, key) {
     children: c.cats.map(_gradeRubricRow) };
 }
 
+/**
+ * @typedef {{type: 'row', label: string, cells: Array<number|null>, avg?: number,
+ *   payslip: boolean, rowCls: string, labelCls: string}} GradeRubricRow
+ * @typedef {{type: 'group', key: string, legacyKey?: string, level: 'group', label: string,
+ *   cells: Array<number|null>, avg?: number, payslip: boolean, rowCls: string,
+ *   cellCls: string, children: GradeRubricRow[]}} GradeCategoryGroupRow
+ * @typedef {{type: 'group', key: string, legacyKey: string|null, level: 'group', label: string,
+ *   tooltip: string|null, cells: Array<number|null>, cellCls: string, payslip: boolean,
+ *   children: Array<GradeRubricRow|GradeCategoryGroupRow>}} GradeExpenseRow
+ */
+
+/** @param {string} bucket @param {import('../actual/grade-historica').GradeGroup[]} groups
+ * @returns {GradeExpenseRow[]} */
+function _gradeExpenseRows(bucket, groups) {
+  var byName = groups.map(function (g) {
+    return bucket + (g.origin === 'payroll' ? '::payroll::' : '::') + g.grp;
+  });
+  return groups.map(function (g, i) {
+    var unique = groups.every(function (other, j) {
+      // ap-lint-disable-next-line por-nome -- detectar homônimos antes de reaproveitar a chave de dobra antiga salva por nome
+      return j === i || (other.grp !== g.grp && byName[j] !== byName[i]);
+    });
+    var legacyKey = unique ? byName[i] : null;
+    var key = g.key || !unique ? 'grupo::' + bucket + '::' + (g.key || 'legacy:' + i) : /** @type {string} */ (legacyKey);
+    var payroll = g.origin === 'payroll';
+    return {
+      type: 'group', key: key, legacyKey: legacyKey, level: 'group',
+      label: _gradeLabel(g, g.grp), tooltip: payroll ? Model.gradeDeductionsTip() : null,
+      cells: g.values, cellCls: 'grade-g-td', payslip: payroll,
+      children: g.cats.map(function (c) {
+        /** @type {GradeRubricRow|GradeCategoryGroupRow} */
+        var row = _gradeCatRow(c, key);
+        if (legacyKey && row.type === 'group') row.legacyKey = legacyKey + '::' + c.labelKey;
+        return row;
+      }),
+    };
+  });
+}
+
 /** Fonte de receita: linha simples, ou grupo quando o holerite diz de que rubricas é feita.
  * @param {any} s @returns {any} */
 function _gradeIncomeRow(s) {
@@ -1313,22 +1352,11 @@ function renderGrade(grade, saldos, reservaSaldos, unavailable) {
   function bucketRow(key) {
     var b = buckets.find(function (x) { return x.key === key; });
     if (!b) return null;
-    var children = (b.groups || []).map(function (g) {
-      var payroll = g.origin === 'payroll';
-      // Chave própria: um grupo do orçamento pode ter o mesmo nome do do holerite.
-      var chave = key + (payroll ? '::payroll::' : '::') + g.grp;
-      return {
-        type: 'group', key: chave, level: 'group',
-        label: _gradeLabel(g, g.grp), tooltip: payroll ? Model.gradeDeductionsTip() : null,
-        cells: g.values, cellCls: 'grade-g-td', payslip: payroll,
-        children: g.cats.map(function (c) { return _gradeCatRow(c, chave); }),
-      };
-    });
     return {
       type: 'group', key: key, level: 'bucket', label: GRADE_BUCKETS[key] || key,
       cells: b.values,
       cellTips: b.values.map(function (v, i) { return gradeShareTip(key, v, months[i]); }),
-      children: children,
+      children: _gradeExpenseRows(key, b.groups || []),
     };
   }
 
@@ -1505,7 +1533,7 @@ async function loadRelatorios(month) {
   }
   if (!_loader.isCurrent(token)) return;
   try {
-    const result = await cachedFetch('/api/relatorios/historico?month=' + encodeURIComponent(_closedMonth(month)), {
+    const result = await cachedFetch(`/api/relatorios/historico?month=${encodeURIComponent(_closedMonth(month))}`, {
       onUpdate: function (fresh) {
         if (_loader.isCurrent(token) && fresh && fresh.ok) _renderHistorico(fresh, month);
       },
@@ -1521,6 +1549,8 @@ async function loadRelatorios(month) {
   }
 }
 
+/** @typedef {import('./data-contract').DataSuccess<'/api/relatorios/historico'>} HistoricoData */
+/** @param {HistoricoData} json */
 function _renderHistorico(json, month) {
   _relNav.render(month);
   var history = Model.buildHistoryView(json);
@@ -1628,9 +1658,9 @@ function teardownRelatorios() {
 }
 
 /** URLs que a página busca para um mês — o que o aquecimento deixa no aparelho.
- * @param {string} month @returns {string[]} */
+ * @param {string} month @returns {import('./data-contract').CacheUrl[]} */
 function _monthUrls(month) {
-  return ['/api/relatorios/historico?month=' + encodeURIComponent(_closedMonth(month))];
+  return [`/api/relatorios/historico?month=${encodeURIComponent(_closedMonth(month))}`];
 }
 
 // ─── PAGES REGISTRY ──────────────────────────────────────────────────────────

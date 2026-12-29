@@ -782,6 +782,9 @@
         ? ' data-dobra="' + esc(dobra.prefix + '.' + row.key) + '" data-dobra-padrao="'
           + (dobra.abertos[row.key] ? 'aberto' : 'fechado') + '"'
         : '';
+      if (dobra && row.legacyKey && row.legacyKey !== row.key) {
+        fold += ' data-dobra-legado="' + esc(dobra.prefix + '.' + row.legacyKey) + '"';
+      }
       // A CÉLULA é o `rowheader` e continua filha direta da linha (o invólucro
       // `display:contents` tirava `.grade-row > .grade-lbl` do DOM e quebrava a
       // marca dos pilares). Dentro dela vai um botão nativo: `aria-expanded` e

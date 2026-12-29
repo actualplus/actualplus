@@ -11,7 +11,7 @@ const { request, errMsg } = require('../../lib/utils.js');
 const { LLM_PROVIDERS } = require('../../config/config-schema.js');
 const { adapterFor } = require('./providers.js');
 
-/** Teto da chamada mínima: o teste da tela não pode prender a pessoa. */
+/** Prazo da chamada mínima, salvo o do adaptador: o teste da tela não pode prender a pessoa. */
 const PROBE_TIMEOUT_MS = 30_000;
 const PROBE_MAX_TOKENS = 8;
 /** Tempo limite do Customizado (o da chamada real) e a faixa aceita. */
@@ -74,8 +74,14 @@ async function _listModels(provider, cfg, req) {
 async function _callModel(provider, cfg, req) {
   const adapter = adapterFor(provider);
   const { url, headers, body } = adapter.buildRequest(null, 'ping', cfg.model, PROBE_MAX_TOKENS, {}, cfg);
-  const timeoutMs = provider === 'custom' ? Math.min(cfg.timeoutMs, 60_000) : PROBE_TIMEOUT_MS;
-  return req(url, { method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, timeoutMs }, body, 0);
+  // O adaptador que pede mais (raciocínio da OpenAI) vale aqui também: com o prazo curto, um modelo
+  // que responde nas chamadas normais apareceria como falha.
+  const timeoutMs = provider === 'custom'
+    ? Math.min(cfg.timeoutMs, 60_000) : Math.max(PROBE_TIMEOUT_MS, adapter.minTimeoutMs ?? 0);
+  const opts = { method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, timeoutMs };
+  const res = await req(url, opts, body, 0);
+  const fitted = adapter.fitOutputLimit?.(body, res);
+  return fitted ? req(url, opts, fitted, 0) : res;
 }
 
 /** @param {any} body @param {number} status */

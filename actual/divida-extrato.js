@@ -5,7 +5,7 @@
  *
  * Um extrato é o JSON de `actual/contratos-divida.js` (exemplos em
  * `tests/fixtures/contratos/`). Dois caminhos de entrada usam este módulo, e os dois
- * passam pelo mesmo portão — `validateContract`/`validateAccountRecord`; nenhum número
+ * passam pelo mesmo portão — `validateReceivedStatement`/`validateAccountRecord`; nenhum número
  * gravado vem de outra fonte que não o extrato validado:
  *
  *   1. SCRIPT (`scripts/divida-extrato.js`): o agente transcreve o PDF para JSON e roda
@@ -31,7 +31,8 @@ const path = require('node:path');
 const { withDb } = require('./db.js');
 const { formatAmount } = require('../lib/utils.js');
 const {
-  validateStatement, validateAccountRecord, mergeContract, mergePrevious, planLedgerAdjustment,
+  validateReceivedStatement, validateAccountRecord, mergeContract, mergePrevious, planLedgerAdjustment,
+  isOlderStatement, latestPaidInstallment,
   debtContractsStore,
 } = require('./contratos-divida.js');
 
@@ -41,9 +42,10 @@ class StatementError extends Error {
   /** @type {string[]|undefined} */ errors;
   /** @type {string|undefined} */ found;
   /** @type {string|undefined} */ expected;
+  /** @type {{code: string, date: string}|undefined} */ issue;
 
   /** @param {'invalid'|'otherContract'|'notClosing'|'blocked'|'ledgerMismatch'} code @param {string} message
-   * @param {{errors?: string[], found?: string, expected?: string}} [extra] */
+   * @param {{errors?: string[], found?: string, expected?: string, issue?: {code: string, date: string}}} [extra] */
   constructor(code, message, extra = {}) {
     super(message);
     this.code = code;
@@ -52,10 +54,10 @@ class StatementError extends Error {
 }
 
 /** Valida o JSON recebido; lança `invalid` com as linhas do validador.
- * @param {any} doc */
-function checkStatement(doc) {
-  const errors = validateStatement(doc);
-  if (errors.length) throw new StatementError('invalid', `extrato inválido:\n    ${errors.join('\n    ')}`, { errors });
+ * @param {any} doc @param {boolean} [previous] */
+function checkStatement(doc, previous = false) {
+  const { errors, issue } = validateReceivedStatement(doc, previous);
+  if (errors.length) throw new StatementError('invalid', `extrato inválido:\n    ${errors.join('\n    ')}`, { errors, issue });
   return doc;
 }
 
@@ -68,12 +70,28 @@ function mergeWithStored({ contaId, incoming, previous = false, store = debtCont
       `contrato ${incoming.contrato.numero} ≠ registrado ${stored.contrato.numero}; contrato encerrado vai com --anterior`,
       { found: incoming.contrato.numero, expected: stored.contrato.numero });
   }
-  const merged = (previous ? mergePrevious : mergeContract)(stored, incoming);
+  const contract = { contrato: incoming.contrato, prestacoes: incoming.prestacoes };
+  const historical = !previous && isOlderStatement(stored, contract);
+  if (!previous && stored && !historical) checkStoredBalance(stored, incoming);
+  const merged = (previous ? mergePrevious : mergeContract)(stored, contract);
   const errors = validateAccountRecord(merged);
   if (errors.length) {
     throw new StatementError('notClosing', `extrato não fecha com o anterior:\n    ${errors.join('\n    ')}`, { errors });
   }
-  return merged;
+  return { merged, balanceSource: historical ? stored : contract };
+}
+
+/** @param {import('./contratos-divida.js').DebtContract} stored
+ * @param {any} incoming */
+function checkStoredBalance(stored, incoming) {
+  const recorded = latestPaidInstallment(stored);
+  if (!recorded) return;
+  const paid = latestPaidInstallment(incoming);
+  if (paid && paid.vencimento >= recorded.vencimento) return;
+  const date = recorded.vencimento;
+  throw new StatementError('invalid', `o extrato não atualiza o saldo da prestação já registrada de ${date}`, {
+    issue: { code: 'staleBalance', date },
+  });
 }
 
 /** Razão pelo SQLite do daemon: soma até a data e quantos lançamentos há depois.
@@ -105,11 +123,11 @@ async function ledgerFromSdk(api, accountId, date) {
  * @param {{contaId: string, incoming: any, previous?: boolean, store?: typeof debtContractsStore,
  *   readLedger: (date: string) => {ledgerAtDate: number, entriesAfter: number}}} input */
 function previewStatement({ contaId, incoming, previous = false, store = debtContractsStore, readLedger }) {
-  checkStatement(incoming);
-  const merged = mergeWithStored({ contaId, incoming, previous, store });
+  checkStatement(incoming, previous);
+  const { merged, balanceSource } = mergeWithStored({ contaId, incoming, previous, store });
   if (previous) return { merged, plan: null };
-  const probe = planLedgerAdjustment(merged, { ledgerAtDate: 0, entriesAfter: 0 });
-  const plan = probe.date ? planLedgerAdjustment(merged, readLedger(probe.date)) : probe;
+  const probe = planLedgerAdjustment(balanceSource, { ledgerAtDate: 0, entriesAfter: 0 });
+  const plan = probe.date ? planLedgerAdjustment(balanceSource, readLedger(probe.date)) : probe;
   return { merged, plan };
 }
 
@@ -120,10 +138,10 @@ function previewStatement({ contaId, incoming, previous = false, store = debtCon
  * @returns {Promise<{merged: any, plan: any, ledgerAfter: number|null}>} */
 async function applyStatement({ contaId, incoming, api, store = debtContractsStore, onPlan }) {
   checkStatement(incoming);
-  const merged = mergeWithStored({ contaId, incoming, store });
-  const probe = planLedgerAdjustment(merged, { ledgerAtDate: 0, entriesAfter: 0 });
+  const { merged, balanceSource } = mergeWithStored({ contaId, incoming, store });
+  const probe = planLedgerAdjustment(balanceSource, { ledgerAtDate: 0, entriesAfter: 0 });
   const plan = probe.date
-    ? planLedgerAdjustment(merged, await ledgerFromSdk(api, contaId, probe.date))
+    ? planLedgerAdjustment(balanceSource, await ledgerFromSdk(api, contaId, probe.date))
     : probe;
   if (onPlan) onPlan(merged, plan);
   if (plan.action === 'blocked') {

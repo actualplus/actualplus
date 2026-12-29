@@ -111,9 +111,9 @@ const _getAccountType = require('../actual/account-type.js').accountType;
  * precisa: a primeira chamada lê; as seguintes devolvem o mesmo resultado, ou
  * relançam o mesmo erro (cada consumidor segue degradando do seu jeito).
  * Sem leitor passado, cada função lê por conta própria, como antes.
- * @returns {() => any[]} */
+ */
 function _pendingSchedulesReader() {
-  /** @type {{rows: any[]}|{error: unknown}|null} */
+  /** @type {{rows: ReturnType<typeof import('../actual/index.js').fetchPendingMonthSchedules>}|{error: unknown}|null} */
   let cached = null;
   return () => {
     if (!cached) {
@@ -228,7 +228,7 @@ function _buildFutureDashboardData(month) {
       ...(event.sourceAbonoIncluded ? { sourceAbonoIncluded: event.sourceAbonoIncluded } : {}) } : {}),
   }));
   return {
-    regime: 'future',
+    regime: /** @type {const} */ ('future'),
     // `forecast.net` já é `income − expense`; somar o técnico de novo
     // duplicaria a transferência. `technical` (total de transferências e
     // aportes) vem separado para o detalhe e não entra no resultado.
@@ -267,8 +267,9 @@ function _scheduleKey(row) {
  * ainda não compensado) só existe na projeção de 15 dias, nunca nos
  * agendamentos pendentes do mês: entra sempre, mesmo com agendamento pendente.
  * A projeção inteira só completa a lista quando não restou agendamento.
- * @param {any[]} upcoming @param {Set<string>} todayScheduleIds
- * @param {(days: number) => any[]} fetchProjection */
+ * @param {Awaited<ReturnType<typeof _buildAgenda>>['restanteMes']} upcoming
+ * @param {Set<string>} todayScheduleIds
+ * @param {(days: number) => ReturnType<typeof import('../actual/index.js').fetchProjecaoCaixa>} fetchProjection */
 function _upcomingWithProjection(upcoming, todayScheduleIds, fetchProjection, todayIso = todayStr()) {
   const wholeProjection = upcoming.length === 0;
   const seen = new Set(upcoming.map(_scheduleKey));
@@ -298,6 +299,7 @@ async function _dashboardAgenda(month, readSchedules = _pendingSchedulesReader()
   const todayScheduleIds = new Set();
   let todaySchedules = [];
   let overdueSchedules = [];
+  /** @type {ReturnType<typeof _upcomingWithProjection>} */
   let upcoming = [];
   let agendaIncomplete = false;
   try {
@@ -307,7 +309,7 @@ async function _dashboardAgenda(month, readSchedules = _pendingSchedulesReader()
     upcoming         = agenda.restanteMes;
     agendaIncomplete = agenda.incomplete;
     agenda.hoje.forEach(s => { if (s.id) todayScheduleIds.add(s.id); });
-    upcoming = _upcomingWithProjection(upcoming, todayScheduleIds, fetchProjecaoCaixa, today)
+    upcoming = _upcomingWithProjection(/** @type {typeof agenda.restanteMes} */ (upcoming), todayScheduleIds, fetchProjecaoCaixa, today)
       .filter(row => !row.date || row.date <= monthEnd);
   } catch (e) {
     warn(`⚠️  dashboard agenda erro: ${errMsg(e)}`);
@@ -547,6 +549,8 @@ function _contasPtax(month, isCurrentMonth, history) {
   return { value: rate, refDate: quote && quote.value === rate ? quote.refDate : null };
 }
 
+/** @typedef {ReturnType<typeof import('../actual/index.js').fetchAccountsReport>['accounts']} ReportAccounts */
+
 /** Mês fechado com `usd` no retrato: as contas em dólar valem o saldo persistido
  * (`usd.byId`, o mesmo que `historicalTotalNetWorth` converte), não o do livro,
  * que muda com lançamento de data futura ou importado depois do fechamento. Conta
@@ -555,8 +559,8 @@ function _contasPtax(month, isCurrentMonth, history) {
  * `usdSnapshotTotal`, que o total do patrimônio usa; com `byId` o agregado também
  * fica em `usdSnapshotTotal`, pois conta USD encerrada depois não está no relatório. Sem `usd` (ou mês corrente),
  * devolve as contas como vieram.
- * @param {any} accounts @param {any} entry retrato do mês
- * @param {boolean} isCurrentMonth @returns {any} */
+ * @param {Omit<ReportAccounts, 'illiquid'> & {illiquid?: ReportAccounts['illiquid'], usdSnapshotTotal?: number}} accounts
+ * @param {any} entry retrato do mês @param {boolean} isCurrentMonth */
 function _withSnapshotUsd(accounts, entry, isCurrentMonth) {
   const snapshot = entry && typeof entry === 'object' ? entry.usd : null;
   if (isCurrentMonth || !snapshot || !Number.isFinite(snapshot.balance)) return accounts;
@@ -640,7 +644,7 @@ function _buildContasData(month) {
   const isPaidOffLoan = a => a.accountType === 'loan' && a.balance === 0
     && !require('../actual/dividas-cartoes.js').hasOpenContract(contractsByAccount[a.id]);
   const paidOffLoans = [];
-  const withAccountMeta = list => list
+  const withAccountMeta = (/** @type {typeof raw.onBudget} */ list) => list
     .map(a => {
       const bills = billsDoc ? billsFor(a.id, billsDoc) : null;
       const profile = isCurrentMonth ? (profilesById[a.id] ?? null) : null;
@@ -711,10 +715,11 @@ function _holeriteStatement(doc) {
   try {
     const { withDb } = require('../actual/db.js');
     const { checkPayslipCredits } = require('../actual/holerite-conferencia.js');
-    return withDb(db => ({
+    const read = db => ({
       conference: { items: checkPayslipCredits({ doc, db, today: todayStr() }) },
       accounts: db.prepare('SELECT id, name FROM accounts WHERE tombstone = 0 AND closed = 0 ORDER BY name').all(),
-    }));
+    });
+    return /** @type {ReturnType<typeof read>} */ (withDb(read));
   } catch (e) {
     warn(`⚠️  holerite: extrato indisponível para a conferência: ${errMsg(e)}`);
     return { conference: null, accounts: [] };
@@ -760,7 +765,7 @@ function _buildIrpfData(doc) {
 /** Último payload do Mercado: a leitura do arquivo de indicadores só muda no
  * tick, mas a rota é revalidada o dia inteiro. A chave é `mtime`+tamanho do
  * arquivo (a escrita é atômica por rename) e o dia de referência do payload.
- * @type {{key: string, data: any}} */
+ * @type {{key: string, data: ReturnType<typeof import('../actual/indicadores.js').buildMercadoData>|null}} */
 let _mercadoData = { key: '', data: null };
 
 /** Página /mercado: referência macro pura, sem carregar dados de Contas.
@@ -1663,7 +1668,8 @@ async function _buildHistoricoData(month = _currentMonth()) {
 /** Executa um fetch de bucket da agenda isoladamente: uma falha individual vira
  * lista vazia (loga warn) em vez de derrubar a agenda inteira via Promise.all.
  * O `failed` viaja até o payload para a tela não vender indisponibilidade como
- * "sem compromissos". */
+ * "sem compromissos".
+ * @template Row @param {string} label @param {() => Row[]|Promise<Row[]>} fn */
 async function _fetchBucket(label, fn) {
   try { return { rows: await fn(), failed: false }; }
   catch (e) { warn(`⚠️  agenda bucket ${label} erro: ${errMsg(e)}`); return { rows: [], failed: true }; }

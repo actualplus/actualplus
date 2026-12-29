@@ -1,9 +1,9 @@
 // @ts-check
 'use strict';
 // OpenAI-compatible chat completions API provider.
-// Serve OpenAI, DeepSeek (plataforma oficial) e o LLM customizado (servidor local): o que muda
-// é só o provedor da chamada (URL base e chave), que chega em `providerConfig`.
-// Exports buildRequest, parseResponse, retryableStatus.
+// Serve OpenAI, DeepSeek (plataforma oficial) e o LLM customizado (servidor local). O módulo é o
+// adaptador dos compatíveis; `official` é o da OpenAI, que difere no teto de saída e lê PDF.
+// URL base e chave de cada chamada chegam em `providerConfig`.
 
 const config = require('../../config/config.js');
 
@@ -92,10 +92,44 @@ function parseResponse(resBody) {
   };
 }
 
-module.exports = {
+/** Folga para o raciocínio, que na OpenAI conta no mesmo teto da resposta. É a reserva inicial
+ * que a documentação dela recomenda; só se paga o que o modelo usar. */
+const REASONING_HEADROOM_TOKENS = 25_000;
+
+/** `max_tokens` é descontinuado na OpenAI e recusado pelos modelos de raciocínio. */
+function _officialRequest(systemPrompt, userMessage, model, maxTokens, providerOptions, providerConfig) {
+  const request = buildRequest(systemPrompt, userMessage, model, maxTokens, providerOptions, providerConfig);
+  const { max_tokens: visible, ...body } = request.body;
+  return { ...request, body: { ...body, max_completion_tokens: visible + REASONING_HEADROOM_TOKENS } };
+}
+
+/** Modelo sem raciocínio tem teto menor que o pedido com folga e responde 400 dizendo qual é:
+ * o mesmo pedido com esse teto, ou `null` quando a recusa é outra.
+ * @param {any} sent @param {{status: number, body: any}} res */
+function fitOutputLimit(sent, res) {
+  if (res.status !== 400) return null;
+  const limit = Number(/at most (\d+) completion tokens/.exec(String(res.body?.error?.message))?.[1]);
+  return limit > 0 && limit < sent.max_completion_tokens ? { ...sent, max_completion_tokens: limit } : null;
+}
+
+/** Chat completions lê PDF como parte `file`, em base64. @param {Buffer} pdf @param {string} text */
+function pdfUserContent(pdf, text) {
+  const file = { filename: 'documento.pdf', file_data: `data:application/pdf;base64,${pdf.toString('base64')}` };
+  return [{ type: 'file', file }, { type: 'text', text }];
+}
+
+const compatible = {
   buildRequest, parseResponse, retryableStatus, getRetryDelays, RETRY_STATUSES,
-  // Chat completions compatíveis não têm entrada de PDF em comum.
+  // PDF é decisão por provedor: DeepSeek e servidor local não o recebem.
   supportsPdf: false,
   // Chat completions com `tools`; um servidor compatível que as recuse cai no plano único do Pergunte.
   supportsTools: true,
 };
+
+const official = {
+  ...compatible, buildRequest: _officialRequest, supportsPdf: true, pdfUserContent, fitOutputLimit,
+  // Sem streaming, o raciocínio deixa o socket calado mais que os 30 s padrão.
+  minTimeoutMs: 120_000,
+};
+
+module.exports = { ...compatible, official };

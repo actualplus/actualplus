@@ -399,9 +399,11 @@
         : t('debt.rate.unknownContract');
     }
     if (item.rateSource === 'medido') {
-      return t('debt.rate.measured', {
+      const rate = t('debt.rate.measured', {
         monthly: _monthly(monthlyRate(item.annualRate)), annual: _annual(item.annualRate),
       });
+      const months = (item.rateMonths || []).map((/** @type {string} */ month) => Fmt.monthLabel(month, 'short'));
+      return months.length ? rate + t('debt.rate.measuredMonths', { months: months.join(', ') }) : rate;
     }
     return t('debt.rate.source', {
       cet: item.rateSource === 'pluggy' ? t('debt.rate.cet') : '',
@@ -418,6 +420,7 @@
     return {
       name: prefix + item.name,
       amountLabel: Fmt.fmtBRL(item.amount),
+      rateTooltip: item.rateSource === 'medido' ? t('debt.rate.measuredTooltip') : null,
       detail: debtRateText(item)
         + (withInstallment && item.installment
           ? t('debt.item.payoffFrees', { amount: Fmt.fmtBRL(item.installment) }) : ''),
@@ -701,9 +704,8 @@
 
   /** @param {any} payload */
   function methodSources(payload) {
-    const days = payload.rateWindowDays || 90;
     const items = [
-      t('debt.method.sources.overdraft', { days }),
+      t('debt.method.sources.overdraft', { months: payload.rateWindowMonths || 3 }),
       t('debt.method.sources.loan'),
       t('debt.method.sources.revolving'),
     ];

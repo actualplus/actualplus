@@ -10,10 +10,17 @@
 // entra limpo, e arquivo que melhora obriga a baixar o número.
 
 const path = require('node:path');
+const { spawnSync } = require('node:child_process');
 const { principal } = require('./typecheck-catraca.js');
 
 principal({
   nome: 'do web/',
   baseline: path.join(__dirname, 'typecheck-web-baseline.json'),
+  contar: arquivo => arquivo.startsWith('web/'),
   tscArgs: ['-p', 'jsconfig.web.json', '--noEmit'],
 });
+
+if (!process.exitCode) {
+  const result = spawnSync(process.execPath, [path.join(__dirname, 'typecheck-boundary.js')], { stdio: 'inherit' });
+  process.exitCode = result.status ?? 1;
+}

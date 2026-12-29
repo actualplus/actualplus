@@ -11,6 +11,24 @@ const assert = require('node:assert/strict');
 // Dashboard — ver tests/mes-rendering.test.js.
 const { loadRelatorios } = require('./_relatorios-harness.js');
 const { semNbsp } = require('./_web-harness.js');
+const { buildHistoricalGrade } = require('../actual/grade-historica.js');
+
+test('renderGrade: homônimos têm dobras próprias e nome único reaproveita a chave anterior', () => {
+  const { api, host } = loadRelatorios();
+  api.setElements({ host });
+  const grupo = (id, group) => ({ id, group, categories: [{ name: 'Despesa', spent: 100 }] });
+  const render = groups => {
+    api.renderGrade(buildHistoricalGrade([{ month: '2026-07', label: 'jul/26',
+      report: { other: { groups, spent: groups.length * 100 } } }]), [], []);
+    return host.innerHTML;
+  };
+  const html = render([grupo('g1', 'Avulsos'), grupo('g2', 'Avulsos'), grupo('g3', 'Extras')]);
+  assert.match(html, /data-dobra="relatorios\.grade\.grupo::outros::id:g1"/);
+  assert.match(html, /data-dobra="relatorios\.grade\.grupo::outros::id:g2"/);
+  assert.doesNotMatch(html, /data-dobra-legado="relatorios\.grade\.outros::Avulsos"/);
+  assert.match(html, /data-dobra-legado="relatorios\.grade\.outros::Extras"/);
+  assert.match(render([grupo('g1', 'Renomeado')]), /data-dobra="relatorios\.grade\.grupo::outros::id:g1"/);
+});
 
 test('renderHead: manchete é a taxa de aporte média dos meses fechados', () => {
   const { api, pheadCalls } = loadRelatorios();

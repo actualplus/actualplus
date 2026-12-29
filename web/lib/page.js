@@ -24,14 +24,14 @@
  * @property {() => HTMLElement|null} loading
  * @property {() => HTMLElement|null} error
  * @property {() => HTMLElement|null} content
- * @property {(data: any) => string} [errorMessage]
+ * @property {(data: import('../data-contract').DataFailure) => string} [errorMessage]
  */
 
 /**
  * Mensagem de um `dataFailed`: a chave da rota quando o servidor a envia,
  * senão o erro genérico. O namespace de Transações não serve para
  * Mercado/Projeção/Relatórios.
- * @param {any} json @param {{t: (key: string, values?: Record<string, any>) => string}} context
+ * @param {{errorKey?: string, code?: string}} json @param {{t: (key: string, values?: Record<string, any>) => string}} context
  * @returns {string}
  */
 function dataErrorMessage(json, context) {
@@ -39,12 +39,21 @@ function dataErrorMessage(json, context) {
   return context.t('common:states.loadError');
 }
 
+/** @param {unknown} error */
+function pageErrorDetail(error) {
+  const e = /** @type {{message?: string}|null|undefined} */ (error);
+  return e && e.message ? e.message : String(e);
+}
+
+/** @typedef {Partial<import('../data-contract').DataRoutes['/api/month-range']>} PageMonthRange */
+
 /**
  * Carregador com guarda de geração. Cada `load()` invalida os anteriores, de
  * modo que uma resposta lenta de um mês antigo nunca pinta por cima do atual.
  * @param {PageRefs} refs
- * @returns {{ load: (url: string, opts: {onData: (json: any, fresh?: boolean) => void, retry: () => void,
- *             usable?: (data: any) => boolean}) => Promise<void>,
+ * @returns {{ load: <Url extends import('../data-contract').CacheUrl>(url: Url, opts: {
+ *             onData: (json: import('../data-contract').DataSuccess<Url>, fresh?: boolean) => void,
+ *             retry: () => void, usable?: (data: import('../data-contract').DataResponse<Url>) => boolean}) => Promise<void>,
  *             invalidate: () => void, isCurrent: (token: number) => boolean, token: () => number,
  *             fail: (message: string, retry: () => void) => void }}
  */
@@ -52,10 +61,13 @@ function dataErrorMessage(json, context) {
 function createPageLoader(refs) {
   let generation = 0;
   const context = /** @type {any} */ (globalThis).Locale;
+  /** @param {string} key @param {string} legacy @param {Record<string, unknown>} [values] */
   const message = (key, legacy, values) => context ? context.t(key, values) : legacy;
 
+  /** @param {HTMLElement|null} el @param {boolean} visible */
   const show = (el, visible) => { if (el) el.hidden = !visible; };
 
+  /** @param {string} message @param {() => void} retry @param {{presentation?: boolean}} [options] */
   function fail(message, retry, options = {}) {
     show(refs.loading(), false);
     const error = refs.error();
@@ -93,11 +105,14 @@ function createPageLoader(refs) {
       show(refs.content(), false);
 
       try {
+        /** @type {{data: import('../data-contract').DataResponse<typeof url>|null, fromCache: boolean}} */
         const result = await cachedFetch(url, {
           usable: opts.usable,
           onUpdate: fresh => {
             if (token !== generation) return;   // revalidação de um load antigo
-            if (fresh && fresh.ok) opts.onData(fresh, true);
+            /** @type {import('../data-contract').DataResponse<typeof url>} */
+            const response = fresh;
+            if (response && response.ok) opts.onData(response, true);
           },
         });
         if (token !== generation) return;
@@ -108,7 +123,8 @@ function createPageLoader(refs) {
         }
         const json = result.data;
         if (!json.ok) {
-          fail(refs.errorMessage ? refs.errorMessage(json) : json.code === 'dataFailed' && context ? dataErrorMessage(json, context) : json.error ? message('states.loadErrorDetail', 'Erro: ' + json.error, { detail: json.error })
+          const failure = /** @type {import('../data-contract').DataFailure} */ (json);
+          fail(refs.errorMessage ? refs.errorMessage(failure) : failure.code === 'dataFailed' && context ? dataErrorMessage(failure, context) : failure.error ? message('states.loadErrorDetail', 'Erro: ' + failure.error, { detail: failure.error })
             : message('states.loadError', 'Erro: desconhecido'), opts.retry);
           return;
         }
@@ -116,7 +132,7 @@ function createPageLoader(refs) {
           opts.onData(json, !result.fromCache);
         } catch (e) {
           if (token !== generation) return;
-          const detail = e && e.message ? e.message : String(e);
+          const detail = pageErrorDetail(e);
           // Falha DEPOIS dos dados é de apresentação (render), não de rede: a
           // mensagem não pode mandar o usuário conferir a conexão. A tradução
           // ausente já degrada para a chave em `tSafe`; este é o cinto para
@@ -129,7 +145,7 @@ function createPageLoader(refs) {
         }
       } catch (e) {
         if (token !== generation) return;
-        const detail = e && e.message ? e.message : String(e);
+        const detail = pageErrorDetail(e);
         fail(message('states.networkErrorDetail', 'Erro de rede: ' + detail, { detail }), opts.retry);
       }
     },
@@ -165,7 +181,7 @@ const NEIGHBOR_WARM_DELAY_MS = 1000;
  * @param {{mountEl: HTMLElement|null, scrollEl: HTMLElement|null, month: string,
  *          onMonth: (month: string) => void, onRefresh: () => Promise<any>,
  *          range?: MonthNavRange, page?: string, available?: () => string[],
- *          urlsFor?: (month: string) => string[], currentMonth?: () => string}} o
+ *          urlsFor?: (month: string) => import('../data-contract').CacheUrl[], currentMonth?: () => string}} o
  *   `page`: chave do teto desta página em `/api/month-range` (ver mountMonthNav)
  *   `urlsFor`: URLs que a página busca para um mês; com ela, o mês em que o
  *   usuário para deixa os vizinhos navegáveis prontos no aparelho (`_warmNeighbors`)
@@ -191,7 +207,8 @@ function mountMonthChrome(o) {
     initPullToRefresh(o.scrollEl, o.onRefresh);
   }
 
-  /** Faixa navegável, lida uma vez por montagem. @type {Promise<any>|null} */
+  /** Faixa navegável, lida uma vez por montagem.
+   * @type {ReturnType<typeof cachedFetch<'/api/month-range'>>|null} */
   let _range = null;
   /** Aquecimento dos vizinhos à espera do prazo.
    * @type {ReturnType<typeof setTimeout>|undefined} */
@@ -208,7 +225,7 @@ function mountMonthChrome(o) {
     if (!urlsFor) return;
     _range = _range || cachedFetch('/api/month-range');
     _range.then(result => {
-      const range = result && result.data;
+      const range = /** @type {PageMonthRange|null} */ (result && result.data);
       if (!range || !range.min) return;
       const current = (o.currentMonth && o.currentMonth()) || range.max || todayMonth();
       const neighbors = [];
@@ -243,7 +260,7 @@ function mountMonthChrome(o) {
  * Com `page`, aquece também o mês seguinte quando a página navega até ele: o
  * teto é o que `/api/month-range` declara para ela em `maxByPage`. O servidor
  * recalcula o mesmo conjunto ao fim de cada tick (`dataChanged`, daemon/http.js).
- * @param {(month: string) => string[]} urlsFor URLs que a página busca para um mês
+ * @param {(month: string) => import('../data-contract').CacheUrl[]} urlsFor URLs que a página busca para um mês
  * @param {string} [page] chave da página em `maxByPage`; sem ela, não há mês seguinte
  * @param {string|(() => string)} [currentMonth] mês em andamento do servidor
  * @returns {Promise<unknown[]>}
@@ -257,9 +274,9 @@ function prefetchMonths(urlsFor, page, currentMonth) {
   // Com página que navega a meses futuros, a faixa do servidor decide qual é
   // o mês em andamento (o relógio do aparelho pode estar em outro mês).
   return cachedFetch('/api/month-range').then(result => {
-    const range = result ? result.data : null;
+    const range = /** @type {PageMonthRange|null} */ (result ? result.data : null);
     const validRange = range && typeof range.max === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(range.max);
-    const current = explicit || (validRange ? range.max : todayMonth());
+    const current = explicit || (validRange ? /** @type {string} */ (range.max) : todayMonth());
     const months = [current, prevMonth(current)];
     const next = nextMonth(current);
     const withNext = monthNavCeiling(range, page, current) >= next ? [...months, next] : months;

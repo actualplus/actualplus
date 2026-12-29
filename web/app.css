@@ -7275,6 +7275,7 @@ button.trx-rev-hdr:focus-visible { outline: 2px solid var(--focus-ring); outline
 .ins-dr-item-name { min-width: 0; overflow-wrap: anywhere; }
 .ins-dr-item-val { font-weight: var(--fw-semibold); }
 .ins-dr-item-detail { grid-column: 1 / -1; margin-top: 2px; }
+.ins-dr-item-detail[data-tooltip] { cursor: help; text-decoration: underline dotted; text-underline-offset: 2px; }
 .ins-dr-meta, .ins-dr-result > .ins-sub, .ins-dr-compare > .ins-sub { margin: 0; }
 /* A orientação é leitura contínua; taxas, valores e vereditos são notas fluidas. */
 .ins-dr-intro, .ins-dr-note, .ins-dr-result > .ins-sub, .ins-dr-compare > .ins-sub { max-width: var(--measure); }

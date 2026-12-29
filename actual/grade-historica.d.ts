@@ -2,7 +2,7 @@ type GradeLine = {
   origin: 'payroll' | 'transaction'; labelKey?: string; values: Array<number | null>;
 };
 export type GradeCats = GradeLine & { cat: string };
-export type GradeGroup = GradeLine & { grp: string; cats: GradeCats[] };
+export type GradeGroup = GradeLine & { key: string; grp: string; cats: GradeCats[] };
 export type GradeBucket = GradeLine & { key: string; groups: GradeGroup[] };
 export type GradeMonth = {
   month: string; label: string;

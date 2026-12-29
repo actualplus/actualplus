@@ -665,6 +665,7 @@ async function _projectOccurrences(rows, win, getDates) {
 /**
  * Payload da página com as datas da API do Actual (o mesmo que a UI mostra).
  * Qualquer agendamento sem projeção usa o cálculo local.
+ * @returns {Promise<ReturnType<typeof _buildSchedulesPage>>}
  * @param {Date} [now]
  * @param {import('./schedule-dates.js').GetScheduleDates} [getDates] injetável em testes
  * @param {{projectionMs?: number, payloadMs?: number}} [timings] preenchido com o tempo de cada etapa

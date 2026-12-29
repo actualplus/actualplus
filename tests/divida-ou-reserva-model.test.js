@@ -46,7 +46,7 @@ test('escada em repouso: o primeiro passo em aberto é "agora" e nada recebe', (
   assert.equal(v.sim, null);
   assert.deepEqual(v.steps.map(s => s.status.kind), ['agora', null, null, null, null, null]);
   assert.deepEqual(v.steps.map(s => s.num), [1, 2, 3, 4, 5, null]);
-  assert.match(v.steps[0].items[0].detail, /8% a\.m\. \(151,8% a\.a\.\), medido/);
+  assert.match(v.steps[0].items[0].detail, /8%\s+a\.m\. \(151,8%\s+a\.a\. equivalente\), juros \+ IOF · uso em Mar\/26, Abr\/26, Mai\/26/);
   assert.match(v.steps[1].meta, /R\$ 9\.300,00 de R\$ 14\.200,00 \(média mensal dos Fixos\) · faltam R\$ 4\.900,00/);
   assert.ok(v.steps[4].exception, 'consignado explica por que vem depois da Reserva');
   assert.match(v.steps[5].note, /12,7% a\.a\./);

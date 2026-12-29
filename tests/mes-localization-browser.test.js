@@ -98,7 +98,8 @@ test('Mês localizes destination, chart callbacks and calendar on desktop/iPhone
             // ler o card entre a revelação e o desenho do destino.
             await dest.locator('.destino-seg').first().waitFor({ state: 'attached' });
             offline = true; await context.setOffline(true);
-            const cached = await page.evaluate(async () => (await cachedFetch('/api/mes?month=' + todayMonth())).data);
+            const cached = await page.evaluate(async () => (await cachedFetch(`/api/mes?month=${todayMonth()}`)).data);
+            assert.ok(cached?.ok);
             assert.equal(cached.expenseFlow.spending[1].groupKind, 'other');
             assert.ok((await dest.textContent()).includes(locale === 'en' ? 'Other' : 'Outros'));
             // Offline, a legenda do cache ainda é uma lista de links para as Transações.

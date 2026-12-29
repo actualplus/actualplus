@@ -120,8 +120,8 @@ test('accounts localize financial panels, actions and errors on desktop and iPho
             await page.locator('#cnt-accounts .sec-expand-all').click();
             assert.equal(await page.locator('#cnt-accounts .sec-expand-all').textContent(),
               ctx.t(labelBefore === ctx.t('actions.expandAll') ? 'actions.collapseAll' : 'actions.expandAll'));
-            const cached = await page.evaluate(async () => (await cachedFetch('/api/contas?month=' + todayMonth())).data);
-            assert.equal(cached.ok, true);
+            const cached = await page.evaluate(async () => (await cachedFetch(`/api/contas?month=${todayMonth()}`)).data);
+            assert.ok(cached?.ok);
             assert.equal(cached.accounts.onBudget[0].name, accountName);
             assert.equal(cached.revolving.a4.amount, original.revolving.a4.amount);
             await page.context().setOffline(false);

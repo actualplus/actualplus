@@ -89,3 +89,27 @@ test('migrate sem chave antiga ou com JSON inválido não faz nada', () => {
   Dobras.migrate('ruim', 'holerite');
   assert.equal(storage.getItem(Dobras.STORE_KEY), null);
 });
+
+test('restore lê a chave legada até haver escolha na chave atual', t => {
+  const Dobras = freshDobras(fakeStorage());
+  class Element {
+    attrs = new Map([['data-dobra', 'grupo.id'], ['data-dobra-legado', 'grupo.nome']]);
+    getAttribute(name) { return this.attrs.get(name) ?? null; }
+    hasAttribute(name) { return this.attrs.has(name); }
+    setAttribute(name, value) { this.attrs.set(name, value); }
+    querySelector() { return null; }
+    closest() { return null; }
+  }
+  const previous = { Element: globalThis.Element, HTMLDetailsElement: globalThis.HTMLDetailsElement };
+  Object.assign(globalThis, { Element, HTMLDetailsElement: class {} });
+  t.after(() => Object.assign(globalThis, previous));
+  const el = new Element();
+  const root = /** @type {ParentNode} */ (/** @type {unknown} */ ({ querySelectorAll: () => [el] }));
+  Dobras.set('grupo.nome', true);
+  Dobras.restore(root);
+  assert.equal(el.getAttribute('aria-expanded'), 'true');
+  assert.equal(Dobras.get('grupo.id'), undefined);
+  Dobras.set('grupo.id', false);
+  Dobras.restore(root);
+  assert.equal(el.getAttribute('aria-expanded'), 'false');
+});

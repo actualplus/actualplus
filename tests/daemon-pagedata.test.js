@@ -823,7 +823,8 @@ test('_buildPlanoData: Gasto livre usa a folga do mesmo snapshot do Dashboard e 
   });
 });
 
-test('_buildPlanoData: o MCP monta a ponte de Fixos com uma leitura do relatório', async () => {
+test('_buildPlanoData: o MCP monta a ponte de Fixos com uma leitura do relatório', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-06-01T12:00:00') });
   const { fixedReport } = require('./_plano-fixos-fixture');
   const { plan } = require('../daemon/mcp-plano');
   const base = baseMockActual();
@@ -1432,7 +1433,8 @@ test('_buildContasData anexa perfil atual por ID e nunca em mês histórico', as
   }
 });
 
-test('_buildContasData anexa a fatura mais recente por conta, sem duplicar uso de limite', async () => {
+test('_buildContasData anexa a fatura mais recente por conta, sem duplicar uso de limite', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-10-12T12:00:00') });
   const { billsStore } = require('../actual');
   billsStore.recordBatch({
     attemptedAt: new Date().toISOString(),
@@ -1557,7 +1559,8 @@ test('_buildContasData: fatura antiga sem pagamento não vira saldo em aberto', 
   });
 });
 
-test('_buildContasData: rotativo só do cartão com rotativo, e só no mês corrente', async () => {
+test('_buildContasData: rotativo só do cartão com rotativo, e só no mês corrente', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-10-12T12:00:00') });
   const { billsStore } = require('../actual');
   billsStore.recordBatch({
     attemptedAt: new Date().toISOString(),
@@ -1967,8 +1970,8 @@ const LIVE_POSITION = {
 };
 test('_buildHorizonteData: a posição viva corta no dia seguinte, inclusive na virada de mês e de ano', async t => {
   for (const [now, cutoff] of [
-    ['2026-08-31T12:00:00-03:00', 20260901],
-    ['2026-12-31T12:00:00-03:00', 20270101],
+    ['2026-08-31T12:00:00', 20260901],
+    ['2026-12-31T12:00:00', 20270101],
   ]) {
     t.mock.timers.enable({ apis: ['Date'], now: new Date(now) });
     let lido = null;
@@ -1985,7 +1988,7 @@ test('_buildHorizonteData: a posição viva corta no dia seguinte, inclusive na 
 // de perímetro, faturas do cartão e o próximo salário. Em 12/10/2026 a fatura
 // fechada em 28/09 vence em 15/10; o ciclo aberto fecha em 28/10 e vence em
 // 15/11 (domingo e feriado), pago até 16/11.
-const CASH_NOW = '2026-10-12T12:00:00-03:00';
+const CASH_NOW = '2026-10-12T12:00:00';
 const CASH_POSITION = { ...LIVE_POSITION, contas: [
   { id: 'banco-t2', name: 'Conta Sintética', balance: 100000, tipo: 'caixa', limite: 20000 },
   { id: 'cartao-t2', name: 'Cartão Sintético', balance: -62000, tipo: 'cartao', limite: null },
@@ -2756,7 +2759,8 @@ test('_buildForecastData: pede horizonte rolante de 12 meses com 12 meses de his
   );
 });
 
-test('_buildForecastData: carrega snapshots pelo teto pedido, não só pela janela já recortada', async () => {
+test('_buildForecastData: carrega snapshots pelo teto pedido, não só pela janela já recortada', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2025-05-31T23:59:59') });
   let loadedMonths = null;
   let calls = 0;
   const requested = [202509, 202510, 202511, 202512, 202601, 202602, 202603, 202604];
@@ -3090,7 +3094,8 @@ function baseMockActualHistorico(overrides = {}) {
   };
 }
 
-test('_buildHistoricoData ancora meses e fluxos técnicos no mês solicitado', async () => {
+test('_buildHistoricoData ancora meses e fluxos técnicos no mês solicitado', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-09-15T12:00:00') });
   const calls = [];
   await withMockActual(
     baseMockActualHistorico({
@@ -3436,7 +3441,7 @@ test('_buildAgenda: preserva duas ocorrências do mesmo schedule — caso Benefi
 test('_buildAgenda: restanteMes não duplica schedule já presente em hoje', async (t) => {
   t.mock.timers.enable({
     apis: ['Date'],
-    now: new Date('2026-07-27T12:00:00-03:00'),
+    now: new Date('2026-07-27T12:00:00'),
   });
   const { todayStr } = require('../lib/utils.js');
   const today = todayStr();

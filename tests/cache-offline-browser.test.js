@@ -68,7 +68,7 @@ test('CACHE: mês anterior abre com o servidor fora, sem "Sem conexão"', async 
   const anterior = await mesAnterior(page);
 
   await page.route('**/api/**', route => route.abort());
-  const resultado = await page.evaluate(m => cachedFetch('/api/transacoes?month=' + m)
+  const resultado = await page.evaluate(m => cachedFetch(`/api/transacoes?month=${m}`)
     .then(r => ({ ok: Boolean(r.data && r.data.ok), fromCache: r.fromCache }), e => e.message), anterior);
   assert.deepEqual(resultado, { ok: true, fromCache: true });
 });

@@ -4,7 +4,8 @@
  *
  * Convenção: `data-dobra="<tela>.<bloco>"` em um `<details>` ou em um botão com `aria-expanded`.
  * `data-dobra-padrao="aberto|fechado"` define o estado sem escolha salva (sem o atributo vale o que o
- * HTML já traz). Em botão, o painel vem de `aria-controls` (`data-dobra-hidden` faz o painel usar também
+ * HTML já traz). `data-dobra-legado` consulta a chave anterior quando a atual ainda não foi gravada.
+ * Em botão, o painel vem de `aria-controls` (`data-dobra-hidden` faz o painel usar também
  * o atributo `hidden`) e `data-dobra-container`, no ancestral, marca quem leva a classe `.open`.
  * `data-dobra-forcada` (ou `forceOpen`) abre o elemento por exigência do fluxo (erro de validação,
  * navegação até um campo): vale mais que a escolha salva e não é gravada como escolha; a próxima
@@ -105,7 +106,8 @@
   function initialState(el) {
     if (el.hasAttribute(FORCED_ATTR)) return true;
     var key = el.getAttribute('data-dobra') || '';
-    var saved = get(key);
+    var legacy = el.getAttribute('data-dobra-legado');
+    var saved = get(key) ?? (legacy ? get(legacy) : undefined);
     if (saved !== undefined) return saved;
     var fallback = el.getAttribute('data-dobra-padrao');
     if (fallback === 'aberto') return true;

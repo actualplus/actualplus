@@ -950,7 +950,8 @@
     const rows = [];
     /** @type {string[]} */
     const failedSources = [];
-    const planHref = '/plano?month=' + Fmt.todayMonth();
+    const month = facts?.month || Fmt.todayMonth();
+    const planHref = '/plano?month=' + month;
     const planAction = t('alerts.viewPlan');
 
     const configuration = facts?.configuration;
@@ -1022,7 +1023,7 @@
     if (overdue?.failed) failedSources.push(t('alerts.source.schedules'));
     else if (overdue && overdue.count > 0) {
       rows.push({ id: 'agenda:atrasados', kind: 'schedule', tone: 'bad',
-        href: '/?mes=' + Fmt.todayMonth() + '#dash-upcoming',
+        href: '/?mes=' + month + '#dash-upcoming',
         text: t('alerts.overdueSchedules', { count: overdue.count }),
         amount: overdue.amount, amountCls: Fmt.signedValue('flow', overdue.amount).cls,
         tooltip: t('alerts.overdueSchedulesTip'), action: t('alerts.viewSchedules') });

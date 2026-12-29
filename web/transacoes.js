@@ -41,9 +41,9 @@ const _operationLock = { category: null, payee: null };
 let _loadGen = 0;
 /** @type {{context:LoadContext, status:'carregando'|'completo'|'parcial'|'erro'|'superado'}|null} */
 let _delivery = null;
-/** @typedef {{context:LoadContext, json:any, base:any[], order:string[], extras:Map<string,any[]>, missing:Set<string>}} RangeState */
+/** @typedef {{context:LoadContext, json:TransacoesData, base:any[], order:string[], extras:Map<string,any[]>, missing:Set<string>}} RangeState */
 /** @type {RangeState|null} */ let _rangeState = null;
-/** @type {((json: any) => void)|null} */ let _renderFresh = null;
+/** @type {((json: TransacoesData) => void)|null} */ let _renderFresh = null;
 
 function _isCurrent(context) {
   return !!trxContent && !!context && _delivery?.context === context && context.mount === _mountGen;
@@ -2033,7 +2033,7 @@ function _refreshAfterEdit(mount, txnMonth) {
     // acumulado é redesenhado; senão o dado fica pronto para a volta.
     if (_replaceHistoryMonth(month, json) && _inHistoryWindow(month)) _renderCharts();
   };
-  cachedFetch('/api/transacoes?month=' + month, { onUpdate: apply })
+  cachedFetch(`/api/transacoes?month=${month}`, { onUpdate: apply })
     .then(result => { if (result && !result.fromCache) apply(result.data); })
     .catch(() => {});
   if (txnMonth !== month) _reloadHistoryMonth(txnMonth);
@@ -2646,6 +2646,7 @@ function loadTransacoes(month, options = {}) {
   _invalidateReviewOperations();
   /** @type {Promise<any>} */ let pending = Promise.resolve();
   const belongs = () => _delivery?.context.gen === initial.gen && initial.mount === _mountGen;
+  /** @param {TransacoesData} json @param {boolean} awaitReviews @param {boolean} [fresh] */
   const render = (json, awaitReviews, fresh) => {
     if (!belongs() || !Array.isArray(json.transactions)) return;
     const context = _nextDelivery(_delivery.context);
@@ -2657,7 +2658,7 @@ function loadTransacoes(month, options = {}) {
     _loader.invalidate();
     render(json, false, true);
   };
-  return _loader.load('/api/transacoes?month=' + month, {
+  return _loader.load(`/api/transacoes?month=${month}`, {
     onData: (json, fresh) => render(json, !!options.awaitReviews, fresh),
     retry: () => { if (_isCurrent(initial)) loadTransacoes(month); },
   }).then(() => {
@@ -2666,7 +2667,7 @@ function loadTransacoes(month, options = {}) {
   });
 }
 
-/** @param {any} json @param {LoadContext} context @returns {RangeState} */
+/** @param {TransacoesData} json @param {LoadContext} context @returns {RangeState} */
 function _newRangeState(json, context) {
   return {
     context, json, base: TrxModel.withPayslipLines(json),
@@ -2700,7 +2701,7 @@ async function _mergeRangeMonths(state, months) {
   const targets = months || state.order;
   for (const month of targets) {
     try {
-      const result = await cachedFetch('/api/transacoes?month=' + month, {
+      const result = await cachedFetch(`/api/transacoes?month=${month}`, {
         onUpdate: fresh => _applyExtraMonth(state, month, fresh, true),
       });
       if (!_isCurrent(state.context)) return;
@@ -2785,7 +2786,8 @@ function _paintTransactions(viewTxns, txns, fresh) {
   _ensureHistory();
 }
 
-/** @param {any} json @param {LoadContext} context @param {boolean} awaitReviews
+/** @typedef {import('./data-contract').DataSuccess<'/api/transacoes'>} TransacoesData */
+/** @param {TransacoesData} json @param {LoadContext} context @param {boolean} awaitReviews
  * @param {boolean} fresh payload veio do servidor (não do cache a revalidar) */
 async function _renderTransacoes(json, context, awaitReviews, fresh) {
   const state = _newRangeState(json, context);
@@ -2933,7 +2935,7 @@ function _reloadHistoryMonth(month) {
     if (mount !== _mountGen || !json || !json.ok) return;
     if (_replaceHistoryMonth(month, json) && _inHistoryWindow(month)) _renderCharts();
   };
-  cachedFetch('/api/transacoes?month=' + month, { onUpdate: apply })
+  cachedFetch(`/api/transacoes?month=${month}`, { onUpdate: apply })
     .then(result => { if (result && !result.fromCache) apply(result.data); })
     .catch(() => {});
 }
@@ -2955,7 +2957,7 @@ function _ensureHistory() {
       // em que o dado chega, senão a média de junho ficaria presa em março.
       if (_inHistoryWindow(m)) _renderCharts();
     };
-    cachedFetch('/api/transacoes?month=' + m, {
+    cachedFetch(`/api/transacoes?month=${m}`, {
       background: true,
       // O cache responde primeiro e revalida em segundo plano. Sem ouvir a
       // revalidação, a média ficaria presa no payload vencido: o
@@ -4407,9 +4409,9 @@ function teardownTransacoes() {
 }
 
 /** URLs que a página busca para um mês — o que o aquecimento deixa no aparelho.
- * @param {string} month @returns {string[]} */
+ * @param {string} month @returns {import('./data-contract').CacheUrl[]} */
 function _monthUrls(month) {
-  return ['/api/transacoes?month=' + month];
+  return [`/api/transacoes?month=${month}`];
 }
 
 // ─── PAGES REGISTRY ──────────────────────────────────────────────────────────

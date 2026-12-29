@@ -13,7 +13,7 @@
 window.Pages = window.Pages || {};
 
 const context = /** @type {any} */ (globalThis).Locale;
-const Model = /** @type {any} */ (window).AgendamentosModel.createForLocale(context);
+const Model = window.AgendamentosModel.createForLocale(context);
 const tr = (key, params = {}) => context.t('agendamentos:' + key, params);
 const tx = (key, params = {}) => esc(tr(key, params));
 
@@ -41,7 +41,8 @@ const _slice = (list, page) => list.slice(page * _pageSize(), (page + 1) * _page
 /** @type {HTMLElement|null} */ let agCost    = null;
 /** @type {HTMLElement|null} */ let agFilter  = null;
 /** @type {HTMLElement|null} */ let agGroups  = null;
-/** @type {any} */ let _data = null;
+/** @typedef {import('./data-contract').DataSuccess<'/api/agendamentos'>} AgendamentosData */
+/** @type {AgendamentosData|null} */ let _data = null;
 /** @type {'out'|'in'|'all'} */ let _filter = 'out';
 /** @type {string|null} */ let _month = null;
 /** Pilar que filtra a lista; só existe nas saídas. @type {string|null} */ let _pillar = null;
@@ -641,10 +642,11 @@ function _monthsBlock() {
       : cap.peakLabel ? `<span>${tx('months.peak')}${esc(cap.peakLabel)} <b>${_money(cap.peak)}</b></span>` : '') + '</div></div>';
 }
 
-function _render() {
-  const head = Model.headline(_data);
+/** @param {AgendamentosData} data */
+function _render(data) {
+  const head = Model.headline(data);
   if (agHead) {
-    mountPageHead(agHead, { label: head.label, value: fmtBRL(_data.monthlyCost), unit: tr('headline.unit'), tooltip: head.tooltip,
+    mountPageHead(agHead, { label: head.label, value: fmtBRL(data.monthlyCost), unit: tr('headline.unit'), tooltip: head.tooltip,
       ctxHtml: _rich('headline.summary', { number: '<b>' + esc(context.number(head.count)) + '</b>' }, { count: head.count, context: head.context })
         + (head.excluded ? ` · ${esc(head.excluded)}` : '') });
   }
@@ -652,11 +654,11 @@ function _render() {
     // Sem nenhum agendamento ativo o card de custo não tem o que mostrar: as
     // cinco linhas e a série de 12 meses ficariam zeradas, num card de ~600px
     // logo acima do estado vazio. O título da seção sai junto.
-    const semItens = !_data.items || _data.items.length === 0;
+    const semItens = !data.items || data.items.length === 0;
     const titulo = agCost.previousElementSibling;
     agCost.hidden = semItens;
     if (titulo instanceof HTMLElement && titulo.classList.contains('sec-title')) titulo.hidden = semItens;
-    const rows = Model.pillarRows(_data);
+    const rows = Model.pillarRows(data);
     agCost.innerHTML = `${_summaryBlock(rows)}<div class="ag-cost">`
       + `${_pillarBlock(rows)}${_frequencyBlock()}${_monthsBlock()}</div>`;
     prepareTooltipTargets(agCost);
@@ -678,7 +680,7 @@ function _load() {
       _data = json;
       if (_month && !json.months.some(m => m.month === _month)) _month = null;
       if (_pillar && !Model.pillarRows(json).some(p => p.key === _pillar)) _pillar = null;
-      _render();
+      _render(json);
       revealContent({ loading: agLoading, error: agError, content: agContent, head: agHead });
     },
     retry: _load,

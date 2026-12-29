@@ -264,6 +264,8 @@ function _evictAndRetry(record, generation) {
  */
 var _pending = new Set();
 var SLOW_FETCH_MS = 5000;
+/** Com o servidor respondendo à sonda, um pedido mudo ainda tem prazo. */
+var FETCH_TIMEOUT_MS = 60000;
 
 if (typeof window !== 'undefined') {
   window.addEventListener('app:server', function (e) {
@@ -380,13 +382,13 @@ async function _fetchServer(url, signal, etag) {
 }
 
 /**
- * @param {string} url
- * @param {{ onUpdate?: (data: any) => void, usable?: (data: any) => boolean,
- *   revalidate?: boolean }} [opts]
+ * @template {import('../data-contract').CacheUrl} Url
+ * @param {Url} url
+ * @param {import('../data-contract').CacheOptions<import('../data-contract').DataResponse<Url>>} [opts]
  *   `revalidate: false` (pré-carregamento): com cópia guardada não vai à rede.
  *   `usable`: o guardado só serve se passar — senão, com o servidor ao alcance,
  *   vai à rede. Fora de alcance o guardado serve sempre: o banner já diz a data.
- * @returns {Promise<{ data: any, fromCache: boolean }>}
+ * @returns {Promise<{ data: import('../data-contract').DataResponse<Url>|null, fromCache: boolean }>}
  */
 // eslint-disable-next-line no-unused-vars -- global de classic script: chamado por dashboard/contas/plano/relatorios via <script src>
 async function cachedFetch(url, opts) {
@@ -454,20 +456,44 @@ async function _fetchAndStore(url, generation) {
   var guard = setTimeout(function () {
     probeServer().then(function (state) { if (state !== 'online') ctrl.abort(); });
   }, serverReachable() ? SLOW_FETCH_MS : 0);
+  var deadline = setTimeout(function () {
+    ctrl.abort(new DOMException('timeout', 'TimeoutError'));
+  }, FETCH_TIMEOUT_MS);
+  /** @type {Response|undefined} */
   var res;
+  // O prazo vale até o corpo terminar: cabeçalhos recebidos não são resposta.
   try {
-    res = await _fetchServer(url, ctrl.signal);
+    try {
+      res = await _fetchServer(url, ctrl.signal);
+    } finally {
+      clearTimeout(guard);
+      _pending.delete(ctrl);
+    }
+    return await _readResponse(url, res, generation, ctrl.signal);
   } catch (e) {
+    // Corpo recebido e inválido (ou status de erro) é falha deste pedido.
+    if (res && !ctrl.signal.aborted) throw e;
     // Sem cache e sem resposta: a sonda decide se é o servidor fora (estado
     // offline na tela) ou uma falha desta requisição (erro com "Tentar de novo").
     // Abortada pela sonda, a resposta já está dada — não pergunta de novo.
     var fora = !serverReachable() || await probeServer() !== 'online';
     if (fora) throw new Error('OFFLINE_NO_CACHE');
-    throw e;
+    // Cortado no meio do corpo, o navegador diz só AbortError: vale o motivo do abort.
+    throw ctrl.signal.aborted ? ctrl.signal.reason : e;
   } finally {
-    clearTimeout(guard);
-    _pending.delete(ctrl);
+    clearTimeout(deadline);
   }
+}
+
+/**
+ * Lê a resposta de rede do cachedFetch e guarda no IDB o que veio inteiro.
+ * @param {string} url
+ * @param {Response} res
+ * @param {number} generation
+ * @param {AbortSignal} signal abortado quando o prazo vence
+ * @returns {ReturnType<typeof _fetchAndStore>}
+ */
+async function _readResponse(url, res, generation, signal) {
   if (_cacheStopped()) return { data: null, fromCache: false };
   // 401 é sessão vencida: os dados locais saem antes do login.
   if (res.status === 401) {
@@ -476,7 +502,10 @@ async function _fetchAndStore(url, generation) {
   }
   if (!res.ok) {
     // Coded failures are presented in the reader's context and never enter IDB.
-    var failure = await res.json().catch(function () { return null; });
+    var failure = await res.json().catch(function () {
+      if (signal.aborted) throw signal.reason;
+      return null;
+    });
     if (failure && failure.ok === false && failure.code === 'dataFailed') {
       return { data: { ok: false, code: failure.code, ...(failure.errorKey ? { errorKey: failure.errorKey } : {}) }, fromCache: false };
     }
@@ -498,7 +527,7 @@ var _ensuring = new Map();
  * guardado não gera pedido (quem abrir a tela revalida), e com o servidor fora
  * de alcance não há o que buscar. Para aquecer o que o usuário pode abrir em
  * seguida; falha de rede não é erro de ninguém.
- * @param {string} url
+ * @param {import('../data-contract').CacheUrl} url
  * @returns {Promise<void>}
  */
 // eslint-disable-next-line no-unused-vars -- global de classic script: chamado por lib/page.js
@@ -727,6 +756,7 @@ if (typeof window !== 'undefined') {
 
 if (typeof module === 'object' && module.exports) {
   module.exports = {
+    cachedFetch,
     invalidateFinancialCache: invalidateFinancialCache,
     handleUnauthorized: _handleUnauthorized,
     _sameJson: _sameJson,

@@ -270,7 +270,7 @@ test('configuração inválida não cria chamada e mantém etapa e motivo', asyn
 
 test('cadeia sem provedor compatível falha antes do POST como configuração inválida', async () => {
   await withLlm({ categoryGroups: GROUPS,
-    llm: { provider: 'openai', openai: { apiKey: 'sk-reserva', model: 'modelo-texto' } },
+    llm: { provider: 'deepseek', deepseek: { apiKey: 'sk-reserva', model: 'modelo-texto' } },
     respond: () => reply(itens([1, '🛒 Mercado'])) }, async (llm, sent) => {
     await assert.rejects(llm.llmRequest({ task: 'extract', system: 'x', pdf: true }),
       error => /** @type {any} */ (error).code === 'CONFIGURACAO_INVALIDA');

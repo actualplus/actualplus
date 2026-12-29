@@ -24,6 +24,7 @@ const { launchShared } = require('./_browser-pool.js');
 // Require concatenado (convenção de tests/frontend-pages-smoke.test.js): o
 // caminho literal puxaria o gerador, que não é @ts-check, para o tsc.
 const { createFakeServer } = require('../tools/screenshots/' + 'generate.js');
+const { buildDebtReserveFixture } = require('../tools/screenshots/debt-reserve-fixture.js');
 const { buildWeekendFixture } = require('../tools/screenshots/weekend-fixture.js');
 const { buildMoneyCostFixture } = require('../tools/screenshots/money-cost-fixture.js');
 const { buildOutliersFixture } = require('../tools/screenshots/outliers-fixture.js');
@@ -983,4 +984,43 @@ test('etiquetas da página seguinte ficam acessíveis pelo teclado', async t => 
     assert.equal(await tags.evaluateAll((els, name) => els.every(el => el.hasAttribute(name)), attr), true, attr);
   }
   await page.close();
+});
+
+
+test('cheque especial mostra os meses medidos e abre a explicação por toque', async t => {
+  const { browser, base } = await withServer(t);
+  const noRate = buildDebtReserveFixture();
+  noRate.emergencyRate = null;
+  noRate.costlyThreshold = null;
+  for (const item of [...noRate.steps.flatMap(step => step.items), ...noRate.ranking]) {
+    if (item.kind !== 'chequeEspecial') continue;
+    item.annualRate = null;
+    item.rateSource = null;
+    item.rateMonths = [];
+  }
+  const screenshotDir = process.env.INSIGHTS_OVERDRAFT_SCREENSHOTS;
+  for (const [width, measured] of /** @type {const} */ ([[390, true], [1440, true], [390, false]])) {
+    const mobile = width === 390;
+    const page = await browser.newPage({ viewport: { width, height: mobile ? 844 : 1000 },
+      isMobile: mobile, hasTouch: mobile });
+    if (!measured) {
+      await page.route('**/api/insights/divida-ou-reserva', route => route.fulfill({ json: noRate }));
+    }
+    await page.goto(base + '/insights');
+    const card = page.locator('#ins-divida-reserva .card');
+    const rate = card.locator('.ins-dr-item-detail').first();
+    const expected = measured ? /a\.m\..*juros \+ IOF.*uso em / : /taxa sem medição/;
+    await rate.filter({ hasText: expected }).waitFor();
+    if (screenshotDir) {
+      const scenario = measured ? 'cheio' : 'sem-medicao';
+      await card.screenshot({ path: `${screenshotDir}/${scenario}-${width}.png`, animations: 'disabled' });
+    }
+    if (mobile && measured) {
+      assert.equal(await rate.getAttribute('aria-describedby'), 'js-tooltip');
+      await rate.tap();
+      const tip = page.getByRole('tooltip').filter({ hasText: /Não é a taxa contratual nem o CET/ });
+      await tip.waitFor({ state: 'visible' });
+    }
+    await page.close();
+  }
 });

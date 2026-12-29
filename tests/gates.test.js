@@ -558,7 +558,8 @@ test('isCrashStorm: expired restarts not counted', () => {
 
 // --- parseMonthlyOf ---
 
-test('parseMonthlyOf: valid YYYY-MM', () => {
+test('parseMonthlyOf: valid YYYY-MM', t => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, 5, 15, 12) });
   assert.deepEqual(parseMonthlyOf('2026-05'), { year: 2026, month: 5 });
 });
 

@@ -237,3 +237,33 @@ test('logout propaga falha de exclusão do IndexedDB', async t => {
   req.onerror();
   await assert.rejects(limpeza, /falha de exclusão/);
 });
+
+for (const status of [200, 500]) {
+  test(`primeira carga: corpo do ${status} que não termina cai no prazo e libera a URL`, async (t) => {
+    const page = loadPage(t, {
+      scripts: ['web/lib/cache.js'],
+      now: '2026-01-02T12:00:00',
+      globals: {
+        serverReachable: () => true, noteServerResponse: () => {}, DOMException,
+        probeServer: () => Promise.resolve('online'),
+      },
+    });
+    const servidor = page.window.fetch;
+    page.window.fetch = (_url, init) => Promise.resolve({
+      status, ok: status === 200, headers: { get: () => null },
+      json: () => new Promise((_, reject) => {
+        // Como o Chromium: corpo cortado rejeita com AbortError, não com o motivo.
+        init.signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+      }),
+    });
+    const pedido = assert.rejects(page.window.cachedFetch(ROTA), { name: 'TimeoutError' });
+    await page.settle();
+    await page.tick(60000);
+    await pedido;
+    page.window.fetch = servidor;
+    page.route(() => ({ status: 200, headers: {}, body: { valor: 2 } }));
+    const depois = await page.window.cachedFetch(ROTA);
+    assert.equal(depois.fromCache, false);
+    assert.equal(depois.data.valor, 2);
+  });
+}

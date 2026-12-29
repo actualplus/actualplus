@@ -131,6 +131,10 @@ test('Insights: dívida ou Reserva localiza escada, taxas e método com os mesmo
   assert.deepEqual(b.steps.map(step => step.title).slice(0, 3), [
     'Crédito rotativo', 'Reserva de 1 mês', 'Empréstimos, do maior juro ao menor',
   ]);
+  assert.match(a.steps[0].items[0].detail, /8%.*interest \+ IOF tax.*Mar\/26, Apr\/26, May\/26/);
+  assert.match(b.steps[0].items[0].detail, /8%.*juros \+ IOF.*Mar\/26, Abr\/26, Mai\/26/);
+  assert.match(a.steps[0].items[0].rateTooltip, /contractual rate.*CET/);
+  assert.match(b.steps[0].items[0].rateTooltip, /taxa contratual nem o CET/);
   assert.match(a.steps[0].items[0].name, /^Overdraft · /);
   assert.match(b.steps[0].items[0].name, /^Cheque especial · /);
   assert.match(a.steps[0].note, /^Paying it back reopens the limit/);
@@ -164,6 +168,8 @@ test('Insights: dívida ou Reserva localiza escada, taxas e método com os mesmo
   ]);
   assert.match(methodEn[0].items[0], /^Revolving credit:/);
   assert.match(methodPt[0].items[0], /^Crédito rotativo:/);
+  assert.match(methodEn[2].items[0], /last 3 completed months.*following month/);
+  assert.match(methodPt[2].items[0], /últimas 3 competências fechadas.*mês seguinte/);
 });
 
 test('Insights: exportação sem contexto continua em pt-BR', () => {

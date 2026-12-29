@@ -104,9 +104,10 @@ test('Plano localizes composition, rules, alerts, categories and history in both
             await page.locator('.mp-cell[data-month="' + todayMonth() + '"]').click();
             await page.waitForFunction(() => !/100%/.test(document.querySelector('.pl-month-progress')?.textContent || '100%'));
             await context.setOffline(true);
-            const cache = await page.evaluate(async () => (await cachedFetch('/api/plano?month=' + todayMonth())).data);
+            const cache = await page.evaluate(async () => (await cachedFetch(`/api/plano?month=${todayMonth()}`)).data);
+            assert.ok(cache?.ok);
             assert.equal(cache.quote.key, 'housel.gettingAndStayingRich');
-            assert.equal(cache.quote.text, undefined);
+            assert.equal('text' in cache.quote ? cache.quote.text : undefined, undefined);
             assert.equal(cache.pillars.fixed.amount, initialPayload.pillars.fixed.amount);
             await page.locator('#configuration-banner .collapse-banner-hdr').click();
             assert.ok((await page.locator('#configuration-body').textContent()).includes(locale === 'en' ? 'Configured names' : 'Nomes configurados'));

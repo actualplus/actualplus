@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const Database = require('better-sqlite3');
 const config = require('../config/config.js');
 const {
-  buildDestinationLadder, measuredOverdraftRate, annualFromMonthly, costlyThreshold, _averageFixed,
+  buildDestinationLadder, measuredOverdraftRate, annualFromMonthly, costlyThreshold, _averageFixed, _overdrafts,
 } = require('../actual/divida-ou-reserva.js');
 
 /** Dívida de teste; `any` porque cada caso sobrescreve só o que importa.
@@ -100,21 +100,146 @@ test('ordem "só por juro": rotativo sem taxa à frente, conhecidas desc, parcel
   assert.deepEqual(ranking.map(i => i.id), ['card', 'folha', 'cc', 'b', 'sem']);
 });
 
-test('taxa medida do cheque especial: juros ÷ meses ÷ uso médio', () => {
-  const days = Array.from({ length: 90 }, (_, i) => `2026-07-${String(i).padStart(2, '0')}`);
-  // R$ 1.000 em uso todos os dias, R$ 240 de juros em 90 dias = R$ 80/mês = 8% a.m.
-  const rate = measuredOverdraftRate({ opening: -100000, deltas: new Map(), days, charges: 24000 });
-  assert.ok(Math.abs(/** @type {number} */ (rate) - 0.08) < 1e-9);
-  const halfUsed = measuredOverdraftRate({ opening: -100000, deltas: new Map([[days[45], 100000]]), days, charges: 24000 });
-  assert.ok(Math.abs(/** @type {number} */ (halfUsed) - 0.16) < 1e-9, 'uso pela metade do tempo dobra a taxa');
+test('taxa medida usa a média de cada mês, inclusive dias sem saldo negativo', () => {
+  const months = [new Date(2026, 1, 1), new Date(2026, 2, 1)];
+  const input = { opening: -100000, deltas: new Map([['2026-02-15', 100000], ['2026-03-01', -100000]]),
+    months, charges: new Map([['2026-02', { jurosConta: 3500, iof: 500 }], ['2026-03', { jurosConta: 7000, iof: 1000 }]]) };
+  assert.deepEqual(measuredOverdraftRate(input), { monthly: 0.08, rateMonths: ['2026-02', '2026-03'] });
 });
 
-test('taxa medida: sem juros, sem dias ou uso médio abaixo de R$ 100 ⇒ desconhecida', () => {
-  const days = ['2026-07-01', '2026-07-02'];
-  assert.equal(measuredOverdraftRate({ opening: -100000, deltas: new Map(), days, charges: 0 }), null);
-  assert.equal(measuredOverdraftRate({ opening: -100000, deltas: new Map(), days: [], charges: 100 }), null);
-  assert.equal(measuredOverdraftRate({ opening: -9999, deltas: new Map(), days, charges: 100 }), null);
-  assert.equal(measuredOverdraftRate({ opening: 50000, deltas: new Map(), days, charges: 100 }), null, 'saldo positivo: sem uso');
+test('taxa medida exige cobrança e uso médio suficiente no mesmo mês', () => {
+  const months = [new Date(2026, 1, 1), new Date(2026, 2, 1)];
+  const input = { opening: -100000, deltas: new Map([['2026-03-01', 100000]]), months,
+    charges: new Map([['2026-03', { jurosConta: 100, iof: 0 }], ['2026-01', { jurosConta: 100, iof: 0 }]]) };
+  assert.equal(measuredOverdraftRate(input).monthly, null, 'cobrança sem uso no mês, ou fora da janela');
+  assert.equal(measuredOverdraftRate({ ...input, opening: -9999,
+    charges: new Map([['2026-02', { jurosConta: 100, iof: 0 }]]) }).monthly,
+    null, 'uso médio abaixo do piso');
+});
+
+/**
+ * Saldos constantes dentro de cada mês. Os lançamentos na própria conta são
+ * compensados pelo movimento do dia para preservar o uso planejado na fixture.
+ * @param {import('node:test').TestContext} t @param {number[]} balances
+ * @param {number[]} [chargedMonths]
+ * @param {{interestDay?: number, iofDay?: number|null}} [postingDays]
+ */
+function overdraftFixture(t, balances, chargedMonths = [2, 3, 4], { interestDay = 3, iofDay = 5 } = {}) {
+  const db = new Database(':memory:');
+  t.after(() => db.close());
+  db.exec(`
+    CREATE TABLE accounts (id TEXT, name TEXT, closed INTEGER, tombstone INTEGER, offbudget INTEGER);
+    INSERT INTO accounts VALUES ('cc', 'Conta de teste', 0, 0, 0);
+    CREATE TABLE payees (id TEXT, name TEXT);
+    CREATE TABLE transactions (id INTEGER PRIMARY KEY, acct TEXT, date INTEGER, amount INTEGER,
+      tombstone INTEGER DEFAULT 0, isParent INTEGER DEFAULT 0, description TEXT, notes TEXT,
+      imported_description TEXT, transferred_id TEXT, parent_id TEXT, raw_synced_data TEXT);
+  `);
+  const insert = db.prepare('INSERT INTO transactions (acct, date, amount, raw_synced_data) VALUES (?, ?, ?, ?)');
+  let previous = 0;
+  balances.forEach((used, index) => {
+    const month = index + 2;
+    const first = 20260101 + (month - 1) * 100;
+    insert.run('cc', first, previous - used, null);
+    previous = used;
+    if (!chargedMonths.includes(month)) return;
+    const posting = first + 100;
+    for (const [day, amount, category] of /** @type {const} */ ([
+      [interestDay, used * 0.07, 'Interests charged'], [iofDay, used * 0.01, 'Tax on financial operations'],
+    ])) {
+      if (day === null) continue;
+      insert.run('cc', posting + day - 1, -amount, JSON.stringify({ category }));
+      insert.run('cc', posting + day - 1, amount, null);
+    }
+  });
+  return (date = '2026-05-28') => _overdrafts(db, new Date(date + 'T12:00:00'));
+}
+
+/** @param {number|null} annual @param {number} expected */
+function assertMonthlyRate(annual, expected) {
+  assert.notEqual(annual, null);
+  const monthly = (1 + Number(annual)) ** (1 / 12) - 1;
+  assert.ok(Math.abs(monthly - expected) <= 0.001, `taxa mensal obtida: ${monthly}`);
+}
+
+for (const [scenario, latest] of /** @type {const} */ ([['cai', 20000], ['sobe', 400000], ['é constante', 100000]])) {
+  test(`taxa de 8% quando o uso ${scenario} no último mês`, t => {
+    const measure = overdraftFixture(t, [100000, 100000, 100000, latest]);
+    const { items, emergencyRate } = measure();
+    assertMonthlyRate(emergencyRate, 0.08);
+    assert.equal(items[0].annualRate, emergencyRate);
+    assert.deepEqual(items[0].rateMonths, ['2026-02', '2026-03', '2026-04']);
+  });
+}
+
+test('juros antes do IOF esperado só entram na taxa depois da cobrança completa', t => {
+  const measure = overdraftFixture(t, [100000, 100000, 300000, 400000]);
+  assertMonthlyRate(measure('2026-05-01').emergencyRate, 0.08);
+  assert.deepEqual(measure('2026-05-01').items[0].rateMonths, ['2026-02', '2026-03']);
+  assertMonthlyRate(measure('2026-05-03').emergencyRate, 0.08);
+  assert.deepEqual(measure('2026-05-03').items[0].rateMonths, ['2026-02', '2026-03']);
+  assertMonthlyRate(measure('2026-05-05').emergencyRate, 0.08);
+  assert.deepEqual(measure('2026-05-05').items[0].rateMonths, ['2026-02', '2026-03', '2026-04']);
+});
+
+test('IOF no dia 1 mantém a taxa dos meses completos até os juros chegarem no dia 5', t => {
+  const measure = overdraftFixture(t, [100000, 100000, 300000, 400000], [2, 3, 4], { interestDay: 5, iofDay: 1 });
+  for (const date of ['2026-04-30', '2026-05-01', '2026-05-04']) {
+    const { items, emergencyRate } = measure(date);
+    assertMonthlyRate(emergencyRate, 0.08);
+    assert.deepEqual(items[0].rateMonths, ['2026-02', '2026-03']);
+  }
+  const { items, emergencyRate } = measure('2026-05-05');
+  assertMonthlyRate(emergencyRate, 0.08);
+  assert.deepEqual(items[0].rateMonths, ['2026-02', '2026-03', '2026-04']);
+});
+
+test('IOF sem juros e sem outro mês completo deixa a taxa desconhecida até o dia 5', t => {
+  const measure = overdraftFixture(t, [100000, 100000, 300000, 400000], [4], { interestDay: 5, iofDay: 1 });
+  for (const date of ['2026-04-30', '2026-05-01', '2026-05-04']) {
+    const { items, emergencyRate } = measure(date);
+    assert.equal(emergencyRate, null);
+    assert.equal(items[0].annualRate, null);
+    assert.deepEqual(items[0].rateMonths, []);
+  }
+  const { items, emergencyRate } = measure('2026-05-05');
+  assertMonthlyRate(emergencyRate, 0.08);
+  assert.deepEqual(items[0].rateMonths, ['2026-04']);
+});
+
+test('conta sem IOF na janela continua medida pelos juros', t => {
+  const measure = overdraftFixture(t, [100000, 100000, 300000, 400000], [2, 3, 4], { iofDay: null });
+  const { items, emergencyRate } = measure('2026-05-03');
+  assertMonthlyRate(emergencyRate, 0.07);
+  assert.deepEqual(items[0].rateMonths, ['2026-02', '2026-03', '2026-04']);
+});
+
+test('mês intermediário sem cobrança não reduz a taxa nem aparece no período medido', t => {
+  const measure = overdraftFixture(t, [100000, 400000, 100000, 100000], [2, 4]);
+  const { items, emergencyRate } = measure();
+  assertMonthlyRate(emergencyRate, 0.08);
+  assert.deepEqual(items[0].rateMonths, ['2026-02', '2026-04']);
+});
+
+test('sem mês comparável, a taxa fica desconhecida', t => {
+  const measure = overdraftFixture(t, [100000, 100000, 100000, 100000], []);
+  const { items, emergencyRate } = measure();
+  assert.equal(emergencyRate, null);
+  assert.equal(items[0].annualRate, null);
+});
+
+test('a taxa corrigida antecipa uma parcelada que ficava depois da Reserva', t => {
+  const measure = overdraftFixture(t, [100000, 100000, 100000, 20000]);
+  const { items, emergencyRate } = measure();
+  // No cenário fictício, os R$ 240 de encargos sobre 90 dias de uso
+  // desalinhado davam mais de 10% a.m.
+  const oldRate = annualFromMonthly(24000 / (62 * 100000 + 28 * 20000) * 30);
+  const loan = debt({ id: 'parcelada', annualRate: 0.8 });
+  const ladder = { overdrafts: items, revolving: [], loans: [loan], reserve: RESERVE, reserveYield: YIELD };
+  const before = buildDestinationLadder({ ...ladder, emergencyRate: oldRate });
+  assert.equal(before.steps[2].items[0].id, 'parcelada');
+  const after = buildDestinationLadder({ ...ladder, emergencyRate });
+  assert.deepEqual(after.steps[0].items.map(item => item.id), ['cc', 'parcelada']);
 });
 
 test('taxa anual equivalente compõe a mensal', () => {

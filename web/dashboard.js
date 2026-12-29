@@ -6,7 +6,7 @@
 
 var Charts = window.Charts;
 const context = /** @type {any} */ (globalThis).Locale;
-const DM = /** @type {any} */ (globalThis).DashboardModel.createForLocale(context);
+const DM = globalThis.DashboardModel.createForLocale(context);
 const tr = (key, params = {}) => context.t('dashboard:' + key, params);
 const tx = (key, params = {}) => esc(tr(key, params));
 
@@ -721,7 +721,7 @@ function _onHubTabClick(e) {
 function _schedTotalHtml(totals, restCount, future) {
   if (totals.count === 0) return '';
   const tip = DM.agendaTotalsTip(totals, { restCount, future });
-  const netCls = /** @type {any} */ (globalThis).TransacoesModel.signedValueClass(totals.net);
+  const netCls = globalThis.TransacoesModel.signedValueClass(totals.net);
   const until = totals.until ? tr('agenda.until', { date: fmtDayMonth(totals.until) }) : '';
   return `<div class="sched-total">
       <span class="sched-total-lbl">${tx('agenda.total', { until })}${
@@ -745,7 +745,7 @@ function _salaryLineHtml(untilSalary) {
   const tip = DM.agendaSalaryTip(untilSalary);
   const value = untilSalary.count === 0
     ? '<span class="sched-salary-val sched-salary-none">' + tx('salary.none') + '</span>'
-    : `<span class="sched-salary-val ${/** @type {any} */ (globalThis).TransacoesModel.signedValueClass(untilSalary.net)} prv">${
+    : `<span class="sched-salary-val ${globalThis.TransacoesModel.signedValueClass(untilSalary.net)} prv">${
       esc(fmtSigned(untilSalary.net, { plus: true }))}</span>`;
   const parts = [];
   if (hidden.count > 0 && shown.count > 0) {
@@ -902,7 +902,7 @@ function _stackedDate(iso) {
  * @param {any} r @param {string} [cls] @param {string} [labelHtml] @param {boolean} [skippable] */
 function _schedRowHtml(r, cls, labelHtml, skippable) {
   const date = _stackedDate(r.date);
-  const val      = context.fmt.signedValue('flow', r.amount, { transfer: /** @type {any} */ (globalThis).TransacoesModel.isTransferRow(r) });
+  const val      = context.fmt.signedValue('flow', r.amount, { transfer: globalThis.TransacoesModel.isTransferRow(r) });
   const valStr   = val.text;
   const valCls   = val.cls;
   const sourceTip = _payslipSourceTip(r);
@@ -1145,9 +1145,11 @@ let _todayLast = null;
 const RECENT_MINIMUM = 5;
 const HISTORY_VISIBLE = 8;
 
-/** Mês corrente pede o recorte leve; mês encerrado precisa do mês inteiro. */
+/** Mês corrente pede o recorte leve; mês encerrado precisa do mês inteiro.
+ * @param {string} month @returns {`/api/transacoes?${string}`} */
 function _transacoesUrl(month) {
-  return '/api/transacoes?month=' + month + (month === _currentMonth() ? '&recent=1' : '');
+  return /** @type {`/api/transacoes?${string}`} */ (
+    '/api/transacoes?month=' + month + (month === _currentMonth() ? '&recent=1' : ''));
 }
 
 /** @param {string} month */
@@ -1163,7 +1165,7 @@ function _todayHead(month) {
 }
 
 function _todayRow(row) {
-  const tone = /** @type {any} */ (globalThis).TransacoesModel.rowValueClass(row);
+  const tone = globalThis.TransacoesModel.rowValueClass(row);
   // Conta e categoria têm UMA instância no DOM: no desktop a conta vira a
   // coluna própria e a categoria a coluna dela; no telefone as duas formam a
   // faixa sob a descrição, só com os ícones (web/app.css).
@@ -1256,6 +1258,7 @@ async function loadTodayTransactions(month) {
   // No mês em andamento o card é "Últimas transações" e lista todas as de hoje
   // e, com menos de cinco, completa com dias anteriores DO MÊS até cinco; sem
   // nenhuma, o estado vazio. Um mês encerrado continua mostrando apenas os lançamentos dele.
+  /** @param {import('./data-contract').DataResponse<'/api/transacoes'>|null} json */
   const apply = json => {
     if (!active()) return;
     if (!json?.ok || !Array.isArray(json.transactions)) { showError(); return; }
@@ -1474,8 +1477,8 @@ async function loadMes(month) {
   }
   try {
     // Resposta parcial não serve de cache: o "tentar de novo" vai à rede.
-    var result = await cachedFetch('/api/mes?month=' + encodeURIComponent(month), {
-      onUpdate: apply, usable: function (data) { return !data.incomplete; },
+    var result = await cachedFetch(`/api/mes?month=${encodeURIComponent(month)}`, {
+      onUpdate: apply, usable: function (data) { return !/** @type {{incomplete?: boolean}} */ (data).incomplete; },
     });
     if (result && result.data) apply(result.data);
   } catch {
@@ -1504,7 +1507,7 @@ function loadDashboard(month) {
   if (month !== viewMonth) _setSchedSelection(null);
   viewMonth = month;
   const epoch = _serverRefEpoch;
-  return _loader.load('/api/dashboard?month=' + month, {
+  return _loader.load(`/api/dashboard?month=${month}`, {
     onData: function (json, fresh) { _renderDashboard(json, month, fresh, epoch); },
     retry: function () { loadDashboard(month); },
   });
@@ -1514,6 +1517,7 @@ function loadDashboard(month) {
  * Calendário e a lista do que está agendado; Segurança, alertas, pendências e
  * "Para onde foi" são de hoje ou do realizado e somem.
  * @param {any} json @param {string} month */
+/** @param {Extract<DashboardData, {regime: 'future'}>} json @param {string} month */
 function _renderFutureDashboard(json, month) {
   _dashRendered = false;
   _monthResult = null;
@@ -1530,6 +1534,8 @@ function _renderFutureDashboard(json, month) {
   _awaitMesReveal(month);
 }
 
+/** @typedef {import('./data-contract').DataSuccess<'/api/dashboard'>} DashboardData */
+/** @param {DashboardData} json */
 function _renderDashboard(json, month, fresh, epoch) {
   if (!json || epoch !== _serverRefEpoch) return;
   const ref = _applyDashboardRef(json, fresh, epoch);
@@ -1551,7 +1557,9 @@ function _renderDashboard(json, month, fresh, epoch) {
     }
   }
   if (json.regime === 'future') { _renderFutureDashboard(json, month); return; }
-  var allocation = json.allocation || json.spending?.allocation || null;
+  // Caches antigos traziam a alocação em `spending`.
+  const legacy = /** @type {{spending?: {allocation?: typeof json.allocation}}} */ (json);
+  var allocation = json.allocation || legacy.spending?.allocation || null;
   var upcoming = json.upcoming;
   var dailyBudget = json.dailyBudget;
   var todaySchedules = json.todaySchedules;
@@ -1721,10 +1729,11 @@ function teardownDashboard() {
 }
 
 /** URLs que a página busca para um mês — o que o aquecimento deixa no aparelho.
- * @param {string} month @returns {string[]} */
+ * @param {string} month @returns {import('./data-contract').CacheUrl[]} */
 function _monthUrls(month) {
-  return ['/api/dashboard?month=' + month, '/api/mes?month=' + month]
-    .concat(_monthRegime(month) !== 'future' ? [_transacoesUrl(month)] : []);
+  /** @type {import('./data-contract').CacheUrl[]} */
+  const urls = [`/api/dashboard?month=${month}`, `/api/mes?month=${month}`];
+  return urls.concat(_monthRegime(month) !== 'future' ? [_transacoesUrl(month)] : []);
 }
 
 // ─── PAGES REGISTRY ──────────────────────────────────────────────────────────

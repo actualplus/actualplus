@@ -147,5 +147,7 @@
 
   function reset() { unmount(); loaded = false; }
 
-  window.McpConfig = { mount, unmount, reset };
+  const api = { mount, unmount, reset };
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  if (typeof window !== 'undefined') window.McpConfig = api;
 })();

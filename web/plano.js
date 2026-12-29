@@ -1488,14 +1488,16 @@ function renderCategories(data) {
 
 function loadPlano(month) {
   viewMonth = month;
-  return _loader.load('/api/plano?month=' + month, {
+  return _loader.load(`/api/plano?month=${month}`, {
     onData: _renderPlano,
     retry: function () { loadPlano(month); },
     // Resposta parcial não serve de cache: o "tentar de novo" vai à rede.
-    usable: function (data) { return data.incomplete !== true; },
+    usable: function (data) { return /** @type {{incomplete?: boolean}} */ (data).incomplete !== true; },
   });
 }
 
+/** @typedef {import('./data-contract').DataSuccess<'/api/plano'>} PlanoData */
+/** @param {PlanoData} json */
 function _renderPlano(json) {
   _plNav.render(viewMonth);
   // Ordem de render = ordem de exibição: a frase fecha a página e é a última.
@@ -1585,9 +1587,9 @@ function teardownPlano() {
 }
 
 /** URLs que a página busca para um mês — o que o aquecimento deixa no aparelho.
- * @param {string} month @returns {string[]} */
+ * @param {string} month @returns {import('./data-contract').CacheUrl[]} */
 function _monthUrls(month) {
-  return ['/api/plano?month=' + month];
+  return [`/api/plano?month=${month}`];
 }
 
 // ─── PAGES REGISTRY ──────────────────────────────────────────────────────────

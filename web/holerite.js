@@ -11,7 +11,7 @@
 window.Pages = window.Pages || {};
 
 const context = /** @type {any} */ (globalThis).Locale;
-const HoleriteModel = /** @type {any} */ (globalThis).HoleriteModel;
+const HoleriteModel = globalThis.HoleriteModel;
 const Model = HoleriteModel.createForLocale(context);
 const PAYSLIP_NATURES = HoleriteModel.PAYSLIP_NATURES;
 const tr = (key, params = {}) => context.t('holerite:' + key, params);
@@ -32,7 +32,8 @@ const tx = (key, params = {}) => esc(tr(key, params));
 /** @type {HTMLDivElement|null} */ let holRubricsView = null;
 /** @type {number|null} */ let irpfYear = null;
 /** @type {Record<string, HTMLElement|null>} */ const holSections = {};
-/** @type {any} */ let pageData = null;
+/** @typedef {import('./data-contract').DataSuccess<'/api/holerite'>} HoleriteData */
+/** @type {HoleriteData|null} */ let pageData = null;
 /** Competência e tipo escolhidos no cabeçalho. Estado da página, não o mês global do app.
  * @type {{month: string|null, type: string|null}} */
 const selection = { month: null, type: null };
@@ -638,7 +639,7 @@ function _onKeydown(e) {
   _selectHistory(row);
 }
 
-/** @param {any} data */
+/** @param {HoleriteData} data */
 function _render(data) {
   _renderIrpf(data.irpf);
   pageData = data;

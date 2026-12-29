@@ -310,7 +310,8 @@ function parseComponentDetail(clean, id) {
 
 /** Detalhe do pedido solicitado; null se a página não confirma o ID.
  * Sem o bloco do pedido, o conteúdo da página inteira vira candidato.
- * @param {string} html @param {string} id */
+ * @param {string} html @param {string} id
+ * @returns {ReturnType<typeof parseComponentDetail>|null} */
 function parseOrderDetail(html, id) {
   const clean = stripNoise(html);
   if (!new RegExp(`^${ID_PATTERN}$`).test(id)) return null;

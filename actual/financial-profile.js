@@ -145,6 +145,7 @@ function normalizeFinancialProfile(linkedAccount, snapshot, collectedAt) {
     };
   }
 
+  /** @type {PluggyCreditData} */
   const creditData = snapshot.creditData && typeof snapshot.creditData === 'object' ? snapshot.creditData : {};
   const lines = Array.isArray(creditData.disaggregatedCreditLimits)
     ? creditData.disaggregatedCreditLimits.map(normalizeCreditLine) : [];

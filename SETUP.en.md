@@ -81,6 +81,8 @@ Actual Budget's bank sync keeps working normally.
   models are slow. You can also pick a backup provider (optional, different from the primary).
   The **Test connection** button checks URL, key and model without saving. Writes the Weekly
   Summary and Monthly Executive readings (`prompts/`) and suggests a category and payee.
+  Reading PDFs (payslip, debt and FGTS statements) requires Anthropic or OpenAI, the latter with a
+  model that accepts images.
 - **Email:** SMTP server, sender and recipient.
 
 ## 3. Test without really running

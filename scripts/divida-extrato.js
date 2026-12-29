@@ -79,7 +79,7 @@ function readStatement(file) {
   let doc;
   try { doc = JSON.parse(fs.readFileSync(file === '-' ? 0 : file, 'utf8')); }
   catch (e) { throw new Error(`não consegui ler ${source}: ${/** @type {Error} */ (e).message}`); }
-  return core.checkStatement(doc);
+  return core.checkStatement(doc, PREVIOUS);
 }
 
 /** @param {string[]} lines */

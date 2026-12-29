@@ -107,6 +107,7 @@ function readWeekendSpending(db, now = new Date(), ab = config.actualBudget) {
   };
 }
 
+/** @returns {ReturnType<typeof readWeekendSpending>} */
 function fetchWeekendSpending() {
   return withDb(db => readWeekendSpending(db));
 }
