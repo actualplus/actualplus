@@ -47,7 +47,7 @@ async function main() {
     if (applied?.plan.action === 'post') failure.written = true; // lançou e o encerramento falhou
   }
   if (failure) throw failure;
-  return { ok: true, summary: core.summarizePlan(applied.merged, applied.plan), ledgerAfter: applied.ledgerAfter };
+  return { ok: true, summary: core.summarizePlan(applied.merged, applied.plan, applied.discarded), ledgerAfter: applied.ledgerAfter };
 }
 
 main().then(result => {

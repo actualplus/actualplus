@@ -15,7 +15,7 @@ const { chromium, webkit } = require('playwright');
 const { launchShared } = require('./_browser-pool.js');
 const { IPHONE_VIEWPORT } = require('../tools/screenshots/viewports.js');
 const {
-  ROOT, addAppCss, chromiumLaunchOptions, loadWebScripts, installSharedFormatters,
+  ROOT, addAppCss, chromiumLaunchOptions, loadWebScripts, installSharedFormatters, installLocale,
 } = require('./_web-harness.js');
 
 const SOBRE_HTML = fs.readFileSync(path.join(ROOT, 'web', 'partials', 'sobre.html'), 'utf8');
@@ -37,10 +37,15 @@ function queuedActionsSource() {
  * Monta a página Sobre com o trecho real de app.js. `trigger` decide a resposta
  * do POST e o resultado do gatilho no poll.
  * @param {import('playwright').Page} page
- * @param {{post?: object, result?: object|null}} [trigger]
+ * @param {{post?: object, result?: object|null, locale?: string}} [trigger]
  */
 async function mountSobre(page, trigger = {}) {
   await page.setContent(`<body>${SOBRE_HTML}</body>`);
+  if (trigger.locale) {
+    // O locale.js formata com format-shared: sem ele o `Locale` não nasce.
+    await page.addScriptTag({ path: path.join(ROOT, 'lib', 'format-shared.js') });
+    await installLocale(page, trigger.locale);
+  }
   await page.evaluate(({ source, trigger }) => {
     const w = /** @type {any} */ (window);
     w.__requests = [];
@@ -205,4 +210,22 @@ test('no iPhone (WebKit, 390px) seletor e botão cabem numa linha, na mesma altu
   assert.equal(m.alturas[0], m.alturas[1], `botão na altura do seletor: ${m.alturas}`);
   assert.ok(m.alturas[1] >= 40, `alvo de toque de pelo menos 40px: ${m.alturas[1]}`);
   assert.equal(m.pagina, true, 'sem rolagem horizontal da página');
+});
+
+test('recusa com errorKey vira aviso no idioma da tela', async t => {
+  const browser = await launchShared(chromium, chromiumLaunchOptions());
+  t.after(() => browser.close());
+  for (const [locale, esperado] of [['pt-BR', /não está configurado/], ['en', /not set up/]]) {
+    const page = await browser.newPage();
+    await mountSobre(page, {
+      locale: /** @type {string} */ (locale),
+      post: { ok: false, errorKey: 'sobre:http.resendNoSmtp', error: 'texto do servidor' },
+    });
+    await page.selectOption('#sb-resend-email', 'weekly');
+    await page.click('#sb-resend');
+    await page.waitForFunction(() => /** @type {any} */ (window).__toasts.length >= 1);
+    const toasts = await page.evaluate(() => /** @type {any} */ (window).__toasts);
+    assert.match(toasts[0][1], /** @type {RegExp} */ (esperado));
+    await page.close();
+  }
 });

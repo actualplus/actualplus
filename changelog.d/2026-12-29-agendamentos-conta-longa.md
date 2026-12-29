@@ -1,0 +1,4 @@
+- Nos Agendamentos, nome longo de conta agora encurta na própria coluna e não passa mais por cima do valor.
+- Na Configuração, o aviso "Não consegui ler o orçamento" não fica mais preso na tela quando a leitura dele só demora.
+- Em telas estreitas, nomes e valores longos deixam de se sobrepor, cortar ou partir palavras em Agendamentos, Dashboard, Contas e Plano.
+- Ao atualizar os dados, o foco do teclado continua no botão em uso na ficha de um agendamento, nas naturezas do Holerite e nos avisos do Plano.

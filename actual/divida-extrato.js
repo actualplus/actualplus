@@ -32,7 +32,7 @@ const { withDb } = require('./db.js');
 const { formatAmount } = require('../lib/utils.js');
 const {
   validateReceivedStatement, validateAccountRecord, mergeContract, mergePrevious, planLedgerAdjustment,
-  isOlderStatement, latestPaidInstallment,
+  isOlderStatement, latestPaidInstallment, discardedProjections,
   debtContractsStore,
 } = require('./contratos-divida.js');
 
@@ -78,7 +78,8 @@ function mergeWithStored({ contaId, incoming, previous = false, store = debtCont
   if (errors.length) {
     throw new StatementError('notClosing', `extrato não fecha com o anterior:\n    ${errors.join('\n    ')}`, { errors });
   }
-  return { merged, balanceSource: historical ? stored : contract };
+  const discarded = historical ? discardedProjections(stored, contract) : [];
+  return { merged, balanceSource: historical ? stored : contract, discarded };
 }
 
 /** @param {import('./contratos-divida.js').DebtContract} stored
@@ -124,26 +125,26 @@ async function ledgerFromSdk(api, accountId, date) {
  *   readLedger: (date: string) => {ledgerAtDate: number, entriesAfter: number}}} input */
 function previewStatement({ contaId, incoming, previous = false, store = debtContractsStore, readLedger }) {
   checkStatement(incoming, previous);
-  const { merged, balanceSource } = mergeWithStored({ contaId, incoming, previous, store });
-  if (previous) return { merged, plan: null };
+  const { merged, balanceSource, discarded } = mergeWithStored({ contaId, incoming, previous, store });
+  if (previous) return { merged, plan: null, discarded };
   const probe = planLedgerAdjustment(balanceSource, { ledgerAtDate: 0, entriesAfter: 0 });
   const plan = probe.date ? planLedgerAdjustment(balanceSource, readLedger(probe.date)) : probe;
-  return { merged, plan };
+  return { merged, plan, discarded };
 }
 
 /** Aplica: lança pelo SDK, sincroniza, confere o saldo e só então grava o contrato.
  * `onPlan` roda antes de qualquer escrita (o script imprime o plano ali).
  * @param {{contaId: string, incoming: any, api: any, store?: typeof debtContractsStore,
- *   onPlan?: (merged: any, plan: any) => void}} input
- * @returns {Promise<{merged: any, plan: any, ledgerAfter: number|null}>} */
+ *   onPlan?: (merged: any, plan: any, discarded: string[]) => void}} input
+ * @returns {Promise<{merged: any, plan: any, discarded: string[], ledgerAfter: number|null}>} */
 async function applyStatement({ contaId, incoming, api, store = debtContractsStore, onPlan }) {
   checkStatement(incoming);
-  const { merged, balanceSource } = mergeWithStored({ contaId, incoming, store });
+  const { merged, balanceSource, discarded } = mergeWithStored({ contaId, incoming, store });
   const probe = planLedgerAdjustment(balanceSource, { ledgerAtDate: 0, entriesAfter: 0 });
   const plan = probe.date
     ? planLedgerAdjustment(balanceSource, await ledgerFromSdk(api, contaId, probe.date))
     : probe;
-  if (onPlan) onPlan(merged, plan);
+  if (onPlan) onPlan(merged, plan, discarded);
   if (plan.action === 'blocked') {
     throw new StatementError('blocked', `o razão tem lançamento depois de ${plan.date} — lance à mão ou use um extrato mais novo`);
   }
@@ -164,10 +165,10 @@ async function applyStatement({ contaId, incoming, api, store = debtContractsSto
       /** @type {any} */ (e).written = true;
       throw e;
     }
-    return { merged, plan, ledgerAfter };
+    return { merged, plan, discarded, ledgerAfter };
   }
   store.upsert(contaId, incoming);
-  return { merged, plan, ledgerAfter };
+  return { merged, plan, discarded, ledgerAfter };
 }
 
 /** O SDK apaga a pasta de dados em dessincronia: aplicar nela destruiria o cache do daemon.
@@ -186,8 +187,8 @@ function previousLines(merged) {
 
 /** Linhas do resumo (dry-run/--apply) do script.
  * @param {{rotulo: string, id: string}} conta @param {any} merged @param {any} plan
- * @param {{apply: boolean, source: string}} opts @returns {string[]} */
-function planLines(conta, merged, plan, { apply, source }) {
+ * @param {{apply: boolean, source: string, discarded?: string[]}} opts @returns {string[]} */
+function planLines(conta, merged, plan, { apply, source, discarded = [] }) {
   const c = merged.contrato;
   const lines = [
     '',
@@ -199,6 +200,7 @@ function planLines(conta, merged, plan, { apply, source }) {
     `  Prestações : ${merged.prestacoes.length} registradas`
       + ` (${merged.prestacoes.filter(p => p.pagamento).length} pagas)`,
     ...previousLines(merged),
+    ...(discarded.length ? [`  Projeção descartada : ${discarded.join(', ')} (contradiz o registro)`] : []),
   ];
   if (plan.action === 'no-target') return [...lines, '  Razão      : extrato sem prestação paga com saldo — nada a lançar'];
   lines.push(`  Alvo       : ${formatAmount(plan.target)} em ${plan.date}`);
@@ -226,8 +228,8 @@ function previousStatementLines(conta, merged, incoming, apply) {
 }
 
 /** Resumo para o app (JSON): o que o dry-run mostra, em campos.
- * @param {any} merged @param {any} plan */
-function summarizePlan(merged, plan) {
+ * @param {any} merged @param {any} plan @param {string[]} [discarded] */
+function summarizePlan(merged, plan, discarded = []) {
   const c = merged.contrato;
   return {
     contract: { institution: c.instituicao, number: c.numero, statementDate: c.extratoEm },
@@ -238,6 +240,7 @@ function summarizePlan(merged, plan) {
     ledger: plan.target === null ? null : plan.target - plan.amount,
     amount: plan.amount,
     notes: plan.notes,
+    ...(discarded.length ? { discarded } : {}),
   };
 }
 

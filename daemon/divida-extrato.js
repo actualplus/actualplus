@@ -246,10 +246,10 @@ function createDividaExtrato(overrides = {}) {
    * @param {string} contaId @param {any} doc */
   function assess(contaId, doc) {
     try {
-      const { merged, plan } = core.previewStatement({
+      const { merged, plan, discarded } = core.previewStatement({
         contaId, incoming: doc, store: deps.store, readLedger: date => deps.readLedger(contaId, date),
       });
-      return { merged, plan };
+      return { merged, plan, discarded };
     } catch (e) {
       if (!(e instanceof core.StatementError)) throw e;
       const error = e;
@@ -279,7 +279,7 @@ function createDividaExtrato(overrides = {}) {
       }
       const checked = assess(contaId, doc);
       if (checked.error) return checked.error;
-      const plan = core.summarizePlan(checked.merged, checked.plan);
+      const plan = core.summarizePlan(checked.merged, checked.plan, checked.discarded);
       return { status: 200, body: { ok: true, statement: doc, plan, canApply: plan.action !== 'blocked' } };
     } finally {
       previewing = false;
@@ -303,7 +303,7 @@ function createDividaExtrato(overrides = {}) {
       return fail(500, 'applyFailed', { detail: /** @type {Error} */ (e).message });
     }
     try {
-      return await runApply(deps, { dataDir, contaId, incoming: doc }, () => core.summarizePlan(checked.merged, checked.plan));
+      return await runApply(deps, { dataDir, contaId, incoming: doc }, () => core.summarizePlan(checked.merged, checked.plan, checked.discarded));
     } catch (e) {
       return fail(500, 'applyFailed', { detail: /** @type {Error} */ (e).message });
     } finally {

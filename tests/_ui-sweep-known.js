@@ -131,48 +131,34 @@ const KNOWN = {
   // O bloco é redesenhado na revalidação sem restaurar o foco.
   'foco perdido ao atualizar': {
     '/agendamentos': [
-      '#ag-cost', '#ag-filter', '#ag-tab-monthly',
+      '#ag-cost',
     ],
     '/automacao': [
-      '#ir-analyze', '#ir-list',
+      '#ir-list',
     ],
     '/configuracao': [
       '#cfg-form', '#cfg-state', '#cfg-tabs',
     ],
     '/contas': [
-      '#cnt-debts', '#cnt-investments', '#cnt-nav-mount',
+      '#cnt-debts', '#cnt-investments',
     ],
     '/dashboard': [
-      '#dash-btn-prev', '#dash-mes-destino', '#dash-mes-timeline', '#dash-nav-mount', '#dash-today',
-    ],
-    '/forecast': [
-      '#fc-base', '#fc-cen-open', '#fc-inst-table',
+      '#dash-mes-destino', '#dash-mes-timeline',
     ],
     '/holerite': [
-      '#hol-actions', '#hol-btn-prev', '#hol-conference-section', '#hol-history-section',
-      '#hol-nav-mount', '#hol-rubrics-view',
+      '#hol-actions', '#hol-rubrics-view',
     ],
     '/insights': [
-      '#ins-custo-dinheiro', '#ins-dias-sem-gasto', '#ins-divida-reserva', '#ins-finais-semana',
-      '#ins-fora-do-padrao',
-    ],
-    '/mercado': [
-      '#indicador-cdi', '#indicador-ipca', '#indicador-juros', '#indicador-poupanca',
-      '#indicador-rotativo', '#indicador-selic',
+      '#ins-divida-reserva',
     ],
     '/plano': [
-      '#exceeded-banner', '#pl-big4-body', '#pl-btn-prev', '#pl-head', '#pl-nav-mount',
-      '#unplanned-banner',
+      '#pl-big4-body',
     ],
     '/relatorios': [
       '#rel-concentracao', '#rel-xfers',
     ],
-    '/tags': [
-      '#tags-btn-prev', '#tags-nav-mount', '#tags-new',
-    ],
     '/transacoes': [
-      '#trx-btn-prev', '#trx-fpanel', '#trx-nav-mount', '#trx-payee', '#trx-select-toggle',
-      '#trx-uncat',
+      '#trx-payee', '#trx-uncat',
     ],
   },
   // O preparo de tooltip dá tabindex a trecho dentro de summary/botão.

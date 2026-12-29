@@ -73,15 +73,21 @@ var _telBatch = _telLoad();
 var _telOutageStart = null;
 var _telOutagePaused = false;
 
+/** Os mesmos recortes do servidor (daemon/telemetry.js). */
+var TELEMETRY_HORIZONTE_RECORTES = ['seguranca', 'evolucao'];
+
 /**
- * Chave de rota igual à do servidor: caminho sem query, e o mês só como
- * "o corrente" × "outro mês".
+ * Chave de rota igual à do servidor: o caminho, o recorte conhecido do
+ * Horizonte e o mês só como "o corrente" × "outro mês".
  * @param {string} url
  */
 function telemetryRoute(url) {
   var u = new URL(url, location.origin);
+  var recorte = u.searchParams.get('recorte') || '';
+  var route = u.pathname === '/api/horizonte' && TELEMETRY_HORIZONTE_RECORTES.indexOf(recorte) >= 0
+    ? u.pathname + '?recorte=' + recorte : u.pathname;
   var month = u.searchParams.get('month');
-  return month && month !== todayMonth() ? u.pathname + ' · outro mês' : u.pathname;
+  return month && month !== todayMonth() ? route + ' · outro mês' : route;
 }
 
 /**
@@ -229,5 +235,6 @@ if (typeof module === 'object' && module.exports) {
   module.exports = {
     TELEMETRY_BUCKETS_MS: TELEMETRY_BUCKETS_MS,
     TELEMETRY_UNTIMED: TELEMETRY_UNTIMED,
+    telemetryRoute: telemetryRoute,
   };
 }

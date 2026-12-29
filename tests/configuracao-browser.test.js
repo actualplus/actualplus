@@ -572,3 +572,14 @@ test('hash que não é aba (âncora, botão voltar) não muda a aba aberta', asy
     await page.locator('#cfg-tabs .viewtab--on:has-text("Conexões")').waitFor();
   });
 });
+
+test('fontes que chegam depois dos modelos de IA tiram o aviso de orçamento ilegível', async () => {
+  await comPagina(async (page) => {
+    const faixa = page.locator('#cfg-state');
+    await page.waitForFunction(() => /** @type {any} */ (window).__llmModelCalls.length > 0);
+    assert.match(await faixa.textContent() || '', /Não consegui ler o orçamento/);
+    await page.evaluate(() => /** @type {any} */ (window).__releaseSources());
+    await page.waitForFunction(() =>
+      !document.querySelector('#cfg-state')?.textContent?.includes('orçamento'), null, { timeout: 3000 });
+  }, { sourcesDeferred: true });
+});

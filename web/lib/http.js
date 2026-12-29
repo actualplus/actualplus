@@ -11,7 +11,8 @@
  * telas de integração (Captura, Amazon, MCP, Mercado Livre) não tratavam a
  * sessão vencida e mostravam erro genérico em vez do login.
  *
- * - `apiFetch`: o `fetch` com a sessão vencida tratada. Devolve a `Response`,
+ * - `apiFetch`: o `fetch` com a sessão vencida tratada e, nas leituras
+ *   (GET/HEAD), prazo que vale até o corpo terminar. Devolve a `Response`,
  *   ou `null` quando era 401 (a página já está indo ao login; quem chama
  *   apenas sai).
  * - `apiJson` / `apiPost`: devolvem o corpo JSON. 401 vai ao login e lança
@@ -31,6 +32,30 @@ class ApiError extends Error {
     this.code = info.body?.code;
     this.apiError = info.body?.error;
   }
+}
+
+const READ_TIMEOUT_MS = 60000;
+
+/**
+ * Toda leitura nasce com prazo, que cobre o corpo: o sinal continua ligado
+ * depois dos cabeçalhos, por isso o timer não é desarmado. Escrita não ganha
+ * prazo automático — cortar um POST deixa dúvida se gravou.
+ * @param {RequestInit & {timeoutMs?: number}} [init]
+ *   `timeoutMs`: prazo próprio de uma leitura demorada de propósito.
+ * @returns {RequestInit|undefined}
+ */
+function _withDeadline(init) {
+  const method = String(init?.method || 'GET').toUpperCase();
+  if (method !== 'GET' && method !== 'HEAD') return init;
+  const { timeoutMs = READ_TIMEOUT_MS, signal: caller, ...rest } = init || {};
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(new DOMException('timeout', 'TimeoutError')), timeoutMs);
+  // Em Node (testes), o prazo pendente não segura o processo.
+  /** @type {{unref?: () => void}} */ (/** @type {unknown} */ (timer))?.unref?.();
+  const cancel = () => { clearTimeout(timer); ctrl.abort(caller?.reason); };
+  if (caller?.aborted) cancel();
+  else caller?.addEventListener('abort', cancel, { once: true });
+  return { ...rest, signal: ctrl.signal };
 }
 
 function abortError() { return new DOMException('Aborted', 'AbortError'); }
@@ -77,11 +102,11 @@ function _isSessionRefusal(url, init) {
 }
 
 /**
- * @param {string} url @param {RequestInit} [init]
+ * @param {string} url @param {RequestInit & {timeoutMs?: number}} [init]
  * @returns {Promise<Response|null>} `null`: sessão vencida, redirecionando.
  */
 async function apiFetch(url, init) {
-  const response = await fetch(url, init);
+  const response = await fetch(url, _withDeadline(init));
   if (response && response.status === 401 && _isSessionRefusal(url, init)) {
     await sessionExpired();
     return null;
@@ -114,8 +139,9 @@ async function apiJson(url, opts = {}) {
   const response = await apiFetch(url, init);
   if (!response) throw abortError();
   const body = await response.json().catch(() => null);
-  if (opts.isCurrent && !opts.isCurrent()) throw abortError();
-  if (!response.ok || (opts.requireOk && !body?.ok)) {
+  if (opts.signal?.aborted || (opts.isCurrent && !opts.isCurrent())) throw abortError();
+  // Corpo que não terminou ou não é JSON não é resposta, nem com status 200.
+  if (!response.ok || body === null || (opts.requireOk && !body.ok)) {
     throw new ApiError(body?.error || body?.code || (body === null ? 'invalid-response' : 'unknown'), { status: response.status, body });
   }
   return body;

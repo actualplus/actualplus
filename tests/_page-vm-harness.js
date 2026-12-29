@@ -724,10 +724,12 @@ function browserGlobals(fakes) {
     clearTimeout: (/** @type {any} */ id) => clearTimeout(id),
     setInterval: (/** @type {any[]} */ ...a) => /** @type {any} */ (setInterval)(...a),
     clearInterval: (/** @type {any} */ id) => clearInterval(id),
+    // web/app.js não é carregado: só o texto do aviso interessa a estes testes.
+    mountErrorState: (/** @type {any} */ el, /** @type {string} */ message) => { el.textContent = message; },
     requestAnimationFrame: (/** @type {(t: number) => void} */ cb) => setTimeout(() => cb(performance.now()), 16),
     cancelAnimationFrame: (/** @type {any} */ id) => clearTimeout(id),
     queueMicrotask, structuredClone, performance, console,
-    AbortController, Event, CustomEvent, EventTarget, URL, URLSearchParams,
+    AbortController, DOMException, Event, CustomEvent, EventTarget, URL, URLSearchParams,
     ...fakes,
   };
 }

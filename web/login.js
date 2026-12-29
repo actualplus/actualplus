@@ -73,6 +73,7 @@
     clearTimeout(retry);
     var ctrl = new AbortController();
     var timer = setTimeout(function () { ctrl.abort(); }, 6000);
+    // ap-lint-disable-next-line leitura-direta -- página de login não carrega lib/http.js; o pedido tem prazo próprio
     fetch('/api/ping', { cache: 'no-store', signal: ctrl.signal })
       .then(function () { msg.hidden = true; }, function () {
         msg.hidden = false;

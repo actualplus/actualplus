@@ -814,6 +814,8 @@ interface CategorizationResult {
 interface PhaseWarning {
   phase: string;
   msg: string;
+  /** Linha própria no alerta interno, no lugar de `[fase] msg`. */
+  line?: string;
 }
 
 interface PluggyCriticalRetryState {
@@ -1299,6 +1301,7 @@ declare function mountMonthNav(
 ): {
   render: (month: string) => void; destroy: () => void; canNext: () => boolean;
   neighbor: (dir: 'prev' | 'next') => string | null;
+  reloadRange: () => void;
 };
 declare function initMonthSwipe(
   scrollEl: HTMLElement | null, onPrev: () => void, onNext: () => void,

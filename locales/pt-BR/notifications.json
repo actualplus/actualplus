@@ -169,6 +169,10 @@
       "title": "✅ Pluggy normalizada",
       "body": "Todas as conexões voltaram a sincronizar depois de {{duration}} de queda.\n\n🕐 {{ts}}"
     },
+    "emailFailed": {
+      "retried": "Falha no envio do e-mail da {{report}} (código {{code}}). Será tentado de novo no próximo sync completo.",
+      "manual": "Falha no envio do e-mail da {{report}} (código {{code}})."
+    },
     "internal": {
       "title": "⚠️ Falhas internas ({{count}})",
       "body": "{{lines}}\n\n🕐 {{ts}}"

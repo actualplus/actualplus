@@ -111,7 +111,8 @@ function textIssues({ scenario }) {
       range.setStart(node, match.index);
       range.setEnd(node, match.index + match[0].length);
       const tops = [...range.getClientRects()].map(rect => Math.round(rect.top));
-      if (!inSvg && tops.some(top => Math.abs(top - tops[0]) > 3)) {
+      // Sequência sem espaço maior que qualquer palavra tem de quebrar em algum ponto.
+      if (!inSvg && match[0].length <= 30 && tops.some(top => Math.abs(top - tops[0]) > 3)) {
         issues.add('quebra dentro da palavra | ' + name(el) + ' | ' + match[0]);
       }
     }

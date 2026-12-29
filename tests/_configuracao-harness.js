@@ -39,7 +39,7 @@ function comSegredos() {
  * devolve. Um payload fabricado no teste provaria só que a página concorda
  * consigo mesma.
  * @param {import('playwright').Page} page
- * @param {{parametros?: any, sources?: any, financialProfiles?: any, pendingAccounts?: any, consentHealth?: any, pluggySecret?: any, identityCandidates?: any, nextSteps?: any, llmModels?: any, llmModelsDraft?: any, llmDeferred?: boolean, llmTest?: any, llmTestDeferred?: boolean, llmTestError?: { status: number, body: any }, llmModelsError?: { provider: string, status: number, body: any }, pluggy?: any, pluggyConexoes?: any, compras?: {meli?: {settings?: any, status?: any, error?: string}, amazon?: {status?: any, error?: string}}, sarcasmo?: 'tars'|'desativado', avisarVersaoNova?: boolean, hash?: string, url?: string, captura?: any, mcp?: any}} [opts]
+ * @param {{parametros?: any, sources?: any, financialProfiles?: any, pendingAccounts?: any, consentHealth?: any, pluggySecret?: any, identityCandidates?: any, nextSteps?: any, llmModels?: any, llmModelsDraft?: any, llmDeferred?: boolean, sourcesDeferred?: boolean, llmTest?: any, llmTestDeferred?: boolean, llmTestError?: { status: number, body: any }, llmModelsError?: { provider: string, status: number, body: any }, pluggy?: any, pluggyConexoes?: any, compras?: {meli?: {settings?: any, status?: any, error?: string}, amazon?: {status?: any, error?: string}}, sarcasmo?: 'tars'|'desativado', avisarVersaoNova?: boolean, hash?: string, url?: string, captura?: any, mcp?: any}} [opts]
  */
 async function renderConfig(page, opts = {}) {
   writeParameters(opts.parametros || comSegredos());
@@ -95,7 +95,7 @@ async function renderConfig(page, opts = {}) {
     custom: { ok: true, available: true, models: [{ id: 'llama3', label: 'llama3' }] },
   };
 
-  await page.evaluate(({ payload, sources, llmModels, llmModelsDraft, llmDeferred, llmTest, llmTestDeferred, llmTestError, llmModelsError, pluggy, captura, mcp, compras }) => {
+  await page.evaluate(({ payload, sources, llmModels, llmModelsDraft, llmDeferred, sourcesDeferred, llmTest, llmTestDeferred, llmTestError, llmModelsError, pluggy, captura, mcp, compras }) => {
     const w = /** @type {any} */ (window);
     w.__pluggy = pluggy;
     w.__puts = [];
@@ -103,6 +103,7 @@ async function renderConfig(page, opts = {}) {
     // Segura a resposta da lista de modelos até o teste soltar: é como se prova
     // que a página abre antes dela e que ela não apaga uma escolha já feita.
     w.__llmGate = new Promise(resolve => { w.__releaseLlm = resolve; });
+    w.__sourcesGate = new Promise(resolve => { w.__releaseSources = resolve; });
     w.__cfg = { ok: true, ...payload };
     w.__captura = { ok: true, valorMax: 5000000, diasSemPar: 5, ...captura };
     w.__capturaCalls = [];
@@ -159,6 +160,7 @@ async function renderConfig(page, opts = {}) {
         return { ok: true, status: 200, json: async () => ({ ok: true, ...padrao, ...dado[compra[2]] }) };
       }
       if (String(url).includes('/api/config/sources')) {
+        if (sourcesDeferred) await w.__sourcesGate;
         return { ok: true, status: 200, json: async () => sources };
       }
       const llm = String(url).match(/\/api\/config\/llm-models(?:\?provider=(\w+))?/);
@@ -298,6 +300,7 @@ async function renderConfig(page, opts = {}) {
       return w.__confirmAnswer;
     };
   }, { payload, sources, llmModels, llmModelsDraft: opts.llmModelsDraft, llmDeferred: Boolean(opts.llmDeferred),
+    sourcesDeferred: Boolean(opts.sourcesDeferred),
     llmTestDeferred: Boolean(opts.llmTestDeferred),
     llmTestError: opts.llmTestError || null,
     llmModelsError: opts.llmModelsError || null,

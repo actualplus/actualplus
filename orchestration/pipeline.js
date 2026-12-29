@@ -2227,7 +2227,25 @@ async function doMorningBriefing(ctx) {
     } else {
       log('📧 [dry-run] Agenda do dia não enviada.');
     }
-  } catch (e) { warn(`⚠️  Agenda do dia falhou: ${errMsg(e)}`); ctx.warnings.push({ phase: 'morningBriefing', msg: errMsg(e) }); }
+  } catch (e) {
+    warn(`⚠️  Agenda do dia falhou: ${errMsg(e)}`);
+    const line = _emailFailureLine(e, 'morning', !FORCE_MORNING);
+    ctx.warnings.push({ phase: 'morningBriefing', msg: errMsg(e), line });
+  }
+}
+
+/**
+ * Linha do alerta para falha no envio de um relatório; `undefined` quando o erro
+ * não veio do envio. Envio pedido à mão não é refeito pelo sync.
+ * @param {any} error @param {'morning'} report @param {boolean} retried
+ */
+function _emailFailureLine(error, report, retried) {
+  if (error?.emailFailureCode === undefined) return undefined;
+  const text = _alertText(retried ? 'emailFailed.retried' : 'emailFailed.manual', {
+    report: _alertText('missedReports.' + report),
+    code: error.emailFailureCode || _alertText('unknownError'),
+  });
+  return `• ${text}`;
 }
 
 // PTAX mais recente para converter os saldos de agora (série, Contas e e-mail
@@ -2758,7 +2776,7 @@ async function doErrorNotifications(ctx) {
   await _notifyPluggyOutage(ctx, context, ts);
 
   if (ctx.warnings.length > 0) {
-    const lines = ctx.warnings.map(w => `• [${w.phase}] ${w.msg}`);
+    const lines = ctx.warnings.map(w => w.line ?? `• [${w.phase}] ${w.msg}`);
     await _sendLocalizedAlert('internal.title', 'internal.body', { count: ctx.warnings.length, lines: lines.join('\n'), ts });
   }
 

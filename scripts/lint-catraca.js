@@ -14,7 +14,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..');
-const REGRAS = ['catch-mudo', 'dia-utc', 'escrita-direta', 'html-sem-escape', 'innerhtml', 'mapa-objeto', 'por-nome', 'relogio'];
+const REGRAS = ['catch-mudo', 'dia-utc', 'escrita-direta', 'html-sem-escape', 'innerhtml', 'leitura-direta', 'mapa-objeto', 'por-nome', 'relogio'];
 const DIRS_PRODUTO = ['web', 'daemon', 'actual', 'lib', 'email', 'orchestration', 'pluggy', 'integrations'];
 
 /**
@@ -26,12 +26,27 @@ const DIRS_PRODUTO = ['web', 'daemon', 'actual', 'lib', 'email', 'orchestration'
  * @typedef {{arquivo: string, linha: number, coluna: number, severity: string, codigo: string, mensagem: string}} Diagnostico
  */
 
-/** @param {string} root */
+/**
+ * oxlint mais a regra `html-sem-escape`, que precisa da árvore e dos tipos do
+ * TypeScript. Saída do oxlint sem diagnósticos segue como veio, para reprovar.
+ * @param {string} root
+ */
 function rodarLintLocal(root = ROOT) {
   const oxlint = path.join(root, 'node_modules', 'oxlint', 'bin', 'oxlint');
-  return spawnSync(process.execPath, [oxlint, '.', '--format', 'json'], {
+  const r = spawnSync(process.execPath, [oxlint, '.', '--format', 'json'], {
     cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024,
   });
+  if (r.status === null) return r;
+  let dados;
+  try {
+    dados = JSON.parse(r.stdout);
+  } catch {
+    return r;
+  }
+  if (!Array.isArray(dados?.diagnostics)) return r;
+  const { analisar } = require('./lint/html-escape.js');
+  dados.diagnostics.push(...analisar(root));
+  return { ...r, stdout: JSON.stringify(dados) };
 }
 
 /**

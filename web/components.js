@@ -385,7 +385,9 @@
       return '<li><span>' + esc(row.chip) + ' · ' + esc(row.date) + '</span>'
         + '<span class="prv num">' + esc(row.amount) + '</span></li>';
     }).join('');
-    return '<details class="txn-installment" name="txn-installment"><summary aria-label="' + esc(view.label) + '" data-tooltip="' + esc(view.label) + '">'
+    var owner = transaction.id || transaction.scheduleId;
+    var keep = owner ? ' data-keep="installment:' + esc(owner + ':' + (transaction.date || '')) + '"' : '';
+    return '<details class="txn-installment" name="txn-installment"' + keep + '><summary aria-label="' + esc(view.label) + '" data-tooltip="' + esc(view.label) + '">'
       + '<span class="chip chip--sm txn-installment-chip">' + esc(view.chip) + '</span></summary><div class="txn-installment-panel">'
       + '<strong>' + esc(view.label) + '</strong>'
       + (view.purchaseDate ? '<p>' + esc(view.purchaseDate) + '</p>' : '')

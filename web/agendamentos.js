@@ -140,8 +140,8 @@ function _nameCell(item) {
  * @param {any} item @returns {string} */
 function _row(item) {
   const pmLine = Model.perMonthSame(item) ? ''
-    : item.countsMonthly ? `<span class="ag-pm-line" data-tooltip="${esc(Model.perMonthTip(item))}">${_rich('amount.perMonth', { value: _money(item.perMonth) })}</span>`
-      : `<span class="ag-pm-line" data-tooltip="${esc(Model.perMonthTip(item))}">${tr('amount.outsideMonthly')}</span>`;
+    : item.countsMonthly ? `<span class="ag-pm-line" tabindex="-1" data-tooltip="${esc(Model.perMonthTip(item))}">${_rich('amount.perMonth', { value: _money(item.perMonth) })}</span>`
+      : `<span class="ag-pm-line" tabindex="-1" data-tooltip="${esc(Model.perMonthTip(item))}">${tr('amount.outsideMonthly')}</span>`;
   const next = _month ? `<span class="ag-next ag-month-dates">${_monthDates(item)}</span>`
     : item.next ? `<span class="ag-next">${esc(Model.nextText(Model.dueShown(item.next)))}${_status(item)}</span>` : '—';
   const account = item.account ? txnAccountHtml({ accountName: item.account.name, accountType: item.account.type }) : '';
@@ -186,7 +186,7 @@ function _payments(item) {
 function _skipAction(item) {
   const target = Model.skipTarget(item);
   if (!target) return '';
-  return `<div class="ag-actions"><button type="button" class="btn btn--ghost" data-ag-skip="${esc(target.id)}"`
+  return `<div class="ag-actions"><button type="button" class="btn btn--ghost" data-keep="ag-next:${esc(target.id)}" data-ag-skip="${esc(target.id)}"`
     + ` data-skip-name="${esc(target.name)}" data-skip-date="${esc(target.date)}"`
     + ` aria-label="${esc(context.t('dashboard:agenda.skipLabel', { name: target.name }))}">${tx('skip.button')}</button></div>`;
 }
@@ -200,14 +200,15 @@ function _divergenceSection(item) {
     const badge = _divergenceBadge(item, occurrence);
     const late = occurrence.daysLate !== null && occurrence.daysLate !== undefined
       ? ` · ${esc(tr('divergence.daysLate', { count: occurrence.daysLate }))}` : '';
+    const keep = esc(item.id + ':' + occurrence.dueDate);
     return `<div class="ag-divergence-row">
       <span class="ag-divergence-date"><b>${esc(Model.listDate(Model.dueShown(occurrence)))}</b>${late}</span>${badge}
       <span class="ag-actions">
-        <button type="button" class="btn btn--ghost" data-ag-div-link="${esc(item.id)}"
+        <button type="button" class="btn btn--ghost" data-keep="ag-link:${keep}" data-ag-div-link="${esc(item.id)}"
           data-div-name="${esc(item.name)}" data-div-date="${esc(occurrence.dueDate)}">${tx('divergence.link')}</button>
-        <button type="button" class="btn btn--ghost" data-ag-div-paid="${esc(item.id)}"
+        <button type="button" class="btn btn--ghost" data-keep="ag-paid:${keep}" data-ag-div-paid="${esc(item.id)}"
           data-div-name="${esc(item.name)}" data-div-date="${esc(occurrence.dueDate)}">${tx('divergence.paid')}</button>
-        <button type="button" class="btn btn--ghost" data-ag-skip="${esc(item.id)}"
+        <button type="button" class="btn btn--ghost" data-keep="ag-skip:${keep}" data-ag-skip="${esc(item.id)}"
           data-skip-name="${esc(item.name)}" data-skip-date="${esc(occurrence.dueDate)}"
           aria-label="${esc(context.t('dashboard:agenda.skipLabel', { name: item.name }))}">${tx('skip.button')}</button>
       </span>
@@ -362,6 +363,9 @@ function _renderGroups() {
     agGroups.innerHTML = groupsHtml + _completedCard();
     _completedData = _data;
   }
+  // A escolha salva reabre a linha já com a ficha: keepViewState acha nela o botão que tinha o foco.
+  globalThis.Dobras?.restore(agGroups);
+  agGroups.querySelectorAll('.ag-row[open]').forEach(_mountFicha);
   prepareTooltipTargets(agGroups);
 }
 

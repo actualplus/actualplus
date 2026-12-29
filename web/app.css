@@ -4443,6 +4443,8 @@ a.glist-row:hover, a.glist-row:focus-visible { background: var(--hover-bg); }
   /* Regra e contexto quebram entre si, nunca no meio de cada um. */
   .pl-score .pl-score-row > .pl-score-target { flex-wrap: wrap; justify-content: flex-end; }
   .pl-score .pl-score-row > .pl-score-target > * { white-space: nowrap; }
+  /* Sem espaço, o tipo da meta e o valor dela quebram entre si em vez de cobrir o percentual atual. */
+  .pl-score .pl-score-row > .pl-score-target > .pl-cell-main { white-space: normal; text-align: right; }
 }
 
 /* ─── METER (componente canônico de barra de progresso) ──────────────────
@@ -4753,6 +4755,16 @@ a.glist-row:hover, a.glist-row:focus-visible { background: var(--hover-bg); }
 .acct-row:not(.acct-total) .acct-type { grid-area: meta; }
 .acct-row:not(.acct-total) > .acct-v { grid-area: value; justify-self: end; }
 .acct-row > .chev { grid-area: chev; }
+/* Em 320px um saldo longo não deixa largura para o nome: ele desce para a própria linha. */
+.acct-card { container: acctcard / inline-size; }
+@container acctcard (max-width: 300px) {
+  .acct-row:not(.acct-total) { grid-template-areas:
+    "logo name   name   chev"
+    "logo value  value  chev"
+    "logo meta   act    chev"
+    "logo status status chev"; }
+  .acct-row:not(.acct-total) > .acct-v { justify-self: start; }
+}
 /* O alvo de 30px tem respiro interno; a margem negativa alinha o glifo à borda
    direita do saldo, logo acima. */
 .acct-actions {
@@ -5318,6 +5330,14 @@ details[open] > summary::before { transform: rotate(90deg); }
 .sobre-version-links a { display: inline-flex; align-items: center; min-height: 44px; }
 .sobre-diag-status { margin-bottom: var(--space-3); }
 .sobre-diag-status[hidden] { display: none; }
+/* "Tentar novamente" nos avisos sem `.db-error`: o rótulo não quebra nem vaza da borda.
+   Os `.db-error` ficam de fora: em uma linha só, a área de toque passa da altura do botão. */
+:is(.cfg-warn, .sobre-diag-status) [data-retry] {
+  flex: none;
+  height: auto;
+  min-height: 28px;
+  white-space: nowrap;
+}
 .sobre-revoke-status { margin: 0 var(--space-4) var(--space-3); }
 .sobre-revoke-status[hidden] { display: none; }
 
@@ -5793,10 +5813,14 @@ details[open] > summary::before { transform: rotate(90deg); }
 @container (max-width:290px) {
   .destino-donut-center b { font-size:clamp(18px, 9.4cqw, var(--type-value-kpi)); }
 }
+/* Na rosca de 160px (tela de 320px) o total de 8 dígitos só cabe no furo se acompanhar a rosca. */
+@container (max-width:170px) {
+  .destino-donut-center b { font-size:8.2cqw; }
+}
 /* O nome da categoria tem prioridade: a coluna dele leva o tamanho do maior rótulo (até o espaço que sobra depois do
    valor) e a barra fica com o resto, encolhendo até sumir (ver o container query do trilho) antes de o nome cortar. */
 .destino-bar { display:grid; min-width:0; grid-template-columns:8px minmax(0,max-content) minmax(0,1fr) auto;
-  column-gap:var(--space-2); }
+  column-gap:var(--space-2); container:destino / inline-size; }
 /* Trilhos das colunas vêm de `.destino-bar` e valem para todas as linhas (subgrid): a barra começa e termina
    no mesmo x, mesmo com rótulo ou valor de larguras diferentes. */
 .destino-leg { display:grid; grid-template-columns:subgrid; grid-column:1 / -1; align-items:center;
@@ -5818,6 +5842,10 @@ details[open] > summary::before { transform: rotate(90deg); }
 .destino-leg-value { display:flex; align-items:baseline; justify-content:flex-end; gap:var(--space-2); white-space:nowrap; font-variant-numeric:tabular-nums; }
 .destino-leg-pct { display:block; min-width:3.2em; text-align:right; color:var(--muted); font-size:var(--type-badge-compact); }
 .destino-leg.is-highlighted, .destino-leg:hover { background:var(--surface3); }
+/* Legenda estreita: o valor desce para a segunda linha e o nome fica com a largura. */
+@container destino (max-width:220px) {
+  .destino-leg-value { grid-column:2 / -1; grid-row:2; justify-content:flex-start; }
+}
 .destino-bridge { display:flex; justify-content:space-between; align-items:center; gap:var(--space-3); padding-top:var(--space-2);
   margin-top:var(--space-2); font-size:var(--type-secondary); }
 .destino-bridge > span { display:inline-flex; align-items:center; gap:var(--space-1-5); color:var(--text2); }
@@ -9331,6 +9359,19 @@ select.sel.cfg-chipsel--add { color: var(--text2); background-color: transparent
     grid-template-columns: 12px minmax(200px, 1fr) minmax(120px, 190px) minmax(120px, 160px) 132px minmax(118px, 132px);
   }
   .ag-tab .ag-rep { display: block; }
+}
+
+/* Nome longo de conta encurta na própria coluna, sem invadir o valor. */
+.ag-tab .txn-acct { max-width: 100%; }
+/* Descrição de banco sem espaço quebra na própria coluna em vez de alargar a linha. */
+.ag-name-main > span:first-child { min-width: 0; overflow-wrap: break-word; }
+/* Sem nome próprio a consulta abaixo mediria a página, não a lista. */
+.ag-tab { container: agtab / inline-size; }
+/* Em 320px o valor ao lado deixa o nome sem largura para uma palavra: ele desce para baixo do nome. */
+@container agtab (max-width: 290px) {
+  .ag-tab > .dtable-hd, .ag-tab > .ag-row > summary { grid-template-columns: 12px minmax(0, 1fr); }
+  .ag-tab > .dtable-hd > .num { display: none; }
+  .ag-tab > .ag-row > summary > .ag-val { grid-column: 2; align-items: flex-start; }
 }
 
 /* A ficha, aberta embaixo da linha. */

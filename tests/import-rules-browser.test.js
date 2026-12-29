@@ -192,6 +192,7 @@ async function render(page, options = {}) {
         : parsedUrl.pathname.endsWith('/import-integrity/status') ? 'integrity'
         : parsedUrl.pathname.endsWith('/applications') ? 'history'
         : parsedUrl.searchParams.get('status') === 'conflict' ? 'conflicts' : null;
+      if (tab === 'proposals') await maybeHold('queue', init.signal);
       if (tab && w.__loadFailures[tab]) return { ok: false, error: w.__loadFailures[tab] };
       if (tab === 'proposals') {
         if (w.__detailsBusy) return { ok: false, error: 'sdk_busy' };
@@ -294,7 +295,7 @@ async function render(page, options = {}) {
   });
   // alerts-refresh.js é o ponto central que avisa o sino depois de uma escrita;
   // sem ele a Automação não teria como disparar `app:alerts-refresh`.
-  await loadWebScripts(page, ['lib/alerts-refresh.js', 'import-rules-model.js', 'import-rules.js']);
+  await loadWebScripts(page, ['lib/alerts-refresh.js', 'lib/page.js', 'import-rules-model.js', 'import-rules.js']);
   if (options.afterRender) await options.afterRender(page);
   await page.evaluate(() => /** @type {any} */ (window).Pages.automacao.init(document.getElementById('root')));
   if (!options.hold) await page.locator(options.fail ? '#ir-tab-error' : '#ir-content').waitFor({ state: 'visible' });
@@ -1712,4 +1713,23 @@ test('amostra obsoleta oferece atualizar a fila', async () => {
       '/api/import-rules/proposals/queue', '/api/import-rules/proposals/pre-uber/samples?version=1',
     ]);
   });
+});
+
+test('releitura em segundo plano: o nome em edição segue à mão e fica, com o foco', async () => {
+  await withPage(async page => {
+    const input = page.locator('[data-payee-name="payee-nota"]');
+    await input.fill('Mercado');
+    await page.evaluate(() => {
+      const w = /** @type {any} */ (window);
+      w.__holdNames = ['queue'];
+      w.__refresh();
+    });
+    await page.waitForFunction(() => Boolean(/** @type {any} */ (window).__releases.queue));
+    await input.fill('Mercado Novo', { timeout: 1000 });
+    await input.evaluate(el => { el.dataset.antes = '1'; });
+    await page.evaluate(() => /** @type {any} */ (window).__release('queue'));
+    await page.waitForFunction(() => !document.querySelector('[data-payee-name][data-antes]'));
+    assert.equal(await input.inputValue(), 'Mercado Novo');
+    assert.equal(await input.evaluate(el => el === document.activeElement), true);
+  }, { status: PAYEE_STATUS, proposals: [PAYEE_PROPOSAL], details: PAYEE_DETAIL });
 });

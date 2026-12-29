@@ -286,10 +286,84 @@ function isOlderStatement(existing, incoming) {
   return !!existing && incoming.contrato.extratoEm < existing.contrato.extratoEm;
 }
 
+/** A cobrança que juros e principal precisam fechar mudou: compara amortização + juros
+ * quando os dois registros a têm; senão, a prestação.
+ * @param {Installment} stored @param {Installment} projected */
+function _chargeDiverges(stored, projected) {
+  const key = stored.amortizacaoJuros !== null && projected.amortizacaoJuros !== null
+    ? 'amortizacaoJuros' : 'prestacao';
+  return Math.abs(/** @type {number} */ (stored[key]) - /** @type {number} */ (projected[key])) > 2;
+}
+
+/** @param {Installment} stored @param {Installment} projected */
+function _contradictsStored(stored, projected) {
+  /** @type {string[]} */
+  const errors = [];
+  _validateArithmetic(_overlay(projected, stored), '', errors);
+  return errors.length > 0 || _chargeDiverges(stored, projected);
+}
+
+/**
+ * Extrato antigo completa só o que está vazio. A linha que nele era projeção (sem pagamento)
+ * sai inteira quando contradiz a cobrança, o saldo gravado ou a prestação vizinha; a
+ * prestação fica como estava, e a que não existia entra sem valores além da prestação.
+ * @param {DebtContract} existing @param {DebtContract} incoming
+ * @returns {{prestacoes: Installment[], discarded: string[]}}
+ */
+function _mergeOlder(existing, incoming) {
+  const stored = new Map(existing.prestacoes.map(p => [p.vencimento, p]));
+  const projected = new Map(incoming.prestacoes.filter(p => p.pagamento === null)
+    .map(p => [p.vencimento, p]));
+  const byDue = new Map(stored);
+  for (const p of incoming.prestacoes) {
+    const kept = stored.get(p.vencimento);
+    byDue.set(p.vencimento, kept ? _overlay(p, kept) : p);
+  }
+  const discarded = new Set();
+  /** @param {string} due */
+  const discard = due => {
+    const p = projected.get(due);
+    const kept = stored.get(due);
+    if (!p || !CENTS_KEYS.some(k => p[k] !== null && (kept?.[k] ?? null) === null)) return;
+    const blank = Object.fromEntries(CENTS_KEYS.map(k => [k, null]));
+    byDue.set(due, kept ?? { ...p, ...blank });
+    discarded.add(due);
+  };
+  for (const [due, p] of projected) {
+    const kept = stored.get(due);
+    if (kept && _contradictsStored(kept, p)) discard(due);
+  }
+  _discardBrokenChain(byDue, stored, discard);
+  return {
+    prestacoes: [...byDue.values()].sort((a, b) => a.vencimento.localeCompare(b.vencimento)),
+    discarded: [...discarded].sort(),
+  };
+}
+
+/** Saldo que não encadeia com a vizinha: sai o lado que veio da projeção.
+ * @param {Map<string, Installment>} byDue @param {Map<string, Installment>} stored
+ * @param {(due: string) => void} discard */
+function _discardBrokenChain(byDue, stored, discard) {
+  const dues = [...byDue.keys()].sort();
+  const row = (/** @type {string} */ due) => /** @type {Installment} */ (byDue.get(due));
+  for (let i = 1; i < dues.length; i++) {
+    const [prev, cur] = [dues[i - 1], dues[i]];
+    const after = row(prev).saldoApos;
+    const before = row(cur).saldoAnterior;
+    if (after === null || before === null || after === before) continue;
+    if ((stored.get(prev)?.saldoApos ?? null) === null) discard(prev);
+    if ((stored.get(cur)?.saldoAnterior ?? null) === null) discard(cur);
+  }
+}
+
+/** Vencimentos cuja projeção o extrato antigo do contrato atual não entrega ao registro.
+ * @param {DebtContract} existing @param {DebtContract} incoming */
+const discardedProjections = (existing, incoming) => _mergeOlder(existing, incoming).discarded;
+
 /**
  * Extrato novo vence campo a campo, `null` não apaga. Extrato antigo do contrato atual
- * mantém os termos gravados e só completa as prestações. Os contratos encerrados passam
- * intactos. Extrato de OUTRO contrato é recusado.
+ * mantém os termos gravados e só completa as prestações, sem a projeção que contradiz o
+ * registro. Os contratos encerrados passam intactos. Extrato de OUTRO contrato é recusado.
  * @param {DebtAccountRecord|null|undefined} existing @param {DebtContract} incoming
  * @param {boolean} [preserveStored]
  * @returns {DebtAccountRecord}
@@ -300,16 +374,21 @@ function mergeContract(existing, incoming, preserveStored = isOlderStatement(exi
     throw new TypeError(`contrato ${incoming.contrato.numero} ≠ registrado ${existing.contrato.numero};`
       + ' contrato encerrado vai com --anterior');
   }
-  const byDue = new Map(existing.prestacoes.map(p => [p.vencimento, p]));
-  for (const p of incoming.prestacoes) {
-    const stored = byDue.get(p.vencimento) ?? p;
-    byDue.set(p.vencimento, preserveStored ? _overlay(p, stored) : _overlay(stored, p));
-  }
   return {
     contrato: preserveStored ? existing.contrato : _overlay(existing.contrato, incoming.contrato),
-    prestacoes: [...byDue.values()].sort((a, b) => a.vencimento.localeCompare(b.vencimento)),
+    prestacoes: preserveStored ? _mergeOlder(existing, incoming).prestacoes
+      : _mergeNewer(existing, incoming),
     ...(existing.anteriores ? { anteriores: existing.anteriores } : {}),
   };
+}
+
+/** @param {DebtContract} existing @param {DebtContract} incoming */
+function _mergeNewer(existing, incoming) {
+  const byDue = new Map(existing.prestacoes.map(p => [p.vencimento, p]));
+  for (const p of incoming.prestacoes) {
+    byDue.set(p.vencimento, _overlay(byDue.get(p.vencimento) ?? p, p));
+  }
+  return [...byDue.values()].sort((a, b) => a.vencimento.localeCompare(b.vencimento));
 }
 
 /**
@@ -501,6 +580,7 @@ const debtContractsStore = createDebtContractsStore();
 
 module.exports = {
   validateContract, validateStatement, validateReceivedStatement, validateAccountRecord, isOlderStatement, mergeContract, mergePrevious,
+  discardedProjections,
   accountInstallments, installmentCharges, installmentAmortization, installmentCostBreakdown, latestPaidInstallment,
   lastPaidBalance, effectiveAnnualCost, annualCostDetails, planLedgerAdjustment, createDebtContractsStore, debtContractsStore,
 };

@@ -9,7 +9,7 @@
 // @ts-check
 
 window.Pages = window.Pages || {};
-window.Pages['setup'] = { init: initSetup, teardown: teardownSetup };
+window.Pages['setup'] = { init: initSetup, teardown: teardownSetup, refresh: _refresh };
 
 const M = window.SetupModel;
 const t = (key, values = {}) => Locale.t('setup:' + key, values);
@@ -31,6 +31,8 @@ let _revision = 0;
 /** @type {ReturnType<typeof setTimeout>|null} */ let _timer = null;
 /** @type {'budgets'|'catalog'|null} */ let _pending = null;
 let _active = false;
+/** A pessoa já mexeu no assistente desde que ele abriu. */
+let _touched = false;
 /** @type {any[]} */ let _accountRows = [];
 /** @type {Map<string, any>} */ let _rowsById = new Map();
 /** @type {Map<string, any>} */ let _catalogById = new Map();
@@ -595,6 +597,7 @@ async function _onSyncNow() {
 
 /** @param {Event} ev */
 function _onCardInput(ev) {
+  _touched = true;
   const alvo = /** @type {HTMLElement} */ (ev.target);
   const field = alvo.dataset.setupF;
   if (field) {
@@ -657,6 +660,7 @@ function _cancelScheduled() {
 /** Conectar somente por envio explícito, por botão ou Enter. @param {Event} ev */
 function _onConnectionSubmit(ev) {
   ev.preventDefault();
+  _touched = true;
   _readFields();
   if (_testing || !_credentialsReady()) return;
   if (_timer) clearTimeout(_timer);
@@ -675,6 +679,7 @@ function _onCardClick(ev) {
 
 /** @param {Event} ev */
 function _onNavClick(ev) {
+  _touched = true;
   const alvo = /** @type {HTMLElement} */ (ev.target);
   if (alvo.id === 'setup-back' && _step > 1) { _step -= 1; _render(); return; }
   if (alvo.id === 'setup-next') {
@@ -687,8 +692,12 @@ function _onNavClick(ev) {
 
 // ─── Carga ────────────────────────────────────────────────────────────────────
 
-async function _load() {
+/** @param {{background?: boolean}} [options] releitura de um assistente já montado */
+async function _load({ background = false } = {}) {
+  const revision = _revision;
   const cfg = await apiFetch('/api/setup/config').then(r => r ? r.json() : { ok: false });
+  // A pessoa pode ter saído ou começado a mexer com a releitura em voo.
+  if (background && (revision !== _revision || _touched)) return;
   if (!cfg.ok) throw new Error(cfg.error || t('loadFailed'));
 
   if (cfg.localization && !cfg.localization.firstAccess) Locale.remember(cfg.localization.locale);
@@ -724,8 +733,16 @@ async function _load() {
   _render();
 }
 
+/** Releitura em segundo plano: assistente já preenchido não volta ao que veio do servidor. */
+function _refresh() {
+  if (_touched) return Promise.resolve();
+  // Falha aqui não derruba a tela já montada: o banner de conexão avisa.
+  return _load({ background: true }).catch(error => console.warn('setup: releitura falhou', error));
+}
+
 function initSetup() {
   _active = true;
+  _touched = false;
   _revision++;
   _step = 1; _tested = false; _budgets = []; _catalog = null; _probeErro = '';
   _pending = null; _missingAccounts = []; _excludedIds = new Set();
@@ -736,7 +753,12 @@ function initSetup() {
   card.addEventListener('click', _onCardClick);
   _e('setup-nav').addEventListener('click', _onNavClick);
 
+  return _loadAndReveal();
+}
+
+function _loadAndReveal() {
   const token = loader.token();
+  _e('setup-error').hidden = true;
   return _load()
     .then(() => {
       if (loader.isCurrent(token)) {
@@ -744,10 +766,11 @@ function initSetup() {
       }
     })
     .catch(err => {
-      _e('setup-loading').hidden = true;
-      const box = _e('setup-error');
-      box.hidden = false;
-      box.textContent = String(err && err.message ? err.message : err);
+      if (!loader.isCurrent(token)) return;
+      loader.fail(String(err && err.message ? err.message : err), () => {
+        _e('setup-loading').hidden = false;
+        void _loadAndReveal();
+      });
     });
 }
 

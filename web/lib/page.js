@@ -47,6 +47,98 @@ function pageErrorDetail(error) {
 
 /** @typedef {Partial<import('../data-contract').DataRoutes['/api/month-range']>} PageMonthRange */
 
+/** Nome estável de um elemento entre dois desenhos; '' quando não há um.
+ * @param {Element} el @returns {string} */
+function _viewKey(el) {
+  const own = el.id || el.getAttribute('data-keep') || el.getAttribute('data-action');
+  if (own) return own;
+  const parent = el.tagName === 'SUMMARY' ? el.parentElement : null;
+  const key = parent && (parent.id || parent.getAttribute('data-keep') || parent.getAttribute('data-dobra'));
+  return key ? 'summary:' + key : '';
+}
+
+/** @typedef {Element & {open?: boolean, value?: string, defaultValue?: string,
+ *   selectionStart?: number|null, selectionEnd?: number|null, focus: (o?: FocusOptions) => void,
+ *   setSelectionRange?: (start: number, end?: number|null) => void}} ViewElement */
+
+/** Elementos de `root` por nome; nome repetido é ambíguo e fica de fora.
+ * @param {Element} root @returns {Map<string, ViewElement|null>} */
+function _byViewKey(root) {
+  const found = /** @type {Map<string, ViewElement|null>} */ (new Map());
+  for (const el of root.querySelectorAll('*')) {
+    const key = _viewKey(el);
+    if (key) found.set(key, found.has(key) ? null : /** @type {ViewElement} */ (el));
+  }
+  return found;
+}
+
+/** Foco, cursor e o texto ainda não aplicado do campo em uso.
+ * @param {Element} root */
+function _captureFocused(root) {
+  const el = /** @type {ViewElement|null} */ (document.activeElement);
+  if (!el || !root.contains(el) || !_viewKey(el)) return null;
+  const typed = typeof el.defaultValue === 'string' && el.value !== el.defaultValue;
+  return { key: _viewKey(el), value: typed ? el.value : null,
+    start: el.selectionStart, end: el.selectionEnd };
+}
+
+/** @param {Map<string, ViewElement|null>} after @param {ReturnType<typeof _captureFocused>} focused */
+function _restoreFocused(after, focused) {
+  const el = focused && after.get(focused.key);
+  const active = document.activeElement;
+  if (!focused || !el || (active && active !== document.body && active !== el)) return;
+  if (focused.value !== null) el.value = focused.value;
+  if (active !== el) el.focus({ preventScroll: true });
+  if (typeof focused.start === 'number') el.setSelectionRange?.(focused.start, focused.end);
+}
+
+/**
+ * Redesenha `root` sem fechar o que a pessoa abriu nem tirar o foco. O que
+ * sumiu do dado novo continua sumido. `<details data-dobra>` é de web/dobras.js.
+ * @template T
+ * @param {Element|null|undefined} root @param {() => T} render @returns {T}
+ */
+function keepViewState(root, render) {
+  if (!root || typeof root.querySelectorAll !== 'function') return render();
+  const open = [..._byViewKey(root)].filter(([, el]) => el && el.tagName === 'DETAILS' && el.open
+    && !el.hasAttribute('data-dobra')).map(([key]) => key);
+  const focused = _captureFocused(root);
+  const result = render();
+  if (!open.length && !focused) return result;
+  const after = _byViewKey(root);
+  for (const key of open) { const el = after.get(key); if (el) el.open = true; }
+  _restoreFocused(after, focused);
+  return result;
+}
+
+/** @typedef {Parameters<typeof offlineEmptyState>[1]
+ *   & Parameters<typeof dataErrorMessage>[1]} PageContext */
+
+/** Texto de um `ok:false`: o da página, o da chave que o servidor mandou ou o detalhe.
+ * @param {PageRefs} refs @param {import('../data-contract').DataFailure} failure
+ * @param {PageContext|undefined} context
+ * @param {(key: string, legacy: string, values?: Record<string, unknown>) => string} message
+ * @returns {string} */
+function _failureText(refs, failure, context, message) {
+  if (refs.errorMessage) return refs.errorMessage(failure);
+  if (failure.code === 'dataFailed' && context) return dataErrorMessage(failure, context);
+  if (!failure.error) return message('states.loadError', 'Erro: desconhecido');
+  return message('states.loadErrorDetail', 'Erro: ' + failure.error, { detail: failure.error });
+}
+
+/** Estado de erro da página: sem servidor, o de sem conexão; senão a mensagem e o retry.
+ * @param {PageRefs} refs @param {PageContext|undefined} context @param {string} text @param {() => void} retry
+ * @param {{presentation?: boolean}} [options] */
+function _showFailure(refs, context, text, retry, options = {}) {
+  const loading = refs.loading();
+  if (loading) loading.hidden = true;
+  const error = refs.error();
+  if (!error) return;
+  error.hidden = false;
+  if (!options.presentation && !serverReachable()) { error.innerHTML = offlineEmptyState(undefined, context); return; }
+  mountErrorState(error, text, retry);
+}
+
 /**
  * Carregador com guarda de geração. Cada `load()` invalida os anteriores, de
  * modo que uma resposta lenta de um mês antigo nunca pinta por cima do atual.
@@ -60,6 +152,8 @@ function pageErrorDetail(error) {
 // eslint-disable-next-line no-unused-vars -- usado pelos scripts de página
 function createPageLoader(refs) {
   let generation = 0;
+  /** URL cujo dado está desenhado: relê-la não esconde o conteúdo. */
+  let painted = '';
   const context = /** @type {any} */ (globalThis).Locale;
   /** @param {string} key @param {string} legacy @param {Record<string, unknown>} [values] */
   const message = (key, legacy, values) => context ? context.t(key, values) : legacy;
@@ -67,16 +161,8 @@ function createPageLoader(refs) {
   /** @param {HTMLElement|null} el @param {boolean} visible */
   const show = (el, visible) => { if (el) el.hidden = !visible; };
 
-  /** @param {string} message @param {() => void} retry @param {{presentation?: boolean}} [options] */
-  function fail(message, retry, options = {}) {
-    show(refs.loading(), false);
-    const error = refs.error();
-    if (!error) return;
-    error.hidden = false;
-    if (!options.presentation && !serverReachable()) { error.innerHTML = offlineEmptyState(undefined, context); return; }
-    mountErrorState(error, message, retry);
-  }
-
+  /** @param {string} text @param {() => void} retry @param {{presentation?: boolean}} [options] */
+  const fail = (text, retry, options) => _showFailure(refs, context, text, retry, options);
   return {
     token: () => generation,
     isCurrent: token => token === generation,
@@ -100,9 +186,23 @@ function createPageLoader(refs) {
     async load(url, opts) {
       const token = ++generation;
       const t0 = performance.now();
-      show(refs.loading(), true);
       show(refs.error(), false);
-      show(refs.content(), false);
+      if (painted !== url || refs.content()?.hidden !== false) {
+        show(refs.loading(), true);
+        show(refs.content(), false);
+      }
+      /** @param {import('../data-contract').DataSuccess<typeof url>} data @param {boolean} fresh */
+      const paint = (data, fresh) => {
+        keepViewState(refs.content(), () => opts.onData(data, fresh));
+        painted = url;
+      };
+
+      /** Falha da carga: a releitura que mantinha o conteúdo à vista o esconde.
+       * @param {string} text @param {{presentation?: boolean}} [options] */
+      const failLoad = (text, options) => {
+        show(refs.content(), false);
+        fail(text, opts.retry, options);
+      };
 
       try {
         /** @type {{data: import('../data-contract').DataResponse<typeof url>|null, fromCache: boolean}} */
@@ -112,24 +212,23 @@ function createPageLoader(refs) {
             if (token !== generation) return;   // revalidação de um load antigo
             /** @type {import('../data-contract').DataResponse<typeof url>} */
             const response = fresh;
-            if (response && response.ok) opts.onData(response, true);
+            if (response && response.ok) paint(response, true);
           },
         });
         if (token !== generation) return;
 
         if (!result || !result.data) {
-          fail(message('states.loadError', 'Erro: desconhecido'), opts.retry);
+          failLoad(message('states.loadError', 'Erro: desconhecido'));
           return;
         }
         const json = result.data;
         if (!json.ok) {
           const failure = /** @type {import('../data-contract').DataFailure} */ (json);
-          fail(refs.errorMessage ? refs.errorMessage(failure) : failure.code === 'dataFailed' && context ? dataErrorMessage(failure, context) : failure.error ? message('states.loadErrorDetail', 'Erro: ' + failure.error, { detail: failure.error })
-            : message('states.loadError', 'Erro: desconhecido'), opts.retry);
+          failLoad(_failureText(refs, failure, context, message));
           return;
         }
         try {
-          opts.onData(json, !result.fromCache);
+          paint(json, !result.fromCache);
         } catch (e) {
           if (token !== generation) return;
           const detail = pageErrorDetail(e);
@@ -137,7 +236,7 @@ function createPageLoader(refs) {
           // mensagem não pode mandar o usuário conferir a conexão. A tradução
           // ausente já degrada para a chave em `tSafe`; este é o cinto para
           // qualquer outro erro de render.
-          fail(message('states.loadErrorDetail', 'Erro: ' + detail, { detail }), opts.retry, { presentation: true });
+          failLoad(message('states.loadErrorDetail', 'Erro: ' + detail, { detail }), { presentation: true });
           return;
         }
         if (typeof telemetryNotePaint === 'function') {
@@ -146,7 +245,7 @@ function createPageLoader(refs) {
       } catch (e) {
         if (token !== generation) return;
         const detail = pageErrorDetail(e);
-        fail(message('states.networkErrorDetail', 'Erro de rede: ' + detail, { detail }), opts.retry);
+        failLoad(message('states.networkErrorDetail', 'Erro de rede: ' + detail, { detail }));
       }
     },
   };
@@ -204,7 +303,12 @@ function mountMonthChrome(o) {
       // o botão ›.
       () => { const month = nav && nav.neighbor('next'); if (month) o.onMonth(month); },
     );
-    initPullToRefresh(o.scrollEl, o.onRefresh);
+    // A faixa navegável também muda com a sincronização.
+    initPullToRefresh(o.scrollEl, () => {
+      _range = null;
+      nav?.reloadRange?.();
+      return o.onRefresh();
+    });
   }
 
   /** Faixa navegável, lida uma vez por montagem.
@@ -223,7 +327,7 @@ function mountMonthChrome(o) {
   function _warmNeighbors(month) {
     const urlsFor = o.urlsFor;
     if (!urlsFor) return;
-    _range = _range || cachedFetch('/api/month-range');
+    _range = _range || cachedFetch('/api/month-range', { revalidate: false });
     _range.then(result => {
       const range = /** @type {PageMonthRange|null} */ (result && result.data);
       if (!range || !range.min) return;
@@ -273,7 +377,7 @@ function prefetchMonths(urlsFor, page, currentMonth) {
   if (!page) return fetchMonths([fallback, prevMonth(fallback)]);
   // Com página que navega a meses futuros, a faixa do servidor decide qual é
   // o mês em andamento (o relógio do aparelho pode estar em outro mês).
-  return cachedFetch('/api/month-range').then(result => {
+  return cachedFetch('/api/month-range', { revalidate: false }).then(result => {
     const range = /** @type {PageMonthRange|null} */ (result ? result.data : null);
     const validRange = range && typeof range.max === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(range.max);
     const current = explicit || (validRange ? /** @type {string} */ (range.max) : todayMonth());
@@ -292,8 +396,9 @@ function prefetchMonths(urlsFor, page, currentMonth) {
 // (os harnesses de teste montam as páginas num sandbox `vm`) e globais no
 // browser, porque os scripts de página são scripts clássicos.
 if (typeof module === 'object' && module.exports) {
-  module.exports = { createPageLoader, dataErrorMessage, revealContent, mountMonthChrome, prefetchMonths };
+  module.exports = { keepViewState, createPageLoader, dataErrorMessage, revealContent, mountMonthChrome, prefetchMonths };
 } else if (typeof window !== 'undefined') {
+  Object.assign(window, { keepViewState });
   /** @type {any} */ (window).createPageLoader = createPageLoader;
   /** @type {any} */ (window).revealContent = revealContent;
   /** @type {any} */ (window).mountMonthChrome = mountMonthChrome;

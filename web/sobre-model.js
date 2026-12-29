@@ -399,6 +399,8 @@
     '/api/dashboard': 'route.dashboard',
     '/api/mes': 'route.mes',
     '/api/horizonte': 'route.horizonte',
+    '/api/horizonte?recorte=evolucao': 'route.horizonteEvolution',
+    '/api/horizonte?recorte=seguranca': 'route.horizonteSafety',
     '/api/seguranca': 'route.horizonte',
     '/api/transacoes': 'route.transactions',
     '/api/contas': 'route.accounts',

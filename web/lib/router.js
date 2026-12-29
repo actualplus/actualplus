@@ -504,9 +504,21 @@ function _updateShell(meta) {
   }
 }
 
+/** Há um campo da página em uso ou com valor que ainda não veio do servidor? */
+function _hasDraft() {
+  const fields = document.getElementById('page-content')?.querySelectorAll('input, textarea') || [];
+  return Array.from(fields).some(el => {
+    const field = /** @type {HTMLInputElement} */ (el);
+    if (field === document.activeElement) return true;
+    return field.type === 'checkbox' || field.type === 'radio'
+      ? field.checked !== field.defaultChecked : field.value !== field.defaultValue;
+  });
+}
+
 /**
  * Re-fetches and re-renders the current page in place, without a full
- * `location.reload()`. Used after an action (pluggy sync, download-budget,
+ * `location.reload()`. Sem releitura própria nem do gesto, remonta a página —
+ * salvo com texto não aplicado, que a remontagem apagaria. Used after an action (pluggy sync, download-budget,
  * categorize) completes, so the topbar/shell state is preserved. No-op if
  * the current page isn't in the router (shouldn't happen post-init).
  * @returns {Promise<void>}
@@ -515,6 +527,11 @@ function refreshCurrentPage() {
   if (!_current || _navLoading) return Promise.resolve();
   const refresh = window.Pages[_current.key]?.refresh;
   if (refresh) return refresh();
+  if (!window.__swUpdatePending) {
+    const inPlace = typeof refreshMountedPage === 'function' ? refreshMountedPage() : null;
+    if (inPlace) return inPlace.then(() => {});
+    if (_hasDraft()) return Promise.resolve();
+  }
   return _navigate(_current.key, _here(), false, undefined, true);
 }
 

@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const { withDb } = require('./db.js');
 const config = require('../config/config.js');
 const { fmtSigned, fmtDayMonth } = require('../lib/format-shared.js');
+const { redigirSegredos } = require('../lib/segredos.js');
 const { parsePayload, normalizeTransactionPayload, isInvoiceOpeningPayload } = require('../pluggy/payload.js');
 const { listAccountTransactions } = require('../pluggy/transactions.js');
 const { criarAuditoriaDaColeta, desfechoDaColeta } = require('./execucoes-coleta.js');
@@ -246,7 +247,7 @@ function inspectLocalImports(options = {}) {
     return { status: found.length ? 'divergent' : 'ok', anomalies: found, fingerprint: fingerprint(found), inspected, uninspectable, available: true };
   };
   try { return options.db ? run(options.db) : withDb(run); }
-  catch (error) { return { status: 'unavailable', anomalies: [], fingerprint: null, inspected: 0, uninspectable: 0, available: false, error: error.message }; }
+  catch (error) { return { status: 'unavailable', anomalies: [], fingerprint: null, inspected: 0, uninspectable: 0, available: false, error: redigirSegredos(error.message) }; }
 }
 
 /**
@@ -462,7 +463,7 @@ function reconcileExternalImports({ sourceByAccount, accountSnapshots = {}, db, 
       return { status: anomalies.length ? 'divergent' : 'ok', anomalies, results, fingerprint: fingerprint(anomalies), coverage, skippedNoType, unmatched };
     };
     return db ? run(db) : withDb(run);
-  } catch (error) { return { status: 'unavailable', anomalies: [], results: [], fingerprint: null, coverage: 0, error: error.message }; }
+  } catch (error) { return { status: 'unavailable', anomalies: [], results: [], fingerprint: null, coverage: 0, error: redigirSegredos(error.message) }; }
 }
 
 /** Observação do dia sobre o estado gravado; escala a divergência repetida em dias seguidos. */

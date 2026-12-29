@@ -116,22 +116,24 @@ test('por-nome reprova casar/indexar por nome e passa id, error.name e variável
   ]);
 });
 
+test('leitura-direta reprova fetch de leitura e passa escrita e ponto comum', () => {
+  testarRegra('leitura-direta', [
+    { nome: 'sem opções', codigo: "fetch('/api/x');", reprova: true },
+    { nome: 'só cache', codigo: "window.fetch('/api/x', { cache: 'no-store' });", reprova: true },
+    { nome: 'GET explícito', codigo: "fetch('/api/x', { method: 'GET' });", reprova: true },
+    { nome: 'opções de variável', codigo: "fetch('/api/x', opts);", reprova: true },
+    { nome: 'escrita', codigo: "fetch('/api/x', { method: 'POST' });", reprova: false },
+    { nome: 'ponto comum', codigo: "apiFetch('/api/x');", reprova: false },
+    { nome: 'com motivo', codigo: "// ap-lint-disable-next-line leitura-direta -- motivo\nfetch('/api/x');", reprova: false },
+  ]);
+});
+
 test('innerhtml reprova troca direta e passa textContent/replaceChildren', () => {
   testarRegra('innerhtml', [
     { nome: 'innerHTML', reprova: true, codigo: 'el.innerHTML = html;' },
     { nome: 'outerHTML', reprova: true, codigo: 'el.outerHTML = html;' },
     { nome: 'replaceChildren', reprova: false, codigo: 'el.replaceChildren();' },
     { nome: 'textContent', reprova: false, codigo: 'el.textContent = text;' },
-  ]);
-});
-
-test('html-sem-escape reprova dado cru em HTML e passa escape, token e textos sem HTML', () => {
-  testarRegra('html-sem-escape', [
-    { nome: 'nome cru', reprova: true, codigo: 'const h = `<span>${row.name}</span>`;' },
-    { nome: 'esc()', reprova: false, codigo: 'const h = `<span>${esc(row.name)}</span>`;' },
-    { nome: 'token de fonte', reprova: false, codigo: 'const h = `<span style="font-size:${FS.title}px">x</span>`;' },
-    { nome: 'sem tag HTML', reprova: false, codigo: 'const h = `oi ${row.name}`;' },
-    { nome: 'campo que não é dado pessoal', reprova: false, codigo: 'const h = `<span>${row.total}</span>`;' },
   ]);
 });
 

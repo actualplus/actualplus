@@ -1291,6 +1291,53 @@ test('POST /api/email-resend recusa id desconhecido, tipo errado e campo extra',
   } finally { await stop(); writeParameters(); }
 });
 
+test('POST /api/email-resend com corpo que não é objeto responde 400', async () => {
+  const { createSession, makeSessionCookie } = require('../daemon/session.js');
+  const { port, stop } = await startTestServer();
+  try {
+    const cookie = makeSessionCookie(createSession());
+    for (const body of [null, [], 'daily', 1]) {
+      const r = await postEmailResend(port, cookie, /** @type {any} */ (body));
+      assert.equal(r.status, 400, JSON.stringify(body));
+    }
+  } finally { await stop(); }
+});
+
+test('recusas do reenvio saem com errorKey e no idioma da instalação', async () => {
+  const config = require('../config/config.js');
+  const { createSession, makeSessionCookie } = require('../daemon/session.js');
+  const { writeTrigger, clearTrigger } = require('../daemon/trigger.js');
+  const original = { ...config.localization };
+  const { port, stop } = await startTestServer();
+  const casos = [
+    ['resendNoSmtp', () => writeParameters(), /não está configurado/, /not set up/],
+    ['resendChannelOff', () => writeEmailParameters({ daily: 'off' }),
+      /desligado em Configuração/, /turned off in Settings/],
+    ['resendQueueBusy', () => { writeEmailParameters(); writeTrigger('import-pluggy'); },
+      /outra ação ainda está na fila/, /another action is still queued/],
+  ];
+  try {
+    const cookie = makeSessionCookie(createSession());
+    for (const [chave, preparar, pt, en] of /** @type {any[]} */ (casos)) {
+      for (const [locale, texto] of [['pt-BR', pt], ['en', en]]) {
+        clearTrigger();
+        preparar();
+        Object.assign(config.localization, { firstAccess: false, locale });
+        const r = await postEmailResend(port, cookie, { email: 'daily' });
+        const body = JSON.parse(r.body);
+        assert.equal(r.status, 409, chave);
+        assert.equal(body.errorKey, 'sobre:http.' + chave);
+        assert.match(body.error, texto, locale);
+      }
+    }
+  } finally {
+    clearTrigger();
+    Object.assign(config.localization, original);
+    await stop();
+    writeParameters();
+  }
+});
+
 test('POST /api/email-resend sem SMTP responde 409 e não enfileira', async () => {
   const { createSession, makeSessionCookie } = require('../daemon/session.js');
   const { readTrigger, clearTrigger } = require('../daemon/trigger.js');

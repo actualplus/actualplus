@@ -187,22 +187,34 @@ function byMonth(month) {
 const monthly = url => (url.searchParams.get('month') ? byMonth(url.searchParams.get('month') || '') : null);
 const PREVIOUS = '#page-content button.month-btn[aria-label="Mês anterior"]';
 
+/** Leituras do primeiro mês pedido em `log`, o que a troca de mês abriu. */
+function monthReads(log) {
+  const reads = log.filter(r => r.method === 'GET' && r.url.includes('month='));
+  const monthOf = url => new URL(url, 'http://local').searchParams.get('month');
+  return [...new Set(reads.map(r => r.url))].filter(url => monthOf(url) === monthOf(reads[0].url));
+}
+
 /** Duas trocas de mês com respostas fora de ordem, e falha na troca. */
 async function months({ key, open, report }) {
   const reference = await open();
   reference.plan.act = (_path, _method, url) => monthly(url);
   await h.load(reference, key);
   if (!await reference.page.locator(PREVIOUS).count()) return;
-  for (let i = 0; i < 2; i++) {
-    await reference.page.click(PREVIOUS);
-    await h.settle(reference);
-  }
+  const before = reference.log.length;
+  await reference.page.click(PREVIOUS);
+  await h.settle(reference);
+  const previous = monthReads(reference.log.slice(before));
+  await reference.page.click(PREVIOUS);
+  await h.settle(reference);
   await reference.page.clock.fastForward(1500);
   await h.settle(reference);
   const expected = await h.screen(reference);
   const s = await open();
   s.plan.act = (_path, _method, url) => monthly(url);
   await h.load(s, key);
+  // Sem a cópia do mês anterior a tela fica carregando e sem ‹ para o segundo
+  // clique; o aquecimento dos vizinhos não tem hora para terminar.
+  for (const url of previous) await s.page.evaluate(`ensureCached(${JSON.stringify(url)})`);
   s.plan.act = (_path, method, url) => (method === 'GET' && url.searchParams.get('month') ? 'hold' : null);
   for (let i = 0; i < 2; i++) {
     await s.page.click(PREVIOUS);

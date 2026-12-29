@@ -30,7 +30,10 @@ const PROFILES = [
     interact: 'activate' },
   { locale: 'pt-BR', scenario: 'full', widths: [1024, 1199, 1280, 1920], touch: false,
     interact: 'refresh' },
-  { locale: 'en', scenario: 'extreme', widths: [390, 1280, 1024], touch: false, interact: null },
+  { locale: 'en', scenario: 'extreme', widths: [390, 1280, 1024, 320], touch: false,
+    interact: null },
+  { locale: 'pt-BR', scenario: 'extreme', widths: [901, 390, 768, 1440, 1920], touch: false,
+    interact: null },
   { locale: 'en', scenario: 'empty', widths: [390, 1280], touch: false, interact: null },
   { locale: 'en', scenario: 'error', widths: [390], touch: false, interact: null },
 ];
@@ -62,7 +65,7 @@ function settle(page) {
 
 /** Todas as invariantes de tela parada na largura atual. */
 async function scan(page, profile, width, { vocabulary, origin }) {
-  const data = [...origin.texts, server.longName];
+  const data = [...origin.texts, server.longName, server.longToken];
   const options = {
     scenario: profile.scenario, touch: profile.touch, initial: width === profile.widths[0],
   };
@@ -131,6 +134,8 @@ async function visit(page, key, run) {
     return;
   }
   add(key, first, await keyboard.activationIssues(page, load));
+  await load();
+  add(key, first, await keyboard.filterIssues(page));
   await load();
   add(key, first, await keyboard.navigationIssues(page));
 }

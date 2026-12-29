@@ -1,0 +1,8 @@
+- Sobre: ao encerrar todas as sessões, o aviso explica que um aparelho offline ainda pode abrir dados guardados até voltar a ficar online.
+- Sobre: os Registros do sistema não mantêm valores de "Tudo, com dados" na tela quando a privacidade é ligada durante a troca de filtro.
+- Sobre: o menu ⋯ fecha ao sair com Tab ou Shift+Tab, e as setas só controlam o menu quando o foco está nele.
+- Sobre: uma inscrição push não é gravada se a sessão for encerrada enquanto o pedido ainda chega.
+- Sobre: sair e voltar durante a ativação, a desativação ou o teste de notificações não gera erro nem altera o cartão da nova visita.
+- Sobre: a agenda de sincronização só é redesenhada quando muda.
+- Sobre: a tabela de desempenho mede a evolução do Plano em linha separada do horizonte do Dashboard.
+- Sobre: em inglês, os motivos de recusa do reenvio de e-mail aparecem em inglês.

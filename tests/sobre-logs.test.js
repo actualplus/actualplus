@@ -252,6 +252,39 @@ test('registros do sistema no desktop', async (t) => {
     assert.equal(s.page.el('sb-logs-level').value, 'info');
   });
 
+  await t.test('trocar de Tudo para Info e ligar privacidade com a busca pendente limpa a lista', async (st) => {
+    const s = await monta(st, [page1([]), page1([entry(1, { message: 'saldo R$ 1.234,56' })])]);
+    s.page.el('sb-logs-level').value = 'tudo';
+    s.page.el('sb-logs-level').dispatch('change');
+    await s.page.settle();
+    assert.equal(s.linhas().length, 1, 'a página confidencial está na tela');
+
+    /** @type {(() => void)[]} */
+    const pendentes = [];
+    s.page.route(async (req) => {
+      if (!req.url.startsWith('/api/logs')) {
+        return { status: 200, body: { ok: true, version: '2.0.0', uptime: 60, syncWindows: [7, 13, 19, 22] } };
+      }
+      await new Promise((resolve) => { pendentes.push(() => resolve(undefined)); });
+      return page1([entry(2, { message: 'linha 2' })]);
+    });
+    s.page.el('sb-logs-level').value = 'info';
+    s.page.el('sb-logs-level').dispatch('change');
+    await s.page.settle();
+    assert.equal(s.linhas().length, 1, 'a lista de Tudo segue enquanto Info não chega');
+
+    s.page.document.body.classList.add('privacy-mode');
+    await s.page.settle();
+    assert.equal(s.linhas().length, 0, 'a lista de Tudo sai da tela mesmo com Info pendente');
+    assert.ok(pendentes.length >= 1, 'a busca de Info continuou pendente');
+
+    for (const solta of pendentes) solta();
+    await s.page.settle();
+    assert.equal(s.linhas().length, 1);
+    assert.match(s.linhas()[0], /linha 2/);
+    assert.ok(!s.linhas().some(l => /R\$/.test(l)), 'nenhum valor confidencial sobrou na lista');
+  });
+
   await t.test('remontar com privacidade ligada não devolve a lista confidencial guardada', async (st) => {
     const s = await monta(st, [page1([entry(1)]), page1([entry(2, { message: 'saldo R$ 9.999,00' })])]);
     s.page.el('sb-logs-level').value = 'tudo';

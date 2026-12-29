@@ -76,6 +76,7 @@ declare var MercadoModel: Window['MercadoModel'];
 declare var Dobras: typeof import("./dobras.js");
 declare var createPageLoader: typeof import('./lib/page.js').createPageLoader;
 declare var revealContent: typeof import('./lib/page.js').revealContent;
+declare var keepViewState: typeof import('./lib/page.js').keepViewState;
 declare var mountMonthChrome: typeof import('./lib/page.js').mountMonthChrome;
 /** Telemetria do aparelho (web/lib/telemetry.js). */
 declare function telemetryNoteCache(url: string, hit: boolean): void;
@@ -121,7 +122,7 @@ declare function linkScheduleOccurrence(opts: {
   reload: () => Promise<any>,
 }): Promise<boolean>;
 /** web/lib/http.js: `null` quando a sessão venceu (a página já vai ao login). */
-declare function apiFetch(url: string, init?: RequestInit): Promise<Response | null>;
+declare function apiFetch(url: string, init?: RequestInit & { timeoutMs?: number }): Promise<Response | null>;
 /** web/lib/http.js: recusa de sessão aguarda a limpeza compartilhada antes do login. */
 declare function sessionExpired(): Promise<any>;
 declare function apiJson(url: string, opts?: {

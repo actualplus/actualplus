@@ -11,7 +11,7 @@ const assert = require('node:assert/strict');
 const {
   validateContract, mergeContract, installmentCharges, installmentAmortization, installmentCostBreakdown,
   lastPaidBalance, effectiveAnnualCost, createDebtContractsStore, planLedgerAdjustment,
-  validateAccountRecord, accountInstallments, validateStatement,
+  validateAccountRecord, accountInstallments, validateStatement, discardedProjections,
 } = require('../actual/contratos-divida.js');
 
 const fixture = name => JSON.parse(fs.readFileSync(
@@ -517,4 +517,66 @@ test('memória do custo anual usa a mesma janela e ignora parcelas sem saldo, se
   assert.ok(Math.abs(detail.annualRate - 0.12682503013196977) < 1e-12);
   assert.equal(detail.annualRate, effectiveAnnualCost(doc, '2026-10-04'));
   assert.equal(annualCostDetails(CREDORA(), '2026-09-16'), null);
+});
+
+/** Gerador determinístico (LCG) para variar os extratos antigos. */
+function seeded(seed) {
+  let state = seed;
+  return n => { state = (state * 48271) % 2147483647; return state % n; };
+}
+
+const DUES = ['2026-06-01', '2026-07-01', '2026-08-01', '2026-09-01', '2026-10-01'];
+const AMOUNTS = ['saldoAnterior', 'juros', 'amortizacao', 'amortizacaoJuros', 'saldoApos'];
+
+/** Cadeia de prestações que fecha; `delta` muda o cobrado e os saldos das projeções. */
+function chainRows(rand, paid, delta) {
+  let balance = 100_000_000;
+  return DUES.map((vencimento, i) => {
+    const [juros, amortizacao] = delta && i >= paid
+      ? [500_000 + delta.charge(), 700_000 + delta.charge()] : [500_000, 700_000];
+    const saldoAnterior = balance + (delta && i >= paid ? delta.balance() : 0);
+    balance -= 700_000;
+    return { vencimento, pagamento: i < paid ? vencimento : null, saldoAnterior, juros,
+      amortizacao, amortizacaoJuros: juros + amortizacao, prestacao: juros + amortizacao,
+      saldoApos: saldoAnterior - amortizacao, correcao: null, iof: null, seguro: null,
+      taxas: null, mora: null, fgts: null };
+  });
+}
+
+/** Esvazia campos ao acaso. */
+function blank(rand, rows) {
+  for (const p of rows) for (const key of AMOUNTS) if (rand(3) === 0) p[key] = null;
+  return rows;
+}
+
+test('merge de extrato antigo nunca recusa pela projeção nem altera campo gravado', () => {
+  const rand = seeded(20260916);
+  const contrato = over => ({ ...BANCO().contrato, ...over });
+  const seen = { cases: 0, discarded: 0, filled: 0 };
+  for (let n = 0; n < 6000; n++) {
+    const storedRows = blank(rand, chainRows(rand, 1 + rand(5), null))
+      .filter(() => rand(6) !== 0);
+    const delta = { charge: () => [0, 0, 1, 50, -50][rand(5)],
+      balance: () => [0, 0, 0, 5000][rand(4)] };
+    const oldRows = blank(rand, chainRows(rand, rand(3), delta));
+    const stored = { contrato: contrato({}), prestacoes: storedRows };
+    const older = { contrato: contrato({ extratoEm: '2026-05-16' }), prestacoes: oldRows };
+    if (validateContract(stored).length || validateContract(older).length) continue;
+    seen.cases++;
+
+    const merged = mergeContract(stored, older);
+    const context = JSON.stringify({ stored, older });
+    assert.deepEqual(validateContract(merged), [], context);
+    assert.deepEqual(merged.contrato, stored.contrato);
+    for (const before of stored.prestacoes) {
+      const after = merged.prestacoes.find(p => p.vencimento === before.vencimento);
+      for (const [key, value] of Object.entries(before)) {
+        if (value !== null) assert.equal(after[key], value, `${key} ${context}`);
+      }
+    }
+    seen.discarded += discardedProjections(stored, older).length;
+    seen.filled += merged.prestacoes.filter((p, i) => p.juros !== null
+      && stored.prestacoes[i]?.juros === null).length;
+  }
+  assert.ok(seen.cases > 300 && seen.discarded > 100 && seen.filled > 100, JSON.stringify(seen));
 });

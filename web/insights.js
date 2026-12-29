@@ -11,7 +11,7 @@ var t = function (key, params) { return window.Locale.t('insights:' + key, param
 /** @type {HTMLElement|null} */ let insError = null;
 /** @type {HTMLElement|null} */ let insContent = null;
 /** @type {HTMLElement|null} */ let insHead = null;
-let insWeekends = null;
+let insWeekends = /** @type {HTMLElement|null} */ (null);
 let _weekendChart = null;
 /** Última view renderizada, de onde sai o gráfico montado em separado. */
 let _weekendView = null;
@@ -522,6 +522,8 @@ function _spendFreeBody(payload) {
 const DEBT_RESERVE_SLOT = 'ins-divida-reserva';
 /** Estado da simulação: vive só nesta página e some ao sair. */
 let _debtSim = { open: false, amount: 0 };
+/** O que foi digitado no simulador, como está: a releitura do card o devolve. */
+let _debtTyped = /** @type {string|null} */ (null);
 
 /** @param {any} step @returns {string} */
 function _debtStepHtml(step) {
@@ -673,7 +675,7 @@ function _debtReserveBody(payload) {
     + esc(t('card.debt.simLabel')) + '</label>'
     + '<div class="cfg-input-wrap ins-dr-field"><span class="cfg-unit">R$</span>'
     + '<input id="ins-dr-valor" class="cfg-input ins-dr-input" type="text" inputmode="numeric" autocomplete="off" '
-    + 'placeholder="0" value="' + esc(view.amountText) + '"></div>'
+    + 'placeholder="0" value="' + esc(_debtTyped ?? view.amountText) + '"></div>'
     + '<div class="ins-dr-chips" data-dr-chips>' + _debtChipsHtml(view) + '</div>'
     + '<div class="ins-dr-result" data-dr-result aria-live="polite">' + _debtResultHtml(view) + '</div></div>'
     + '</details>';
@@ -726,6 +728,7 @@ function _repaintDebtSim() {
 function _debtSimInput(event) {
   var target = /** @type {HTMLInputElement} */ (event.target);
   if (!target || target.id !== 'ins-dr-valor') return;
+  _debtTyped = target.value;
   _debtSim = { open: _debtSim.open, amount: Model.parseSimAmount(target.value) };
   _repaintDebtSim();
 }
@@ -743,6 +746,7 @@ function _debtSimToggle(event) {
 function _debtSimPick(button) {
   _debtSim = { open: _debtSim.open, amount: Number(button.getAttribute('data-dr-amount')) || 0 };
   var input = /** @type {HTMLInputElement|null} */ (document.getElementById('ins-dr-valor'));
+  _debtTyped = null;
   _repaintDebtSim();
   var view = Model.buildDebtReserveView((_cardState.get(DEBT_RESERVE_SLOT) || {}).payload, _debtSim);
   if (input) input.value = view.amountText;
@@ -798,12 +802,17 @@ async function loadCard(card) {
   /** @param {import('./data-contract').DataSuccess<typeof card.url>} payload */
   const paint = (payload) => {
     state.payload = payload;
-    el.innerHTML = _insightCard({ ...meta, body: card.render(payload),
-      methodHtml: card.method ? card.method(payload) : undefined });
+    keepViewState(el, () => {
+      el.innerHTML = _insightCard({ ...meta, body: card.render(payload),
+        methodHtml: card.method ? card.method(payload) : undefined });
+    });
     _settleCard(el);
     _scheduleRefresh();
   };
-  el.innerHTML = chartCardEmpty({ ...meta, tooltip: undefined, msg: t('card.loading'), state: 'loading' });
+  // Releitura: o card desenhado fica até o dado novo chegar.
+  if (!state.payload) {
+    el.innerHTML = chartCardEmpty({ ...meta, tooltip: undefined, msg: t('card.loading'), state: 'loading' });
+  }
   try {
     const result = await cachedFetch(card.url, {
       usable: _insightUsable,
@@ -865,9 +874,10 @@ function _watchGrid() {
   _gridObserver.observe(grid);
 }
 
-/** Carrega os cards e, com todos na tela, equilibra as colunas. */
+/** Carrega os cards e, na primeira vez com todos na tela, equilibra as colunas.
+ * A releitura não move card: o bloco aberto continua onde estava. */
 function _loadCards() {
-  return Promise.all(CARDS.map(loadCard)).then(_balanceGrid);
+  return Promise.all(CARDS.map(loadCard)).then(function () { if (!_columnCount) _balanceGrid(); });
 }
 
 /** Payloads carregados: o de ontem não pode ser servido depois da meia-noite. */
@@ -914,13 +924,15 @@ function _pageClick(event) {
 async function loadWeekends() {
   if (!insWeekends) return;
   const generation = ++_weekendGeneration;
-  Charts.destroyChart(_weekendChart);
-  _weekendChart = null;
-  insWeekends.innerHTML = chartCardEmpty({ ...WEEKEND_CARD, tooltip: undefined,
-    msg: t('card.weekend.loading'), state: 'loading' });
+  if (!insWeekends.querySelector('.ins-weekend-layout')) {
+    Charts.destroyChart(_weekendChart);
+    _weekendChart = null;
+    insWeekends.innerHTML = chartCardEmpty({ ...WEEKEND_CARD, tooltip: undefined,
+      msg: t('card.weekend.loading'), state: 'loading' });
+  }
   /** @param {any} payload */
   const paint = (payload) => {
-    _renderWeekends(payload);
+    keepViewState(insWeekends, () => _renderWeekends(payload));
     _scheduleRefresh();
     // O gráfico monta em separado: a API respondida não espera o Chart.js, e a
     // falha dele não derruba média, seletor e tabelas.
@@ -996,6 +1008,7 @@ function teardownInsights() {
     insContent.removeEventListener('toggle', _debtSimToggle, true);
   }
   _debtSim = { open: false, amount: 0 };
+  _debtTyped = null;
   Charts.destroyChart(_weekendChart);
   _weekendChart = null;
   _weekendView = null;

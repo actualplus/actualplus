@@ -94,7 +94,7 @@ async function render(page, locale, options = {}) {
     w.cachedFetch = async url => ({ data: await requestData(url), fromCache: false });
     w.fetch = async url => ({ ok: true, status: 200, json: async () => requestData(url) });
   }, { status: options.status || STATUS, proposals: options.proposals || PROPOSALS, details: options.details || DETAILS });
-  await loadWebScripts(page, ['import-rules-model.js', 'import-rules.js']);
+  await loadWebScripts(page, ['lib/page.js', 'import-rules-model.js', 'import-rules.js']);
   await page.evaluate(() => /** @type {any} */ (window).Pages.automacao.init(document.getElementById('root')));
   await page.locator('#ir-content').waitFor({ state: 'visible', timeout: 15000 });
 }

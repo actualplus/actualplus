@@ -594,3 +594,25 @@ test('reloadBudget: falha no re-download grava o erro e propaga', async () => {
   assert.equal(st.budgetDownloadLastError, 'servidor fora');
   assert.ok(Date.now() - new Date(st.budgetDownloadLastErrorAt).getTime() < 10_000);
 });
+
+test('prévia e aplicar dizem qual prestação teve a projeção do extrato antigo descartada', async () => {
+  const incoming = BANCO();
+  const last = incoming.prestacoes.at(-1);
+  const stored = BANCO();
+  Object.assign(stored.prestacoes.at(-1), { pagamento: '2026-10-01', juros: null, amortizacao: null,
+    amortizacaoJuros: last.amortizacaoJuros + 50, prestacao: last.prestacao + 50 });
+  stored.contrato.extratoEm = '2026-10-16';
+  const store = tmpStore(stored);
+  const { svc, calls } = make({ store, extract: async () => incoming,
+    readLedger: () => ({ ledgerAtDate: -208900000, entriesAfter: 0 }),
+    runWorker: async () => ({ ok: true, ledgerAfter: null }) });
+
+  const preview = await svc.preview('c1', PDF);
+  assert.equal(preview.status, 200);
+  assert.deepEqual(preview.body.plan.discarded, ['2026-10-01']);
+  const applied = await svc.apply('c1', incoming);
+  assert.equal(applied.status, 200);
+  assert.deepEqual(applied.body.plan.discarded, ['2026-10-01']);
+  assert.equal(calls.reload, 0);
+  assert.deepEqual(store.read().contas.c1, stored);
+});

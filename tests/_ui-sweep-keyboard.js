@@ -7,6 +7,9 @@
  * tela, um por tipo.
  */
 
+/** Tipos de controle acionados por página. */
+const KINDS = 30;
+
 /** Marca um controle por tipo (tag, classes e bloco) e devolve os rótulos. */
 function markControls(limit) {
   const seen = new Set();
@@ -70,6 +73,39 @@ async function dialogIssues(page, label) {
   return issues;
 }
 
+/** Marca os campos que filtram a tela sem salvar: seletor fora de formulário e busca. */
+function markFields() {
+  const query = '#page-content :is(select, input[type=search], input[id*=search]):enabled';
+  return [...document.querySelectorAll(query)]
+    .filter(el => el.getClientRects().length && !el.closest('form, [inert], [aria-hidden=true]'))
+    .slice(0, 6).map((el, index) => {
+      el.setAttribute('data-sweep-field', String(index));
+      return { tag: el.tagName, label: el.id ? '#' + el.id : el.tagName.toLowerCase() };
+    });
+}
+
+/** Trocar o seletor ou digitar na busca refiltra a tela sem derrubar o foco.
+ * @param {import('playwright').Page} page */
+async function filterIssues(page) {
+  const issues = [];
+  for (const [index, { tag, label }] of (await page.evaluate(markFields)).entries()) {
+    const field = page.locator('[data-sweep-field="' + index + '"]');
+    if (!await field.count() || !await field.isVisible()) continue;
+    await field.focus({ timeout: 500 });
+    if (tag === 'SELECT') {
+      const other = await field.evaluate(el => [.../** @type {HTMLSelectElement} */ (el).options]
+        .find(option => !option.selected && !option.disabled)?.value);
+      if (other === undefined) continue;
+      await field.selectOption(other, { timeout: 500 });
+    } else {
+      await field.pressSequentially('ma', { timeout: 1000 });
+    }
+    await rest(page);
+    if ((await focusState(page)).lost) issues.push('foco perdido ao filtrar | ' + label);
+  }
+  return issues;
+}
+
 /**
  * Aciona um controle por tipo com Enter; o que continua focado e habilitado é
  * acionado de novo, para chegar ao fim de paginações.
@@ -77,7 +113,7 @@ async function dialogIssues(page, label) {
  */
 async function activationIssues(page, reload) {
   const issues = [];
-  const labels = await page.evaluate(markControls, 14);
+  const labels = await page.evaluate(markControls, KINDS);
   const path = new URL(page.url()).pathname;
   for (const [index, label] of labels.entries()) {
     const control = page.locator('[data-sweep="' + index + '"]');
@@ -99,7 +135,7 @@ async function activationIssues(page, reload) {
     }
     if (new URL(page.url()).pathname !== path) {
       await reload();
-      await page.evaluate(markControls, 14);
+      await page.evaluate(markControls, KINDS);
     }
   }
   return issues;
@@ -112,11 +148,11 @@ async function activationIssues(page, reload) {
  */
 async function refreshIssues(page, server) {
   const issues = new Set();
-  const labels = await page.evaluate(markControls, 6);
+  const labels = await page.evaluate(markControls, 12);
   for (const label of labels) {
     // O redesenho troca os nós: o controle é reencontrado pelo nome.
     await rest(page);
-    const index = (await page.evaluate(markControls, 14)).indexOf(label);
+    const index = (await page.evaluate(markControls, KINDS)).indexOf(label);
     const control = page.locator('[data-sweep="' + index + '"]');
     if (index < 0 || !await control.isVisible()) continue;
     await control.focus({ timeout: 500 });
@@ -179,4 +215,4 @@ async function navigationIssues(page) {
     ? [] : ['navegação recarregou o documento | ' + target];
 }
 
-module.exports = { activationIssues, refreshIssues, navigationIssues };
+module.exports = { activationIssues, filterIssues, refreshIssues, navigationIssues };

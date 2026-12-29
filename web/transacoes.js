@@ -379,6 +379,10 @@ function _setupFilterListeners() {
   _setupTagFilterListeners();
 }
 
+/** O "clique fora" do menu de tags: um por montagem, removido no teardown.
+ * @type {((event: Event) => void)|null} */
+let _closeTagMenuOutside = null;
+
 /** Controles de tag do painel: multisseleção com busca, modo e presença. */
 function _setupTagFilterListeners() {
   const button = document.getElementById('f-tags');
@@ -406,13 +410,14 @@ function _setupTagFilterListeners() {
       button.setAttribute('aria-expanded', 'false');
       button.focus();
     });
-    document.addEventListener('pointerdown', event => {
+    _closeTagMenuOutside = event => {
       if (menu.hidden) return;
       const target = /** @type {Node} */ (event.target);
       if (menu.contains(target) || button.contains(target)) return;
       menu.hidden = true;
       button.setAttribute('aria-expanded', 'false');
-    });
+    };
+    document.addEventListener('pointerdown', _closeTagMenuOutside);
     menu.addEventListener('change', event => {
       const input = /** @type {HTMLInputElement} */ (event.target);
       if (input.name !== 'tag-filter') return;
@@ -2549,7 +2554,7 @@ function _renderTransactionsList({ preserveEditor = false, deferCharts = false }
   } else {
     html = COLUMN_HEAD + html + _paginationHtml(paged);
   }
-  _replaceTransactionRows(html, preserveEditor);
+  keepViewState(trxList, () => _replaceTransactionRows(html, preserveEditor));
 
   _renderRangeStrip(list);
   _renderFilterBadge();
@@ -2813,6 +2818,9 @@ async function _publishTransactions(state, awaitReviews, refreshReviews, fresh) 
   // apenas revalida não entra (`fresh`), e o recorte não é armazenado.
   if (fresh) _replaceHistoryMonth(state.context.month, state.json);
   _paintTransactions(state.base, txns, fresh);
+  // A folha de um lançamento que o dado novo não tem mais sai com ele.
+  if (_txnSheet && !_txnSheet.saving && !state.missing.size
+    && !txns.some(row => row.id === _txnSheet?.transaction.id)) _closeTransactionSheet();
   if (refreshReviews) {
     _invalidateReviews();
     _invalidateReviewOperations();
@@ -3493,6 +3501,9 @@ async function _applyUncategorized() {
   }
 }
 
+// As sugestões das revisões saem de uma chamada à IA: prazo maior que o das demais leituras.
+const REVIEW_TIMEOUT_MS = 3 * 60 * 1000;
+
 /**
  * @param {number|null} [pending] pendências que /api/transacoes já contou; `0`
  *   dispensa a faixa e a ida ao servidor; ausente, pergunta como antes.
@@ -3505,7 +3516,7 @@ async function loadUncategorizedReview(pending) {
   if (!isCurrent) return;
   trxUncat.innerHTML = _reviewLoadingHtml('category', tr('review.categoryTitle'), pending);
   try {
-    const r = await apiFetch('/api/uncategorized-suggestions');
+    const r = await apiFetch('/api/uncategorized-suggestions', { timeoutMs: REVIEW_TIMEOUT_MS });
     if (!_reviewIsCurrent(token)) return;
     if (!r) { return; }
     const data = await r.json();
@@ -3565,18 +3576,53 @@ function renderPayeeReview(data) {
       </div>`;
   }).join('');
 
+  // Lido só agora: inclui o que foi digitado com a releitura em voo.
+  const drafts = _payeeDrafts(trxPayee);
   trxPayee.innerHTML = _reviewBannerHtml('payee', tr('review.payeeTitle'), txns.length, `
       ${rows}
       <div class="uncat-actions">
         <button type="button" class="btn btn--primary" id="payee-apply"></button>
       </div>`);
+  trxPayee.dataset.month = viewMonth;
   _bindReviewToggle(trxPayee);
+  _restorePayeeDrafts(trxPayee, drafts);
 
   const applyBtn = document.getElementById('payee-apply');
   if (applyBtn) applyBtn.addEventListener('click', _applyPayeeReview);
   trxPayee.onchange = _updatePayeeReviewCta;
   trxPayee.oninput = _updatePayeeReviewCta;
   _updatePayeeReviewCta();
+}
+
+/** O que a pessoa digitou na revisão desenhada, por id do lançamento, e o que
+ * estava aberto e em foco. @param {HTMLElement} container */
+function _payeeDrafts(container) {
+  /** @type {Map<string, string>} */
+  const typed = new Map();
+  let focused = null;
+  for (const row of container.querySelectorAll('.uncat-row')) {
+    const id = row.getAttribute('data-id') || '';
+    const input = /** @type {HTMLInputElement} */ (row.querySelector('.uncat-payee-input'));
+    if (input.value !== input.defaultValue) typed.set(id, input.value);
+    if (input === document.activeElement) {
+      focused = { id, start: input.selectionStart, end: input.selectionEnd };
+    }
+  }
+  return { typed, focused, open: !!container.querySelector('[aria-expanded="true"]') };
+}
+
+/** Casa por id do lançamento; o que sumiu do dado novo continua sumido.
+ * @param {HTMLElement} container @param {ReturnType<typeof _payeeDrafts>} drafts */
+function _restorePayeeDrafts(container, { typed, focused, open }) {
+  if (open) /** @type {HTMLElement|null} */ (container.querySelector('[aria-expanded="false"]'))?.click();
+  for (const row of container.querySelectorAll('.uncat-row')) {
+    const id = row.getAttribute('data-id') || '';
+    const input = /** @type {HTMLInputElement} */ (row.querySelector('.uncat-payee-input'));
+    input.value = typed.get(id) ?? input.value;
+    if (focused?.id !== id) continue;
+    input.focus({ preventScroll: true });
+    input.setSelectionRange(focused.start, focused.end);
+  }
 }
 
 function _updatePayeeReviewCta() {
@@ -3649,9 +3695,12 @@ async function loadPayeeReview(pending) {
   const isCurrent = _reviewIsCurrent(token);
   if (viewMonth !== _reviewMonth() || pending === 0) { trxPayee.innerHTML = ''; return; }
   if (!isCurrent) return;
-  trxPayee.innerHTML = _reviewLoadingHtml('payee', tr('review.payeeTitle'), pending);
+  // Releitura do mesmo mês: a revisão desenhada fica até a resposta.
+  if (trxPayee.dataset.month !== viewMonth || !trxPayee.querySelector('.uncat-row')) {
+    trxPayee.innerHTML = _reviewLoadingHtml('payee', tr('review.payeeTitle'), pending);
+  }
   try {
-    const r = await apiFetch('/api/payee-suggestions');
+    const r = await apiFetch('/api/payee-suggestions', { timeoutMs: REVIEW_TIMEOUT_MS });
     if (!_reviewIsCurrent(token)) return;
     if (!r) { return; }
     const data = await r.json();
@@ -4371,6 +4420,8 @@ function initTransacoes(_root) {
 }
 
 function teardownTransacoes() {
+  if (_closeTagMenuOutside) document.removeEventListener('pointerdown', _closeTagMenuOutside);
+  _closeTagMenuOutside = null;
   _supersedeDelivery();
   _delivery = null;
   _loader.invalidate();
@@ -4381,6 +4432,8 @@ function teardownTransacoes() {
   _invalidateReviewOperations();
   _txns = [];
   _inlineEditor = null;
+  // Outra visita não herda a revisão desenhada nesta.
+  delete trxPayee?.dataset.month;
   _filtered = null;
   _tagOptionCache = null;
   _chartsRendered = null;

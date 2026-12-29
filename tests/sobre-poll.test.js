@@ -31,7 +31,7 @@ function bootNumaRota(rota) {
   const requests = [];
   const browser = vm.createContext({
     requests,
-    URL,
+    URL, AbortController, setTimeout: () => 0,
     document: { querySelector: () => null, documentElement: { classList: { add() {} } } },
     location: {
       href: 'https://test.local' + rota, pathname: rota,

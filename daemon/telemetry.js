@@ -53,7 +53,10 @@ const FLUSH_DELAY_MS = 30_000;
 const DEVICES = new Set(['iphone', 'desktop', 'outro']);
 /** Rotas que não medem tela nenhuma: a sonda de alcance, polls e a própria telemetria. */
 const UNTIMED = new Set(['/api/health', '/api/ping', '/api/logs', '/api/telemetry', '/api/trigger-status']);
-const ROUTE_RE = /^\/api\/[a-z0-9/-]{1,60}( · outro mês)?$/;
+/** Recortes de `/api/horizonte?recorte=` medidos à parte: os que daemon/http.js reconhece. */
+const HORIZONTE_RECORTES = ['seguranca', 'evolucao'];
+const ROUTE_RE = new RegExp('^/api/(?:[a-z0-9/-]{1,60}|horizonte\\?recorte=(?:'
+  + HORIZONTE_RECORTES.join('|') + '))( · outro mês)?$');
 const PAGE_RE = /^\/[a-z-]{0,30}$/;
 const PROTOCOL_RE = /^[a-z0-9./-]{1,16}$/;
 const MAX_KEYS = 80;
@@ -110,11 +113,17 @@ function percentile(h, p) {
 }
 
 /**
- * Rota sem query: só o mês importa, e só como "o corrente" × "outro mês".
- * @param {string} pathname @param {string|null} month @param {string} [current]
+ * Chave de medição. Da query só entram o mês, como "o corrente" × "outro mês",
+ * e o recorte conhecido do Horizonte, que é outra montagem. Parâmetro livre
+ * nunca entra na chave.
+ * @param {string} pathname @param {URLSearchParams} query @param {string} [current]
  */
-function routeKey(pathname, month, current = todayMonth()) {
-  return month && month !== current ? `${pathname} · outro mês` : pathname;
+function routeKey(pathname, query, current = todayMonth()) {
+  const recorte = query.get('recorte') ?? '';
+  const route = pathname === '/api/horizonte' && HORIZONTE_RECORTES.includes(recorte)
+    ? `${pathname}?recorte=${recorte}` : pathname;
+  const month = query.get('month');
+  return month && month !== current ? `${route} · outro mês` : route;
 }
 
 /** @param {string} method @param {string} pathname */
@@ -524,6 +533,8 @@ function readDocument(db) {
  * restaurado ainda pode trazê-lo depois. @param {import('better-sqlite3').Database} db
  * @param {string} filePath @param {(msg: string) => void} onWarning @returns {boolean} */
 function importLegacyDocument(db, filePath, onWarning) {
+  // Fora da transação: com o marcador gravado, a leitura não pede a trava de escrita.
+  if (db.prepare('SELECT 1 FROM importacoes_legado WHERE nome = ?').get('telemetria')) return false;
   return db.transaction(() => {
     if (db.prepare('SELECT 1 FROM importacoes_legado WHERE nome = ?').get('telemetria')) return false;
     if (!fs.existsSync(filePath)) return false;

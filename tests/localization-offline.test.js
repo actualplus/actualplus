@@ -56,7 +56,8 @@ async function boot({ firstAccess = false, blocked = false, early = false, local
   localeSarcasmo = 'desativado' } = {}) {
   const values = new Map([['actualplus.locale', 'pt-BR']]);
   const replacements = [];
-  const browser = vm.createContext({ URL, document: { querySelector: () => null, documentElement: { classList: { add() {} } } },
+  // O prazo da leitura do boot.js não precisa correr nestes testes.
+  const browser = vm.createContext({ URL, AbortController, setTimeout: () => 0, document: { querySelector: () => null, documentElement: { classList: { add() {} } } },
     location: { href: 'https://test.local/configuracao?month=2026-10#field', replace: value => replacements.push(value), reload() {} },
     history: { state: null, replaceState() {} },
     matchMedia: () => ({ matches: false }),

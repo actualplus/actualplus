@@ -145,6 +145,19 @@ test('Sobre: a dica da última importação explica o que é o Passport', () => 
   assert.match(en.t('sobre:home.lastPluggyHint'), /passport\.pluggy\.ai|Pluggy portal/);
 });
 
+test('Sobre: a confirmação de revogação avisa que aparelho offline pode manter dados guardados', () => {
+  const en = createLocaleContext('en');
+  const pt = createLocaleContext('pt-BR');
+  assert.match(pt.t('sobre:session.confirmBody'), /offline/i);
+  assert.match(pt.t('sobre:session.confirmBody'), /dados guardados/i);
+  assert.match(pt.t('sobre:session.hint'), /offline/i);
+  assert.match(pt.t('sobre:session.hint'), /dados guardados/i);
+  assert.match(en.t('sobre:session.confirmBody'), /offline/i);
+  assert.match(en.t('sobre:session.confirmBody'), /stored on it|cached data/i);
+  assert.match(en.t('sobre:session.hint'), /offline/i);
+  assert.match(en.t('sobre:session.hint'), /stored data/i);
+});
+
 test('Sobre: exportação sem contexto continua em pt-BR', () => {
   assert.equal(M.EMAILS[0].label, 'Agenda do dia');
   assert.equal(M.fmtRel(ago(20 * 1000), NOW).text, 'agora mesmo');

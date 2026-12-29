@@ -209,3 +209,46 @@ test('Sobre: data exata do status vem por data-tooltip em alvo focável, sem tit
     await browser.close();
   }
 });
+
+test('Sobre: sondagem igual não refaz a agenda; com mudança, refaz', async () => {
+  const browser = await launchShared(chromium, chromiumLaunchOptions());
+  try {
+    const page = await mountSobrePoll(browser);
+    await page.evaluate(() => {
+      const w = /** @type {any} */ (window);
+      w.__escopos = [];
+      w.prepareTooltipTargets = (/** @type {any} */ root) => w.__escopos.push(root?.id || 'document');
+      w.Pages.sobre.init(document.body);
+      w.__releaseDiagnostics();
+    });
+    await page.locator('#sb-timeline .sobre-tl-item').first().waitFor({ state: 'attached' });
+    await page.evaluate(() => {
+      for (const sel of ['#sb-timeline .sobre-tl-item', '#sb-hours .sobre-hour']) {
+        /** @type {any} */ (document.querySelector(sel)).__marca = true;
+      }
+    });
+    const marcados = () => page.evaluate(() => ['#sb-timeline .sobre-tl-item', '#sb-hours .sobre-hour']
+      .map(sel => Boolean(/** @type {any} */ (document.querySelector(sel)).__marca)));
+    const leituras = () => page.evaluate(() => /** @type {any} */ (window).__escopos.length);
+
+    await page.clock.runFor(31_000);
+    assert.ok(await leituras() >= 2, 'a segunda sondagem chegou à tela');
+    assert.deepEqual(await marcados(), [true, true]);
+    assert.deepEqual([...new Set(await page.evaluate(() => /** @type {any} */ (window).__escopos))],
+      ['sb-scroll'], 'tooltips preparados só dentro da página');
+
+    await page.evaluate(() => {
+      const w = /** @type {any} */ (window);
+      const real = w.fetch;
+      w.fetch = async (/** @type {string} */ u) => {
+        const res = await real(u);
+        return { ...res, json: async () => ({ ...await res.json(), syncWindows: [8, 20] }) };
+      };
+    });
+    await page.clock.runFor(31_000);
+    assert.deepEqual(await marcados(), [false, false]);
+    assert.match(await page.locator('#sb-timeline').textContent() || '', /20h/);
+  } finally {
+    await browser.close();
+  }
+});

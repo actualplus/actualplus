@@ -113,6 +113,40 @@ test('subscribe do mesmo aparelho não duplica', async () => {
   assert.equal(loadSubscriptions().length, 1);
 });
 
+test('subscribe que espera o corpo não grava se a sessão for revogada nesse meio', async () => {
+  saveSubscriptions([]);
+  const sessao = await login(server.port);
+  const endpoint = 'https://web.push.apple.com/revogado';
+  const payload = Buffer.from(JSON.stringify(fakeSub(endpoint)));
+  const corte = Math.ceil(payload.length / 2);
+  const pendente = new Promise((resolve, reject) => {
+    const r = http.request({
+      hostname: '127.0.0.1', port: server.port, path: '/api/push/subscribe', method: 'POST',
+      headers: { cookie: sessao, 'Content-Type': 'application/json', 'Content-Length': String(payload.length) },
+    }, res => {
+      let body = '';
+      res.on('data', c => { body += c; });
+      res.on('end', () => resolve({ status: res.statusCode || 0, body }));
+    });
+    r.on('error', reject);
+    r.write(payload.subarray(0, corte));
+    // Dá tempo de o handler passar pela autenticação e parar na leitura do corpo.
+    setTimeout(() => {
+      req(server.port, '/api/sessions/revoke-all', { method: 'POST', headers: { cookie: sessao } })
+        .then(() => { r.end(payload.subarray(corte)); }, reject);
+    }, 100);
+  });
+  try {
+    const res = await pendente;
+    assert.equal(res.status, 401, 'a sessão revogada não vale mais no fim do corpo');
+    assert.equal(JSON.parse(res.body).error, 'unauthorized');
+    assert.deepEqual(loadSubscriptions(), [], 'a inscrição não pode sobreviver à revogação');
+  } finally {
+    saveSubscriptions([]);
+    cookie = await login(server.port);
+  }
+});
+
 test('subscribe recusa corpo malformado com 400', async () => {
   saveSubscriptions([]);
   const ruins = [
@@ -151,6 +185,12 @@ test('unsubscribe de endpoint desconhecido responde 200 com removed:false', asyn
 
 test('unsubscribe sem endpoint responde 400', async () => {
   assert.equal((await post('/api/push/unsubscribe', {})).status, 400);
+});
+
+test('corpo JSON null responde 400 em unsubscribe e test', async () => {
+  for (const path of ['/api/push/unsubscribe', '/api/push/test']) {
+    assert.equal((await post(path, null)).status, 400, path);
+  }
 });
 
 // ─── TESTE DE ENVIO ──────────────────────────────────────────────────────────

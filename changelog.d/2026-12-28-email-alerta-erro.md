@@ -1,0 +1,2 @@
+- No e-mail de alerta de erro, trechos entre `<` e `>` da mensagem agora aparecem, em vez de sumir ou virar formatação.
+- No e-mail mensal de gastos, nome de categoria com `<`, `>` ou `&` no alerta de envelope negativo agora aparece como foi escrito.

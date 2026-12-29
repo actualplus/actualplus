@@ -13,11 +13,13 @@ const { version } = require('../package.json');
 
 const now = new Date('2026-06-12T14:00:00');
 const longName = 'Estabelecimento de materiais, ferramentas e equipamentos profissionais';
+// Descrição de banco sem espaço: só quebra onde a tela manda quebrar.
+const longToken = 'PAGAMENTOELETRONICOCOBRANCAREGISTRADA0123456789';
 const NAME_KEYS = /^(name|description|payee|payeeName|category|categoryName|title|label)$/;
 const RECORD_KEYS = ['id', 'name', 'payee', 'payeeName', 'description'];
 const MONEY_KEYS = /(amount|value|balance|saldo|spent|budgeted|valor|principal|divida|debt)$|^total$/i;
 
-/** Nome longo a cada três campos de nome, dinheiro de 8 dígitos e listas vazias.
+/** Nome longo (um em cada dois sem espaço), dinheiro de 8 dígitos e listas vazias.
  * @param {any} value @param {string} scenario
  * @param {{names: number, texts: Set<string>}} seen @returns {any} */
 function deform(value, scenario, seen) {
@@ -37,7 +39,7 @@ function deform(value, scenario, seen) {
   return Object.fromEntries(Object.entries(value).map(([key, item]) => {
     seen.texts.add(key);
     if (scenario === 'extreme' && typeof item === 'string' && item.includes(' ')
-      && NAME_KEYS.test(key) && seen.names++ % 3 === 0) return [key, longName];
+      && NAME_KEYS.test(key)) return [key, seen.names++ % 2 ? longToken : longName];
     if (scenario === 'extreme' && typeof item === 'number' && Math.abs(item) >= 100
       && MONEY_KEYS.test(key)) return [key, Math.sign(item) * 98765432.1];
     return [key, deform(item, scenario, seen)];
@@ -126,4 +128,4 @@ async function startSweepServer(t, locale, scenario) {
   return state;
 }
 
-module.exports = { now, longName, startSweepServer };
+module.exports = { now, longName, longToken, startSweepServer };

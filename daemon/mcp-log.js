@@ -105,6 +105,8 @@ function readLegacyLines(name) {
  * @param {import('better-sqlite3').Database} db @param {string} file @param {() => number} now
  * @returns {boolean} */
 function importLegacy(db, file, now) {
+  // Fora da transação: com o marcador gravado, a leitura não pede a trava de escrita.
+  if (db.prepare('SELECT 1 FROM importacoes_legado WHERE nome = ?').get('mcp_acessos')) return false;
   return db.transaction(() => {
     if (db.prepare('SELECT 1 FROM importacoes_legado WHERE nome = ?').get('mcp_acessos')) return false;
     const lines = [...readLegacyLines(`${file}.1`), ...readLegacyLines(file)];

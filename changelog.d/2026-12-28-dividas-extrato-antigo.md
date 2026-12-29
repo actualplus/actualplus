@@ -1,0 +1,1 @@
+- Dívidas: um extrato antigo completa o histórico mesmo quando uma prestação que ele previa foi cobrada com outro valor; a prévia diz qual previsão não será usada.

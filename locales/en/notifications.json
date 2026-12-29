@@ -162,6 +162,10 @@
       "title": "✅ Pluggy recovered",
       "body": "All connections are syncing again after {{duration}} of outage.\n\n🕐 {{ts}}"
     },
+    "emailFailed": {
+      "retried": "The {{report}} email could not be sent (code {{code}}). It will be retried on the next full sync.",
+      "manual": "The {{report}} email could not be sent (code {{code}})."
+    },
     "internal": {
       "title": "⚠️ Internal failures ({{count}})",
       "body": "{{lines}}\n\n🕐 {{ts}}"

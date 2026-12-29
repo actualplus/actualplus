@@ -119,7 +119,10 @@ function markTriggerDone(processedId, result) {
   try { original = JSON.parse(fs.readFileSync(TRIGGER_FILE, 'utf-8')); } catch {}
   if (original.id !== processedId) return;
   const final = { ...original, result, completedAt: new Date().toISOString() };
-  fs.writeFileSync(TRIGGER_DONE_FILE, JSON.stringify(final, null, 2));
+  // Quem observa o arquivo nunca pode ler o JSON pela metade.
+  const tmp = `${TRIGGER_DONE_FILE}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(final, null, 2));
+  fs.renameSync(tmp, TRIGGER_DONE_FILE);
   fs.unlinkSync(TRIGGER_FILE);
   pruneResults();
   recentResults.set(processedId, { result, completedAt: Date.now() });

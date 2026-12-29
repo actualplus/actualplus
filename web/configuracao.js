@@ -2910,15 +2910,25 @@ function _onReset() {
 
 // ─── Carga ───────────────────────────────────────────────────────────────────
 
+/** Sugestões do orçamento: sem elas a página segue, com o aviso e a nova tentativa. */
+function _fetchSources() {
+  return apiFetch('/api/config/sources')
+    .then(r => r ? r.json() : EMPTY_SOURCES)
+    .catch(() => EMPTY_SOURCES);
+}
+
+function _retrySources() {
+  const token = loader.token();
+  void _fetchSources().then(src => { if (loader.isCurrent(token)) _applySources(src); });
+}
+
 /** @param {number} token @param {{afterSave?: boolean}} [options] */
 async function _load(token, { afterSave = false } = {}) {
   // Reler o arquivo substitui a configuração: prova pendente ou aceita deixa
   // de corresponder ao que está na tela, mesmo que os valores sejam iguais.
   _invalidateLlmProbe();
   const configRequest = apiFetch('/api/config');
-  const sourcesRequest = apiFetch('/api/config/sources')
-    .then(r => r ? r.json() : EMPTY_SOURCES)
-    .catch(() => EMPTY_SOURCES);
+  const sourcesRequest = _fetchSources();
   const r = await configRequest;
   const cfg = r ? await r.json() : { ok: false, error: t('errors.load') };
   if (!loader.isCurrent(token)) return false;
@@ -2986,8 +2996,12 @@ function _applySources(src) {
   _sources = src?.available ? src : EMPTY_SOURCES;
   const aviso = _e('cfg-sources-warn');
   aviso.hidden = _sources.available;
-  if (!_sources.available) aviso.textContent = t('page.sourcesWarning');
+  if (!_sources.available) mountErrorState(aviso, t('page.sourcesWarning'), _retrySources);
   if (!previous.available && !_sources.available) return;
+
+  // A faixa pode ter sido desenhada antes desta resposta, com o orçamento ainda não lido.
+  _renderState();
+  _renderConnStatuses();
 
   for (const card of M.cardsFor(_payload.schema, _abaAtiva, _mostrar, _payload.values)) {
     if (card.secao.control === 'pillarBoard') _refreshSourceBoard(card);
@@ -3223,10 +3237,11 @@ function _refreshSourceAccount(row, liveIds) {
 
 /** @param {any} err */
 function _showLoadError(err) {
-  _e('cfg-loading').hidden = true;
-  const box = _e('cfg-error');
-  box.hidden = false;
-  box.textContent = t('errors.loadDetail', { detail: String(err && err.message ? err.message : err) });
+  const detail = String(err && err.message ? err.message : err);
+  loader.fail(t('errors.loadDetail', { detail }), () => {
+    _e('cfg-loading').hidden = !_e('cfg-content').hidden;
+    void _loadAndReveal();
+  });
 }
 
 /** @param {() => void} [onReveal] */

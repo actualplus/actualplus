@@ -102,7 +102,8 @@ async function apply(conta, incoming) {
   const api = await loadActualAPI();
   const { ledgerAfter } = await core.applyStatement({
     contaId: conta.id, incoming, api,
-    onPlan: (merged, plan) => print(core.planLines(conta, merged, plan, { apply: true, source: 'SDK' })),
+    onPlan: (merged, plan, discarded) => print(core.planLines(conta, merged, plan,
+      { apply: true, source: 'SDK', discarded })),
   });
   if (ledgerAfter !== null) console.log(`\n  ✅ lançado e sincronizado; razão em ${formatAmount(ledgerAfter)}`);
   console.log('  ✅ contrato gravado no banco do Actual+\n');
@@ -119,10 +120,10 @@ async function main() {
     try { await apply(conta, incoming); } finally { await shutdown(); }
     return;
   }
-  const { merged, plan } = core.previewStatement({
+  const { merged, plan, discarded } = core.previewStatement({
     contaId: conta.id, incoming, readLedger: date => core.ledgerFromSqlite(conta.id, date),
   });
-  print(core.planLines(conta, merged, plan, { apply: false, source: 'SQLite do daemon' }));
+  print(core.planLines(conta, merged, plan, { apply: false, source: 'SQLite do daemon', discarded }));
   if (plan.action === 'blocked') console.log(`\n  ⚠️  o razão tem lançamento depois de ${plan.date}; --apply vai recusar`);
   console.log('\n  Acrescente --apply (com AB_DATA_DIR próprio) para gravar.\n');
 }

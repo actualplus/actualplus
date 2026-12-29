@@ -623,3 +623,11 @@ test('Envelope: mês anterior ao início do Envelope mostra só o realizado', ()
   assert.doesNotMatch(body, /Saldo nos envelopes|A orçar|Capacidade|Estados dos envelopes|Envelope negativo/);
   assert.doesNotMatch(document.html, /Saldo nos envelopes|Estados dos envelopes|Envelope negativo|Ver envelopes/);
 });
+
+test('Envelope: nome de categoria no alerta de saldo negativo sai escapado', () => {
+  const data = makeEnvelopeData();
+  data.attention = [{ type: 'overspent', name: 'Casa <b> & "sítio"', amount: 50000 }];
+  const html = buildMonthlySpendingHtml(data);
+  assert.ok(html.includes('Casa &lt;b&gt; &amp; &quot;sítio&quot;'));
+  assert.equal(html.includes('Casa <b>'), false);
+});

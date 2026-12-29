@@ -57,6 +57,8 @@ function normalizeRequest(body) {
  * mesmo `usage_unavailable` de antes, sem zerar a cota por engano.
  * @param {import('better-sqlite3').Database} db @param {string} file */
 function importLegacyUsage(db, file) {
+  // Fora da transação: sem o que importar, a leitura não pede a trava de escrita.
+  if (!fs.existsSync(file) || db.prepare('SELECT 1 FROM importacoes_legado WHERE nome = ?').get('pergunte_uso')) return false;
   return db.transaction(() => {
     if (db.prepare('SELECT 1 FROM importacoes_legado WHERE nome = ?').get('pergunte_uso')) return false;
     if (!fs.existsSync(file)) return false;

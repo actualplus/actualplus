@@ -19,8 +19,9 @@ const _occMoney = (cents, currency = 'BRL') => {
   return typeof fmtSigned === 'function' ? fmtSigned(cents, { plus: true, fmt }) : fmt(cents);
 };
 
-/** @param {Response} response */
+/** @param {Response|null} response */
 async function _occurrenceJson(response) {
+  if (!response) throw new Error('unauthorized');
   if (response.status === 401) { await sessionExpired(); throw new Error('unauthorized'); }
   const data = await response.json().catch(() => ({}));
   if (!response.ok || !data.ok) throw new Error(data.error || _occT('http.unknown'));
@@ -71,7 +72,7 @@ async function linkScheduleOccurrence({ id, name, date, button = null, reload })
   const label = button ? button.textContent : '';
   if (button) { button.disabled = true; button.setAttribute('aria-busy', 'true'); }
   try {
-    const data = await _occurrenceJson(await fetch(
+    const data = await _occurrenceJson(await apiFetch(
       `/api/schedule-payment-candidates?id=${encodeURIComponent(id)}&date=${encodeURIComponent(date)}`));
     if (button) { button.disabled = false; button.removeAttribute('aria-busy'); }
     const candidates = Array.isArray(data.candidates) ? data.candidates : [];

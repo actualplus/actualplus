@@ -293,3 +293,132 @@ test('card de Web Push da página Sobre', async (t) => {
     await browser.close();
   }
 });
+
+// Sair e voltar durante uma alteração: a operação termina, mas a montagem
+// antiga não toca no card da nova.
+const SUB = { endpoint: 'https://web.push.apple.com/x', keys: { p256dh: 'p', auth: 'a' } };
+
+/**
+ * Card inscrito (ou não) cujo próximo pedido a `url` fica preso até soltar.
+ * @param {import('playwright').Browser} browser
+ * @param {{url: string, inscrito: boolean}} cenario
+ */
+async function mountComPedidoPreso(browser, { url, inscrito }) {
+  const subscription = inscrito ? { ...SUB, unsubscribe: undefined } : null;
+  const page = await mountSobre(browser, { subscription });
+  const erros = [];
+  page.on('pageerror', e => erros.push(e.message));
+  await page.clock.install();
+  await page.evaluate(async ({ preso, sub }) => {
+    const w = /** @type {any} */ (window);
+    if (sub) {
+      const reg = await /** @type {any} */ (navigator).serviceWorker.ready;
+      reg.pushManager.getSubscription = async () => ({ ...sub, unsubscribe: async () => true });
+    }
+    const real = w.fetch;
+    let segurar = true;
+    w.fetch = async (u, opts) => {
+      if (segurar && String(u).startsWith(preso)) {
+        segurar = false;
+        await new Promise(resolve => { w.__soltar = resolve; });
+      }
+      return real(u, opts);
+    };
+  }, { preso: url, sub: subscription });
+  return { page, erros };
+}
+
+/** Desmonta, troca o DOM, monta de novo e observa o card novo. */
+async function sairEVoltar(page) {
+  await page.evaluate(html => {
+    const w = /** @type {any} */ (window);
+    w.Pages.sobre.teardown();
+    document.body.innerHTML = html;
+    w.Pages.sobre.init(document.body);
+  }, SOBRE_HTML);
+  await page.waitForFunction(() => document.getElementById('sb-push').textContent !== '—');
+}
+
+const observarCard = page => page.evaluate(() => {
+  const w = /** @type {any} */ (window);
+  w.__mutacoes = 0;
+  new MutationObserver(list => { w.__mutacoes += list.length; }).observe(
+    document.getElementById('sb-push-sec'),
+    { subtree: true, childList: true, attributes: true, characterData: true });
+});
+
+/** Solta o pedido preso, passa dos 2 s do aviso e conta o que mudou no card novo. */
+async function soltarEContar(page) {
+  await page.evaluate(() => /** @type {any} */ (window).__soltar());
+  await page.clock.runFor(3000);
+  return page.evaluate(() => /** @type {any} */ (window).__mutacoes);
+}
+
+test('sair e voltar durante uma alteração de push não toca no card novo', async (t) => {
+  const browser = await launchShared(chromium, chromiumLaunchOptions());
+  t.after(() => browser.close());
+  /** @type {Array<[string, {url: string, inscrito: boolean}, string]>} */
+  const casos = [
+    ['ligar', { url: '/api/push/subscribe', inscrito: false }, '#sb-push-toggle'],
+    ['desligar', { url: '/api/push/unsubscribe', inscrito: true }, '#sb-push-toggle'],
+    ['testar', { url: '/api/push/test', inscrito: true }, '#sb-push-test'],
+  ];
+  for (const [nome, cenario, botao] of casos) {
+    await t.test(nome, async () => {
+      const { page, erros } = await mountComPedidoPreso(browser, cenario);
+      await page.click(botao);
+      await page.waitForFunction(() => '__soltar' in window);
+      await sairEVoltar(page);
+      await observarCard(page);
+      assert.equal(await soltarEContar(page), 0);
+      assert.deepEqual(erros, []);
+      assert.equal(await page.locator(botao).isEnabled(), true);
+      await page.close();
+    });
+  }
+
+  await t.test('o timer do teste antigo não reabilita o botão do teste novo', async () => {
+    const { page, erros } = await mountComPedidoPreso(
+      browser, { url: '/api/nunca', inscrito: true });
+    await page.click('#sb-push-test');
+    await page.waitForFunction(
+      () => document.getElementById('sb-push-test').textContent !== 'Enviar teste');
+    await sairEVoltar(page);
+    await page.evaluate(() => {
+      const w = /** @type {any} */ (window);
+      const real = w.fetch;
+      w.fetch = (u, opts) => String(u) === '/api/push/test' ? new Promise(() => {}) : real(u, opts);
+    });
+    await page.click('#sb-push-test');
+    await page.clock.runFor(3000);
+    assert.equal(await page.locator('#sb-push-test').isDisabled(), true);
+    assert.deepEqual(erros, []);
+    await page.close();
+  });
+
+  await t.test('estado lido pela montagem antiga não sobrescreve o da nova', async () => {
+    const { page, erros } = await mountComPedidoPreso(
+      browser, { url: '/api/push/config', inscrito: true });
+    await page.evaluate(() => {
+      const w = /** @type {any} */ (window);
+      const real = w.fetch;
+      let primeiro = true;
+      w.fetch = async (u, opts) => {
+        const atrasada = primeiro && String(u) === '/api/push/config';
+        if (atrasada) primeiro = false;
+        const res = await real(u, opts);
+        return atrasada
+          ? { ok: true, status: 200, json: async () => ({ ok: true, enabled: false }) }
+          : res;
+      };
+      w.Pages.sobre.teardown();
+      w.Pages.sobre.init(document.body);
+    });
+    await page.waitForFunction(() => '__soltar' in window);
+    await sairEVoltar(page);
+    await observarCard(page);
+    assert.equal(await soltarEContar(page), 0);
+    assert.deepEqual(erros, []);
+    await page.close();
+  });
+});

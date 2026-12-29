@@ -1,7 +1,8 @@
 // Regras próprias do Actual+ contra padrões que a história mostra virarem defeito.
 // Carregadas pelo oxlint via `jsPlugins`; o escopo de cada regra fica no próprio
 // plugin (só código de produto) e a catraca em `scripts/lint-catraca.js` congela
-// as ocorrências herdadas por arquivo e por regra.
+// as ocorrências herdadas por arquivo e por regra. `html-sem-escape` não mora aqui:
+// precisa dos tipos e roda na catraca (`scripts/lint/html-escape.js`).
 //
 // Exceção pontual: comentário na linha anterior ou na própria linha, com motivo:
 //   // ap-lint-disable-next-line <regra> -- motivo
@@ -25,8 +26,6 @@ const nome = n => !n ? '' : n.type === 'Identifier' ? n.name
   : n.type === 'CallExpression' ? nome(n.callee) + '()'
   : n.type === 'ChainExpression' ? nome(n.expression)
   : n.type === 'ThisExpression' ? 'this' : '';
-const SEG = /(^|\.)(esc|escapeHtml|escAttr|t|tr|_t|tx|num|Number|fmt\w*|money\w*|encodeURIComponent|String|Math\.\w+|icon\w*|svg\w*|html\w*|safe\w*)(\(\))?$|\.(length|toFixed)(\(\))?$|(html|Html|HTML|Icon|Svg|Cls|Class|Attr|attrs|Id|Pct|Count|Row|Rows|Card|Badge|Chip|Tip|Tooltip)$|^(FS|FW|LH)\.\w+$/;
-const DADO = /(^|\.)(name|payee|payeeName|notes?|description|descricao|category|categoryName|group|groupName|account|accountName|title|label|nome|favorecido|conta|memo|message|error|institution|cat|grp)$/;
 
 /** Diretivas de exceção desta regra no arquivo. */
 function lerDiretivas(c, regra) {
@@ -211,6 +210,21 @@ function emPadrao(n) {
 export default {
   meta: { name: 'ap' },
   rules: {
+    // Leitura nova nasce com prazo: passa por apiFetch/apiJson (web/lib/http.js) ou
+    // cachedFetch (web/lib/cache.js), os pontos comuns. Exceções:
+    'leitura-direta': criar('leitura-direta', f => f.startsWith('web/') && ![
+      'web/lib/http.js', // ponto comum: aplica o prazo
+      'web/lib/cache.js', // ponto comum: prazo próprio até o corpo terminar
+      'web/sw.js', // service worker: não carrega os scripts da página e só repassa pedidos
+    ].includes(f), r => ({
+      CallExpression(n) {
+        if (!/^((window|globalThis|self)\.)?fetch$/.test(nome(n.callee))) return;
+        const metodo = n.arguments[1]?.properties?.find(p => p.key?.name === 'method')?.value?.value;
+        // Escrita não ganha prazo automático.
+        if (typeof metodo === 'string' && !/^(GET|HEAD)$/i.test(metodo)) return;
+        r(n, 'Leitura direta: use apiFetch/apiJson (web/lib/http.js) ou cachedFetch, que têm prazo até o corpo terminar.');
+      },
+    })),
     'dia-utc': criar('dia-utc', prod, r => ({
       MemberExpression(n) {
         if (/^(slice|split|substring|substr)$/.test(n.property.name || '')
@@ -293,17 +307,6 @@ export default {
       AssignmentExpression(n) {
         if (/^(innerHTML|outerHTML)$/.test(n.left.property?.name || '')) {
           r(n, 'Troca o DOM direto: preserve o foco e faça o redesenho pelo helper (setMonthNavHtml em web/app.js, _syncCard em web/mercado.js) ou guarde/devolva o controle focado (ver _focusPage em web/lib/router.js).');
-        }
-      },
-    })),
-    'html-sem-escape': criar('html-sem-escape', /^(web|email|lib|daemon)\//, r => ({
-      TemplateLiteral(n) {
-        if (!n.quasis.some(q => /<\/?[a-z]/i.test(q.value.raw))) return;
-        for (const e of n.expressions) {
-          const s = nome(e);
-          if (DADO.test(s) && !SEG.test(s)) {
-            r(e, 'Dado cru no HTML: escape com esc() (web/components.js) ou escapeHtml() (lib/localized-template.js); tx()/t() já escapam traduções.');
-          }
         }
       },
     })),

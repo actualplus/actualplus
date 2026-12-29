@@ -60,10 +60,47 @@ test('percentil interpola dentro da faixa e nunca passa do máximo', () => {
   assert.ok(/** @type {number} */ (T.percentile(hist([10, 10, 10, 4000]), 0.5)) <= 25);
 });
 
-test('rota: só o mês distingue, e só como corrente × outro', () => {
-  assert.equal(T.routeKey('/api/dashboard', '2026-10', '2026-10'), '/api/dashboard');
-  assert.equal(T.routeKey('/api/dashboard', '2026-09', '2026-10'), '/api/dashboard · outro mês');
-  assert.equal(T.routeKey('/api/forecast', null, '2026-10'), '/api/forecast');
+test('rota: só o mês e o recorte conhecido do Horizonte distinguem a chave', () => {
+  const key = (path, query = '') => T.routeKey(path, new URLSearchParams(query), '2026-10');
+  assert.equal(key('/api/dashboard', 'month=2026-10'), '/api/dashboard');
+  assert.equal(key('/api/dashboard', 'month=2026-09'), '/api/dashboard · outro mês');
+  assert.equal(key('/api/forecast'), '/api/forecast');
+  assert.equal(key('/api/horizonte'), '/api/horizonte');
+  assert.equal(key('/api/horizonte', 'recorte=evolucao'), '/api/horizonte?recorte=evolucao');
+  assert.equal(key('/api/horizonte', 'recorte=seguranca'), '/api/horizonte?recorte=seguranca');
+  assert.equal(key('/api/horizonte', 'recorte=segredo'), '/api/horizonte');
+  assert.equal(key('/api/dashboard', 'recorte=evolucao'), '/api/dashboard');
+});
+
+test('aparelho monta a mesma chave que o servidor', t => {
+  const g = /** @type {any} */ (globalThis);
+  g.location = { origin: 'http://app.test' };
+  g.todayMonth = () => '2026-10';
+  t.after(() => { delete g.location; delete g.todayMonth; });
+  for (const url of ['/api/horizonte', '/api/horizonte?recorte=evolucao',
+    '/api/horizonte?recorte=seguranca', '/api/horizonte?recorte=segredo',
+    '/api/dashboard?recorte=evolucao', '/api/dashboard?month=2026-09']) {
+    const u = new URL(url, g.location.origin);
+    assert.equal(webTelemetry.telemetryRoute(url),
+      T.routeKey(u.pathname, u.searchParams, '2026-10'), url);
+  }
+});
+
+test('lote aceita a chave do recorte conhecido e recusa outra query', () => {
+  const com = key => batch({ cache: { [key]: { hit: 1, miss: 0 } } });
+  for (const key of ['/api/horizonte?recorte=evolucao', '/api/horizonte?recorte=seguranca']) {
+    assert.ok(T.parseBatch(com(key)).cache[key], key);
+  }
+  for (const key of ['/api/horizonte?recorte=segredo', '/api/dashboard?recorte=evolucao',
+    '/api/horizonte?recorte=evolucao&x=1']) {
+    assert.throws(() => T.parseBatch(com(key)), TypeError, key);
+  }
+});
+
+test('Desempenho: o recorte do Horizonte tem linha com rótulo próprio', () => {
+  const M = SobreModel.createForLocale(require('../lib/i18n.js').createLocaleContext('pt-BR'));
+  assert.equal(M.routeLabel('/api/horizonte?recorte=evolucao'), 'Plano · evolução');
+  assert.equal(M.routeLabel('/api/horizonte?recorte=seguranca'), 'Dashboard · segurança');
 });
 
 test('sonda, logs, polls e a própria telemetria não são medidos', () => {

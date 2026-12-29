@@ -1224,6 +1224,7 @@ function _renderTodayTransactions(el, transactions, month, today) {
     dobra: 'dashboard.transacoes-anteriores',
     body: '<div role="list" data-today-rest></div>',
   }) : '');
+  el.dataset.month = month;
   el.innerHTML = `<div class="card upc-card">${_todayHead(month)}`
     + (rows.length ? list : emptyState(tr(current ? 'today.empty' : 'history.empty'))) + '</div>';
   if (rest.length) _mountHistoryRest(el, rest);
@@ -1236,7 +1237,8 @@ function _rerenderTodayWithRef() {
   const last = _todayLast;
   if (!last || last.generation !== _todayGeneration || last.month !== viewMonth) return;
   if (!last.el || !last.el.isConnected) return;
-  _renderTodayTransactions(last.el, last.json.transactions, last.month, _currentToday());
+  keepViewState(last.el, () => _renderTodayTransactions(last.el, last.json.transactions, last.month,
+    _currentToday()));
   prepareTooltipTargets(last.el);
 }
 
@@ -1247,7 +1249,10 @@ async function loadTodayTransactions(month) {
   if (!el) return;
   if (_monthRegime(month) === 'future') { _hideSection(el); return; }
   el.hidden = false;
-  el.innerHTML = `<div class="card upc-card">${_todayHead(month)}<div class="dash-today-status"></div></div>`;
+  // Releitura do mesmo mês: a lista fica na tela até a resposta.
+  if (el.dataset.month !== month || !el.querySelector('[role="list"]')) {
+    el.innerHTML = `<div class="card upc-card">${_todayHead(month)}<div class="dash-today-status"></div></div>`;
+  }
   const current = month === _currentMonth();
   const active = () => generation === _todayGeneration && month === viewMonth;
   const showError = () => {
@@ -1268,7 +1273,7 @@ async function loadTodayTransactions(month) {
       || (_isDateKey(json?.today) && (!_serverMonth || json.today.slice(0, 7) === _serverMonth)
         ? json.today : _currentToday());
     _todayLast = { el, month, json, generation };
-    _renderTodayTransactions(el, json.transactions, month, today);
+    keepViewState(el, () => _renderTodayTransactions(el, json.transactions, month, today));
     // Esta resposta pode chegar depois do reveal (que já preparou o documento): os
     // alvos de tooltip novos precisam de foco por Tab como os das outras seções.
     prepareTooltipTargets(el);

@@ -804,7 +804,7 @@
    * pronto para o diálogo. O que sai daqui é o resumo do dry-run, nada é recalculado.
    * @param {{contract: {institution: string, number: string}, installments: {total: number, paid: number},
    *   action: string, date: string|null, target: number|null, ledger: number|null, amount: number,
-   *   notes: string|null}} plan
+   *   notes: string|null, discarded?: string[]}} plan
    */
   function statementPreviewView(plan) {
     const u = (/** @type {string} */ key, params = {}) => t('debt.upload.' + key, params);
@@ -822,7 +822,10 @@
           : u('entryValue', { amount: Fmt.fmtSigned(plan.amount), date: statementDate(plan.date) }),
       });
     }
+    const dates = (plan.discarded ?? []).map(statementDate);
     return {
+      warning: dates.length
+        ? u('discardedProjection', { count: dates.length, dates: dates.join(', ') }) : null,
       contract: `${plan.contract.institution} · ${plan.contract.number}`,
       installments: u('installments', plan.installments),
       rows,

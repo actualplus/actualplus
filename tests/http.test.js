@@ -164,3 +164,65 @@ for (const tela of TELAS) {
     assert.doesNotMatch(src, /status === 401\) \{ location\.href/, 'ainda copia o redirecionamento do 401');
   });
 }
+
+/** `fetch` cujo corpo só termina quando o sinal aborta: cabeçalhos chegam, o resto não. */
+const corpoParado = chamadas => async (url, init) => {
+  chamadas.push(init);
+  return { status: 200, ok: true, json: () => new Promise((_, reject) => {
+    init.signal.addEventListener('abort', () => reject(init.signal.reason), { once: true });
+  }) };
+};
+
+test('apiFetch: a leitura nasce com prazo de 60 s que cobre o corpo', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const chamadas = [];
+  const h = load(corpoParado(chamadas));
+  try {
+    const corpo = (await h.api.apiFetch('/api/x')).json();
+    t.mock.timers.tick(59999);
+    assert.equal(chamadas[0].signal.aborted, false);
+    t.mock.timers.tick(1);
+    await assert.rejects(corpo, { name: 'TimeoutError' });
+  } finally { h.restore(); }
+});
+
+test('apiJson: corpo que não termina vira erro, não espera para sempre', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const h = load(corpoParado([]));
+  try {
+    const leitura = h.api.apiJson('/api/x');
+    await new Promise(resolve => setImmediate(resolve));
+    t.mock.timers.tick(60000);
+    await assert.rejects(leitura, { name: 'ApiError', message: 'invalid-response' });
+  } finally { h.restore(); }
+});
+
+test('apiFetch: prazo próprio e cancelamento de quem chama valem juntos', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const chamadas = [];
+  const h = load(corpoParado(chamadas));
+  try {
+    await h.api.apiFetch('/api/lenta', { timeoutMs: 180000 });
+    t.mock.timers.tick(60000);
+    assert.equal(chamadas[0].signal.aborted, false);
+    assert.equal('timeoutMs' in chamadas[0], false);
+    t.mock.timers.tick(120000);
+    assert.equal(chamadas[0].signal.aborted, true);
+
+    const quemChama = new AbortController();
+    await h.api.apiFetch('/api/x', { signal: quemChama.signal });
+    quemChama.abort();
+    assert.equal(chamadas[1].signal.reason.name, 'AbortError');
+    await h.api.apiFetch('/api/x', { signal: quemChama.signal });
+    assert.equal(chamadas[2].signal.aborted, true, 'já cancelado não volta a valer');
+  } finally { h.restore(); }
+});
+
+test('apiFetch: escrita não ganha prazo automático', async () => {
+  const chamadas = [];
+  const h = load(async (url, init) => { chamadas.push(init); return resposta(200, { ok: true }); });
+  try {
+    for (const method of ['POST', 'PUT', 'DELETE']) await h.api.apiFetch('/api/x', { method });
+    assert.deepEqual(chamadas.map(init => init.signal), [undefined, undefined, undefined]);
+  } finally { h.restore(); }
+});

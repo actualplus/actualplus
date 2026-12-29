@@ -359,3 +359,71 @@ test('documento descritivo usa o valor lido no cabeçalho quando o principal con
   doc.prestacoes[2].amortizacao = null;
   assert.match(validateStatement(incoming).join('\n'), /não foi possível confirmar o saldo do cabeçalho/);
 });
+
+/** Registro com agosto e setembro cobrados e sem a separação; o extrato antigo os projetava.
+ * `augustCharge` é a diferença, em centavos, entre o projetado e o cobrado em agosto. */
+function olderProjection(augustCharge) {
+  const stored = BANCO();
+  const incoming = BANCO();
+  incoming.prestacoes = incoming.prestacoes.filter(p => p.vencimento <= '2026-09-01');
+  const [july, august, september] = incoming.prestacoes.slice(-3);
+  july.saldoApos = 212200000;
+  Object.assign(august, { pagamento: null, saldoAnterior: 212200000, juros: 1079000 + augustCharge,
+    amortizacao: 1100000, amortizacaoJuros: 2179000 + augustCharge,
+    prestacao: 2287500 + augustCharge, fgts: null, saldoApos: 211100000 });
+  Object.assign(september, { pagamento: null, saldoAnterior: 211100000, juros: 1076900,
+    amortizacao: 1100000, fgts: null, saldoApos: 210000000 });
+  Object.assign(incoming.contrato, { extratoEm: '2026-07-16', prazoRemanescente: 242,
+    prestacao: 2287500 });
+  const expected = BANCO();
+  expected.prestacoes.find(p => p.vencimento === '2026-07-01').saldoApos = 212200000;
+  Object.assign(expected.prestacoes.find(p => p.vencimento === '2026-09-01'),
+    { saldoAnterior: 211100000, juros: 1076900, amortizacao: 1100000 });
+  return { stored, incoming, expected };
+}
+
+async function previewAndApply({ stored, incoming }) {
+  const store = tmpStore(stored);
+  const input = { contaId: 'c1', incoming, store };
+  const readLedger = () => ({ ledgerAtDate: -210000000, entriesAfter: 0 });
+  const preview = core.previewStatement({ ...input, readLedger });
+  assert.deepEqual(store.read().contas.c1, stored);
+  const applied = await core.applyStatement({ ...input, api: fakeApi(-210000000) });
+  assert.deepEqual(applied.merged, preview.merged);
+  assert.deepEqual(applied.discarded, preview.discarded);
+  assert.deepEqual(store.read().contas.c1, preview.merged);
+  return preview;
+}
+
+for (const diff of [50, -50, 3]) {
+  test(`extrato antigo com cobrança divergente em ${diff} centavos aproveita só o resto`, async () => {
+    const scenario = olderProjection(diff);
+    const { merged, plan, discarded } = await previewAndApply(scenario);
+    assert.deepEqual(merged, scenario.expected);
+    assert.deepEqual(discarded, ['2026-08-01']);
+    assert.equal(plan.target, -210000000);
+    assert.equal(plan.action, 'none');
+    assert.deepEqual(merged.contrato, scenario.stored.contrato);
+    assert.deepEqual(core.summarizePlan(merged, plan, discarded).discarded, ['2026-08-01']);
+    assert.match(core.planLines({ rotulo: 'E', id: 'c1' }, merged, plan,
+      { apply: false, source: 'SDK', discarded }).join('\n'), /Projeção descartada : 2026-08-01/);
+  });
+}
+
+test('extrato antigo com projeção que fecha dentro da tolerância é aproveitado', async () => {
+  const { merged, discarded } = await previewAndApply(olderProjection(2));
+  const august = merged.prestacoes.find(p => p.vencimento === '2026-08-01');
+  assert.equal(august.juros, 1079002);
+  assert.equal(august.amortizacao, 1100000);
+  assert.equal(august.amortizacaoJuros, 2179000);
+  assert.deepEqual(discarded, []);
+});
+
+test('saldo projetado que contradiz a prestação vizinha gravada é descartado', async () => {
+  const scenario = olderProjection(0);
+  scenario.stored.prestacoes.find(p => p.vencimento === '2026-07-01').saldoApos = 212300000;
+  const { merged, discarded } = await previewAndApply(scenario);
+  assert.deepEqual(discarded, ['2026-08-01']);
+  assert.deepEqual(merged.prestacoes.find(p => p.vencimento === '2026-08-01'),
+    scenario.stored.prestacoes.find(p => p.vencimento === '2026-08-01'));
+});

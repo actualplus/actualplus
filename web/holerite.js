@@ -388,9 +388,9 @@ function _natureRowHtml(row, view) {
   return `<li class="card hol-nature" data-nature-row="${esc(row.codigo)}">`
     + `<div class="hol-item-main"><strong>${esc(row.descricao)}</strong><span>${tx('natures.code')} ${esc(row.codigo)}</span>`
     + (row.pair ? `<span data-nature-pair>${esc(tr('natures.pair', { pair: row.pair }))}</span>` : '') + `</div>`
-    + `<select class="sel" data-nature-select aria-label="${esc(tr('natures.nature') + ' ' + row.descricao)}">${options}</select>`
-    + `<select class="sel" data-nature-loan aria-label="${esc(tr('payslip.loanAccount') + ' ' + row.descricao)}"${row.natureza === 'consignado' ? '' : ' hidden'}>${loans}</select>`
-    + `<button type="button" class="btn btn--ghost" data-nature-apply>${tx('natures.save')}</button></li>`;
+    + `<select class="sel" data-nature-select data-keep="nature:${esc(row.codigo)}" aria-label="${esc(tr('natures.nature') + ' ' + row.descricao)}">${options}</select>`
+    + `<select class="sel" data-nature-loan data-keep="nature-loan:${esc(row.codigo)}" aria-label="${esc(tr('payslip.loanAccount') + ' ' + row.descricao)}"${row.natureza === 'consignado' ? '' : ' hidden'}>${loans}</select>`
+    + `<button type="button" class="btn btn--ghost" data-nature-apply data-keep="nature-apply:${esc(row.codigo)}">${tx('natures.save')}</button></li>`;
 }
 
 /** @param {any} view */

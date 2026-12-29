@@ -17,11 +17,15 @@ let   _isDownloading = false;
 
 async function fetchWithTimeout(url, opts, timeoutMs) {
   const ctrl  = new AbortController();
+  // O prazo não é desarmado quando chegam os cabeçalhos: vale até o corpo terminar.
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  /** @type {{unref?: () => void}} */ (/** @type {unknown} */ (timer))?.unref?.();
   try {
+    // ap-lint-disable-next-line leitura-direta -- fetchWithTimeout aplica o prazo, corpo incluído
     return await fetch(url, { ...opts, signal: ctrl.signal });
-  } finally {
+  } catch (e) {
     clearTimeout(timer);
+    throw e;
   }
 }
 
@@ -251,6 +255,8 @@ function _doEmailResend(emailId, emailName, btn) {
     body: { email: emailId },
     busyMsg: t('busy', 'Já há uma ação em andamento…'),
     queuedMsg: t('queued', 'Reenviando ' + emailName + '…'),
+    responseError: data => (context && data.errorKey ? context.t(data.errorKey)
+      : data.error || _uiText('sync.unknownError', 'erro desconhecido')),
     errorPrefix: t('errorPrefix', 'Não foi possível reenviar ' + emailName + ': '),
     poll: {
       doneMsg:    t('done', 'Reenvio concluído: ' + emailName + '.'),
@@ -1631,7 +1637,11 @@ function mountMonthNav(mountEl, opts) {
   // gesto dependem do mesmo número.
   if (opts.page) _ensureRange();
 
-  return { render, destroy, canNext, neighbor };
+  function reloadRange() {
+    if (!opts.available && (opts.page || _range)) fetchMonthRange(_applyRangeData);
+  }
+
+  return { render, destroy, canNext, neighbor, reloadRange };
 }
 
 /** @type {{ msg: string, type: string, ms: number }[]} */
@@ -1835,7 +1845,7 @@ if (window.matchMedia('(hover: none)').matches) {
 function initPullToRefresh(scrollEl, onRefresh, onReturn = onRefresh) {
   const inner = scrollEl && scrollEl.querySelector('.db-inner');
   if (!scrollEl || !inner || typeof onRefresh !== 'function') return;
-  _visibleRefresh = { scrollEl, onRefresh: onReturn };
+  _visibleRefresh = { scrollEl, onRefresh: onReturn, reload: onRefresh };
 
   const indicator = _pullIndicator(scrollEl, inner);
 
@@ -1998,7 +2008,8 @@ function _pullIndicator(scrollEl, inner) {
 /**
  * Atualização da página montada que `refreshVisiblePage` roda quando o app volta
  * a ficar visível: a do gesto, salvo quando a página dá um `onReturn`.
- * @type {{ scrollEl: HTMLElement, onRefresh: () => Promise<any> } | null}
+ * `reload` é a do gesto, usada quando o dado muda (ver refreshMountedPage).
+ * @type {{ scrollEl: HTMLElement, onRefresh: () => Promise<any>, reload: () => Promise<unknown> } | null}
  */
 let _visibleRefresh = null;
 
@@ -2018,6 +2029,18 @@ function refreshVisiblePage() {
   if (ativo && r.scrollEl.contains(ativo)
     && ativo.matches('input, textarea, select, [contenteditable="true"]')) return null;
   return r.onRefresh();
+}
+
+/**
+ * Relê a página montada sem remontá-la: filtro, texto digitado e bloco aberto
+ * ficam. Toda página que registra o gesto de atualizar ganha isto.
+ * @returns {Promise<unknown>|null} null quando a página não registrou uma releitura
+ */
+// eslint-disable-next-line no-unused-vars -- chamado por web/lib/router.js
+function refreshMountedPage() {
+  const r = _visibleRefresh;
+  if (!r || !r.scrollEl.isConnected) return null;
+  return Promise.resolve(r.reload());
 }
 
 // ─── MONTH SWIPE ─────────────────────────────────────────────────────────────

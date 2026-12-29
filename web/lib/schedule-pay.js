@@ -11,8 +11,9 @@
 const _payT = (/** @type {string} */ key, params = {}) => /** @type {any} */ (globalThis).Locale.t('dashboard:' + key, params);
 const _payValue = (/** @type {number} */ amount) => /** @type {any} */ (globalThis).Locale.fmt.signedValue('flow', amount).text;
 
-/** @param {Response} response @returns {Promise<any>} o JSON, ou `null` com a sessão vencida */
+/** @param {Response|null} response @returns {Promise<any>} o JSON, ou `null` com a sessão vencida */
 async function _payResponse(response) {
+  if (!response) return null;
   if (response.status === 401) { await sessionExpired(); return null; }
   const data = await response.json().catch(() => ({}));
   if (!response.ok || !data.ok) throw new Error(data.error || _payT('http.unknown'));
@@ -78,7 +79,7 @@ async function payScheduleOccurrence({ id, date, receive, button, reload }) {
   _payBusy(button, null);
   try {
     const query = new URLSearchParams({ id, date });
-    const preview = await _payResponse(await fetch(`/api/schedule-pay?${query}`));
+    const preview = await _payResponse(await apiFetch(`/api/schedule-pay?${query}`));
     if (!preview) return false;
     const accepted = await _payConfirm(preview, receive);
     if (!accepted) { restore(); button.focus(); return false; }

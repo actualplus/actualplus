@@ -351,7 +351,7 @@ function handleSampleClick(m, target, event) {
   var proposal = m.tabs.proposals.data.inventory.get(panel.getAttribute('data-ir-samples'));
   if (!proposal) return false;
   if (retry) {
-    if (sampleEntry(m, proposal)?.stale) { if (!m.busy) void load(m, true); }
+    if (sampleEntry(m, proposal)?.stale) { if (!m.busy) void load(m, { retry: true }); }
     else {
       /** @type {HTMLElement} */ (panel.querySelector('summary')).focus();
       void loadSamples(m, proposal, true);
@@ -396,7 +396,9 @@ function proposalCard(m, proposal) {
   var payeeName = edit && edit.semanticKey === proposal.semanticKey ? edit.value : suggestion && suggestion.payeeName;
   var payeeNameField = suggestion && !suggestion.existing
     ? '<label class="ir-payee-name"><span>' + safe(t('suggestion.editName')) + '</span>'
-      + '<input type="text" maxlength="60" data-payee-name="' + safe(proposal.id) + '" value="' + safe(payeeName) + '"'
+      + '<input type="text" maxlength="60" data-payee-name="' + safe(proposal.id)
+      // Nome do campo entre dois desenhos: proposta que mudou de sentido não herda o texto.
+      + '" data-keep="' + safe('payee-name:' + proposal.id + ':' + proposal.semanticKey) + '" value="' + safe(payeeName) + '"'
       + (disabled ? ' disabled' : '') + ' aria-label="' + safe(t('suggestion.editName')) + '"></label>'
       + '<p class="ir-payee-hint text-note">' + safe(t('suggestion.editHint')) + '</p>'
     : '';
@@ -730,8 +732,9 @@ function publishTab(m, data) {
   }
 }
 
-/** @param {any} m @param {boolean} [retry] */
-async function load(m, retry) {
+/** @param {any} m @param {{retry?: boolean, background?: boolean}} [options] `background`
+ * relê sem esconder a aba já desenhada: a busca e o nome em edição seguem à mão */
+async function load(m, { retry = false, background = false } = {}) {
   var generation = invalidateLoad(m);
   if (m.activeTab === 'duplicates') {
     el(m, 'ir-content').hidden = false;
@@ -740,7 +743,7 @@ async function load(m, retry) {
   }
   var tab = m.activeTab;
   if (retry) el(m, 'ir-panel').focus();
-  setTabPhase(m, 'loading');
+  if (!background || tabState(m).phase !== 'ready') setTabPhase(m, 'loading');
   el(m, 'ir-content').hidden = false;
   watchJob(m);
   var status = tab === 'proposals' ? null : refreshStatus(m, generation);
@@ -750,7 +753,7 @@ async function load(m, retry) {
     publishTab(m, data);
     setTabPhase(m, 'ready');
     renderSummary(m);
-    refilter(m);
+    keepViewState(el(m, 'ir-list'), function () { refilter(m); });
     watchJob(m);
   } catch {
     if (!valid(m, generation)) return;
@@ -979,7 +982,7 @@ function bind(m) {
     if (handleSampleClick(m, target, event)) return;
     if (target.closest('#ir-show-analytics')) { activateAnalytics(m); return; }
     if (target.closest('#ir-show-payees')) { showPayees(m); return; }
-    if (target.closest('#ir-tab-retry')) { if (!m.busy && tabState(m).phase === 'error') await load(m, true); return; }
+    if (target.closest('#ir-tab-retry')) { if (!m.busy && tabState(m).phase === 'error') await load(m, { retry: true }); return; }
     var repairButton = target.closest('[data-ir-repair]');
     if (repairButton) { await repair(m, repairButton.getAttribute('data-ir-repair')); return; }
     var tab = target.closest('[data-ir-tab]');
@@ -1017,7 +1020,7 @@ function init(container) {
   m.root.setAttribute('aria-busy', 'false');
   currentMount = m; bind(m);
   paintTabs(m, initialTab, false);
-  initPullToRefresh(container.querySelector('#db-scroll'), function () { if (!m.busy) return load(m); });
+  initPullToRefresh(container.querySelector('#db-scroll'), function () { if (!m.busy) return load(m, { background: true }); });
   return load(m);
 }
 function teardown() {

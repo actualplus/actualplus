@@ -639,7 +639,10 @@ function renderBig4History(big4) {
     _drawBig4HistoryChart(historyData, visiblePillars, canvas, gen);
     if (gen === b4hDrawGen) _setB4hStatus('idle');
   }).catch(function () {
-    if (gen === b4hDrawGen) _setB4hStatus('error');
+    if (gen !== b4hDrawGen) return;
+    // Sem a biblioteca não há o que desenhar: o canvas em branco sai da tela.
+    if (canvas?.parentElement) canvas.parentElement.hidden = true;
+    _setB4hStatus('error');
   });
 }
 
@@ -780,7 +783,7 @@ function _configurationBannerHtml(attention, classification) {
     <div class="collapse-banner" id="configuration-banner" data-dobra-container>
       <button type="button" class="collapse-banner-hdr"
               aria-expanded="false" aria-controls="configuration-body"
-              data-dobra="plano.configuracao" data-dobra-hidden
+              data-dobra="plano.configuracao" data-dobra-hidden data-keep="banner:configuration"
               data-tooltip="${tx('config.tooltip')}">
         <svg class="banner-icon${attention.configurationMinor ? '' : ' banner-icon--warn'}" width="14" height="14" fill="none" aria-hidden="true"><use href="${attention.configurationMinor ? '#icon-info' : '#icon-warn'}"/></svg>
         <span class="collapse-banner-title">${tx('config.title')}</span>
@@ -800,7 +803,7 @@ function _alertBannerHtml(banner) {
       <div class="collapse-banner" id="${banner.id}-banner" data-dobra-container>
         <button type="button" class="collapse-banner-hdr"
                 aria-expanded="false" aria-controls="${banner.id}-body"
-                data-dobra="plano.alerta-${banner.id}" data-dobra-hidden
+                data-dobra="plano.alerta-${banner.id}" data-dobra-hidden data-keep="banner:${banner.id}"
                 data-tooltip="${banner.tooltip}">
           <svg class="banner-icon${banner.iconClass ? ' ' + banner.iconClass : ''}" width="14" height="14" fill="none" aria-hidden="true"><use href="${banner.icon}"/></svg>
           <span class="collapse-banner-title">${banner.title}</span>

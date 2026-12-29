@@ -47,7 +47,8 @@ function fixture() {
     replace: url => reloads.push(url),
   };
   const context = createContext({
-    window, document, location, URL, navigator: {}, AbortController,
+    window, document, location, URL, navigator: {}, AbortController, DOMException,
+    mountErrorState: (aviso, message) => { aviso.textContent = message; },
     Locale: { t: (key, values) => values?.fields ? `${key} ${values.fields}` : key,
       fmt: {}, locale: 'pt-BR', sarcasmo: 'desativado', remember() {} },
     esc: value => String(value ?? ''), infoIcon: () => '',

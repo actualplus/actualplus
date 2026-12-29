@@ -9,8 +9,8 @@
     "ap/catch-mudo": "warn",
     "ap/dia-utc": "warn",
     "ap/escrita-direta": "warn",
-    "ap/html-sem-escape": "warn",
     "ap/innerhtml": "warn",
+    "ap/leitura-direta": "warn",
     "ap/mapa-objeto": "warn",
     "ap/por-nome": "warn",
     "ap/relogio": "warn"

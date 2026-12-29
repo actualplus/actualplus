@@ -20,6 +20,9 @@ let _pollTimeout = 0;
 // `gen !== _pollGen` ao retomar e não re-agenda — sem ele, a linha de
 // reagendamento final rodaria para sempre e cada re-entrada somaria uma cadeia.
 let _pollGen = 0;
+// Geração da montagem, que só o teardown troca (o poll também troca a dele ao
+// voltar ao app): resposta de push de uma montagem antiga não toca no card novo.
+let _mountGen = 0;
 // Última leitura VÁLIDA de /api/diagnostics. Serve de âncora ao aviso de erro:
 // sem ela o primeiro erro só pode dizer "não consegui ler"; com ela, a página
 // mostra desde quando os números que continuam na tela são verdadeiros.
@@ -28,6 +31,8 @@ let _pollGen = 0;
 // da 2ª; um sucesso zera a contagem. O sino tem regra própria de dedup por
 // texto (30 min), então precisa de um texto estável, sem hora relativa.
 let _diagFailCount = 0;
+// Texto do aviso em tela. Guardado à parte: o DOM acrescenta o botão ao redor dele.
+/** @type {string|null} */ let _diagShownMessage = null;
 // Último estado de visibilidade observado: um evento repetido no mesmo estado
 // não pode disparar outra leitura nem abrir uma segunda cadeia de sondagem.
 let _wasHidden = false;
@@ -125,17 +130,27 @@ function _renderState(d) {
   strip.hidden = false;
 }
 
+// A sondagem repete o mesmo conteúdo a cada 30 s: só o que mudou é reescrito.
+const _paintedHtml = new WeakMap();
+
+/** @param {HTMLElement} el @param {string} html */
+function _setHtml(el, html) {
+  if (_paintedHtml.get(el) === html) return;
+  el.innerHTML = html;
+  _paintedHtml.set(el, html);
+}
+
 /** @param {any} d */
 function _renderSchedule(d) {
   const plan = M.windowPlan(d.syncWindows, d.nextWake);
   const node = { done: '✓', next: '▶', fut: '·' };
   const hours = _e('sb-hours');
   hours.style.setProperty('--windows', String(plan.length || 1));
-  hours.innerHTML = plan.map((/** @type {any} */ w) => '<li class="sobre-hour sobre-tl-' + w.state + '"'
+  _setHtml(hours, plan.map((/** @type {any} */ w) => '<li class="sobre-hour sobre-tl-' + w.state + '"'
     + (w.state === 'next' ? ' aria-current="step"' : '') + '>'
     + '<span class="sobre-tl-node" aria-hidden="true">' + node[/** @type {'done'|'next'|'fut'} */ (w.state)] + '</span>'
     + '<span class="sobre-hour-time">' + w.hour + 'h</span>'
-    + '<span class="sobre-hour-lbl">' + esc(w.short) + '</span></li>').join('');
+    + '<span class="sobre-hour-lbl">' + esc(w.short) + '</span></li>').join(''));
   hours.hidden = plan.length === 0;
 
   const light = M.lightSyncNote(d.lightSyncWindows);
@@ -149,15 +164,15 @@ function _renderSchedule(d) {
   }
 
   if (!plan.length) {
-    _e('sb-timeline').innerHTML = emptyState(t('schedule.empty'));
+    _setHtml(_e('sb-timeline'), emptyState(t('schedule.empty')));
     return;
   }
-  _e('sb-timeline').innerHTML = plan.map((/** @type {any} */ w) => '<div class="sobre-tl-item sobre-tl-' + w.state + '">'
+  _setHtml(_e('sb-timeline'), plan.map((/** @type {any} */ w) => '<div class="sobre-tl-item sobre-tl-' + w.state + '">'
     + '<div class="sobre-tl-node">' + node[/** @type {'done'|'next'|'fut'} */ (w.state)] + '</div>'
     + '<div class="sobre-tl-cont"><div class="sobre-tl-time">' + w.hour + 'h'
     + (w.inText ? ' <span class="pill pill--sm pill--action">'
       + esc(t('schedule.next', { when: w.inText })) + '</span>' : '') + '</div>'
-    + '<div class="sobre-tl-desc">' + esc(w.long) + '</div></div></div>').join('');
+    + '<div class="sobre-tl-desc">' + esc(w.long) + '</div></div></div>').join(''));
 }
 
 /** Versão em execução e o que se sabe da publicada. @param {any} d */
@@ -202,7 +217,7 @@ function _render(d) {
   _e('sb-app-version').textContent = M.appVersionLine(d);
   _setRow('sb-sdk', { ...M.sdkLine(d), dim: '' });
   // Alvos de tooltip recém-renderizados: focáveis por teclado e tocáveis.
-  if (typeof prepareTooltipTargets === 'function') prepareTooltipTargets(document);
+  if (typeof prepareTooltipTargets === 'function') prepareTooltipTargets(_e('sb-scroll'));
 }
 
 // ── Poll ──────────────────────────────────────────────────────────────────────
@@ -244,8 +259,12 @@ function _diagNotifyText(reason) {
 function _showDiagError(reason) {
   const el = _e('sb-diag-status');
   if (!el) return;
-  el.textContent = _diagPageText(reason);
+  const message = _diagPageText(reason);
+  // A sondagem repete a mesma falha: não redesenhar preserva o foco no botão.
+  if (message === _diagShownMessage) return;
+  _diagShownMessage = message;
   el.hidden = false;
+  mountErrorState(el, message, () => { _clearDiagError(); _refreshSobre(); });
 }
 
 /** Registra no sino somente a partir da 2ª falha seguida; o texto é estável. */
@@ -261,6 +280,7 @@ function _clearDiagError() {
   if (!el) return;
   el.hidden = true;
   el.textContent = '';
+  _diagShownMessage = null;
 }
 
 /**
@@ -366,6 +386,7 @@ async function _measureRtt(gen) {
     const prazo = setTimeout(() => ctl.abort(), RTT_TIMEOUT_MS);
     const t0 = performance.now();
     try {
+      // ap-lint-disable-next-line leitura-direta -- medida de latência com prazo próprio, corpo incluído
       const r = await fetch('/api/ping', { cache: 'no-store', signal: ctl.signal });
       await r.text();
       tempos.push(performance.now() - t0);
@@ -451,7 +472,8 @@ async function _loadPerf() {
   const gen = ++_perfGen;
   _e('sb-perf-status').innerHTML = '';
   try {
-    const r = await fetch('/api/telemetry', { cache: 'no-store' });
+    const r = await apiFetch('/api/telemetry', { cache: 'no-store' });
+    if (!r) return;
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const t = await r.json();
     if (gen !== _perfGen || !_e('sb-perf-sec')) return;
@@ -507,7 +529,18 @@ function _onKeydown(ev) {
   if (ev.key === 'Escape') {
     _setMenu(false);
     _e('sb-more').focus();
+  } else if (ev.key === 'Tab') {
+    // Deixa o Tab/Shift+Tab mover o foco primeiro (esconder antes faz alguns
+    // browsers perderem o foco) e fecha se ele saiu do menu; senão as setas
+    // continuariam interceptadas no documento.
+    setTimeout(() => {
+      const menu = _e('sb-menu');
+      if (!menu || menu.hidden) return;
+      const active = /** @type {Node|null} */ (document.activeElement);
+      if (!active || !menu.contains(active)) _setMenu(false);
+    }, 0);
   } else if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+    if (!_e('sb-menu').contains(/** @type {Node} */ (document.activeElement))) return;
     ev.preventDefault();
     // "Registros" some por CSS no celular: item oculto não recebe foco.
     const items = /** @type {HTMLElement[]} */ ([..._e('sb-menu').querySelectorAll('[role="menuitem"]')])
@@ -602,8 +635,8 @@ function _isMobilePlatform() {
 
 /** @param {string} path @param {RequestInit} [opts] @returns {Promise<any>} */
 async function _pushApi(path, opts) {
-  const res = await fetch(path, { credentials: 'same-origin', ...opts });
-  if (res.status === 401) throw new Error(t('push.expired'));
+  const res = await apiFetch(path, { credentials: 'same-origin', ...opts });
+  if (!res || res.status === 401) throw new Error(t('push.expired'));
   /** @type {any} */ let body = null;
   try { body = await res.json(); } catch { /* corpo não-JSON: o status decide */ }
   // Um 4xx/5xx (ou { ok: false }) é falha da operação. Antes, o corpo de erro
@@ -696,12 +729,15 @@ function _renderPush(s) {
 }
 
 async function _refreshPush() {
+  const mount = _mountGen;
+  let state;
   try {
-    _renderPush(await _pushState());
+    state = await _pushState();
   } catch (e) {
-    _renderPush({ state: 'error', label: t('push.error'), dot: 'bad',
-                  hint: t('push.readError', { detail: e && e.message ? e.message : e }) });
+    state = { state: 'error', label: t('push.error'), dot: 'bad',
+              hint: t('push.readError', { detail: e && e.message ? e.message : e }) };
   }
+  if (mount === _mountGen) _renderPush(state);
 }
 
 /** Liga: pede permissão (exige gesto do usuário no iOS), inscreve, registra. */
@@ -742,24 +778,29 @@ async function _disablePush() {
 async function _onPushToggle() {
   if (_pushBusy) return;
   _pushBusy = true;
-  sbPushToggle.disabled = true;
+  const mount = _mountGen;
+  const button = /** @type {HTMLButtonElement} */ (sbPushToggle);
+  button.disabled = true;
   try {
-    const on = sbPushToggle.textContent === t('push.disable');
+    const on = button.textContent === t('push.disable');
     if (on) await _disablePush();
     else    await _enablePush();
-    await _refreshPush();
+    if (mount === _mountGen) await _refreshPush();
   } catch (e) {
+    if (mount !== _mountGen) return;
     _renderPush({ state: 'error', label: t('push.failed'), dot: 'bad',
                   hint: t('push.changeError', { detail: e && e.message ? e.message : e }) });
   } finally {
-    _pushBusy = false;
-    sbPushToggle.disabled = false;
+    button.disabled = false;
+    if (mount === _mountGen) _pushBusy = false;
   }
 }
 
 async function _onPushTest() {
-  sbPushTest.disabled = true;
-  const original = sbPushTest.textContent;
+  // O botão desta montagem: depois de sair da página ele está fora do documento.
+  const button = /** @type {HTMLButtonElement} */ (sbPushTest);
+  button.disabled = true;
+  const original = button.textContent;
   try {
     const subscription = await _browserSubscription();
     const res = await _pushApi('/api/push/test', {
@@ -767,13 +808,11 @@ async function _onPushTest() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ endpoint: subscription?.endpoint }),
     });
-    sbPushTest.textContent = res.ok && res.sent > 0 ? t('push.testSent') : t('push.testNotSent');
+    button.textContent = res.ok && res.sent > 0 ? t('push.testSent') : t('push.testNotSent');
   } catch {
-    sbPushTest.textContent = t('push.testFailed');
+    button.textContent = t('push.testFailed');
   } finally {
-    setTimeout(() => {
-      if (sbPushTest) { sbPushTest.textContent = original; sbPushTest.disabled = false; }
-    }, 2000);
+    setTimeout(() => { button.textContent = original; button.disabled = false; }, 2000);
   }
 }
 
@@ -864,10 +903,16 @@ function _logsFilterKey() {
   return _logsEl('sb-logs-level').value + '\u0000' + _logsEl('sb-logs-q').value.trim();
 }
 
+/** @param {string|null} filtro @returns {boolean} */
+function _logsFilterIsTudo(filtro) {
+  return typeof filtro === 'string' && filtro.startsWith('tudo\u0000');
+}
+
 /** Esvazia a lista e os cursores sem esperar rede (privacidade, troca de filtro). */
 function _clearLogsList() {
   _logsEntries = [];
   _logsHasMore = false;
+  _logsFilter = null;
   _logsEl('sb-logs-list').innerHTML = '';
   _logsEl('sb-logs-card').hidden = true;
   _logsEl('sb-logs-more').hidden = true;
@@ -925,7 +970,8 @@ function _setLogsStatus(msg) {
 
 /** Falha de leitura não derruba o resto da página: só a seção mostra o erro. */
 async function _logsRequest(url) {
-  const res = await fetch(url, { credentials: 'same-origin' });
+  const res = await apiFetch(url, { credentials: 'same-origin' });
+  if (!res) throw new DOMException('Aborted', 'AbortError');
   let body = null;
   try { body = await res.json(); } catch { /* corpo não-JSON: cai na mensagem curta */ }
   if (!res.ok || !body || !body.ok) {
@@ -964,6 +1010,12 @@ async function _loadLogs(mode) {
     return;
   }
   if (gen !== _logsGen) return;
+  // A privacidade pode ligar com o pedido em voo: resposta do nível
+  // confidencial não entra na tela, mesmo antes de o observador rodar.
+  if (document.body.classList.contains('privacy-mode') && _logsFilterIsTudo(filtro)) {
+    _reloadLogsAllowed();
+    return;
+  }
   if (!body.available) {
     _logsEl('sb-logs-bar').hidden = true;
     _clearLogsList();
@@ -1105,24 +1157,31 @@ function _onLogsSearch() {
   _logsDebounce = setTimeout(() => _loadLogs('first'), LOGS_DEBOUNCE_MS);
 }
 
+/** Descarta a lista/cursores do nível confidencial e busca o permitido. */
+function _reloadLogsAllowed() {
+  const level = _logsEl('sb-logs-level');
+  if (level.value === 'tudo') level.value = 'info';
+  // A lista com dados confidenciais sai da tela JÁ; esperar a resposta
+  // deixaria os valores visíveis durante a rede (e uma remontagem os
+  // traria de volta do array guardado).
+  _clearLogsList();
+  _setLogsStatus('');
+  _loadLogs('first');
+}
+
 // Os dados (prioridade 7) trazem valores sem "R$" que a máscara não reconhece:
 // com o modo privacidade ligado a opção some das escolhas.
 /** @returns {boolean} true quando já disparou a recarga do nível permitido. */
 function _syncLogsPrivacy() {
   const on = document.body.classList.contains('privacy-mode');
   _logsEl('sb-logs-opt-tudo').disabled = on;
+  if (!on) return false;
   const level = _logsEl('sb-logs-level');
-  if (on && level.value === 'tudo') {
-    level.value = 'info';
-    // A lista com dados confidenciais sai da tela JÁ; esperar a resposta
-    // deixaria os valores visíveis durante a rede (e uma remontagem os
-    // traria de volta do array guardado).
-    _clearLogsList();
-    _setLogsStatus('');
-    _loadLogs('first');
-    return true;
-  }
-  return false;
+  // Olha o filtro selecionado E o que gerou a lista na tela: trocar para Info
+  // deixa as linhas de Tudo visíveis até a resposta, e elas também precisam sair.
+  if (level.value !== 'tudo' && !_logsFilterIsTudo(_logsFilter)) return false;
+  _reloadLogsAllowed();
+  return true;
 }
 
 function _mountLogs() {
@@ -1233,6 +1292,8 @@ function initSobre(_root) {
 function teardownSobre() {
   _teardownLogs();
   _pollGen += 1;
+  _mountGen += 1;
+  _pushBusy = false;
   _lastDiagOk = null;
   _diagFailCount = 0;
   clearTimeout(_pollTimeout);

@@ -61,9 +61,68 @@ function checkLocales(root = path.join(__dirname, '..', 'locales')) {
   return errors;
 }
 
+/** Identificadores de linha e de conta com cara de chave; não são texto. */
+const NOT_KEYS = new Set([
+  'automacao:integridade', 'automacao:conflitos', 'automacao:propostas', 'plano:excedido',
+  'plano:sobrealocado', 'plano:nao-planejado', 'plano:saque', 'plano:configuracao',
+  'holerite:despesas', 'holerite:conta',
+]);
+
+/** Chave existe como texto, como forma plural ou como grupo de textos.
+ * @param {string[]} keys @param {string} key */
+function declares(keys, key) {
+  return keys.some(name => name === key || name === key + '_other' || name.startsWith(key + '.'));
+}
+
+/**
+ * Chaves escritas por extenso num fonte: `'ns:chave'`, atributo `data-locale-*`
+ * e chamada de atalho local (`const tr = key => t('ns:' + key)`). Chave montada
+ * por concatenação fica de fora.
+ * @param {string} source @param {string[]} namespaces @returns {string[]}
+ */
+function usedKeys(source, namespaces) {
+  const ns = '(' + namespaces.join('|') + ')';
+  const literal = new RegExp('([\'"`])' + ns + ':([\\w.-]*\\w)\\1(?!\\s*\\+)', 'g');
+  const found = [...source.matchAll(literal)].map(match => match[2] + ':' + match[3]);
+  const wrapper = new RegExp('const (\\w+) = [^\\n]*\\bt\\(\\s*\'' + ns + ':\' \\+', 'g');
+  const wrappers = new Map();
+  for (const [, name, space] of source.matchAll(wrapper)) {
+    wrappers.set(name, [...(wrappers.get(name) ?? []), space]);
+  }
+  for (const [name, spaces] of wrappers) {
+    // Nome de atalho repetido com outro namespace no mesmo arquivo: não há como saber qual vale.
+    if (spaces.length > 1) continue;
+    const call = new RegExp('(?<![\\w.])' + name + "\\(\\s*'([\\w.-]*\\w)'(?!\\s*\\+)", 'g');
+    found.push(...[...source.matchAll(call)].map(match => spaces[0] + ':' + match[1]));
+  }
+  return found;
+}
+
+/** Toda chave usada na tela existe no catálogo base (o resto é a paridade acima).
+ * @param {string[]} [files] @returns {string[]} */
+function checkUsedKeys(files = screenSources()) {
+  const root = path.join(__dirname, '..', 'locales', 'en');
+  const catalogs = new Map(fs.readdirSync(root).filter(file => file.endsWith('.json')).map(file =>
+    [file.slice(0, -5), Object.keys(messages(JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'))))]));
+  return files.flatMap(file => usedKeys(fs.readFileSync(file, 'utf8'), [...catalogs.keys()])
+    .filter(key => {
+      const [namespace = '', name = ''] = key.split(':');
+      return !NOT_KEYS.has(key) && !declares(catalogs.get(namespace) ?? [], name);
+    })
+    .map(key => path.basename(file) + ': unknown key ' + key));
+}
+
+/** Fontes que desenham tela: o cliente e a casca servida. */
+function screenSources() {
+  const web = path.join(__dirname, '..', 'web');
+  return [web, path.join(web, 'lib')].flatMap(dir => fs.readdirSync(dir)
+    .filter(file => file.endsWith('.js') || file.endsWith('.html')).map(file => path.join(dir, file)))
+    .concat(path.join(__dirname, '..', 'daemon', 'chrome.js'));
+}
+
 if (require.main === module) {
-  const errors = checkLocales();
+  const errors = [...checkLocales(), ...checkUsedKeys()];
   if (errors.length) { process.stderr.write(errors.join('\n') + '\n'); process.exitCode = 1; }
   else process.stdout.write('Locale catalogs: keys and parameters match.\n');
 }
-module.exports = { checkLocales, messages };
+module.exports = { checkLocales, checkUsedKeys, messages };

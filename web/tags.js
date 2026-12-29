@@ -15,6 +15,8 @@ var f = window.Locale.fmt;
 /** @type {{render: (month: string) => void, destroy: () => void}|null} */ var _nav = null;
 var viewMonth = todayMonth();
 var _detailToken = 0;
+  /** Consulta do detalhe pedido por último. */
+  var _detailUrl = '';
 /** @type {any} */ var _catalogo = null;
 /** @type {any} */ var _detail = null;
 /** @type {any} */ var _form = null;
@@ -236,7 +238,7 @@ function renderDetail(detail) {
   // Formulário aberto: o detalhe só atualiza o estado, para não apagar o que
   // o usuário já digitou enquanto a resposta do resumo estava pendente.
   if (_form) return;
-  els.detail.innerHTML = detailHtml(detail);
+  keepViewState(els.detail, function () { els.detail.innerHTML = detailHtml(detail); });
   if (typeof prepareTooltipTargets === 'function') prepareTooltipTargets(els.detail);
   renderCategoryChart(detail); renderMonthChart(detail);
 }
@@ -256,7 +258,10 @@ function loadDetail(tag) {
   var token = ++_detailToken;
   // Recarga com formulário aberto: mantém o DOM (e o que foi digitado); a
   // resposta atualiza _detail e o formulário fecha sobre o estado novo.
-  if (!_form) {
+  // Releitura do mesmo detalhe: ele fica na tela até a resposta.
+  var shown = _detailUrl === resumoUrl(tag, viewMonth) && els.detail.querySelector('.tags-hero');
+  _detailUrl = resumoUrl(tag, viewMonth);
+  if (!_form && !shown) {
     els.detail.classList.add('is-loading');
     els.detail.innerHTML = '<button type="button" class="btn btn--ghost tags-back" data-action="back">← '
       + esc(t('detail.back')) + '</button>'
@@ -674,6 +679,7 @@ function teardownTags() {
   if (_nav) _nav.destroy();
   _nav = null;
   _detailToken++;
+  _detailUrl = '';
   Charts.destroyChart(_catChart); _catChart = null;
   Charts.destroyChart(_monthChart); _monthChart = null;
   els = {};

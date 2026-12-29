@@ -106,7 +106,6 @@
   "email/morning.js": 10,
   "email/period.js": 4,
   "email/theme.js": 8,
-  "email/transport.js": 1,
   "integrations/amazon-settings.js": 3,
   "integrations/amazon.js": 15,
   "integrations/encryption-key.js": 1,

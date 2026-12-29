@@ -8,7 +8,7 @@ const vm = require('node:vm');
 const os = require('node:os');
 const { createLocaleContext, normalizeLocale, detectLocale, browserResources, browserTarsResources,
   mergeResources, resources, tarsResources, catalogFiles, TARS_BLOCKED_NAMESPACES } = require('../lib/i18n.js');
-const { checkLocales, messages } = require('../scripts/check-locales.js');
+const { checkLocales, checkUsedKeys, messages } = require('../scripts/check-locales.js');
 const legacy = require('../lib/format-shared.js');
 const ConfigModel = require('../web/configuracao-model.js');
 
@@ -142,6 +142,26 @@ test('real UMD browser modules and Node use identical catalogs and formats', () 
 test('catalogs have matching namespaces, keys and interpolation parameters', () => {
   assert.deepEqual(checkLocales(), []);
   assert.ok(Object.keys(resources.en).length > 0);
+});
+
+test('every translation key written in a screen source exists in the catalogs', t => {
+  assert.deepEqual(checkUsedKeys(), []);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap-keys-'));
+  t.after(() => fs.rmSync(dir, { recursive: true }));
+  const file = path.join(dir, 'page.js');
+  fs.writeFileSync(file, [
+    "context.t('navigation:openActual_x');",
+    "const tr = (key, params) => context.t('sobre:' + key, params);",
+    "tr('push.httpError_x'); tr('push.httpError'); tr('push.' + kind);",
+    '<span data-locale-text="navigation:nada">',
+    'const label = "navigation:tambem.nada";',
+  ].join('\n'));
+  assert.deepEqual(checkUsedKeys([file]), [
+    'page.js: unknown key navigation:openActual_x',
+    'page.js: unknown key navigation:nada',
+    'page.js: unknown key navigation:tambem.nada',
+    'page.js: unknown key sobre:push.httpError_x',
+  ]);
 });
 
 // ─── Sarcasmo (TARS) ─────────────────────────────────────────────────────────

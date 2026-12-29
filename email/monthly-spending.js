@@ -459,7 +459,7 @@ function _alertItems(data, m = _spendingHelpers(null)) {
       const detail = m.t('alerts.capacityUnavailable', 'Capacidade indisponível: {{reason}}.', {
         reason: data.budgetSemantics.reason || m.t('alerts.snapshotMissing', 'snapshot ausente'),
       });
-      return [{ severity: 'warn', html: detail, text: detail }];
+      return [{ severity: 'warn', html: esc(detail), text: detail }];
     }
     if (_isPreEnvelope(data)) return [];
     // Mesma regra do Tracking: só o que "Estados dos envelopes" não mostra. O
@@ -469,7 +469,7 @@ function _alertItems(data, m = _spendingHelpers(null)) {
       item.type === 'overspent' && !shown.has(`${item.group}|${item.name}`));
     return items.map(item => {
       const detail = m.t('alerts.negativeEnvelope', 'Envelope negativo — {{name}}: {{amount}}.', { name: item.name, amount: m.fmt(item.amount) });
-      return { severity: 'bad', html: detail, text: detail };
+      return { severity: 'bad', html: esc(detail), text: detail };
     });
   }
   // Só o que "Maiores desvios" não mostra: a categoria que já está na lista,
@@ -517,7 +517,7 @@ function _alertItems(data, m = _spendingHelpers(null)) {
       : '{{count}} categorias sem orçamento definido: {{total}} no total.', {
       count: unbudgeted.length, total: m.fmt(total),
     });
-    alerts.push({ severity: 'bad', html: detail, text: detail });
+    alerts.push({ severity: 'bad', html: esc(detail), text: detail });
   }
 
   return alerts;

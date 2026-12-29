@@ -483,6 +483,7 @@ function _statementPreviewHtml(plan) {
   const rows = v.rows.map(/** @param {{label: string, value: string}} r */ r =>
     `<div><dt>${esc(r.label)}</dt><dd class="prv">${esc(r.value)}</dd></div>`).join('');
   return `<h3>${tx('debt.upload.previewTitle')}</h3>`
+    + (v.warning ? `<p class="stmt-note">${esc(v.warning)}</p>` : '')
     + `<dl class="stmt-preview"><div><dt>${tx('debt.upload.contract')}</dt><dd>${esc(v.contract)}</dd></div>`
     + `<div><dt>${esc(v.installments)}</dt><dd></dd></div>${rows}</dl>`
     + (v.notes ? `<p class="stmt-note">${esc(v.notes)}</p>` : '')

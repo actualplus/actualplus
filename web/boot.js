@@ -72,7 +72,12 @@
   }
   // Em Sobre, o primeiro render aproveita o diagnóstico em voo.
   var entry = launch.pathname.replace(/^\//, '').split('/')[0] || 'dashboard';
-  var diagnostics = fetch(entry === 'sobre' ? '/api/diagnostics' : '/api/bootstrap', { cache: 'no-store' })
+  // Roda antes de lib/http.js: o prazo da leitura, corpo incluído, é daqui.
+  var deadline = new AbortController();
+  setTimeout(function () { deadline.abort(); }, 60000);
+  // ap-lint-disable-next-line leitura-direta -- roda antes de lib/http.js; o prazo é o deadline acima
+  var diagnostics = fetch(entry === 'sobre' ? '/api/diagnostics' : '/api/bootstrap',
+    { cache: 'no-store', signal: deadline.signal })
     .then(function (r) {
       if (r.status === 401) {
         return sessionRefused().then(function () { return { status: 401, data: null }; });

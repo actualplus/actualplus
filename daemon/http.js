@@ -618,7 +618,7 @@ function _timeRequest(res, method, url) {
   _startedAt.set(res, t0);
   res.on('finish', () => {
     if (res.statusCode >= 400) return;
-    const key = telemetry.routeKey(url.pathname, url.searchParams.get('month'));
+    const key = telemetry.routeKey(url.pathname, url.searchParams);
     _telemetry.recordServer(key, performance.now() - t0, _bodyBytes.get(res) ?? 0);
   });
 }
@@ -1200,6 +1200,14 @@ const EMAIL_RESEND_TRIGGERS = Object.freeze({
   spending: 'force-monthly-spending',
   budget:   'force-budget-email',
 });
+
+/** 409 do reenvio: a chave traduz no aparelho; o texto, no idioma da instalação.
+ * @param {http.IncomingMessage} req @param {http.ServerResponse} res @param {string} code */
+function _resendRefusal(req, res, code) {
+  const context = requestLocaleContext(config.localization, req.headers['accept-language'] || []);
+  const errorKey = 'sobre:http.' + code;
+  _json(res, 409, { ok: false, errorKey, error: context.t(errorKey) });
+}
 
 /** Recortes de `/api/horizonte?recorte=`; cada um tem a própria entrada de cache. */
 const HORIZONTE_RECORTES = new Map(/** @type {Array<[string, typeof _buildSegurancaData | typeof _buildEvolucaoData]>} */ ([
@@ -2154,7 +2162,7 @@ const ROUTES = {
     } catch (e) {
       _json(res, 200, {
         ok: true, available: false, accounts: [], categories: [], groups: [],
-        error: errMsg(e),
+        error: redigirSegredos(errMsg(e)),
       });
     }
     return;
@@ -2414,23 +2422,23 @@ const ROUTES = {
   // gatilho na fila (o slot é único — escrever por cima descartaria o outro).
   'POST /api/email-resend': { auth: true, handler: async (req, res) => {
     const body = await _readJson(req);
-    const id = body.email;
+    const id = body?.email;
     if (typeof id !== 'string' || !Object.hasOwn(EMAIL_RESEND_TRIGGERS, id) || Object.keys(body).length !== 1) {
       _json(res, 400, { ok: false, error: 'body inválido: {email: ' + Object.keys(EMAIL_RESEND_TRIGGERS).join('|') + '}' });
       return;
     }
     if (!config.email.smtpHost) {
-      _json(res, 409, { ok: false, error: 'o envio de e-mail não está configurado (Configuração › Notificações)' });
+      _resendRefusal(req, res, 'resendNoSmtp');
       return;
     }
     if (!wantsChannel(id, 'email')) {
-      _json(res, 409, { ok: false, error: 'este e-mail está desligado em Configuração › Notificações' });
+      _resendRefusal(req, res, 'resendChannelOff');
       return;
     }
     try {
       const { readTrigger, writeTrigger: enqueueEmail } = require('./trigger.js');
       if (readTrigger()) {
-        _json(res, 409, { ok: false, error: 'outra ação ainda está na fila; tente de novo em instantes' });
+        _resendRefusal(req, res, 'resendQueueBusy');
         return;
       }
       const triggerId = enqueueEmail(EMAIL_RESEND_TRIGGERS[id]);
@@ -2462,7 +2470,12 @@ const ROUTES = {
 
   'POST /api/push/subscribe': { auth: true, handler: async (req, res) => {
     const { normalizeSubscription, addSubscription } = require('../integrations/webpush/store.js');
-    const subscription = normalizeSubscription(await _readJson(req));
+    const body = await _readJson(req);
+    // A leitura do corpo é assíncrona: a sessão pode ter sido revogada depois
+    // do portão da rota. Revalida antes de gravar para a inscrição não
+    // sobreviver à revogação global.
+    if (!_authed(req, res)) { _json(res, 401, { error: 'unauthorized' }); return; }
+    const subscription = normalizeSubscription(body);
     if (!subscription) { _json(res, 400, { ok: false, error: 'subscription inválida' }); return; }
     try {
       addSubscription(subscription);
@@ -2478,7 +2491,7 @@ const ROUTES = {
   'POST /api/push/unsubscribe': { auth: true, handler: async (req, res) => {
     const { removeSubscription } = require('../integrations/webpush/store.js');
     const body = await _readJson(req);
-    if (typeof body.endpoint !== 'string' || !body.endpoint) {
+    if (typeof body?.endpoint !== 'string' || !body.endpoint) {
       _json(res, 400, { ok: false, error: 'endpoint ausente' });
       return;
     }
@@ -2500,7 +2513,7 @@ const ROUTES = {
       _json(res, 400, { ok: false, error: 'Web Push não configurado (veja WEBPUSH_* no .env)' });
       return;
     }
-    const { endpoint } = await _readJson(req);
+    const endpoint = (await _readJson(req))?.endpoint;
     if (typeof endpoint !== 'string' || !endpoint) {
       _json(res, 400, { ok: false, error: 'endpoint ausente' });
       return;
@@ -3577,6 +3590,12 @@ async function _handle(req, res) {
     // Navegação de browser ganha 404 com a marca; APIs e assets continuam curtos.
     if (method === 'GET' && (req.headers.accept || '').includes('text/html')) {
       _send(res, chrome.render404(requestLocaleContext(config.localization, req.headers['accept-language'] || [])), 404);
+      return;
+    }
+
+    // Caminho de API desconhecido também exige sessão: a recusa é o padrão.
+    if (url.pathname.startsWith('/api/') && !_authed(req, res)) {
+      _json(res, 401, { error: 'unauthorized' });
       return;
     }
 

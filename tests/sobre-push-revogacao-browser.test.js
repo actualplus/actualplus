@@ -54,7 +54,7 @@ async function mount(browser, env = {}) {
 
 /** Clique pelo DOM: fora do shell o scroller não tem altura. */
 const click = (page, id) => page.evaluate(i => /** @type {HTMLElement} */ (document.getElementById(i)).click(), id);
-const focused = page => page.evaluate(() => /** @type {HTMLElement} */ (document.activeElement).dataset.menu);
+const focused = page => page.evaluate(() => /** @type {HTMLElement} */ (document.activeElement).dataset.menu ?? null);
 
 test('Sobre: teste de push, revogação parcial e teclado do menu', async (t) => {
   const browser = await launchShared(chromium, chromiumLaunchOptions());
@@ -108,6 +108,29 @@ test('Sobre: teste de push, revogação parcial e teclado do menu', async (t) =>
       await click(page, 'sb-more');
       await page.keyboard.press('ArrowDown');
       assert.equal(await focused(page), 'detalhes');
+      await page.close();
+    });
+
+    await t.test('menu ⋯ fecha ao sair com Tab e as setas não puxam o foco de fora', async () => {
+      const page = await mount(browser, { width: 1440 });
+      await click(page, 'sb-more');
+      assert.equal(await focused(page), 'detalhes');
+      await page.keyboard.press('Tab');
+      await page.waitForFunction(() => document.activeElement?.getAttribute('data-menu') === 'registros');
+      assert.equal(await page.locator('#sb-menu').isVisible(), true, 'Tab dentro do menu o mantém aberto');
+      await page.keyboard.press('Tab');
+      await page.waitForFunction(() => document.getElementById('sb-menu').hidden);
+      assert.equal(await page.locator('#sb-menu').isVisible(), false, 'Tab fechou o menu ao sair');
+      assert.equal(await focused(page), null, 'o foco saiu do menu');
+      await page.keyboard.press('ArrowDown');
+      assert.equal(await focused(page), null, 'seta fora do menu não puxa o foco de volta');
+
+      await click(page, 'sb-more');
+      assert.equal(await focused(page), 'detalhes');
+      await page.keyboard.press('Shift+Tab');
+      await page.waitForFunction(() => document.getElementById('sb-menu').hidden);
+      assert.equal(await page.locator('#sb-menu').isVisible(), false, 'Shift+Tab fechou o menu');
+      assert.equal(await focused(page), null, 'o foco não ficou em item escondido');
       await page.close();
     });
   } finally {

@@ -141,11 +141,9 @@ function installSpies() {
   spy(global, 'fetch', 'rede');
   for (const protocol of ['node:http', 'node:https']) for (const name of ['request', 'get']) spy(require(protocol), name, 'rede');
   spy(require('node:net').Socket.prototype, 'connect', 'rede');
-  // Fronteira com o servidor do Actual: abrir, baixar, sincronizar ou importar do banco.
+  // Fronteira com o servidor do Actual: tudo o que não é leitura, pela lista do próprio pacote.
   const api = require('@actual-app/api');
-  for (const name of ['init', 'downloadBudget', 'loadBudget', 'sync', 'runBankSync', 'addTransactions', 'importTransactions']) {
-    spy(api, name, 'sdk');
-  }
+  for (const name of require('./_sdk-duble.js').comEfeito()) spy(api, name, 'sdk');
   const llm = require('../integrations/llm');
   for (const name of ['llmRequest', 'llmToolLoop']) spy(llm, name, 'ia');
   const trigger = require('../daemon/trigger.js');

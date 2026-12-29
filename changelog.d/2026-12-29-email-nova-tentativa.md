@@ -1,0 +1,2 @@
+- E-mail: recusa temporária do servidor ou falha de conexão antes do envio agora é tentada de novo em alguns segundos, sem mandar em dobro.
+- Alerta: quando o e-mail da Agenda do dia falha, o aviso diz que foi o envio do e-mail, com o código recebido e quando será tentado de novo.
