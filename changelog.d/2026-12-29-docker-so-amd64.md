@@ -1,0 +1,1 @@
+- Docker: as imagens publicadas (`actualplus` e `actualplus-completo`) deixam de sair para ARM; quem usa ARM fica na última versão publicada para ele ou constrói a própria imagem.

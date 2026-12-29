@@ -7,12 +7,12 @@
 // registro mostram e guardam o mesmo cálculo.
 
 const dates = require('../lib/dates.js');
-const { forecastWindowMonths } = require('./forecast.js');
+const { forecastWindowMonths, PAGE_WINDOW } = require('./forecast.js');
 const { emittedForecastStore } = require('./projecao-emitida-store.js');
 const { chavesDoRegistro, primeiroRegistroDoOrcamento } = require('./projecao-emitida-orcamento.js');
 
-/** Janela rolante de 12 meses, com 12 meses de histórico. */
-const EMITTED_WINDOW = { horizonMonths: 12, nMonths: 12 };
+/** A mesma janela da página (`PAGE_WINDOW`, actual/forecast.js). */
+const EMITTED_WINDOW = PAGE_WINDOW;
 /** Dias de eventos conhecidos guardados com a projeção: a janela de "Saldo nos próximos 60 dias". */
 const EVENT_DAYS = 60;
 /** Sobe quando a forma do registro muda. */

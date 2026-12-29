@@ -1,6 +1,7 @@
 'use strict';
 // @ts-check
-// Ferramenta MCP `previsao_saldo`: projeção de 12 meses da tela Projeção. Sem o saldo
+// Ferramenta MCP `previsao_saldo`: projeção da tela Projeção (mês em curso
+// e os 12 meses completos seguintes). Sem o saldo
 // inicial, o que depende da âncora vem null — nunca um número calculado sobre zero.
 // A decomposição por mês e por base usa o mesmo modelo da tela
 // (`web/forecast-totais-model.js`), para que o MCP não recalcule por outra regra.
@@ -48,7 +49,7 @@ const TOTAIS_POR_BASE = {
 };
 
 const definicoes = [
-  { name: 'previsao_saldo', title: 'Projeção de saldo (12 meses)', description: 'Saldo projetado para os próximos 12 meses (receita, despesa, resultado e acumulado por mês), como na tela Projeção. A decomposição traz abertura, receita, despesa, aportes, transferências, variação, fechamento e residual por mês nas bases Projetado e Orçado. baseDaTela é só a preferência visual da tela: os campos legados saldoFimAno e saldo12m são SEMPRE da base Projetado (baseDosCamposLegados=proj), e saldoFimAnoPorBase/saldo12mPorBase trazem as duas bases calculadas sobre a decomposicao; base sem plano sai null com motivo. Sem o saldo inicial (saldoBaseDisponivel=false) o acumulado e os saldos finais vêm null; saldoAoVivoDisponivel=false deixa saldoHoje null.',
+  { name: 'previsao_saldo', title: 'Projeção de saldo (mês em curso e 12 meses)', description: 'Saldo projetado para o mês em curso e os 12 meses completos seguintes, 13 meses (receita, despesa, resultado e acumulado por mês), como na tela Projeção. A decomposição traz abertura, receita, despesa, aportes, transferências, variação, fechamento e residual por mês nas bases Projetado e Orçado. baseDaTela é só a preferência visual da tela: saldoFimAno é o caixa no fim de dezembro (em dezembro, o do ano seguinte) e saldo12m o do último mês da janela; os campos legados saldoFimAno e saldo12m são SEMPRE da base Projetado (baseDosCamposLegados=proj), e saldoFimAnoPorBase/saldo12mPorBase trazem as duas bases calculadas sobre a decomposicao; base sem plano sai null com motivo. Sem o saldo inicial (saldoBaseDisponivel=false) o acumulado e os saldos finais vêm null; saldoAoVivoDisponivel=false deixa saldoHoje null.',
     inputSchema: { type: 'object', properties: { cursor: C.CURSOR }, required: [], additionalProperties: false },
     outputSchema: C.objectOut({ saldoHoje: C.money, saldoFimAno: C.money, saldo12m: C.money, saldoBaseDisponivel: { type: 'boolean' },
       saldoBaseMotivo: { type: 'string' }, saldoAoVivoDisponivel: { type: 'boolean' },
@@ -139,9 +140,10 @@ function baseOrcado(totais, data, contexto) {
   return { rotulo: 'Orçado', disponivel: false, motivo, meses: null };
 }
 
-/** Dezembro do ano em que a série começa; sem dezembro na janela, o último mês. */
-function mesFimAno(meses) {
-  const ano = Number(String(meses[0].mes).slice(0, 4));
+/** Dezembro do ano do primeiro mês somado; sem dezembro na janela, o último mês.
+ * @param {any[]} meses @param {number} inicio */
+function mesFimAno(meses, inicio) {
+  const ano = Number(String((meses[inicio] || meses[0]).mes).slice(0, 4));
   return meses.find(mes => mes.mes === `${ano}-12`) || meses[meses.length - 1];
 }
 
@@ -187,7 +189,8 @@ async function balanceForecast(sources, args) {
   return { saldoHoje: live ? C.reais(kpis.saldoHoje) : null, saldoFimAno: anchor(kpis.saldoFimAno), saldo12m: anchor(kpis.saldo12m),
     ...availability, saldoAoVivoDisponivel: live, baseDaTela: totais.baseInicial,
     baseDaTelaRotulo: rotulo(totais.baseInicial), baseDosCamposLegados: Totais.BASE_PROJ,
-    saldoFimAnoPorBase: totaisPorBase(decomposicao, mesFimAno),
+    saldoFimAnoPorBase: totaisPorBase(decomposicao,
+      meses => mesFimAno(meses, Totais.inicioTotais(data))),
     saldo12mPorBase: totaisPorBase(decomposicao, meses => meses[meses.length - 1]),
     decomposicao, ...C.page(rows, offset) };
 }

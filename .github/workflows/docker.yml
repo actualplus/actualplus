@@ -243,8 +243,8 @@ jobs:
 
   # Só o repositório público publica, e só depois de a imagem passar nos smoke
   # tests. O smoke roda em amd64; aqui o mesmo Dockerfile é reconstruído com
-  # buildx para amd64 e arm64 (arm64 sem smoke) e enviado ao GHCR com a tag da
-  # versão. latest só passa para a maior tag v20* do repositório.
+  # buildx, só para amd64, e enviado ao GHCR com a tag da versão. latest só passa
+  # para a maior tag v20* do repositório.
   publish:
     name: Publicar no GHCR
     needs: docker
@@ -263,12 +263,6 @@ jobs:
       - name: Versão da imagem
         id: version
         run: echo "value=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
-
-      - name: Configurar QEMU
-        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
-        with:
-          # Roda privilegiada num job com packages: write: fixada por digest.
-          image: docker.io/tonistiigi/binfmt:qemu-v10.2.3@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0
 
       - name: Configurar Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -300,7 +294,7 @@ jobs:
           context: .
           build-args: |
             APP_VERSION=${{ steps.version.outputs.value }}
-          platforms: linux/amd64,linux/arm64
+          platforms: linux/amd64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
@@ -346,7 +340,7 @@ jobs:
           build-args: |
             BASE_IMAGE=ghcr.io/actualplus/actualplus@${{ steps.build-base.outputs.digest }}
             ACTUAL_VERSION=${{ steps.actual.outputs.version }}
-          platforms: linux/amd64,linux/arm64
+          platforms: linux/amd64
           push: true
           tags: ${{ steps.meta-completo.outputs.tags }}
           labels: ${{ steps.meta-completo.outputs.labels }}

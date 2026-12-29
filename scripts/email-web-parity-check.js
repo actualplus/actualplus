@@ -71,7 +71,7 @@ async function main() {
   const now = new Date();
   const reportMonths = Array.from({ length: 13 }, (_, index) =>
     `${new Date(now.getFullYear(), now.getMonth() - 12 + index, 1).getFullYear()}-${String(new Date(now.getFullYear(), now.getMonth() - 12 + index, 1).getMonth() + 1).padStart(2, '0')}`);
-  const forecastOpts = { horizonMonths: 12, nMonths: 12 };
+  const forecastOpts = require('../actual/forecast.js').PAGE_WINDOW;
   const forecastBase = fetchBudgetForecastData(forecastOpts);
   const forecastMonths = [...new Set(forecastBase.budgetContextMonths
     || [...(forecastBase.histMonths || []), ...(forecastBase.fcMonths || [])])]

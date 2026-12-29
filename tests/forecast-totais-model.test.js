@@ -72,3 +72,35 @@ test('janela sem meses não inventa total', () => {
   assert.deepEqual(totais.proj.cumulative, []);
   assert.equal(totais.orcadoDisponivel, false);
 });
+
+/** Payload de 13 meses, o primeiro em curso, com a cobertura orçada dada.
+ * @param {boolean[]} budgetCoverage @param {object} [extra] */
+function janela13(budgetCoverage, extra = {}) {
+  const months = Array.from({ length: 13 }, (_, i) => {
+    const d = new Date(2026, 11 + i, 1);
+    return { ym: d.getFullYear() * 100 + d.getMonth() + 1, receita: 1000,
+      receitaOrcada: budgetCoverage[i] ? 900 : null, transferencias: 0 };
+  });
+  return { months, budgetCoverage, inicioTotais: 1, buckets: [], kpis: { saldoBase: 0 }, ...extra };
+}
+
+test('o 13º mês sem orçamento não troca a base de abertura e fica como lacuna', () => {
+  const totais = Totais.porBase(janela13([...Array(12).fill(true), false]));
+  assert.equal(totais.baseInicial, 'orc');
+  assert.equal(totais.orc.grade.receita[12], null);
+  assert.equal(totais.orc.receitaTotal, null, 'o total com lacuna não vira zero nem soma parcial');
+  assert.equal(totais.orc.saldoFimAno, null);
+});
+
+test('lacuna nos 12 primeiros meses e Envelope continuam abrindo em Projetado', () => {
+  const lacuna = [true, true, false, ...Array(10).fill(true)];
+  assert.equal(Totais.porBase(janela13(lacuna)).baseInicial, 'proj');
+  const envelope = janela13(Array(13).fill(true), { budgetMode: 'envelope' });
+  assert.equal(Totais.porBase(envelope).baseInicial, 'proj');
+});
+
+test('os totais recalculados somam os 12 meses completos, não o mês em curso', () => {
+  const orc = Totais.porBase(janela13(Array(13).fill(true))).orc;
+  assert.equal(orc.receitaTotal, 12 * 900);
+  assert.equal(orc.saldo12m, 13 * 900, 'o acumulado passa pelo mês em curso');
+});

@@ -19,7 +19,7 @@ O Actual+ roda ao lado do seu Actual Budget. Traz os lançamentos dos bancos, co
 - **Bancos:** importa várias vezes por dia os lançamentos que chegam ao Actual Budget pela [Pluggy](https://passport.pluggy.ai) (Open Finance) e compara o saldo de cada conta com o do banco.
 - **Quanto posso gastar:** calcula a folga por dia até o próximo salário, já descontando contas agendadas, faturas e aportes.
 - **Plano Consciente:** divide a receita em Fixos, Gasto livre, Reserva e Investimentos e mostra o que passou do alvo.
-- **Projeção:** saldo dia a dia dos próximos 60 dias e de 12 meses, com simulação de compras e de quitação de dívidas.
+- **Projeção:** saldo dia a dia dos próximos 60 dias e do mês em curso mais 12 meses, com simulação de compras e de quitação de dívidas.
 - **Agendamentos, cartões e dívidas:** o que vence, o que atrasou, faturas, parcelas, juros e saldo devedor.
 - **Holerite e imposto de renda:** lê o holerite, confere com o depósito e estima o IRPF do ano.
 - **Avisos:** notificações no celular e relatórios por e-mail, do resumo do dia ao fechamento do mês.
@@ -107,7 +107,7 @@ os dois ou desligado).
 
 ## Instalação
 
-Você precisa de um computador ou servidor ligado o dia todo, com [Docker](https://docs.docker.com/engine/install/) e o Compose. As imagens servem para `amd64` e `arm64`.
+Você precisa de um computador ou servidor ligado o dia todo, com [Docker](https://docs.docker.com/engine/install/) e o Compose. As imagens servem para `amd64`.
 
 | Sua situação | Use |
 |---|---|

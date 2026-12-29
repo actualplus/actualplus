@@ -1819,3 +1819,39 @@ test('PLANO: sem receita-base não há barra, e a legenda não cita contorno', a
   assert.equal(await page.locator('.pl-composition-track').count(), 0);
   assert.equal(await page.locator('.pl-composition-item--over').count(), 0);
 });
+
+for (const width of [390, 1440]) {
+  test(`PLANO em ${width}px: transação de outro ano não invade o favorecido`, async t => {
+    const browser = await launchShared(chromium, chromiumLaunchOptions());
+    t.after(() => browser.close());
+    const page = await browser.newPage({ viewport: { width, height: 900 } });
+    await page.clock.setFixedTime(new Date('2026-12-29T12:00:00'));
+    const data = JSON.parse(JSON.stringify(fixtures.plano));
+    data.fixos.groups[0].categories[0].transactions = [
+      { date: '2027-12-10', payee: 'Aluguel', amount: -1234 },
+      { date: '2025-09-30', payee: 'Aluguel', amount: -1234 },
+    ];
+    await renderPlano(page, data, { realCss: true });
+    await page.locator('.cat-row--toggle').filter({ hasText: 'Aluguel' }).first()
+      .evaluate(row => {
+        for (let el = row.parentElement; el; el = el.parentElement) {
+          const toggle = el.querySelector(':scope > [aria-expanded="false"]');
+          if (toggle && toggle !== row) /** @type {HTMLElement} */ (toggle).click();
+        }
+        /** @type {HTMLElement} */ (row).click();
+      });
+    await page.locator('.cat-txn').first().waitFor();
+    const cells = await page.locator('.cat-txn .ct-date').evaluateAll(nodes => nodes.map(cell => {
+      const range = document.createRange();
+      range.selectNodeContents(cell);
+      const text = range.getBoundingClientRect();
+      return { texto: cell.textContent, tip: cell.getAttribute('data-tooltip'),
+        livre: text.right <= cell.nextElementSibling.getBoundingClientRect().left + 0.5
+          && text.right <= cell.getBoundingClientRect().right + 0.5 };
+    }));
+    assert.deepEqual(cells, [
+      { texto: '10/12', tip: '10/12/2027', livre: true },
+      { texto: '30/09', tip: '30/09/2025', livre: true },
+    ]);
+  });
+}

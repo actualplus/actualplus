@@ -297,7 +297,9 @@
       "nwEndUnavailable": "o último mês da janela está sem patrimônio disponível; o resultado e a variação ficam indisponíveis",
       "nwStart": "o primeiro ponto é o fechamento do mês anterior à janela, de onde a projeção parte",
       "nwNote": "empréstimo sem amortização lançada entra como saldo constante; imóvel entra sem valorização",
-      "rdUnavailable": "receita e despesa indisponíveis nesta janela"
+      "rdUnavailable": "receita e despesa indisponíveis nesta janela",
+      "currentOut": "o mês em curso fica fora destes totais",
+      "openingAfter": "caixa no fim de {{month}}: {{amount}}"
     }
   },
   "toolbar": {
@@ -336,7 +338,11 @@
   "window": {
     "inMonths_one": "em {{count}} mês",
     "inMonths_many": "em {{count}} meses",
-    "inMonths_other": "em {{count}} meses"
+    "inMonths_other": "em {{count}} meses",
+    "current": "em curso",
+    "currentLabel": "{{month}} (em curso)",
+    "withoutCurrent": "{{period}}, sem o mês em curso",
+    "totalsTip": "soma {{period}}; o mês em curso fica fora"
   },
   "http": {
     "forecastFailed": "Não foi possível carregar a projeção."

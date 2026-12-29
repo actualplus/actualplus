@@ -120,8 +120,9 @@ function measures({ routes, mcp, email, month, current }) {
       },
     } : {
       'margem projetada': {
-        'Projeção': sum(forecast.months, row => row.saldo),
-        'MCP': sum(periods, row => centavos(row.receita) - centavos(row.despesa)),
+        'Projeção': sum(forecast.months.slice(forecast.inicioTotais), row => row.saldo),
+        'MCP': sum(periods.slice(forecast.inicioTotais),
+          row => centavos(row.receita) - centavos(row.despesa)),
         'E-mail': printedCents(email.forecast.text, 'Margem projetada'),
       },
     }),

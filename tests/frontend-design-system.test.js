@@ -1231,8 +1231,8 @@ test('T45 — toda linha de tabela/lista realça sob o ponteiro com --hover-bg',
 });
 
 test('T28 — a agenda de 5 colunas acompanha a .txn-row--account nos estados compacto e largo', () => {
-  const SCHED_COLS = '34px minmax(0,1fr) 28px 22px 100px';
-  const SCHED_COLS_WIDE = '34px minmax(0,1fr) minmax(140px,156px) 224px 110px';
+  const SCHED_COLS = '42px minmax(0,1fr) 28px 22px 100px';
+  const SCHED_COLS_WIDE = '42px minmax(0,1fr) minmax(140px,156px) 224px 110px';
 
   // Base: a agenda já nasce com a quinta coluna da Conta (Data · Agendamento ·
   // Conta · Ícone · Valor).
@@ -1266,17 +1266,17 @@ test('T28 — a agenda de 5 colunas acompanha a .txn-row--account nos estados co
 
 test('T30 — Últimas transações tem cinco colunas e revela o nome da conta só no card largo', () => {
   assert.match(css,
-    /\.upc-card\s+\.txn-row--account[^{}]*\{[^}]*grid-template-columns:\s*34px\s+minmax\(0,1fr\)\s+28px\s+22px\s+100px/,
+    /\.upc-card\s+\.txn-row--account[^{}]*\{[^}]*grid-template-columns:\s*42px\s+minmax\(0,1fr\)\s+28px\s+22px\s+100px/,
     'estado estreito deve manter Data · Descrição · logo da Conta · Categoria · Valor');
   const mediumBlock = atContainerBlock(css, '520px', '.upc-card');
   assert.ok(mediumBlock, '@container (min-width: 520px) ausente em app.css');
   assert.match(mediumBlock,
-    /\.upc-card \.txn-row--account[^{}]*\{\s*grid-template-columns:\s*34px minmax\(0,1fr\) 28px 22px 100px/,
+    /\.upc-card \.txn-row--account[^{}]*\{\s*grid-template-columns:\s*42px minmax\(0,1fr\) 28px 22px 100px/,
     'estado intermediário deve preservar Conta e Categoria compactas');
   const wideBlock = atContainerBlock(css, '680px', '.upc-card');
   assert.ok(wideBlock, '@container (min-width: 680px) ausente em app.css');
   assert.match(wideBlock,
-    /\.upc-card \.txn-row--account[^{}]*\{\s*grid-template-columns:\s*34px minmax\(0,1fr\) minmax\(140px,156px\) 224px 110px/,
+    /\.upc-card \.txn-row--account[^{}]*\{\s*grid-template-columns:\s*42px minmax\(0,1fr\) minmax\(140px,156px\) 224px 110px/,
     'estado largo deve reservar uma coluna textual para a Conta');
   assert.match(css, /\.txn-acct-name\s*\{[^}]*display:\s*none/,
     'nome da conta precisa ficar oculto no card estreito');

@@ -185,7 +185,7 @@ test('a leitura com contexto pede os meses da janela e calcula a projeção uma 
     const d = new Date(2025, 9 + i, 1);
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
   });
-  const fc = Array.from({ length: 12 }, (_, i) => {
+  const fc = Array.from({ length: 13 }, (_, i) => {
     const d = new Date(2026, 9 + i, 1);
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
   });
@@ -255,4 +255,15 @@ test('leitura que falha registra a ausência com o motivo, e a execução seguin
   const saved = s.get('orc-1', '2026-10');
   assert.ok(saved && !('absent' in saved));
   assert.equal(saved.origin, 'mid-month');
+});
+
+test('registro já gravado com 12 meses continua legível e comparável mês a mês', () => {
+  const months = Array.from({ length: 12 }, (_, i) => (i < 3 ? 202610 + i : 202701 + i - 3));
+  const antigo = build({ data: forecastData({ fcMonths: months }) });
+  const s = store('antigo.json');
+  assert.equal(s.record(antigo), 'recorded');
+  const lido = /** @type {any} */ (s.get('orc-1', '2026-10'));
+  assert.deepEqual(lido.months, months);
+  const mercado = lido.categories.find(c => c.id === 'mercado');
+  assert.equal(mercado.values[lido.months.indexOf(202611)], 110000);
 });

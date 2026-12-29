@@ -24,6 +24,7 @@ const A = require('../actual');
 const { withDb } = require('../actual/db.js');
 const { fetchFlowRows, summarizeFlows, monthWindow } = require('../actual/fluxo.js');
 const { aporteAccountNames } = require('../actual/accounts.js');
+const { PAGE_WINDOW } = require('../actual/forecast.js');
 const TransacoesModel = require('../web/transacoes-model.js');
 const RelatoriosModel = require('../web/relatorios-model.js');
 const dates = require('../lib/dates.js');
@@ -234,7 +235,7 @@ function auditMonth(month, { now = new Date() } = {}) {
  * @returns {number}
  */
 function _forecastRealizedAportes() {
-  const data = A.fetchBudgetForecastData({ horizonMonths: 12, nMonths: 12 });
+  const data = A.fetchBudgetForecastData(PAGE_WINDOW);
   return (data.investSavCats || [])
     .reduce((sum, c) => sum + (data.catData[c.id]?.curMoRealized || 0), 0);
 }
@@ -380,7 +381,7 @@ async function auditCurrentPillars({ now = new Date() } = {}) {
  * @param {{now?: Date}} [opts]
  */
 async function auditForecast({ now = new Date() } = {}) {
-  const forecastOpts = { horizonMonths: 12, nMonths: 12 };
+  const forecastOpts = PAGE_WINDOW;
   let data = A.fetchBudgetForecastData(forecastOpts);
   const months = [...new Set(data.budgetContextMonths
     || [...(data.histMonths || []), ...(data.fcMonths || [])])]
@@ -402,10 +403,10 @@ async function auditForecast({ now = new Date() } = {}) {
   // A manchete do e-mail é o resultado do período: a soma do Não alocado da
   // grade. `saldo12m` é o Caixa, que também carrega as Transferências.
   const pageMargin = shaped.months.length
-    ? shaped.months.reduce((sum, month) => sum + month.saldo, 0)
+    ? shaped.months.slice(shaped.inicioTotais).reduce((sum, month) => sum + month.saldo, 0)
     : null;
   return {
-    'margem projetada (12m)': {
+    'margem projetada (12 meses completos)': {
       'E-mail Orçamento e projeção · impresso': printedCents(document.text, 'Margem projetada'),
       'Projeção · Σ Não alocado': pageMargin,
     },

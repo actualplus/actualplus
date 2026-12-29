@@ -304,6 +304,7 @@ const bankLogoHtml     = ActualUI.bankLogoHtml;
 const txnAccountHtml   = ActualUI.txnAccountHtml;
 const txnCategoryBadge = ActualUI.txnCategoryBadge;
 const txnRowHtml       = ActualUI.txnRowHtml;
+const dateCellHtml     = ActualUI.dateCellHtml;
 const installmentChipHtml = ActualUI.installmentChipHtml;
 const categoryIconHtml = ActualUI.categoryIconHtml;
 const categoryInitialHtml = ActualUI.categoryInitialHtml;

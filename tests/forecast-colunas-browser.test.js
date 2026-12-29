@@ -114,9 +114,9 @@ test('PROJEÇÃO: a coluna de rótulo cresce quando o container comporta', async
 
   const casos = [
     { viewport: 1280, sidebar: 220, esperado: 140 },
-    // 1083px de container: o degrau do meio, onde o rótulo mais largo deixaria
-    // a grade de 12 meses sem folga antes de rolar.
-    { viewport: 1366, sidebar: 220, esperado: 200 },
+    // 1083px de container: com os 13 meses da Projeção, um rótulo mais largo
+    // faria a grade rolar.
+    { viewport: 1366, sidebar: 220, esperado: 140 },
     { viewport: 1280, sidebar: 52, esperado: 232 },
     { viewport: 1440, sidebar: 220, esperado: 232 },
     { viewport: 390, sidebar: 0, esperado: 140 },

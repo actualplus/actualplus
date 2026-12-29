@@ -345,10 +345,11 @@ function _scheduleRowFacts(row) {
  * categorias da grade e a linha Transferências.
  * @param {{knownEvents: any[], schedRows: any[], catById: Record<string, any>,
  *   aporteCatIds: Set<string>, fcEnd: Date, fcSet: Set<number>, isLiveWindow: boolean,
- *   labelOf?: (event: any) => string|null}} args
+ *   estimatorSet?: Set<number>, labelOf?: (event: any) => string|null}} args
+ *   estimatorSet: meses cujas agendas decidem se a categoria é guiada por agenda.
  */
 function _routeKnownEvents({ knownEvents, schedRows, catById, aporteCatIds, fcEnd, fcSet,
-  isLiveWindow, labelOf = () => null }) {
+  isLiveWindow, estimatorSet = fcSet, labelOf = () => null }) {
   // Os eventos conhecidos já aplicam o perímetro de caixa e a atribuição de
   // pagamentos a ocorrências.
   const schedAmt      = /** @type {Record<string, Record<number, number>>} */ ({});
@@ -358,7 +359,7 @@ function _routeKnownEvents({ knownEvents, schedRows, catById, aporteCatIds, fcEn
   const todayIso = dates.isoDate(new Date());
   const scheduleDriven = new Set();
   for (const r of schedRows) {
-    const occ = expandSchedule(r._date, r.next_date, fcEnd, fcSet);
+    const occ = expandSchedule(r._date, r.next_date, fcEnd, estimatorSet);
     if (!occ.length) continue;
     for (const { catId } of _scheduleRowFacts(r)) {
       if (catId && catById[catId]) scheduleDriven.add(catId);
@@ -822,6 +823,30 @@ function _inactiveTrackingPlan(db, budgetMode, fcMonths) {
   });
 }
 
+/** Janela da Projeção emitida (página, e-mail, cenário, MCP e registro): o mês em
+ * curso e os 12 meses completos seguintes, com 12 meses de histórico. */
+const PAGE_WINDOW = Object.freeze({ horizonMonths: 13, nMonths: 12 });
+
+/** Quantos meses do começo da janela ficam fora de totais, médias e comparações:
+ * o mês em curso, só na janela viva da Projeção. Quem pede outra janela soma tudo.
+ * @param {{horizonMonths?: number}} opts @param {boolean} isLiveWindow */
+function _totalsStart(opts, isLiveWindow) {
+  return isLiveWindow && opts.horizonMonths === PAGE_WINDOW.horizonMonths ? 1 : 0;
+}
+
+/** Os meses projetados e os que decidem o estimador de cada categoria. Na janela da
+ * Projeção o 13º mês fica fora destes, para não trocar o estimador dos 12 anteriores;
+ * nele, a ocorrência agendada substitui o histórico do próprio mês.
+ * @param {{horizonMonths?: number, fcEnd?: string}} opts
+ * @param {number[]} fcMonths @param {boolean} isLiveWindow */
+function _monthSets(opts, fcMonths, isLiveWindow) {
+  const fcSet = new Set(fcMonths);
+  const extended = _totalsStart(opts, isLiveWindow) > 0 && !opts.fcEnd;
+  const estimatorSet = extended
+    ? new Set(fcMonths.slice(0, PAGE_WINDOW.horizonMonths - 1)) : fcSet;
+  return { fcSet, estimatorSet };
+}
+
 /**
  * Janela de meses que o `_compute` usa: o teto histórico pedido (sem o corte
  * por falta de dados) e os meses de projeção. Pura de propósito — a página
@@ -941,7 +966,7 @@ function _compute(opts, db) {
   const histThroughInt = dates.abDateInt(
     dates.parseIso(dates.addDays(dates.isoDate(histEnd), -1)));
 
-  const fcSet = new Set(fcMonths);
+  const { fcSet, estimatorSet } = _monthSets(opts, fcMonths, isLiveWindow);
 
   const currentMo     = isLiveWindow ? _toMoInt(histEnd) : null;
   // Só o mês em curso (`currentMo`) usa os dois.
@@ -1151,7 +1176,7 @@ function _compute(opts, db) {
   }
   const { schedAmt, knownAmt, scheduleDriven, transferencias, transferenciasItens }
     = _routeKnownEvents({
-      knownEvents, schedRows, catById, aporteCatIds, fcEnd, fcSet, isLiveWindow,
+      knownEvents, schedRows, catById, aporteCatIds, fcEnd, fcSet, isLiveWindow, estimatorSet,
       labelOf: event => eventCounterparts.get(event.id) || eventNames.get(event.id)
         || event.category || null,
     });
@@ -1181,6 +1206,9 @@ function _compute(opts, db) {
     }
     const set12 = new Set(ano12);
     const fim12 = new Date(Math.floor(ano12[11] / 100), (ano12[11] % 100), 0);
+    // O 13º mês da janela recebe a própria ocorrência, sem mudar o divisor do ano.
+    const fimLigado = fcEnd > fim12 ? fcEnd : fim12;
+    const setLigado = new Set([...ano12, ...fcMonths]);
     for (const par of paresCadencia) {
       const cat = Object.values(catById).find(
         x => String(x.cat).trim().toLowerCase() === par.category.trim().toLowerCase());
@@ -1189,10 +1217,11 @@ function _compute(opts, db) {
       const meses = new Set();
       for (const r of schedRows) {
         if (!String(r.name || '').toLowerCase().includes(alvo)) continue;
-        for (const mo of expandSchedule(r._date, r.next_date, fim12, set12)) meses.add(mo);
+        for (const mo of expandSchedule(r._date, r.next_date, fimLigado, setLigado)) meses.add(mo);
       }
-      if (meses.size === 0) continue;
-      cadenceTotalOcorrencias[cat.id] = meses.size;
+      const noAno = [...meses].filter(mo => set12.has(mo)).length;
+      if (noAno === 0) continue;
+      cadenceTotalOcorrencias[cat.id] = noAno;
       cadenceMeses[cat.id] = [...meses].filter(mo => fcSet.has(mo));
     }
   }
@@ -1337,7 +1366,7 @@ function _compute(opts, db) {
         continue;
       }
       let estimate;
-      if (isDriven) {
+      if (isDriven || (!estimatorSet.has(mo) && schedAmt[c.id]?.[mo])) {
         const scheduled = schedAmt[c.id]?.[mo] || 0;
         estimate = scheduled !== 0 || budgetMode !== 'tracking'
           ? scheduled : (planByCategory[c.id]?.[mo] || 0);
@@ -1437,11 +1466,14 @@ function _compute(opts, db) {
     totalAvgBgtExp += Math.round(moVBgt.reduce((s, v) => s + v, 0) / nMonths);
   }
 
+  const inicioTotais = _totalsStart(opts, isLiveWindow);
+  const totalMonths = fcMonths.slice(inicioTotais);
+
   // ── Category summary for §4 (sorted by |delta|) ───────────────────────────────
   const catSummary = expCats.map(c => {
-    const fcTotal  = fcMonths.reduce((s, mo) => s + (catData[c.id].fc[mo] || 0), 0);
-    const runRate  = catData[c.id].med * fcMonths.length;
-    const bgtTotal = fcMonths.reduce((s, mo) => s + (planByCategory[c.id]?.[mo] || 0), 0);
+    const fcTotal  = totalMonths.reduce((s, mo) => s + (catData[c.id].fc[mo] || 0), 0);
+    const runRate  = catData[c.id].med * totalMonths.length;
+    const bgtTotal = totalMonths.reduce((s, mo) => s + (planByCategory[c.id]?.[mo] || 0), 0);
     const delta    = fcTotal - bgtTotal;
     return { ...c, fcTotal, runRate, bgtTotal, delta };
   })
@@ -1450,12 +1482,13 @@ function _compute(opts, db) {
 
   const totFcH2  = catSummary.reduce((s, c) => s + c.fcTotal, 0);
   const totBgtH2 = catSummary.reduce((s, c) => s + c.bgtTotal, 0);
-  const incFcH2  = fcMonths.reduce((s, mo) => s + (incFcHybrid[mo] || 0), 0);
-  const incBgtH2 = fcMonths.reduce((s, mo) => s + (incFcBgt[mo] || 0), 0);
+  const incFcH2  = totalMonths.reduce((s, mo) => s + (incFcHybrid[mo] || 0), 0);
+  const incBgtH2 = totalMonths.reduce((s, mo) => s + (incFcBgt[mo] || 0), 0);
 
   const trackingDivergences = budgetMode === 'tracking'
     ? computeForecastDivergences({
-      fcMonths, budgeted: planByCategory, budgetedMoSet, expCats, catData, incFcHybrid, incFcBgt,
+      fcMonths: totalMonths, budgeted: planByCategory, budgetedMoSet, expCats, catData,
+      incFcHybrid, incFcBgt,
     })
     : { divMonths: [], divergences: [], divergLabel: '', divTotals: { fcExp: 0, bgtExp: 0, fcInc: 0, bgtInc: 0 }, fcCrossesYear: false };
   const fundingDivergences = budgetMode === 'envelope'
@@ -1471,34 +1504,44 @@ function _compute(opts, db) {
       divMonths: [], divergLabel: '', divTotals: { forecast: 0, funded: 0, gap: 0 },
     };
   const inactiveTrackingPlan = _inactiveTrackingPlan(db, budgetMode, fcMonths);
-  const { divMonths, divergences, divergLabel, divTotals, fcCrossesYear } = trackingDivergences;
+  const { divMonths, divergences, divergLabel, divTotals } = trackingDivergences;
+  const fcCrossesYear = fcMonths.length > 0
+    && Math.floor(fcMonths[0] / 100) !== Math.floor(fcMonths[fcMonths.length - 1] / 100);
 
   // ── Pre-compute one-offs for the email renderer ───────────────────────────────
   // Ocorrência inferida (o Actual saltou o `next_date`) também entra no detalhe,
   // com a marca de divergência: o valor já está no fluxo/saldo conhecido.
-  const inferredOneoffs = knownEvents.filter(event => event.divergence === true).map(event => ({
+  // Só o teto da janela vale para a inferida: a atrasada de um mês anterior segue pendente.
+  const lastOneoffMonth = Math.max(...fcMonths);
+  const dueMonth = event => _toMoInt(
+    dates.parseIso(event.adjustedDueDate || event.originalDueDate || event.date));
+  const inferredOneoffs = knownEvents.filter(
+    event => event.divergence === true && dueMonth(event) <= lastOneoffMonth,
+  ).map(event => ({
     name: eventNames.get(event.id) || event.name || '',
-    occ: [_toMoInt(dates.parseIso(event.adjustedDueDate || event.originalDueDate || event.date))],
+    occ: [dueMonth(event)],
     amt: event.amount,
     catId: event.categoryId ?? null,
     divergence: true,
     next_date: 0,
   }));
+  const occurrencesOf = row =>
+    expandSchedule(row._date, row.next_date, fcEnd, fcSet);
   const oneoffs = /** @type {any[]} */ (inferredOneoffs).concat(schedRows
     .filter(row => {
       if (typeof row._date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(row._date)) {
-        return expandSchedule(row._date, row.next_date, fcEnd, fcSet).length > 0;
+        return occurrencesOf(row).length > 0;
       }
       let rule; try { rule = JSON.parse(row._date); } catch { return false; }
       // "Avulso" é o que não acontece todo mês — anual ainda cabe (visto do
       // grid mensal, parece um evento isolado). Semanal/diário não: são
       // claramente regulares, e cada ocorrência viraria uma linha própria.
       if (['monthly', 'weekly', 'daily'].includes(rule.frequency)) return false;
-      return expandSchedule(row._date, row.next_date, fcEnd, fcSet).length > 0;
+      return occurrencesOf(row).length > 0;
     })
     .flatMap(row => _scheduleRowFacts(row).map(fact => ({
       name:  row.name,
-      occ:   expandSchedule(row._date, row.next_date, fcEnd, fcSet),
+      occ:   occurrencesOf(row),
       amt:   fact.amount,
       catId: fact.categoryId,
       // Keep raw fields for CLI console renderer
@@ -1520,6 +1563,7 @@ function _compute(opts, db) {
   return {
     // Period metadata
     nMonths, histMonths, fcMonths, histLabel, fcLabel, MONTH_ABR, currentMo,
+    inicioTotais, totalLabel: totalMonths.length > 0 ? rangeLabel(totalMonths) : fcLabel,
     // Snapshot-loading contract: unlike histMonths, this retains the requested
     // ceiling so a second Envelope pass can discover funding before activity.
     budgetContextMonths: [...requestedHistMonths, ...fcMonths],
@@ -1794,7 +1838,7 @@ function _computeBig4Forecast(data, big4Cfg, moLabel) {
     return { investment: alvos.investment.amount, savings: alvos.savings.amount };
   };
   const avgPct = (pick) => {
-    const pcts = fcMonths
+    const pcts = fcMonths.slice(data.inicioTotais || 0)
       .map(ym => ({ inc: incFcHybrid[ym] || 0, amt: pick(aporteOf(ym)) }))
       .filter(row => row.inc > 0)
       .map(row => Math.round(row.amt / row.inc * 100));
@@ -2084,7 +2128,7 @@ function _shapeForecastMonths({
     });
     const { saldo, cashVariation } = breakdown;
     running += cashVariation;
-    resultado += saldo;
+    if (i >= (data.inicioTotais || 0)) resultado += saldo;
 
     const bgtOperational = expGrps
       .reduce((s, { grp }) => s + ((grpFcBgt[grp] || {})[ym] || 0), 0);
@@ -2225,11 +2269,11 @@ function shapeForecastForWeb(data, big4Cfg, saldoBase = 0, saldoHoje = saldoBase
     Object.values(sigmaByCat).reduce((s, v) => s + Math.pow(v, 2), 0)));
 
   const cumulative = months.map((m) => m.acumulado);
-  // saldoFimAno stays anchored to December of the series' starting year even
-  // when the rolling window extends past it; without a December in the series
-  // (legacy shapes), fall back to the last month.
-  const decIdx = fcMonths.length > 0
-    ? fcMonths.indexOf(Math.floor(fcMonths[0] / 100) * 100 + 12)
+  // saldoFimAno é dezembro do ano do primeiro mês somado: em dezembro, o do ano
+  // seguinte. Sem dezembro na janela (shapes legadas), vale o último mês.
+  const inicioTotais = Number(data.inicioTotais || 0);
+  const decIdx = fcMonths.length > inicioTotais
+    ? fcMonths.indexOf(Math.floor(fcMonths[inicioTotais] / 100) * 100 + 12)
     : -1;
   const saldo12m = cumulative.length > 0 ? cumulative[cumulative.length - 1] : 0;
   const saldoFimAno = decIdx >= 0 ? cumulative[decIdx] : saldo12m;
@@ -2343,6 +2387,7 @@ function shapeForecastForWeb(data, big4Cfg, saldoBase = 0, saldoHoje = saldoBase
     currentMo: data.currentMo ?? null,
     budgetMode: data.budgetMode || 'tracking', aporteCatIds: _aporteIds(data),
     mesesOrcados,
+    inicioTotais,
     budgetCoverage: budgetCoverage.slice(),
     incomeSources,
     kpis: {
@@ -2361,7 +2406,7 @@ function shapeForecastForWeb(data, big4Cfg, saldoBase = 0, saldoHoje = saldoBase
       // líquido ≤ 0 e sem orçado (reembolso), que a grade continua somando — o card
       // "Despesa" e a linha "Despesa total" mostravam números diferentes. Aporte
       // fica fora desta soma: é transferência, não despesa.
-      despesaTotal: months.reduce((s, m) => s + m.despesa, 0),
+      despesaTotal: months.slice(inicioTotais).reduce((s, m) => s + m.despesa, 0),
     },
     months,
     cumulative,
@@ -2393,6 +2438,7 @@ module.exports = {
   fetchBudgetForecastData,
   _routeKnownEvents,
   forecastWindowMonths,
+  PAGE_WINDOW,
   median,
   scheduleCategory,
   expandSchedule,

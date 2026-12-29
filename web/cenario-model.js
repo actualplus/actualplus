@@ -1034,7 +1034,11 @@
     return (data.divergences || []).map((/** @type {any} */ row) => {
       const own = projected.get(row.id);
       if (!own) return row;
-      const delta = own.reduce((sum, value, i) => sum + (!some || coverage[i] ? value : 0), 0);
+      // Payload antigo não traz `divMonths`: vale a regra da cobertura.
+      const compared = data.divMonths && data.divMonths.length ? new Set(data.divMonths) : null;
+      const counts = (/** @type {number} */ i) => (compared
+        ? compared.has(data.months[i].ym) : !some || coverage[i]);
+      const delta = own.reduce((sum, value, i) => sum + (counts(i) ? value : 0), 0);
       return { ...row, fcTotal: row.fcTotal + delta, delta: row.delta + delta };
     });
   }

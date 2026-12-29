@@ -548,6 +548,42 @@ function _windowPhrase(n) {
   return Model.windowPhrase(n);
 }
 
+/** @param {Array<{ym: number}>} months @returns {number[]} */
+function _yms(months) {
+  return months.map(function (m) { return m.ym; });
+}
+
+/** Posição do mês em curso na série, ou -1 quando ele entra nos totais (payload
+ * antigo ou janela sem mês em curso). @param {Array<number|null>} yms */
+function _currentIndex(yms) {
+  if (!_lastData || !Totais.inicioTotais(_lastData)) return -1;
+  return yms.indexOf(_lastData.currentMo);
+}
+
+/** Os mesmos rótulos, com o do mês em curso identificado.
+ * @param {string[]} labels @param {Array<number|null>} yms @returns {string[]} */
+function _markCurrent(labels, yms) {
+  var i = _currentIndex(yms);
+  var marked = labels.slice();
+  if (i >= 0) marked[i] = t('window.currentLabel', { month: labels[i] });
+  return marked;
+}
+
+/** Rótulos do eixo dos gráficos: "em curso" vai numa segunda linha.
+ * @param {string[]} labels @param {Array<number|null>} yms */
+function _axisLabels(labels, yms) {
+  var i = _currentIndex(yms);
+  return labels.map(function (label, j) {
+    return j === i ? [label, t('window.current')] : label;
+  });
+}
+
+/** Faixa dos meses que entram em totais, médias e comparações.
+ * @param {Array<{ym: number}>} months @param {number} start */
+function _totalsRange(months, start) {
+  return Model.rangeLabel(_yms(months.slice(start)));
+}
+
 /** Rótulos das colunas na régua única da página. @param {any[]} months */
 function _labels(months) {
   return Model.seriesLabels((months || []).map(function (m) { return m.ym; }));
@@ -574,7 +610,8 @@ function _renderHead(data, cen) {
   if (!fcHead) return;
   var k = data.kpis;
   var meses = cen.months || data.months || [];
-  var janela = _windowPhrase(meses.length);
+  var inicio = Totais.inicioTotais(data);
+  var janela = inicio ? _totalsRange(meses, inicio) : _windowPhrase(meses.length);
   var ultimo = meses.length ? meses[meses.length - 1] : null;
   var fim = ultimo && ultimo.ym != null ? Model.monthWithYear(ultimo.ym) : janela;
   // O juízo segue o RUNWAY, não o sinal do saldo. Colorir pelo sinal fazia o
@@ -690,8 +727,9 @@ function _big4MonthAmount(month, key) {
 }
 
 /** Receita, parcelas por pilar (valores) e não alocado do gráfico Big-4. */
-function _big4CardTotals(big4) {
-  var months = (big4 && big4.months) || [];
+/** @param {number} [start] */
+function _big4CardTotals(big4, start) {
+  var months = ((big4 && big4.months) || []).slice(start || 0);
   var income = _sumCompleto(months.map(function (m) { return m.inc; }));
   var parts = FC_B4_PILLARS.map(function (p) {
     return {
@@ -711,9 +749,11 @@ function _big4CardTotals(big4) {
   };
 }
 
-/** Primeiro e último pontos da série de patrimônio; fim `null` é indisponível. */
-function _nwCardTotals(nw) {
-  var serie = (nw && nw.serie) || [];
+/** Primeiro e último pontos da série de patrimônio; fim `null` é indisponível.
+ * A série abre no fechamento anterior à janela: `start` a leva ao fim do mês em
+ * curso. @param {number} [start] */
+function _nwCardTotals(nw, start) {
+  var serie = ((nw && nw.serie) || []).slice(start || 0);
   var first = serie.length ? serie[0] : null;
   var last = serie.length ? serie[serie.length - 1] : null;
   var parts = (nw && nw.parts) || {};
@@ -729,13 +769,16 @@ function _nwCardTotals(nw) {
 /** Tooltips dos quatro cards, na ordem de FC_BASE_TITLES. */
 function _cardTips(data, cen) {
   var months = cen.months || data.months || [];
-  var period = Model.rangeLabel(months.map(function (m) { return m.ym; }));
+  var start = Totais.inicioTotais(data);
+  var period = _totalsRange(months, start);
+  var currentOut = start > 0;
   var k = data.kpis || {};
   var income = cen.receitaTotal;
   var expense = cen.despesaTotal;
   var result = Number.isFinite(income) && Number.isFinite(expense) ? income - expense : null;
   var sumOf = function (field) {
-    var values = months.map(function (m) { return m[field]; });
+    var values = months.slice(start).map(
+      function (/** @type {Record<string, number>} */ m) { return m[field]; });
     return values.length > 0 && values.every(function (v) { return Number.isFinite(v); })
       ? values.reduce(function (s, v) { return s + v; }, 0) : null;
   };
@@ -745,23 +788,27 @@ function _cardTips(data, cen) {
   // Sem âncora de abertura, `saldo12m` é só o acumulado do período: não é
   // posição de caixa e não pode ser rotulado como fim da janela.
   var temAncora = Number.isFinite(k.saldoBase);
+  // Com o mês em curso fora dos totais, a conta parte do caixa no fim dele.
+  var opening = currentOut ? (cen.cumulative || [])[start - 1] : k.saldoBase;
   var cash = Model.cashCardTip({
-    orc: cen.orc, period: period, base: base,
-    opening: temAncora ? k.saldoBase : null,
+    orc: cen.orc, period: period, base: base, currentOut: currentOut,
+    openingMonth: currentOut ? Model.monthWithYear(months[start - 1].ym) : null,
+    opening: temAncora && Number.isFinite(opening) ? opening : null,
     income: income, expense: expense, result: result,
     contributions: sumOf('aportes'), transfers: sumOf('transferencias'),
     closing: !temAncora || cen.budgetIncomplete || !Number.isFinite(cen.saldo12m) ? null : cen.saldo12m,
     band: band, incomplete: !!cen.budgetIncomplete, anchorUnavailable: !temAncora,
   });
-  var rd = Model.rdCardTip({ orc: cen.orc, period: period, income: income, expense: expense });
-  var b4 = _big4CardTotals(cen.big4);
+  var rd = Model.rdCardTip({ orc: cen.orc, period: period, income: income, expense: expense,
+    currentOut: currentOut });
+  var b4 = _big4CardTotals(cen.big4, start);
   var alloc = Model.allocCardTip({
-    period: period, base: base, income: b4.income, parts: b4.parts,
+    period: period, base: base, income: b4.income, parts: b4.parts, currentOut: currentOut,
     free: b4.free, incomplete: b4.incomplete,
   });
-  var nw = _nwCardTotals(cen.netWorth);
+  var nw = _nwCardTotals(cen.netWorth, start);
   var nwTip = Model.nwCardTip({
-    period: period, base: base, cash: nw.cash, offBudget: nw.offBudget,
+    period: period, base: base, currentOut: currentOut, cash: nw.cash, offBudget: nw.offBudget,
     result: nw.result, variation: nw.variation, endUnavailable: nw.endUnavailable,
   });
   return [cash, rd, alloc, nwTip];
@@ -812,7 +859,9 @@ function _renderComparison() {
   window.CenarioComparacao.render(fcCompare, {
     columns: changed ? _comparisonColumns(_lastData) : null,
     months: months,
-    period: Model.rangeLabel(months.map(function (m) { return m.ym; })),
+    period: Totais.inicioTotais(_lastData)
+      ? t('window.withoutCurrent', { period: _totalsRange(months, Totais.inicioTotais(_lastData)) })
+      : _totalsRange(months, 0),
     base: Totais.isEnvelope(_lastData) ? t('toolbar.envelopeName')
       : t(_fcBase === FC_BASE_ORC ? 'compare.baseOrc' : 'compare.baseProj'),
   });
@@ -1723,7 +1772,8 @@ function _renderChartAcum(data, cen) {
     return;
   }
   if (fcChartAcumCard) fcChartAcumCard.hidden = false;
-  var labels = _labels(data.months);
+  var yms = _yms(data.months);
+  var labels = _markCurrent(_labels(data.months), yms);
   var values = cen.cumulative.map(function (v) { return v == null ? null : v / 100; });
   var c      = Charts.chartColors();
   var zeroCol = Charts.cssVar('--border3') || c.muted;
@@ -1748,7 +1798,7 @@ function _renderChartAcum(data, cen) {
     type: 'line',
     plugins: plugins,
     data: {
-      labels: labels,
+      labels: _axisLabels(_labels(data.months), yms),
       datasets: [{
         data: values,
         borderColor: lastValue == null ? c.muted : (lastValue >= 0 ? c.green : c.red),
@@ -1810,7 +1860,8 @@ function _renderChartRd(data, cen) {
     return;
   }
   if (fcChartRdCard) fcChartRdCard.hidden = false;
-  var labels   = _labels(data.months);
+  var yms      = _yms(data.months);
+  var labels   = _markCurrent(_labels(data.months), yms);
   var receitas = cen.months.map(function (m) { return m.receita == null ? null : m.receita / 100; });
   var despesas = cen.months.map(function (m) { return m.despesa == null ? null : m.despesa / 100; });
   var c        = Charts.chartColors();
@@ -1825,7 +1876,7 @@ function _renderChartRd(data, cen) {
     type: 'bar',
     plugins: [_yearBoundary(data)],
     data: {
-      labels: labels,
+      labels: _axisLabels(_labels(data.months), yms),
       datasets: [
         {
           label: t('chart.income'),
@@ -1890,9 +1941,9 @@ function _renderChartB4(big4, cen) {
   }
   if (fcChartB4Card) fcChartB4Card.hidden = false;
   var months  = big4.months;
-  var labels  = Model.seriesLabels(months.map(function (m) { return m.ym; }));
-  var c       = Charts.chartColors();
-  var surface = Charts.cssVar('--surface2');
+  var yms = _yms(months);
+  var labels  = _markCurrent(Model.seriesLabels(yms), yms);
+  var c = Charts.chartColors(), surface = Charts.cssVar('--surface2');
 
   // Cada pilar vira um dataset empilhado; Outros (despesa fora dos 4 pilares,
   // mesma classificação da grade abaixo) fica logo antes de Não alocado (nome do
@@ -1947,7 +1998,7 @@ function _renderChartB4(big4, cen) {
 
   _chartB4 = new window.Chart(fcCanvasB4, {
     type: 'bar',
-    data: { labels: labels, datasets: datasets },
+    data: { labels: _axisLabels(Model.seriesLabels(yms), yms), datasets: datasets },
     options: Charts.defaultOptions({
       plugins: {
         legend: { display: false },
@@ -2020,12 +2071,14 @@ function _renderChartNw(cen) {
   var labels = (nwYms ? Model.seriesLabels(nwYms) : (nw.labels || [])).slice();
   // O primeiro ponto é anterior à janela: sem dizer o que é, o gráfico parece começar no mês errado.
   if (labels.length) labels[0] = t('chart.nwAnchor', { label: labels[0] });
-  var rows = labels.map(function (label, i) {
+  // O ponto 0 é a âncora, anterior à janela.
+  var pontos = [/** @type {number|null} */ (null)].concat((nwYms || []).slice(1));
+  var rows = _markCurrent(labels, pontos).map(function (label, i) {
     return reais[i] == null
       ? t('chart.noBudgetMonth', { label: label })
       : t('chart.balance', { label: label, amount: Charts.money(reais[i]) });
   });
-  var primeiro = reais[0];
+  var primeiro = reais[Totais.inicioTotais(_lastData)];
   var ultimo = null;
   for (var k = reais.length - 1; k >= 0; k--) {
     if (reais[k] != null) { ultimo = reais[k]; break; }
@@ -2043,7 +2096,7 @@ function _renderChartNw(cen) {
       color: function (v) { return Charts.netWorthColor(v, c); },
     })],
     data: {
-      labels: labels,
+      labels: _axisLabels(labels, pontos),
       datasets: [{
         label: t('chart.netWorth'),
         data: reais,
@@ -2228,6 +2281,15 @@ function _bucketCellTips(b, bv, bOff, labels, despesas, receita, cen) {
   });
 }
 
+/** Segunda linha do cabeçalho da coluna do mês em curso.
+ * @param {Array<{ym: number}>} months */
+function _currentNotes(months) {
+  var notes = /** @type {Record<number, string>} */ ({});
+  var i = _currentIndex(_yms(months));
+  if (i >= 0) notes[i] = t('window.current');
+  return notes;
+}
+
 function _renderGrade(data, cen) {
   if (!data.months.length) {
     fcGrade.innerHTML = emptyState(t('grade.noMonths'));
@@ -2300,7 +2362,13 @@ function _renderGrade(data, cen) {
       .filter(function (r) { return !!r; });
   }
 
-  var allocSummary = gradeAllocHtml(receita, Object.assign({ livre: T.naoAlocado }, T.bucketVals));
+  var inicio = Totais.inicioTotais(data);
+  var somadas = /** @type {Record<string, Array<number|null>>} */ ({});
+  Object.keys(T.bucketVals).concat('livre').forEach(function (key) {
+    somadas[key] = ((key === 'livre' ? T.naoAlocado : T.bucketVals[key]) || []).slice(inicio);
+  });
+  var allocSummary = gradeAllocHtml(receita.slice(inicio), somadas, inicio
+    ? { note: t('window.totalsTip', { period: _totalsRange(months, inicio) }) } : undefined);
 
   // `fc-income-source` NÃO foi renomeado na Task 1, e continua assim de
   // propósito: é marcador da linha de fonte de receita do what-if, que só a
@@ -2422,6 +2490,7 @@ function _renderGrade(data, cen) {
     '<div class="tscroll" style="--stick:140px">' +
     gradeTable({
       columns: labels,
+      columnNotes: _currentNotes(months),
       labelHead: t('grade.labelHead'),
       labelVar: '--grade-lbl',
       rows: rows,
@@ -2769,7 +2838,6 @@ function _projecaoRowsHtml(projecao, view, piso) {
   // coluna Data continua.
   var lastDate = '';
   return projecao.map(function (p, index) {
-    var dLbl = fmtDayMonth(p.date);
     var dayStart = p.date !== lastDate;
     var dayLabel = fmtDayHeader(p.date);
     lastDate = p.date;
@@ -2800,7 +2868,7 @@ function _projecaoRowsHtml(projecao, view, piso) {
       + (dayStart ? ' data-prj-day-start="1"' : '')
       + (index >= PRJ_PAGE_SIZE ? ' hidden' : '')
       + (rowTip ? ' data-tooltip="' + esc(rowTip) + '"' : '') + '>' +
-      '<span class="cell-mut">' + esc(dLbl) + '</span>' +
+      dateCellHtml(p.date, 'cell-mut') +
       '<span class="txn-desc"><span class="txn-desc-text trunc">' + esc(_cashRowName(p)) + '</span>'
         + installmentChipHtml(p, { readOnly: true })
         + (p.estimated ? '<span class="pill pill--sm pill--warn fc-estimate-badge" data-tooltip="'
@@ -2863,8 +2931,8 @@ function _renderProjecaoTable(view) {
       // Grupo foi suprimido (metadado redundante com a categoria). No mobile os
       // valores cabem em 78px ("−R$ 12.345,67") e o que sobra vai para a
       // Descrição, que é o identificador da linha e estava em 79px.
-      // Gramática de distribuição: ID = Data (40px fixo, cola no conteúdo — a
-      // Data não é `.num`, então "20/06" mede ~35px e o header "DATA" ~38px) ·
+      // Gramática de distribuição: ID = Data (42px fixo, cola no conteúdo — a
+      // Data não é `.num`; a data mais larga, "Sep 30" em inglês, mede ~42px) ·
       // PRIMARY = Descrição (a ÚNICA `1fr` — a sobra vira respiro depois do
       // texto) · SECONDARY = Categoria (track determinístico pela viewport para
       // todas as linhas começarem no mesmo x; cai no mobile) · MONEY = Valor e
@@ -2872,9 +2940,9 @@ function _renderProjecaoTable(view) {
       // No desktop a Categoria tem os 190px de Transações: o nome mais longo
       // medido pede 178px a 12px, e a 160px ele quebrava em duas linhas.
       + '<div class="dtable" id="fc-prj-table" data-prj-page="0" '
-      + 'style="--cols:40px minmax(95px,1fr) clamp(96px,20vw,160px) repeat(2, minmax(88px,var(--dt-money))); '
+      + 'style="--cols:42px minmax(95px,1fr) clamp(96px,20vw,160px) repeat(2, minmax(88px,var(--dt-money))); '
       + '--cols-sm:minmax(0,1fr) repeat(2, minmax(84px,92px)); '
-      + '--cols-lg:40px minmax(95px,1fr) 190px repeat(2, minmax(88px,var(--dt-money)))">'
+      + '--cols-lg:42px minmax(95px,1fr) 190px repeat(2, minmax(88px,var(--dt-money)))">'
       + '<div class="dtable-hd"><span>' + tx('proj.date') + '</span><span class="trunc">' + tx('proj.description') + '</span>'
       + '<span class="trunc cell-drop">' + tx('proj.category') + '</span>'
       + '<span class="num">' + tx('proj.amount') + '</span><span class="num">' + tx('proj.cumulative') + '</span></div>'
@@ -3014,7 +3082,7 @@ function _instCells(label, count, amount) {
 
 /** @param {any} parcel */
 function _instItemHtml(parcel) {
-  return '<li><span class="cell-mut">' + esc(fmtDayMonth(parcel.date)) + '</span>'
+  return '<li>' + dateCellHtml(parcel.date, 'cell-mut')
     + '<span class="fc-inst-name"><span class="trunc">' + esc(parcel.name || '—') + '</span>'
     + '<span class="chip chip--sm txn-installment-chip">' + esc((parcel.number ?? '?') + '/' + (parcel.total ?? '?')) + '</span></span>'
     + _instOutflow(parcel.amount) + '</li>';

@@ -40,11 +40,21 @@
   }
 
   /** Orçado abre somente com cobertura completa; a parcial fica à escolha do
-   * usuário. @param {any} data */
+   * usuário. Julga o mês em curso e os 11 seguintes: o último mês da janela,
+   * que costuma ainda não ter orçamento, aparece como lacuna sem trocar a base.
+   * @param {any} data */
   function baseInicial(data) {
-    const coverage = budgetCoverage(data);
+    const all = budgetCoverage(data);
+    const coverage = all.slice(0, all.length - inicioTotais(data));
     return !isEnvelope(data) && coverage.length > 0 && coverage.every(Boolean)
       ? BASE_ORC : BASE_PROJ;
+  }
+
+  /** Quantos meses do começo ficam fora de totais, médias e comparações (o mês
+   * em curso). Payload antigo (cache) não traz o campo e soma tudo.
+   * @param {{inicioTotais?: number}|null|undefined} data @returns {number} */
+  function inicioTotais(data) {
+    return (data && data.inicioTotais) || 0;
   }
 
   // Série de uma categoria/grupo/bucket na base pedida. Payloads antigos (cache
@@ -182,7 +192,8 @@
       cumulative: data.cumulative || [],
       saldoFimAno: k.saldoFimAno,
       saldo12m: k.saldo12m,
-      result12m: Number.isFinite(k.result12m) ? k.result12m : sumComplete(grade.saldo),
+      result12m: Number.isFinite(k.result12m)
+        ? k.result12m : sumComplete(grade.saldo.slice(inicioTotais(data))),
       despesaTotal: k.despesaTotal,
       receitaTotal: k.receitaTotal,
     };
@@ -204,9 +215,11 @@
       // vira "—" na grade, e não pode virar "orçou zero".
       saldoOrcado: (!orc && !coverage[i]) ? null : referencia[i],
     }));
-    // Mesma regra do servidor: dezembro do ano em que a série começa; sem
+    // Mesma regra do servidor: dezembro do ano do primeiro mês somado; sem
     // dezembro na janela (shapes legadas), cai no fim da série.
-    const alvoDez = Math.floor(months[0].ym / 100) * 100 + 12;
+    const inicio = inicioTotais(data);
+    const primeiro = months[inicio] || months[0];
+    const alvoDez = Math.floor(primeiro.ym / 100) * 100 + 12;
     const decIdx = months.findLastIndex((/** @type {any} */ m) => m.ym === alvoDez);
     const ultimo = grade.acumulado[grade.acumulado.length - 1];
     return {
@@ -215,9 +228,9 @@
       cumulative: grade.acumulado,
       saldoFimAno: decIdx >= 0 ? grade.acumulado[decIdx] : ultimo,
       saldo12m: ultimo,
-      result12m: sumComplete(grade.saldo),
-      despesaTotal: sumComplete(grade.despesa),
-      receitaTotal: sumComplete(grade.receita),
+      result12m: sumComplete(grade.saldo.slice(inicio)),
+      despesaTotal: sumComplete(grade.despesa.slice(inicio)),
+      receitaTotal: sumComplete(grade.receita.slice(inicio)),
     };
   }
 
@@ -228,7 +241,8 @@
   function totais(data, orc, disabled) {
     const months = data.months || [];
     const grade = gradeTotals(data, orc, disabled);
-    const comum = { grade, orc, envelope: isEnvelope(data), ativo: false, recalculado: false };
+    const comum = { grade, orc, envelope: isEnvelope(data), inicioTotais: inicioTotais(data),
+      ativo: false, recalculado: false };
     if (!orc && !data.scenarioOps && (!disabled.size || !months.length)) {
       return { ...comum, ..._publicados(data, grade) };
     }
@@ -258,5 +272,5 @@
   }
 
   return { BASE_ORC, BASE_PROJ, DAILY_KEYS, FUTURE_KEYS, budgetCoverage, isEnvelope, temOrcado,
-    baseInicial, catValues, porBase };
+    baseInicial, catValues, porBase, inicioTotais };
 }));

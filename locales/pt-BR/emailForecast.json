@@ -12,7 +12,8 @@
     "tracking": "Margem projetada",
     "envelope": "Margem projetada · Envelope",
     "trackingContext": "cenário híbrido",
-    "envelopeContext": "projeção comportamental; capacidade separada"
+    "envelopeContext": "projeção comportamental; capacidade separada",
+    "currentOut": "{{period}} · sem o mês em curso"
   },
   "priority": {
     "deficit": "A janela projetada fecha com déficit de {{amount}}.",
@@ -45,7 +46,8 @@
     "envelopeNote": "Só o mês em andamento usa a capacidade registrada no Envelope. Nos meses futuros, a capacidade é definida mês a mês e não reutiliza carry-over.",
     "note": "Cenário híbrido: agendamento quando existe, mediana histórica no restante.",
     "result": "Resultado",
-    "cashVariation": "Variação de caixa"
+    "cashVariation": "Variação de caixa",
+    "current": "{{month}} · em curso"
   },
   "oneoffs": {
     "title": "Avulsos",

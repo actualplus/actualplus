@@ -52,7 +52,7 @@ async function renderForecast(page, locale, mutate) {
   await page.evaluate(() => {
     const w = /** @type {any} */ (window);
     for (const name of ['esc', 'bankAvatar', 'bankLogoHtml', 'txnAccountHtml', 'txnCategoryBadge',
-      'txnRowHtml', 'categoryIconHtml', 'lateSeverity', 'schedStatusBadge', 'legendHtml', 'emptyState',
+      'txnRowHtml', 'dateCellHtml', 'categoryIconHtml', 'lateSeverity', 'schedStatusBadge', 'legendHtml', 'emptyState',
       'offlineEmptyState', 'infoIcon', 'chartSummary', 'chartCard', 'chartCardEmpty', 'listMoreHtml',
       'gradeTable', 'gradeCellHtml', 'gradeVal', 'gradeAllocHtml', 'gradeShareTip', 'gradeFreeTip', 'compactSelect',
       'gradeReservaTip', 'noteFactsHtml', 'installmentChipHtml', 'paginationWindow', 'paginationControls']) {

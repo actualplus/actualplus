@@ -306,6 +306,19 @@
     return off + usd;
   }
 
+  /** Célula de data de coluna estreita: sempre "dd/MM". De outro ano, a data
+   * completa vai no `data-tooltip` — escrita na célula ela invade o vizinho.
+   * @param {string|null|undefined} iso @param {string} className
+   * @param {string} [mark] marca escrita depois da data, dentro da célula
+   * @returns {string} */
+  function dateCellHtml(iso, className, mark) {
+    var short = iso ? Fmt.fmtDayMonth(iso, { omitYear: true }) : '—';
+    var full = iso ? Fmt.fmtDayMonth(iso) : short;
+    var tooltip = full === short ? '' : ' data-tooltip="' + esc(full) + '"';
+    var extra = mark ? '<span class="txn-future">' + esc(mark) + '</span>' : '';
+    return '<span class="' + esc(className) + '"' + tooltip + '>' + esc(short) + extra + '</span>';
+  }
+
   /** Linha canônica de transação com data (Dashboard e Contas). Transações usa
    * a sua própria linha — lá não há coluna de data (as linhas são agrupadas por
    * dia) e o rótulo de conta entra na descrição —, mas o badge e o valor saem
@@ -352,12 +365,9 @@
     var future = Fmt.isFutureDate(t.date);
     var showAccount = opts && opts.showAccount === true;
     // A marca mora na CÉLULA DA DATA, abaixo dela: presa à descrição ela
-    // flutuava no meio da linha, longe da data que a explica. Na célula (36px,
-    // 34px no card de Últimas) o chip de 11px desce sozinho para a segunda
-    // linha; onde houver folga ele fica ao lado, no mesmo flex.
-    var dateCell = '<span class="txn-date">' + esc(Fmt.fmtDayMonth(t.date))
-      + (future ? '<span class="txn-future">' + esc(message('transaction.future', 'futura')) + '</span>' : '')
-      + '</span>';
+    // flutuava no meio da linha, longe da data que a explica. Na célula (42px) o
+    // chip de 11px desce sozinho para a segunda linha; com folga fica ao lado.
+    var dateCell = dateCellHtml(t.date, 'txn-date', future ? message('transaction.future', 'futura') : '');
     return '<div class="txn-row' + (showAccount ? ' txn-row--account' : '') + '">'
       + dateCell
       + '<span class="txn-desc"><span class="txn-desc-text'
@@ -819,14 +829,18 @@
    * pintado por cima da primeira coluna de valores. `avg` (opt-in) acrescenta
    * a coluna final de média — sem ele a saída é a de sempre.
    * @param {{columns: string[], labelHead: string, labelVar: string, rows: any[],
-   *   avg?: {label: string}, dobra?: {prefix: string, abertos: Record<string, boolean>}}} spec
+   *   avg?: {label: string}, dobra?: {prefix: string, abertos: Record<string, boolean>},
+   *   columnNotes?: Record<number, string>}} spec  `columnNotes`: segunda linha do
+   *   cabeçalho, por índice de coluna
    * @returns {string} */
   function gradeTable(spec) {
     var cols = spec.columns || [];
     var avg = spec.avg || null;
     var dobra = spec.dobra || null;
-    var hdr = cols.map(function (c) {
-      return '<div class="grade-th" role="columnheader">' + esc(c) + '</div>';
+    var notes = spec.columnNotes || {};
+    var hdr = cols.map(function (c, i) {
+      return '<div class="grade-th" role="columnheader">' + esc(c)
+        + (notes[i] ? ' <span class="grade-th-note">' + esc(notes[i]) + '</span>' : '') + '</div>';
     }).join('') + (avg ? '<div class="grade-th" role="columnheader">' + esc(avg.label) + '</div>' : '');
     return '<div class="grade" role="table" style="grid-template-columns: var(' + spec.labelVar
       + ') repeat(' + (cols.length + (avg ? 1 : 0)) + ', minmax(66px, auto))">'
@@ -853,7 +867,8 @@
    * receita. Mês sem receita (lacuna) fica fora de numerador e denominador.
    * @param {Array<number|null>} receita
    * @param {Record<string, Array<number|null>|undefined>} series  por chave de GRADE_ALLOC_PARTS
-   * @param {{livreLabel?: string}} [opts]  nome da última parte quando a página a chama de outra forma
+   * @param {{livreLabel?: string, note?: string}} [opts]  nome da última parte quando a página a
+   *   chama de outra forma; `note` diz no tooltip que período a parte soma
    * @returns {string} */
   function gradeAllocHtml(receita, series, opts) {
     return '<div class="grade-alloc" role="group" aria-label="' + esc(message('grade.incomeShare', 'Parte da receita no período')) + '">'
@@ -867,7 +882,8 @@
         });
         var share = Fmt.pct(amount, income);
         return '<span class="grade-alloc-item grade-alloc-item--' + part.key + '"'
-          + ' data-tooltip="' + esc(message('grade.incomeShareTip', share + '% da receita no período', { percent: Fmt.fmtPercent(share / 100) })) + '">'
+          + ' data-tooltip="' + esc(message('grade.incomeShareTip', share + '% da receita no período', { percent: Fmt.fmtPercent(share / 100) })
+            + (opts && opts.note ? ' · ' + opts.note : '')) + '">'
           + '<span class="grade-alloc-dot" aria-hidden="true"></span>'
           + esc(part.key === 'livre' && opts && opts.livreLabel ? opts.livreLabel : part.label)
           + ' <strong>' + share + '%</strong></span>';
@@ -1036,6 +1052,7 @@
     txnLineBadge: txnLineBadge,
     txnScopeHtml: txnScopeHtml,
     txnRowHtml: txnRowHtml,
+    dateCellHtml: dateCellHtml,
     installmentChipHtml: installmentChipHtml,
     lateSeverity: lateSeverity,
     schedStatusBadge: schedStatusBadge,

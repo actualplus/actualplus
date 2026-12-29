@@ -4707,7 +4707,7 @@ a.glist-row:hover, a.glist-row:focus-visible { background: var(--hover-bg); }
 .cat-row--toggle.open + .cat-txns { display: block; }
 .cat-txn {
   display: grid;
-  grid-template-columns: 40px 1fr auto;
+  grid-template-columns: 50px 1fr auto;
   column-gap: var(--space-2-5);
   align-items: baseline;
   padding: var(--space-1-5) var(--space-4) var(--space-1-5) 36px;
@@ -4974,7 +4974,7 @@ details[open] > summary::before { transform: rotate(90deg); }
 
 .txn-row {
   display: grid;
-  /* Gramática de distribuição: ID (data 36px) · PRIMARY (descrição `1fr`, toda
+  /* Gramática de distribuição: ID (data 42px) · PRIMARY (descrição `1fr`, toda
      a folga) · SECONDARY (categoria, `var(--txn-cat)`) · MONEY (valor,
      `minmax(piso, var(--dt-money))` — bloco alinhado). No DESKTOP `--txn-cat` é
      largura FIXA (bloco @media abaixo) — sem isso o `max-content` variava por
@@ -4983,7 +4983,7 @@ details[open] > summary::before { transform: rotate(90deg); }
      `minmax(96px,max-content)`: pouca folga para dançar e a coluna cede à
      descrição. */
   --txn-cat: minmax(96px, max-content);
-  grid-template-columns: 36px minmax(0,1fr) var(--txn-cat) minmax(88px,var(--dt-money));
+  grid-template-columns: 42px minmax(0,1fr) var(--txn-cat) minmax(88px,var(--dt-money));
   gap: var(--space-2);
   align-items: center;
   padding: 5px 0;
@@ -5015,9 +5015,9 @@ details[open] > summary::before { transform: rotate(90deg); }
 .acct-card .txn-list > :not(.txn-row) { padding-inline: var(--space-4); }
 /* Base histórica de Últimas sem a coluna Conta. O Dashboard ativa a variante
    de cinco colunas abaixo: Data · Descrição · Conta · Categoria · Valor. */
-.upc-card .txn-row { grid-template-columns: 34px minmax(0,1fr) 22px 100px; }
+.upc-card .txn-row { grid-template-columns: 42px minmax(0,1fr) 22px 100px; }
 .upc-card .txn-row--account {
-  grid-template-columns: 34px minmax(0,1fr) 28px 22px 100px;
+  grid-template-columns: 42px minmax(0,1fr) 28px 22px 100px;
 }
 
 /* Data e, quando o lançamento é pós-datado, a marca "futura" na MESMA célula:
@@ -6225,7 +6225,7 @@ details[open] > summary::before { transform: rotate(90deg); }
 @media (max-width: 480px) {
   .upc-link { min-height: 44px; margin-block: -10px; }
 }
-.sched-row { display:grid; grid-template-columns:var(--cols, 34px minmax(0,1fr) 28px 22px 100px); gap:var(--space-2); align-items:center; }
+.sched-row { display:grid; grid-template-columns:var(--cols, 42px minmax(0,1fr) 28px 22px 100px); gap:var(--space-2); align-items:center; }
 .sched-row { padding:5px 0; border-bottom:1px solid var(--border); font-size:var(--type-body); }
 .sched-row:last-child { border-bottom:none; }
 /* Conta + ícone da categoria: no desktop são células do grid (display:contents,
@@ -6408,7 +6408,7 @@ details[open] > summary::before { transform: rotate(90deg); }
 @media (max-width:480px) {
   /* Valor em 88px: um valor de 5 dígitos com sinal mede ~84px; os 100px
      deixavam 16px de vão que faltavam ao nome. */
-  .sched-row { grid-template-columns:var(--cols-sm, var(--cols, 34px minmax(0,1fr) 28px 22px 88px)); }
+  .sched-row { grid-template-columns:var(--cols-sm, var(--cols, 42px minmax(0,1fr) 28px 22px 88px)); }
 }
 /* Texto completo da célula de ícone (nome da categoria / rótulo da
    transferência): oculto por padrão no Dashboard — em telas estreitas a
@@ -6425,7 +6425,7 @@ details[open] > summary::before { transform: rotate(90deg); }
    visível. */
 .upc-card .ico-txt { display:none; }
 @container (min-width: 520px) {
-  .upc-card .txn-row { grid-template-columns: 34px minmax(0,1fr) 200px 110px; }
+  .upc-card .txn-row { grid-template-columns: 42px minmax(0,1fr) 200px 110px; }
   .upc-card .ico-txt { display:inline; }
   .upc-card .cat-ico, .upc-card .sched-ico { text-align:left; }
   .upc-card .txn-cat { max-width:none; justify-self:start; }
@@ -6435,7 +6435,7 @@ details[open] > summary::before { transform: rotate(90deg); }
      então anda junto das duas regras abaixo. */
   .upc-card .txn-row--account,
   .upc-card .sched-row {
-    grid-template-columns: 34px minmax(0,1fr) 28px 22px 100px;
+    grid-template-columns: 42px minmax(0,1fr) 28px 22px 100px;
   }
   .upc-card .txn-row--account .ico-txt,
   .upc-card .sched-row .ico-txt { display:none; }
@@ -6452,7 +6452,7 @@ details[open] > summary::before { transform: rotate(90deg); }
 @container (min-width: 680px) {
   .upc-card .txn-row--account,
   .upc-card .sched-row {
-    grid-template-columns: 34px minmax(0,1fr) minmax(140px,156px) 224px 110px;
+    grid-template-columns: 42px minmax(0,1fr) minmax(140px,156px) 224px 110px;
   }
   .upc-card .txn-row--account .ico-txt,
   .upc-card .sched-row .ico-txt { display:inline; }
@@ -6483,7 +6483,7 @@ details[open] > summary::before { transform: rotate(90deg); }
    o formato compacto de uma linha se mantém. */
 @container (max-width: 269px) {
   .upc-card .sched-row {
-    grid-template-columns: 34px minmax(0, 1fr) max-content;
+    grid-template-columns: 42px minmax(0, 1fr) max-content;
     grid-template-areas: "date name amount" "account account category";
     row-gap: var(--space-1); padding-block: var(--space-2);
   }
@@ -7930,19 +7930,16 @@ button.trx-rev-hdr:focus-visible { outline: 2px solid var(--focus-ring); outline
    1165px fechada) e um breakpoint de viewport decidiria certo numa e errado na
    outra. Bônus: não gasta degrau do ratchet T31, que só governa @media.
 
-   O limiar de 1060px vem de medição com o caso completo de 12 meses,
-   que é o pior caso: 200 + 12×66 = 992px de grade contra os 1026px de scroller
-   que um container de 1060 oferece. Abaixo disso o rótulo fica em 140px, senão
-   a grade passaria a rolar horizontalmente a 1280px com a sidebar aberta —
-   onde ela cabia.
+   O limiar vem da conta do pior caso, os 13 meses da Projeção: 200 + 13×66 =
+   1058px de grade, que cabem no scroller de um container de 1100 (1066px).
+   Abaixo disso o rótulo fica em 140px.
 
-   O segundo degrau (1100px) é o que deixa o nome de categoria em UMA linha: a
+   O segundo degrau (1140px) é o que deixa o nome de categoria em UMA linha: a
    célula quebra em vez de cortar, e o rótulo de categoria tem 44px de recuo e
    respiro — em 200px sobram 156px para um nome que pede até 178px (medido a
-   12px, Chromium e WebKit). 232px dão 188px. Com 12 meses: 232 + 12×66 =
-   1024px contra os 1066px de scroller de um container de 1100, a mesma folga
-   do primeiro degrau. Entre 1060 e 1099 o rótulo fica em 200px e o nome longo
-   quebra em duas linhas. */
+   12px, Chromium e WebKit). 232px dão 188px: 232 + 13×66 = 1090px contra
+   1106px de scroller. Entre os dois o rótulo fica em 200px e o nome longo quebra em duas
+   linhas. */
 /* `container-type` mora numa CLASSE porque a grade tem dois mounts: #fc-grade
    (Projeção) e #rel-grade (Relatórios). Ancorada no ID, a @container que
    alarga --grade-lbl não resolveria na segunda página, e a coluna de rótulo
@@ -8020,14 +8017,14 @@ button.trx-rev-hdr:focus-visible { outline: 2px solid var(--focus-ring); outline
 .grade-alloc-item--livre {
   --fc-alloc-color: var(--seg-free);
 }
-@container (min-width: 1060px) {
+@container (min-width: 1100px) {
   .grade-card { --grade-lbl: 200px; }
-  /* A grade não rola quando o rótulo largo vale (992px cabem nos 1026px), mas
-     rola com mais de 12 meses configurados — e aí o scroll-padding tem que
+  /* A grade não rola quando o rótulo largo vale (1058px cabem no scroller), mas
+     rola com mais de 13 meses configurados — e aí o scroll-padding tem que
      acompanhar o track, senão a coluna pousa 60px por baixo da coluna fixa. */
   .grade-card .tscroll { scroll-padding-left: var(--grade-lbl); }
 }
-@container (min-width: 1100px) {
+@container (min-width: 1140px) {
   .grade-card { --grade-lbl: 232px; }
 }
 .grade {
@@ -8053,6 +8050,12 @@ button.trx-rev-hdr:focus-visible { outline: 2px solid var(--focus-ring); outline
   letter-spacing: var(--th-ls);
   padding: var(--space-1) var(--space-2) var(--space-1) 0;
   border-bottom: 1px solid var(--border);
+}
+.grade-th-note {
+  display: block;
+  text-transform: none;
+  letter-spacing: normal;
+  font-weight: var(--fw-normal);
 }
 /* Label column (first child of every row).
    `overflow:hidden` + `text-overflow:ellipsis` são obrigatórios com o `nowrap`:
@@ -8304,7 +8307,7 @@ button.trx-rev-hdr:focus-visible { outline: 2px solid var(--focus-ring); outline
 .fc-inst-month > summary:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: var(--radius-xs); }
 .fc-inst-items { list-style: none; margin: 0; padding: var(--space-1) 0 var(--space-2) calc(12px + var(--space-3)); }
 .fc-inst-items li {
-  display: grid; grid-template-columns: 40px minmax(0, 1fr) minmax(84px, var(--dt-money));
+  display: grid; grid-template-columns: 42px minmax(0, 1fr) minmax(84px, var(--dt-money));
   column-gap: var(--space-2); align-items: center; padding-block: var(--space-1); font-size: var(--type-secondary);
 }
 .fc-inst-name { display: flex; align-items: center; gap: var(--space-1-5); min-width: 0; }
@@ -9196,7 +9199,7 @@ select.sel.cfg-chipsel--add { color: var(--text2); background-color: transparent
      5 dígitos mede ~81px), a categoria por extenso desce para a segunda. Com o
      valor numa faixa própria cada lançamento media ~80px; a categoria segue
      legível sem tooltip. */
-  .acct-card .txn-list .txn-row { grid-template-columns: 36px minmax(0, 1fr) max-content; row-gap: 2px; }
+  .acct-card .txn-list .txn-row { grid-template-columns: 42px minmax(0, 1fr) max-content; row-gap: 2px; }
   .acct-card .txn-list .txn-date { grid-column: 1; grid-row: 1 / span 2; align-self: start; }
   .acct-card .txn-list .txn-desc { grid-column: 2; grid-row: 1; flex-wrap: wrap; }
   .acct-card .txn-list .txn-cat { grid-column: 2 / -1; grid-row: 2; max-width: 100%; white-space: normal; overflow: visible; }
@@ -9850,7 +9853,7 @@ select.sel.cfg-chipsel--add { color: var(--text2); background-color: transparent
    mantém Data e Nome como células do grid onde a linha é compacta. */
 #dash-content .dash-agenda-card .sched-main { display: contents; }
 #dash-content .dash-agenda-card .sched-row:not(.sched-row--week) {
-  grid-template-columns: 34px minmax(0, 1fr) 28px 22px 100px;
+  grid-template-columns: 42px minmax(0, 1fr) 28px 22px 100px;
 }
 #dash-content .dash-agenda-card .sched-row:not(.sched-row--week) .ico-txt,
 #dash-content .dash-agenda-card .sched-row:not(.sched-row--week) .txn-acct-name { display: none; }
@@ -9908,8 +9911,8 @@ select.sel.cfg-chipsel--add { color: var(--text2); background-color: transparent
    curto continua com as três trilhas de antes (Data · Descrição · Valor). */
 @container dash (max-width: 759px) {
   #dash-content {
-    --dash-mobile-row-columns: 34px minmax(0, 1fr) 100px;
-    --dash-mobile-item-columns: 34px minmax(0, 1fr) 44px 100px;
+    --dash-mobile-row-columns: 42px minmax(0, 1fr) 100px;
+    --dash-mobile-item-columns: 42px minmax(0, 1fr) 44px 100px;
   }
   #dash-content :is(.dash-today-row, .dash-agenda-card .sched-row) {
     grid-template-columns: var(--dash-mobile-item-columns);
@@ -9939,7 +9942,7 @@ select.sel.cfg-chipsel--add { color: var(--text2); background-color: transparent
     gap: var(--space-2);
     min-width: 0;
   }
-  #dash-content .dash-today-description:has(> .txn-installment) .dash-today-date { flex: 0 0 34px; }
+  #dash-content .dash-today-description:has(> .txn-installment) .dash-today-date { flex: 0 0 42px; }
   #dash-content .dash-today-description:has(> .txn-installment) .dash-today-text { flex: 1 1 auto; }
   #dash-content .dash-today-date { grid-area: 1 / 1; flex: none; }
   #dash-content .dash-today-text {
@@ -10060,7 +10063,7 @@ select.sel.cfg-chipsel--add { color: var(--text2); background-color: transparent
    84px) e da calha; a data e as reticências continuam como acima. */
 @container dash (max-width: 359px) {
   #dash-content {
-    --dash-mobile-item-columns: 34px minmax(0, 1fr) 44px 92px;
+    --dash-mobile-item-columns: 42px minmax(0, 1fr) 44px 92px;
   }
   #dash-content :is(.dash-today-row, .dash-agenda-card .sched-row) {
     column-gap: var(--space-1);

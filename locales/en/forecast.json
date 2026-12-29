@@ -295,7 +295,9 @@
       "nwEndUnavailable": "the last month of the window has no net worth available; the result and the change are unavailable",
       "nwStart": "the first point is the close of the month before the window, where the projection starts",
       "nwNote": "loans without recorded amortization count as a constant balance; property is valued without appreciation",
-      "rdUnavailable": "income and expenses unavailable in this window"
+      "rdUnavailable": "income and expenses unavailable in this window",
+      "currentOut": "the month in progress is left out of these totals",
+      "openingAfter": "cash at the end of {{month}}: {{amount}}"
     }
   },
   "toolbar": {
@@ -331,7 +333,11 @@
   },
   "window": {
     "inMonths_one": "in {{count}} month",
-    "inMonths_other": "in {{count}} months"
+    "inMonths_other": "in {{count}} months",
+    "current": "in progress",
+    "currentLabel": "{{month}} (in progress)",
+    "withoutCurrent": "{{period}}, excluding the month in progress",
+    "totalsTip": "sums {{period}}; the month in progress is excluded"
   },
   "http": {
     "forecastFailed": "Could not load the projection."

@@ -62,7 +62,7 @@
     "upcoming[].": "amount cumulative isIncome"
   },
   "GET /api/forecast": {
-    "": "cumulative[] currentMo divMonths[] fundingDivMonths[] fundingReferenceMonth mesesOrcados",
+    "": "cumulative[] currentMo divMonths[] fundingDivMonths[] fundingReferenceMonth inicioTotais mesesOrcados",
     "accountCash.accounts[].": "balance limite",
     "accountCash.events[].": "amount",
     "big4Forecast.months[].": "inc livre ym",

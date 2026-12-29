@@ -9,7 +9,7 @@ ENV NODE_ENV=production \
 WORKDIR /app
 
 COPY package.json package-lock.json .npmrc ./
-RUN npm ci --omit=dev \
+RUN npm ci --omit=dev --fetch-retries=5 \
  && npx playwright install --with-deps --only-shell chromium \
  && apt-get clean \
  && find /var/lib/apt/lists -type f -delete \

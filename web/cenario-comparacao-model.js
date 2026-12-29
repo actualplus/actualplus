@@ -98,13 +98,13 @@
 
   /** @param {Column} column @returns {Cell} */
   function _contributions({ cen }) {
-    return _cell(_sum(cen.months, 'aportes'), cen.orc ? 'budget' : 'data');
+    return _cell(_sum(cen.months.slice(cen.inicioTotais || 0), 'aportes'), cen.orc ? 'budget' : 'data');
   }
 
   /** A linha "Outras transferências" da grade: é onde a amortização aparece.
    * @param {Column} column @returns {Cell} */
   function _transfers({ cen }) {
-    return _cell(_sum(cen.months, 'transferencias'), 'data');
+    return _cell(_sum(cen.months.slice(cen.inicioTotais || 0), 'transferencias'), 'data');
   }
 
   const INTEREST_REASONS = { payroll: 'payroll', 'no-schedule': 'noSchedule',

@@ -500,3 +500,4 @@ test('projeção: sinal colado ao valor, sem espaço', () => {
   assert.doesNotMatch(html, /[+−](&nbsp;|\u00a0| )R\$/, 'nenhum sinal separado do valor');
   assert.match(html, /[+−]R\$/);
 });
+

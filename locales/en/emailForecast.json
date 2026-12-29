@@ -12,7 +12,8 @@
     "tracking": "Projected margin",
     "envelope": "Projected margin · Envelope",
     "trackingContext": "hybrid scenario",
-    "envelopeContext": "behavioral projection; capacity separate"
+    "envelopeContext": "behavioral projection; capacity separate",
+    "currentOut": "{{period}} · excluding the month in progress"
   },
   "priority": {
     "deficit": "The projected window closes with a deficit of {{amount}}.",
@@ -45,7 +46,8 @@
     "envelopeNote": "Only the month in progress uses the capacity recorded in the Envelope. For future months, capacity is set month by month and does not reuse carry-over.",
     "note": "Hybrid scenario: scheduled when available, historical median otherwise.",
     "result": "Result",
-    "cashVariation": "Cash variation"
+    "cashVariation": "Cash variation",
+    "current": "{{month}} · in progress"
   },
   "oneoffs": {
     "title": "One-offs",

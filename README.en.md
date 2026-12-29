@@ -19,7 +19,7 @@ Actual+ runs alongside your Actual Budget. It brings in bank transactions, check
 - **Banks:** several times a day, imports the transactions that reach Actual Budget through [Pluggy](https://passport.pluggy.ai) (Brazilian Open Finance) and compares each account balance with the bank's.
 - **How much can I spend:** works out the daily allowance until the next payday, after scheduled bills, card statements and contributions.
 - **Conscious Plan:** splits income into Fixed, Guilt-free, Emergency fund and Investments and shows what went past its target.
-- **Projection:** day-by-day balance for the next 60 days and a 12-month view, with simulations of purchases and debt payoff.
+- **Projection:** day-by-day balance for the next 60 days and a view of the current month plus 12, with simulations of purchases and debt payoff.
 - **Schedules, cards and debt:** what is due, what is overdue, statements, installments, interest and outstanding balances.
 - **Payslip and income tax:** reads the Brazilian payslip, checks it against the deposit and estimates the year's income tax.
 - **Alerts:** phone notifications and email reports, from the daily summary to the month's closing.
@@ -105,7 +105,7 @@ All in a dark theme, readable on a phone. Each has its own channel (email, Pusho
 
 ## Installation
 
-You need a computer or server that stays on, with [Docker](https://docs.docker.com/engine/install/) and Compose. The images support `amd64` and `arm64`.
+You need a computer or server that stays on, with [Docker](https://docs.docker.com/engine/install/) and Compose. The images support `amd64`.
 
 | Your situation | Use |
 |---|---|

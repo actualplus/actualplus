@@ -225,7 +225,7 @@ async function main() {
   await tryBuild('forecast', async () => {
     const { fetchBudgetForecastData } = require('../actual');
     const { buildBudgetForecastDocument } = require('../email/budget-forecast.js');
-    const forecastOpts = { horizonMonths: 12, nMonths: 12 };
+    const forecastOpts = require('../actual/forecast.js').PAGE_WINDOW;
     let data = fetchBudgetForecastData(forecastOpts);
     const months = [...new Set(data.budgetContextMonths
       || [...(data.histMonths || []), ...(data.fcMonths || [])])]

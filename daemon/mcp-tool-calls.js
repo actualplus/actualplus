@@ -9,7 +9,7 @@ const { TOOLS } = require('./mcp-tools.js');
 const { EXECUTORES } = require('./ferramentas/registro.js');
 const C = require('./ferramentas/comum.js');
 const { FLOW_DAYS_MAX } = require('./mcp-saldo.js');
-const { runReadOnlyDomain } = require('../lib/db.js');
+const { executarDoCatalogo } = require('./ferramentas/execucao.js');
 
 /**
  * Executa uma ferramenta com argumentos validados e devolve o resultado público
@@ -19,20 +19,10 @@ const { runReadOnlyDomain } = require('../lib/db.js');
 async function runTool(sources, name, args) {
   const tool = TOOLS.find(item => item.name === name);
   if (!tool) throw Object.assign(new Error('unknown_tool'), { unknownTool: true });
-  const input = args ?? {};
-  C.validateArgs(tool.inputSchema, input);
   const run = EXECUTORES[name];
   if (!run) throw Object.assign(new Error('unknown_tool'), { unknownTool: true });
-  let timer;
-  const timeout = new Promise((_resolve, reject) => {
-    timer = setTimeout(() => reject(C.toolError('timeout: a leitura demorou demais; tente um período menor')), C.CALL_TIMEOUT_MS);
-  });
-  try {
-    // Nenhuma consulta MCP pode criar/migrar o banco local, importar legado ou
-    // escrever domínio: o executor e todas as fontes rodam no escopo de leitura.
-    const result = await runReadOnlyDomain(() => Promise.race([run(sources, input), timeout]));
-    return C.cleanOutput({ currency: C.CURRENCY, ...result });
-  } finally { clearTimeout(timer); }
+  const result = await executarDoCatalogo({ schema: tool.inputSchema, run, sources, args: args ?? {} });
+  return C.cleanOutput({ currency: C.CURRENCY, ...result });
 }
 
 /**

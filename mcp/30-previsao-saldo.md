@@ -2,7 +2,7 @@
 
 | Ferramenta | O que devolve |
 |---|---|
-| `previsao_saldo` | Projeção de 12 meses: receita, despesa, resultado e acumulado por mês, e a decomposição por base (Projetado e Orçado) com abertura, receita, despesa, aportes, transferências, variação, fechamento e residual |
+| `previsao_saldo` | Projeção do mês em curso e dos 12 meses completos seguintes: receita, despesa, resultado e acumulado por mês, e a decomposição por base (Projetado e Orçado) com abertura, receita, despesa, aportes, transferências, variação, fechamento e residual |
 
 A decomposição usa o mesmo modelo de totais da tela Projeção. `baseDaTela` diz em
 qual base a tela abre; a base Orçado indisponível sai `null` com motivo, nunca

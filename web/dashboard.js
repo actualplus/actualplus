@@ -886,22 +886,10 @@ function _payslipSourceTip(r) {
   return tr('agenda.payslipSalary', { month });
 }
 
-/** Data das listas empilhadas do Dashboard: sempre "dd/MM", pois Agendamentos e
- * Últimas transações cobrem uma janela curta em torno de hoje. Quando a data é
- * de outro ano, o ano vai no `data-tooltip` da célula para não ficar ambíguo.
- * @param {string|null|undefined} iso @returns {{text: string, title: string}} */
-function _stackedDate(iso) {
-  if (!iso) return { text: '—', title: '' };
-  const short = fmtDayMonth(iso, { omitYear: true });
-  const full = fmtDayMonth(iso);
-  return { text: short, title: full === short ? '' : full };
-}
-
 /** Linha de agendamento do card: data, nome (com o selo de estado), conta,
  * ícone da categoria e valor. Uma função para a Agenda e para o mês futuro.
  * @param {any} r @param {string} [cls] @param {string} [labelHtml] @param {boolean} [skippable] */
 function _schedRowHtml(r, cls, labelHtml, skippable) {
-  const date = _stackedDate(r.date);
   const val      = context.fmt.signedValue('flow', r.amount, { transfer: globalThis.TransacoesModel.isTransferRow(r) });
   const valStr   = val.text;
   const valCls   = val.cls;
@@ -931,7 +919,7 @@ function _schedRowHtml(r, cls, labelHtml, skippable) {
   return `
     <div class="sched-row ${cls || ''}"${skippable ? ` data-sched-id="${esc(r.id)}"` : ''}>
       <span class="sched-main">
-        <span class="sched-date"${date.title ? ` data-tooltip="${esc(date.title)}"` : ''}>${esc(date.text)}</span>
+        ${dateCellHtml(r.date, 'sched-date')}
         <span class="sched-name">${skippable ? _selectButtonHtml(r) : `<span class="sched-name-text">${esc(_schedName(r))}</span>`}${installment}${labelHtml || ''}${divergence}${_rowActionsHtml(r, skippable)}</span>
       </span>
       <span class="sched-meta">${acct}${ico}</span>
@@ -1183,9 +1171,8 @@ function _todayRow(row) {
   const scope = txnScopeHtml(row);
   // Mesmo chip de Transações na célula da descrição; o card não edita a linha.
   const installment = installmentChipHtml(row, { readOnly: true });
-  const date = _stackedDate(row.date);
   return `<div class="dash-today-row" role="listitem">
-    <div class="dash-today-description"><span class="dash-today-main"><span class="dash-today-date"${date.title ? ` data-tooltip="${esc(date.title)}"` : ''}>${esc(date.text)}</span>`
+    <div class="dash-today-description"><span class="dash-today-main">${dateCellHtml(row.date, 'dash-today-date')}`
     + `<span class="dash-today-text trunc" data-tooltip="${esc(description)}">${esc(description)}</span>${scope}</span>${installment}</div>
     ${meta}
     <span class="prv ${tone}">${fmtSigned(row.amount, { plus: true, fmt: fmtForCurrency(row.currency) })}</span>

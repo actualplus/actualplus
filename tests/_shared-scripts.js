@@ -33,7 +33,7 @@ const FMT_GLOBALS = [
 /** Globais que web/app.js copia de `ActualUI` (web/components.js). */
 const UI_GLOBALS = [
   'esc', 'bankAvatar', 'bankLogoHtml', 'txnAccountHtml',
-  'txnCategoryBadge', 'txnRowHtml', 'installmentChipHtml', 'categoryIconHtml', 'lateSeverity',
+  'txnCategoryBadge', 'txnRowHtml', 'dateCellHtml', 'installmentChipHtml', 'categoryIconHtml', 'lateSeverity',
   'txnDescription', 'txnLineBadge', 'txnScopeHtml',
   'schedStatusBadge', 'legendHtml', 'compactSelect', 'emptyState', 'offlineEmptyState', 'infoIcon',
   'chartSummary', 'chartCard', 'cardHeading', 'chartCardEmpty', 'listMoreHtml', 'noteFactsHtml', 'gradeTable', 'payslipBadge',

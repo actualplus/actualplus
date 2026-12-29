@@ -24,15 +24,15 @@ const history = route('/api/relatorios/historico');
 const byMonth = new Map(history.meses.map(month => [month.month, month]));
 const forecast = route('/api/forecast');
 
-test('dataset público tem 12 meses fechados e 12 meses de projeção', () => {
+test('dataset público tem 12 meses fechados, o mês em curso e 12 de projeção', () => {
   assert.equal(history.windowMonths, 12);
   assert.deepEqual(history.meses.map(month => month.month), closedMonths);
-  assert.equal(forecast.months.length, 12);
+  assert.equal(forecast.months.length, 13);
   assert.equal(forecast.months[0].label, 'Jun/26');
-  assert.equal(forecast.months.at(-1).label, 'Mai/27');
-  assert.equal(forecast.fcLabel, 'Jun/26–Mai/27');
+  assert.equal(forecast.months.at(-1).label, 'Jun/27');
+  assert.equal(forecast.fcLabel, 'Jun/26–Jun/27');
   assert.equal(forecast.histLabel, 'Jun/25–Mai/26');
-  assert.equal(forecast.netWorthProjection.months.length, 13);
+  assert.equal(forecast.netWorthProjection.months.length, 14);
 });
 
 test('patrimônio é o mesmo em Contas, Relatórios e no ponto inicial da Projeção', () => {
@@ -142,7 +142,7 @@ test('holerite confere com o crédito do salário e com a página Holerite', () 
 test('agendamentos, recorrências e Projeção contam a mesma renda', () => {
   const agenda = route('/api/agendamentos');
   const twelveMonths = forecast.incomeSources.reduce((sum, source) =>
-    sum + source.values.reduce((total, value) => total + value, 0), 0);
+    sum + source.values.slice(forecast.inicioTotais).reduce((total, value) => total + value, 0), 0);
   assert.ok(Math.abs(agenda.monthlyIncome * 12 - twelveMonths) <= 12,
     `renda de 12 meses: agenda ${agenda.monthlyIncome * 12} vs projeção ${twelveMonths}`);
   // Cada despesa recorrente fixa dos agendamentos aparece na Análise de

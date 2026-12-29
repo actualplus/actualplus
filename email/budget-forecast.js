@@ -56,14 +56,15 @@ const _plainAmount = (/** @type {number} */ value, m = _forecastHelpers(null)) =
 const _signedText = (/** @type {number} */ value, m = _forecastHelpers(null)) =>
   `${value >= 0 ? '+' : '−'}${_plainAmount(value, m)}`;
 
-function _monthLabel(data, /** @type {number} */ yearMonth, m = _forecastHelpers(null)) {
+function _monthLabel(data, /** @type {number} */ yearMonth, m = _forecastHelpers(null),
+  withYear = data.fcCrossesYear) {
   if (m.context) {
     const month = monthName(m.context, yearMonth % 100, 'short');
-    return data.fcCrossesYear
+    return withYear
       ? `${month}/${String(Math.floor(yearMonth / 100) % 100).padStart(2, '0')}`
       : month;
   }
-  if (data.fcCrossesYear) {
+  if (withYear) {
     return `${data.MONTH_ABR[yearMonth % 100]}/${String(Math.floor(yearMonth / 100) % 100).padStart(2, '0')}`;
   }
   return data.MONTH_ABR[yearMonth % 100] || String(yearMonth);
@@ -74,6 +75,18 @@ function _forecastContribution(data, /** @type {number} */ forecastMonth) {
     (sum, category) => sum + (data.catData[category.id]?.fc?.[forecastMonth] || 0),
     0,
   );
+}
+
+/** A margem soma os meses dos totais (sem o mês em curso), com o período deles. */
+function _margin(data, months, m) {
+  const start = data.inicioTotais || 0;
+  const period = data.totalLabel || data.fcLabel;
+  return {
+    value: months.slice(start).reduce((sum, month) => sum + month.balance, 0),
+    period,
+    context: start
+      ? m.t('hero.currentOut', '{{period}} · sem o mês em curso', { period }) : period,
+  };
 }
 
 /** Meses da projeção com a MESMA decomposição da web: despesa operacional,
@@ -95,7 +108,9 @@ function _forecastMonths(data, m = _forecastHelpers(null)) {
     const projected = breakdown.expense + breakdown.contributions;
     return {
       forecastMonth,
-      label: _monthLabel(data, forecastMonth, m),
+      label: data.inicioTotais && forecastMonth === data.currentMo
+        ? m.t('projection.current', '{{month}} · em curso', { month: _monthLabel(data, forecastMonth, m) })
+        : _monthLabel(data, forecastMonth, m),
       income: breakdown.income,
       expense: breakdown.expense,
       contributions: breakdown.contributions,
@@ -286,6 +301,10 @@ function _projectionHtml(t, r, months, envelope = false, m = _forecastHelpers(nu
   });
 }
 
+function _oneoffMonthLabels(oneoff, data, m) {
+  return oneoff.occ.map(month => _monthLabel(data, month, m)).join(', ');
+}
+
 function _oneoffsHtml(t, r, data, m) {
   return r.sectionCard({
     title: m.t('oneoffs.title', 'Avulsos'),
@@ -303,7 +322,7 @@ function _oneoffsHtml(t, r, data, m) {
           : `<span style="color:${t.warning.text}">${m.t('oneoffs.noCategory', 'Sem categoria')}</span>`;
         return [
           oneoff.name || '?',
-          oneoff.occ.map(month => _monthLabel(data, month, m)).join(', '),
+          _oneoffMonthLabels(oneoff, data, m),
           {
             html: `<span style="color:${oneoff.amt >= 0 ? t.valPos : t.valNeg};font-weight:${FW.bold};white-space:nowrap">${_signedHtml(oneoff.amt, m)}</span>`,
           },
@@ -441,7 +460,8 @@ function buildBudgetForecastHtml(data, themeOrOptions = {}, maybeOptions = {}) {
     ? m.t('subject.envelope', 'Envelope e projeção — {{period}}', { period: data.fcLabel.toLowerCase() })
     : m.t('subject.tracking', 'Orçamento e projeção — {{period}}', { period: data.fcLabel.toLowerCase() });
   const forecastMonths = _forecastMonths(data, m);
-  const projectedMargin = forecastMonths.reduce((sum, month) => sum + month.balance, 0);
+  const margin = _margin(data, forecastMonths, m);
+  const projectedMargin = margin.value;
   const historicalMargin = data.avgInc - data.totalAvgExp;
   const recommendations = envelope ? [] : _groupRecommendations(data, m);
   const priorities = _priorityItems(data, projectedMargin, m);
@@ -456,7 +476,7 @@ function buildBudgetForecastHtml(data, themeOrOptions = {}, maybeOptions = {}) {
     r.renderHero({
       eyebrow: envelope ? m.t('hero.envelope', 'Margem projetada · Envelope') : m.t('hero.tracking', 'Margem projetada'),
       value: _signedHtml(projectedMargin, m),
-      contextHtml: `${esc(data.fcLabel)} · ${envelope ? m.t('hero.envelopeContext', 'projeção comportamental; capacidade separada') : m.t('hero.trackingContext', 'cenário híbrido')}`,
+      contextHtml: `${esc(margin.context)} · ${envelope ? m.t('hero.envelopeContext', 'projeção comportamental; capacidade separada') : m.t('hero.trackingContext', 'cenário híbrido')}`,
     }),
     r.renderPriorityList(priorities),
     r.renderKpiRow(envelope ? [
@@ -540,7 +560,7 @@ function _oneoffTextLines(data, m) {
   if (oneoffs.length === 0) return [m.t('oneoffs.empty', 'Sem avulsos agendados nesta janela.')];
   return oneoffs.map(oneoff => {
     const category = data.catById[oneoff.catId]?.cat || m.t('oneoffs.noCategory', 'Sem categoria');
-    const months = oneoff.occ.map(month => _monthLabel(data, month, m)).join(', ');
+    const months = _oneoffMonthLabels(oneoff, data, m);
     return m.t('oneoffs.text', '{{name}}: {{months}}; {{amount}}; {{category}}.', {
       name: oneoff.name || '?', months, amount: _signedText(oneoff.amt, m), category,
     });
@@ -579,7 +599,8 @@ function buildBudgetForecastDocument(data, themeOrOptions = {}, maybeOptions = {
   const m = _forecastHelpers(context);
   const forecastMonths = _forecastMonths(data, m);
   const envelope = _isEnvelope(data);
-  const projectedMargin = forecastMonths.reduce((sum, month) => sum + month.balance, 0);
+  const margin = _margin(data, forecastMonths, m);
+  const projectedMargin = margin.value;
   const recommendations = envelope ? [] : _groupRecommendations(data, m);
   const priorities = _priorityItems(data, projectedMargin, m);
   const divergences = envelope ? _topFundingDivergences(data) : _topDivergences(data);
@@ -599,7 +620,7 @@ function buildBudgetForecastDocument(data, themeOrOptions = {}, maybeOptions = {
         m.t('text.projectedMargin', 'Margem projetada: {{amount}} no {{scenario}} ({{period}}).', {
           amount: _signedText(projectedMargin, m),
           scenario: envelope ? m.t('text.envelope', 'Envelope') : m.t('text.hybrid', 'cenário híbrido'),
-          period: data.fcLabel,
+          period: margin.context,
         }),
         m.t('text.historicalMargin', 'Margem média histórica: {{amount}}.', { amount: _signedText(data.avgInc - data.totalAvgExp, m) }),
       ],

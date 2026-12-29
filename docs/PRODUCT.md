@@ -78,6 +78,9 @@ o visual, no [DESIGN.md](DESIGN.md); a segurança, no [THREAT-MODEL.md](THREAT-M
 - **A folga não conta receita não recebida nem cheque especial.** Sem folga não há teto diário.
 - **Projeção não inventa receita esporádica**: ela entra só se agendada, orçada ou com cadência
   ligada (`actual/forecast.js`).
+- **A janela da Projeção é o mês em curso mais os 12 meses completos seguintes** (`PAGE_WINDOW`).
+  Grade, gráficos e caixa acumulado mostram os 13; totais, médias e comparações somam só os 12
+  completos e dizem o período.
 
 ## Plano
 

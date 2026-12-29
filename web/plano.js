@@ -1216,7 +1216,7 @@ function _catTxnsHtml(txns) {
               const value = context.fmt.signedValue('flow', t.amount, { transfer: t.transfer === true });
               return `
               <div class="cat-txn">
-                <span class="ct-date">${esc(fmtDayMonth(t.date))}</span>
+                ${dateCellHtml(t.date, 'ct-date')}
                 <span class="ct-payee">${esc(t.payee)}</span>
                 <span class="ct-val prv ${value.cls}">${esc(value.text)}</span>
               </div>`;

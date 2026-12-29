@@ -69,6 +69,7 @@ provedor configurado agindo de má-fé; aparelho comprometido; dependência mali
 - Falha HTTP do provedor vai ao log com o motivo saneado (`integrations/llm/error-detail.js`):
   sem chave, sem o conteúdo enviado e, em leitura de PDF, só até a primeira citação.
 - O Pergunte só recebe ferramentas de leitura; entrada do modelo não vira SQL, código nem caminho.
+  Cada chamada roda em domínio que recusa escrita e com prazo (`daemon/ferramentas/execucao.js`).
 
 ### Daemon ↔ assistente (MCP)
 

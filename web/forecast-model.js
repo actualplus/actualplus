@@ -141,6 +141,13 @@
     });
   }
 
+  /** O período somado e, quando é o caso, o aviso de que o mês em curso fica fora.
+   * @param {{period: string, currentOut?: boolean}} o */
+  function _periodLines(o) {
+    return [t('titles.tip.period', { period: o.period }),
+      o.currentOut ? t('titles.tip.currentOut') : null];
+  }
+
   /**
    * Caixa projetado/orçado: fechamento inicial, receita, despesa operacional,
    * aportes e demais transferências; resultado do período e caixa final; faixa
@@ -150,15 +157,17 @@
    * @param {{orc: boolean, period: string, base?: string, opening: number|null, income: number|null,
    *   expense: number|null, result: number|null, closing: number|null,
    *   contributions?: number|null, transfers?: number|null,
-   *   band: number|null, incomplete: boolean, anchorUnavailable?: boolean}} o
+   *   band: number|null, incomplete: boolean, anchorUnavailable?: boolean,
+   *   openingMonth?: string|null, currentOut?: boolean}} o
    */
   function cashCardTip(o) {
     const kind = o.orc ? 'Orc' : 'Proj';
     return tip({
       composition: [
-        t('titles.tip.period', { period: o.period }),
+        ..._periodLines(o),
         o.base ? t('head.tip.base', { base: o.base }) : null,
-        o.opening == null ? null : t('titles.tip.opening', { amount: _money(o.opening) }),
+        o.opening == null ? null : t(o.openingMonth ? 'titles.tip.openingAfter' : 'titles.tip.opening',
+          { amount: _money(o.opening), month: o.openingMonth }),
         o.income == null ? null : t('titles.tip.income' + kind, { amount: _money(o.income) }),
         o.expense == null ? null : t('titles.tip.expense' + kind, { amount: _money(o.expense) }),
         o.contributions == null ? null
@@ -183,13 +192,14 @@
   /**
    * Receita × Despesa: recorte da base e os totais; a diferença no resultado e,
    * no projetado, a divergência em relação ao Dashboard nas notas.
-   * @param {{orc: boolean, period: string, income: number|null, expense: number|null}} o
+   * @param {{orc: boolean, period: string, income: number|null, expense: number|null,
+   *   currentOut?: boolean}} o
    */
   function rdCardTip(o) {
     const hasTotals = Number.isFinite(o.income) && Number.isFinite(o.expense);
     return tip({
       composition: [
-        t('titles.tip.period', { period: o.period }),
+        ..._periodLines(o),
         t(o.orc ? 'titles.tip.rdCompositionOrc' : 'titles.tip.rdCompositionProj'),
       ],
       result: hasTotals ? [
@@ -214,7 +224,7 @@
    * nas notas.
    * @param {{period: string, base?: string, income: number|null,
    *   parts: Array<{label: string, amount: number|null}>, free: number|null,
-   *   incomplete?: boolean}} o
+   *   incomplete?: boolean, currentOut?: boolean}} o
    */
   function allocCardTip(o) {
     const parts = o.parts || [];
@@ -224,7 +234,7 @@
     const hasIncome = Number.isFinite(o.income) && o.income > 0;
     return tip({
       composition: [
-        t('titles.tip.period', { period: o.period }),
+        ..._periodLines(o),
         o.base ? t('head.tip.base', { base: o.base }) : null,
         o.income == null ? null : t('titles.tip.allocIncome', { amount: f.fmtBRL(o.income) }),
       ].concat(parts.map(part => (Number.isFinite(part.amount)
@@ -250,12 +260,13 @@
    * composição; patrimônio final e variação no resultado; escopo e o viés do
    * empréstimo sem amortização nas notas.
    * @param {{period: string, base?: string, cash: number|null, offBudget: number|null,
-   *   result: number|null, variation: number|null, endUnavailable?: boolean}} o
+   *   result: number|null, variation: number|null, endUnavailable?: boolean,
+   *   currentOut?: boolean}} o
    */
   function nwCardTip(o) {
     return tip({
       composition: [
-        t('titles.tip.period', { period: o.period }),
+        ..._periodLines(o),
         o.base ? t('head.tip.base', { base: o.base }) : null,
         o.cash == null ? null : t('titles.tip.nwCash', { amount: _money(o.cash) }),
         o.offBudget == null ? null : t('titles.tip.nwOffBudget', { amount: _money(o.offBudget) }),

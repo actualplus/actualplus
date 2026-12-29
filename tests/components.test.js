@@ -599,3 +599,26 @@ test('pagamento de dívida classificado como despesa mostra a categoria, não o 
     assert.match(html, /Juros/);
   }
 });
+
+// Coluna de largura fixa não comporta "dd/MM/aaaa": data de outro ano só pela
+// célula compartilhada. Ficam de fora as classes de largura livre.
+test('nenhuma célula de data escreve fmtDayMonth direto no HTML', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const web = path.join(__dirname, '..', 'web');
+  const celula = /class="(?!uncat-date|conc-tx-date)(?:cell-mut|[\w-]*-date)\b[^"]*"[^\n]{0,20}fmtDayMonth\(/;
+  const achados = fs.readdirSync(web, { recursive: true }).map(String)
+    .filter(file => file.endsWith('.js'))
+    .flatMap(file => fs.readFileSync(path.join(web, file), 'utf8').split('\n')
+      .flatMap((line, i) => celula.test(line) ? [`${file}:${i + 1}`] : []));
+  assert.deepEqual(achados, [], 'use dateCellHtml (web/components.js)');
+});
+
+test('dateCellHtml: ano só no tooltip quando difere; sem data, travessão', () => {
+  const { dateCellHtml } = require('../web/components.js');
+  const ano = new Date().getFullYear();
+  assert.equal(dateCellHtml(`${ano}-08-02`, 'x'), '<span class="x">02/08</span>');
+  assert.equal(dateCellHtml(`${ano + 1}-08-02`, 'x'),
+    `<span class="x" data-tooltip="02/08/${ano + 1}">02/08</span>`);
+  assert.equal(dateCellHtml(null, 'x'), '<span class="x">—</span>');
+});

@@ -10,6 +10,7 @@ const {
   expandSchedule,
   computeNetWorthProjection,
   forecastWindowMonths,
+  PAGE_WINDOW,
   _coverEstimate,
 } = require('../actual/forecast.js');
 
@@ -3853,3 +3854,266 @@ test('decomposição usa somente a parte da estimativa canônica ainda descobert
     db.close();
   }
 });
+
+// ── Avulsos na janela da página: mês em curso + 12 meses seguintes ───────────
+
+/** Projeção da página com o relógio em `now` e agendamentos de demonstração.
+ * @param {import('node:test').TestContext} t @param {Date} now
+ * @param {any[][]} schedules nome, regra/data e next_date */
+function avulsosEm(t, now, schedules) {
+  t.mock.timers.enable({ apis: ['Date'], now });
+  const db = makeForecastDb();
+  try {
+    const insert = db.prepare(
+      `INSERT INTO v_schedules (id, name, _date, _amount, next_date, _actions) VALUES (?, ?, ?, ?, ?, ?)`);
+    const actions = JSON.stringify([{ field: 'category', op: 'set', value: 'c-alu' }]);
+    for (const [name, rule, next] of schedules) insert.run(name, name, rule, -5000, next, actions);
+    return fetchBudgetForecastData(PAGE_WINDOW, db);
+  } finally {
+    db.close();
+    t.mock.timers.reset();
+  }
+}
+
+const anual = start => JSON.stringify({ frequency: 'yearly', interval: 1, endMode: 'never', start });
+const occPorNome = data => Object.fromEntries(data.oneoffs.map(o => [o.name, o.occ]));
+
+test('avulsos: em 29/12/2026 a lista vai até dezembro de 2027', (t) => {
+  const data = avulsosEm(t, new Date(2026, 11, 29, 12), [
+    ['Único de dezembro', '2027-12-10', 20271210],
+    ['Anual de dezembro', anual('2027-12-05'), 20271205],
+    ['Anual do mês em curso', anual('2025-12-30'), 20261230],
+    ['Único de janeiro de 2028', '2028-01-05', 20280105],
+  ]);
+  assert.deepEqual(occPorNome(data), {
+    'Anual do mês em curso': [202612, 202712],
+    'Anual de dezembro': [202712],
+    'Único de dezembro': [202712],
+  });
+  const shaped = shapeForecastForWeb(data);
+  assert.deepEqual(shaped.oneoffs.find(o => o.name === 'Único de dezembro').months, ['Dez/27']);
+});
+
+for (const { rotulo, now, dentro, fora, ym } of [
+  { rotulo: 'janeiro', now: new Date(2027, 0, 15, 12), dentro: 20280120, fora: 20280203, ym: 202801 },
+  { rotulo: 'julho', now: new Date(2026, 6, 15, 12), dentro: 20270720, fora: 20270803, ym: 202707 },
+]) {
+  test(`avulsos: com o relógio em ${rotulo} a janela é o mês em curso mais 12`, (t) => {
+    const iso = n => String(n).replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3');
+    const data = avulsosEm(t, now, [['Dentro', iso(dentro), dentro], ['Fora', iso(fora), fora]]);
+    assert.deepEqual(occPorNome(data), { Dentro: [ym] });
+    // A janela cruza o ano: o rótulo leva o ano.
+    assert.match(shapeForecastForWeb(data).oneoffs[0].months[0], new RegExp(`/${String(ym).slice(2, 4)}$`));
+  });
+}
+
+// ── Janela de 13 meses e totais dos 12 completos ─────────────────────────────
+
+/** Projeção com o relógio em `now`: receita e despesa mensais, um anual no mês em
+ * curso (que se repete no 13º) e os doze meses anteriores de histórico.
+ * @param {import('node:test').TestContext} t @param {Date} now
+ * @param {{horizonMonths: number, nMonths: number}} opts
+ * @param {(db: any) => void} [preparar] */
+function projecaoEm(t, now, opts, preparar) {
+  t.mock.timers.enable({ apis: ['Date'], now });
+  const db = makeForecastDb();
+  try {
+    db.exec('DELETE FROM transactions; DELETE FROM v_schedules; DELETE FROM reflect_budgets');
+    const ym = i => {
+      const d = new Date(now.getFullYear(), now.getMonth() + i, 1);
+      return d.getFullYear() * 100 + d.getMonth() + 1;
+    };
+    for (let i = -12; i < 0; i++) {
+      addFutureTransaction(db, { id: `h${i}`, amount: -10000 - (i + 12) * 100, date: ym(i) * 100 + 5 });
+    }
+    const dia = ym(0) * 100 + 28;
+    addSchedule(db, { id: 'anual', name: 'Anual', amount: -777000, nextDate: dia,
+      dateRule: anual(`${String(dia).slice(0, 4)}-${String(dia).slice(4, 6)}-28`) });
+    preparar?.(db);
+    return fetchBudgetForecastData(opts, db);
+  } finally {
+    db.close();
+    t.mock.timers.reset();
+  }
+}
+
+for (const { rotulo, now, primeiro, ultimo, fimAno } of [
+  { rotulo: '29/12/2026', now: new Date(2026, 11, 29, 12), primeiro: 202612, ultimo: 202712, fimAno: 202712 },
+  { rotulo: '01/01/2027', now: new Date(2027, 0, 1, 12), primeiro: 202701, ultimo: 202801, fimAno: 202712 },
+  { rotulo: 'meio de julho', now: new Date(2026, 6, 15, 12), primeiro: 202607, ultimo: 202707, fimAno: 202612 },
+]) {
+  test(`janela em ${rotulo}: 13 meses e totais só dos 12 completos`, (t) => {
+    const data = projecaoEm(t, now, PAGE_WINDOW);
+    const shaped = shapeForecastForWeb(data, undefined, 100000);
+    assert.equal(shaped.months.length, 13);
+    assert.deepEqual([shaped.months[0].ym, shaped.months[12].ym], [primeiro, ultimo]);
+    assert.equal(shaped.inicioTotais, 1);
+    const completos = shaped.months.slice(1);
+    const soma = campo => completos.reduce((s, m) => s + m[campo], 0);
+    assert.equal(shaped.kpis.despesaTotal, soma('despesa'));
+    assert.equal(shaped.kpis.receitaTotal, soma('receita'));
+    assert.equal(shaped.kpis.result12m, soma('saldo'));
+    // O acumulado continua passando pelo mês em curso.
+    assert.equal(shaped.kpis.saldo12m, shaped.months[12].acumulado);
+    assert.equal(shaped.kpis.saldoFimAno, shaped.months.find(m => m.ym === fimAno).acumulado);
+    for (const linha of data.catSummary) {
+      assert.equal(linha.fcTotal,
+        data.fcMonths.slice(1).reduce((s, mo) => s + data.catData[linha.id].fc[mo], 0));
+    }
+    assert.ok(data.divMonths.every(mo => mo !== primeiro), 'divergências sem o mês em curso');
+  });
+
+  test(`janela em ${rotulo}: o anual conta uma vez no total`, (t) => {
+    // Categoria regida pela agenda: só tem valor no mês em que o anual cai.
+    const data = projecaoEm(t, now, PAGE_WINDOW);
+    assert.deepEqual(data.oneoffs[0].occ, [primeiro, ultimo], 'o mês se repete na janela');
+    assert.equal(data.catData['c-alu'].fc[ultimo], 777000);
+    assert.equal(shapeForecastForWeb(data).kpis.despesaTotal, 777000);
+  });
+
+  test(`janela em ${rotulo}: os 12 meses que já existiam não mudam de valor`, (t) => {
+    const antes = shapeForecastForWeb(projecaoEm(t, now, { horizonMonths: 12, nMonths: 12 }), undefined, 100000);
+    const depois = shapeForecastForWeb(projecaoEm(t, now, PAGE_WINDOW), undefined, 100000);
+    const campos = ({ label: _label, ...m }) => m;
+    assert.equal(antes.inicioTotais, 0, 'outra janela soma todos os meses');
+    assert.deepEqual(depois.months.slice(0, 12).map(campos), antes.months.map(campos));
+  });
+}
+
+test('janela: a cadência ligada alcança o 13º mês sem mudar o divisor do ano', (t) => {
+  const preparar = db => {
+    db.exec('DELETE FROM v_schedules');
+    addSchedule(db, { id: 'ferias', name: 'Férias', amount: -1000, nextDate: 20261228,
+      category: null, dateRule: anual('2026-12-28') });
+  };
+  const data = comCadencia([{ category: 'Aluguel', schedule: 'Férias' }],
+    () => projecaoEm(t, new Date(2026, 11, 29, 12), PAGE_WINDOW, preparar));
+  const cat = data.catData['c-alu'];
+  const anoTodo = cat.histVals.reduce((s, v) => s + v, 0);
+  assert.equal(cat.fc[202712], anoTodo);
+  assert.equal(cat.fc[202701], 0);
+});
+
+test('janela: página, e-mail, cenário e MCP publicam os mesmos totais', async (t) => {
+  const data = projecaoEm(t, new Date(2026, 11, 29, 12), PAGE_WINDOW);
+  const shaped = shapeForecastForWeb(data, undefined, 100000);
+  const Totais = require('../web/forecast-totais-model.js');
+  const recalculado = Totais.porBase(shaped, ['inexistente']).proj;
+  for (const campo of ['receitaTotal', 'despesaTotal', 'result12m', 'saldo12m', 'saldoFimAno']) {
+    assert.equal(recalculado[campo], shaped.kpis[campo], `cenário: ${campo}`);
+  }
+  const { text } = require('../email/budget-forecast.js').buildBudgetForecastDocument(data);
+  assert.match(text, /Jan–Dez 2027 · sem o mês em curso/);
+  const margem = Math.abs(shaped.kpis.result12m / 100)
+    .toLocaleString('pt-BR', { minimumFractionDigits: 2 });
+  assert.ok(text.includes(margem), `e-mail imprime a margem ${margem}`);
+  const mcp = require('../daemon/ferramentas/modulos/30-previsao-saldo.js')
+    .executores.previsao_saldo;
+  const saida = await mcp({ forecast: async () => shaped }, {});
+  assert.equal(saida.decomposicao.projetado.meses.length, 13);
+  assert.equal(saida.saldo12mPorBase.proj.valor, shaped.kpis.saldo12m / 100);
+  assert.equal(saida.saldoFimAnoPorBase.proj.valor, shaped.kpis.saldoFimAno / 100);
+});
+
+// ── Agendamento que só cai no 13º mês ────────────────────────────────────────
+
+const DOZE = { horizonMonths: 12, nMonths: 12 };
+const EM_DEZEMBRO = new Date(2026, 11, 29, 12);
+
+/** Histórico regular de receita, ao lado do de despesa que `projecaoEm` já grava. */
+function comSalario(db) {
+  for (let mes = 0; mes < 12; mes++) {
+    const d = new Date(2025, 11 + mes, 5);
+    addFutureTransaction(db, { id: `s${mes}`, amount: 500000, category: 'c-sal',
+      date: d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + 5 });
+  }
+}
+
+/** O que a grade e o cenário leem de cada categoria nos 12 primeiros meses. */
+function dozeMeses(data) {
+  const meses = data.fcMonths.slice(0, 12);
+  return Object.fromEntries(Object.entries(data.catData).map(([id, c]) => [id, {
+    fc: meses.map(mo => c.fc[mo]), fcFloor: meses.map(mo => c.fcFloor[mo]),
+    isDriven: c.isDriven, sigma: c.sigma,
+  }]));
+}
+
+const agendaUnica = (db, extra = {}) => addSchedule(db, { id: 'unico', name: 'Único',
+  amount: -333000, nextDate: 20271215, dateRule: '2027-12-15', ...extra });
+
+for (const { rotulo, cat, valor, agendar, opts = {} } of [
+  { rotulo: 'despesa, agendamento único', cat: 'c-alu', valor: 333000, agendar: agendaUnica },
+  { rotulo: 'despesa, agendamento anual', cat: 'c-alu', valor: 333000,
+    agendar: db => agendaUnica(db, { dateRule: anual('2027-12-15') }) },
+  { rotulo: 'receita', cat: 'c-sal', valor: 900000,
+    agendar: db => agendaUnica(db, { amount: 900000, category: 'c-sal' }) },
+  { rotulo: 'agendamento dividido', cat: 'c-alu', valor: 300000,
+    agendar: db => {
+      db.exec(`CREATE TABLE payee_mapping (id TEXT, targetId TEXT);
+        INSERT INTO categories (id, name, cat_group) VALUES ('c-juros', 'Juros', 'g-casa');`);
+      agendaUnica(db);
+      db.prepare('UPDATE v_schedules SET _actions = ? WHERE id = ?').run(JSON.stringify([
+        { op: 'set-split-amount', value: -300000, options: { method: 'fixed-amount', splitIndex: 1 } },
+        { op: 'set', field: 'category', value: 'c-alu', options: { splitIndex: 1 } },
+        { op: 'set-split-amount', options: { method: 'remainder', splitIndex: 2 } },
+        { op: 'set', field: 'category', value: 'c-juros', options: { splitIndex: 2 } },
+      ]), 'unico');
+    } },
+  { rotulo: 'Envelope', cat: 'c-alu', valor: 333000, agendar: agendaUnica,
+    opts: { budgetMode: 'envelope', budgetContextByMonth: new Map() } },
+]) {
+  test(`13º mês, ${rotulo}: os meses anteriores seguem pelo histórico`, (t) => {
+    const projetar = janela => projecaoEm(t, EM_DEZEMBRO, { ...janela, ...opts }, db => {
+      db.exec('DELETE FROM v_schedules');
+      comSalario(db);
+      agendar(db);
+    });
+    const antes = projetar(DOZE);
+    const depois = projetar(PAGE_WINDOW);
+    assert.ok(antes.catData[cat].fc[202701] > 0, 'o cenário tem estimativa histórica');
+    assert.deepEqual(dozeMeses(depois), dozeMeses(antes));
+    assert.equal(depois.catData[cat].fc[202712], valor, 'o agendamento, sem somar o histórico');
+    assert.equal(depois.catData[cat].fcFonte[202712], 'agenda');
+  });
+}
+
+for (const { rotulo, opts } of [
+  { rotulo: 'Tracking', opts: {} },
+  { rotulo: 'Envelope', opts: { budgetMode: 'envelope', budgetContextByMonth: new Map() } },
+]) {
+  test(`janela de 13 em ${rotulo}: várias agendas não mudam os 12 primeiros meses`, (t) => {
+    const preparar = db => {
+      db.exec(`DELETE FROM v_schedules;
+        INSERT INTO categories (id, name, cat_group) VALUES ('c-luz', 'Luz', 'g-casa'),
+          ('c-ipva', 'IPVA', 'g-casa'), ('c-obra', 'Obra', 'g-casa');`);
+      comSalario(db);
+      addFutureTransaction(db, { id: 'l1', amount: -4000, date: 20260905, category: 'c-luz' });
+      const agendar = (id, category, nextDate, dateRule, amount = -1000) =>
+        addSchedule(db, { id, name: id, amount, nextDate, category, dateRule });
+      agendar('mensal', 'c-obra', 20270110, undefined);
+      agendar('ipva', 'c-ipva', 20270120, anual('2027-01-20'), -90000);
+      agendar('luz13', 'c-luz', 20271215, '2027-12-15', -7000);
+      agendar('sal13', 'c-sal', 20271220, '2027-12-20', 80000);
+      agendar('solto13', null, 20271210, '2027-12-10', -2500);
+      agendar('receita-solta13', null, 20271211, '2027-12-11', 2600);
+      db.prepare('INSERT INTO reflect_budgets (id, category, month, amount) VALUES (?, ?, ?, ?)')
+        .run('o13', 'c-luz', 202712, 12345);
+      addFutureTransaction(db, { id: 'f13', amount: -555, date: 20271201, category: 'c-luz' });
+    };
+    const antes = projecaoEm(t, EM_DEZEMBRO, { ...DOZE, ...opts }, preparar);
+    const depois = projecaoEm(t, EM_DEZEMBRO, { ...PAGE_WINDOW, ...opts }, preparar);
+    const novos = dozeMeses(depois);
+    for (const [id, valores] of Object.entries(dozeMeses(antes))) {
+      assert.deepEqual(novos[id], valores, id);
+      delete novos[id];
+    }
+    for (const [id, valores] of Object.entries(novos)) {
+      assert.ok(valores.fc.every(v => v === 0), `categoria só do 13º mês: ${id}`);
+    }
+    const grade = data => shapeForecastForWeb(data).months.slice(0, 12)
+      .map(({ label: _label, ...m }) => m);
+    assert.deepEqual(grade(depois), grade(antes));
+    assert.deepEqual(depois.transferencias, antes.transferencias);
+    assert.equal(depois.catData['c-luz'].fc[202712], 7000);
+  });
+}

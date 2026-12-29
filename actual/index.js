@@ -278,6 +278,7 @@ module.exports = {
   // forecast.js
   fetchBudgetForecastData: forecast.fetchBudgetForecastData,
   forecastWindowMonths:    forecast.forecastWindowMonths,
+  PAGE_WINDOW:             forecast.PAGE_WINDOW,
   backtestForecast:        require('./backtest.js').backtestForecast,
   shapeForecastForWeb:     forecast.shapeForecastForWeb,
   forecastMonthBreakdown:  forecast.forecastMonthBreakdown,

@@ -2744,7 +2744,7 @@ test('_buildForecastData: falha das parcelas permanece null, distinta de zero, e
   });
 });
 
-test('_buildForecastData: pede horizonte rolante de 12 meses com 12 meses de histórico', async () => {
+test('_buildForecastData: pede o mês em curso mais 12 meses, com 12 meses de histórico', async () => {
   let captured = null;
   await withMockActual(
     baseMockActualForecast({
@@ -2753,7 +2753,7 @@ test('_buildForecastData: pede horizonte rolante de 12 meses com 12 meses de his
     async ({ _buildForecastData }) => {
       await _buildForecastData();
       assert.ok(captured, 'fetchBudgetForecastData deve ser chamado com opts');
-      assert.equal(captured.horizonMonths, 12);
+      assert.equal(captured.horizonMonths, 13);
       assert.equal(captured.nMonths, 12);
     },
   );
@@ -2763,7 +2763,7 @@ test('_buildForecastData: carrega snapshots pelo teto pedido, não só pela jane
   t.mock.timers.enable({ apis: ['Date'], now: new Date('2025-05-31T23:59:59') });
   let loadedMonths = null;
   let calls = 0;
-  const requested = [202509, 202510, 202511, 202512, 202601, 202602, 202603, 202604];
+  const requested = [202509, 202510, 202511, 202512, 202601, 202602, 202603, 202604, 202605];
   await withMockActual(
     baseMockActualForecast({
       fetchBudgetForecastData: opts => {
@@ -2771,8 +2771,8 @@ test('_buildForecastData: carrega snapshots pelo teto pedido, não só pela jane
         if (calls === 2) assert.equal(opts.budgetMode, 'envelope');
         return {
           histMonths: [202601, 202602, 202603, 202604],
-          fcMonths: [202605],
-          budgetContextMonths: [...requested, 202605],
+          fcMonths: [202606],
+          budgetContextMonths: [...requested, 202606],
         };
       },
       loadBudgetContext: async months => {
@@ -2784,7 +2784,7 @@ test('_buildForecastData: carrega snapshots pelo teto pedido, não só pela jane
       await _buildForecastData();
       assert.deepEqual(loadedMonths, [
         '2025-09', '2025-10', '2025-11', '2025-12',
-        '2026-01', '2026-02', '2026-03', '2026-04', '2026-05',
+        '2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06',
       ]);
       assert.equal(calls, 2, 'o snapshot recompõe a resposta canônica em uma segunda passagem');
     },

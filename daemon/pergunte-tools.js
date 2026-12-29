@@ -10,6 +10,7 @@ const { accountsForIds, catalogMatches, catalogRows } = require('./ferramentas/c
 const { contasComSaldo } = require('./ferramentas/contas.js');
 const { blocoGenerico, fatosReais } = require('./pergunte-blocos.js');
 const { cleanOutput } = require('./ferramentas/comum.js');
+const { executarSomenteLeitura, executarDoCatalogo } = require('./ferramentas/execucao.js');
 const { allowanceMemory, salaryLiquidityReason } = require('./mcp-livre-memoria.js');
 
 const MAX_LOOKUP = 50;
@@ -179,28 +180,25 @@ function createToolbox({ catalogs, today, transactions, recurring, allowance, ma
     if (include) plan.include = include;
     const result = await executePlan(plan, deps, today);
     const block = { tool: null, kind: plan.kind, from: plan.from, to: plan.to, plan: wirePlan(plan), ...result, source: sourceOf(plan, result, catalogs) };
-    outputs.push({ display: block });
-    return narrationFacts({ ...result, source: undefined, from: plan.from, to: plan.to });
+    return { resposta: narrationFacts({ ...result, source: undefined, from: plan.from, to: plan.to }), saida: { display: block } };
   };
   const lookup = (list, defaults = 20) => async (input = {}) => {
     const result = { rows: catalogRows(list(), input.busca, input.limite ?? defaults) };
-    outputs.push({ display: null, catalog: result });
-    return result;
+    return { resposta: result, saida: { display: null, catalog: result } };
   };
   const contas = async (input = {}) => {
     let result;
     try { result = await contasComSaldo(execSources, input); } catch { throw new Error('catalog_unavailable'); }
     // O resultado volta como o do MCP; a conferência da narrativa usa os mesmos valores
     // formatados na moeda de cada linha.
-    outputs.push({ display: null, catalog: fatosReais(result, 'listar_contas') });
-    return { currency: 'BRL', ...result };
+    return { resposta: { currency: 'BRL', ...result }, saida: { display: null, catalog: fatosReais(result, 'listar_contas') } };
   };
   /** Ferramenta nova: executa pelo catálogo, devolve o bloco formatado ao modelo e guarda o bloco em centavos. */
-  const ferramentaNova = name => async (input = {}) => {
+  const ferramentaNova = ({ name, inputSchema }) => async (input = {}) => {
     /** @type {(sources: any, args: any) => Promise<any>} */
     const executar = require('./ferramentas/registro.js').EXECUTORES[name];
     let resultado;
-    try { resultado = cleanOutput(await executar(execSources, input)); }
+    try { resultado = cleanOutput(await executarDoCatalogo({ schema: inputSchema, run: executar, sources: execSources, args: input })); }
     catch (error) {
       if (/** @type {any} */ (error).toolError) throw error;
       throw Object.assign(new Error('unavailable'), { toolError: true });
@@ -209,8 +207,7 @@ function createToolbox({ catalogs, today, transactions, recurring, allowance, ma
     // O modelo recebe o bloco formatado e o resultado completo (dinheiro em R$) numa chave
     // que o painel não renderiza; a conferência de números vale para os dois.
     const fatos = { ...narrationFacts(bloco), dados: fatosReais(resultado, name) };
-    outputs.push({ display: bloco, facts: fatos });
-    return fatos;
+    return { resposta: fatos, saida: { display: bloco, facts: fatos } };
   };
   const handlers = {
     buscar_transacoes: planTool('transactions'), agregar: planTool('expenses'), comparar_periodos: planTool('compare'),
@@ -219,7 +216,17 @@ function createToolbox({ catalogs, today, transactions, recurring, allowance, ma
     listar_favorecidos: lookup(() => catalogs.payees, 10),
     listar_contas: contas,
   };
-  for (const name of toolNames()) if (!handlers[name]) handlers[name] = ferramentaNova(name);
+  for (const tool of catalogoPergunte()) {
+    const { name } = tool;
+    const rodar = handlers[name] ?? ferramentaNova(tool);
+    // A saída só é guardada se a chamada terminar no prazo: um resultado tardio deslocaria
+    // o casamento entre `outputs` e o `toolTrace`.
+    handlers[name] = async (...args) => {
+      const { resposta, saida } = await executarSomenteLeitura(() => rodar(...args));
+      outputs.push(saida);
+      return resposta;
+    };
+  }
   const blocks = trace => {
     const done = trace.filter(entry => entry.ok);
     return done.map((entry, index) => (outputs[index]?.display ? { ...outputs[index].display, tool: entry.name } : null)).filter(Boolean);
