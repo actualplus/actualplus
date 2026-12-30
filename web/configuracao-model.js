@@ -203,7 +203,9 @@
       case 'number':
         return valor === null || valor === undefined ? '' : String(valor);
       case 'hours':
-        return valor === undefined ? '' : compactarHoras(valor);
+        // Nunca gravado mostra o padrão que está valendo: em branco, a lista parecia desligada.
+        if (valor === undefined) return spec.default ? compactarHoras(spec.default) : '';
+        return compactarHoras(valor);
       case 'ref':
         // A referência vira o RÓTULO guardado. O campo continua sendo texto: é o
         // que degrada bem quando o orçamento não está baixado — e esta é a
@@ -1409,7 +1411,8 @@
         mudancas.push({
           path:  spec.path,
           label: spec.label || spec.path,
-          de:    secreto ? '•••' : accountChange ? describeAccountCount(a) : describeValue(spec, a),
+          de:    secreto ? '•••' : accountChange ? describeAccountCount(a)
+            : describeValue(spec, spec.type === 'hours' ? semDefault(a) : a),
           para:  secreto ? '•••' : accountChange
             ? `${describeAccountCount(b)} · ${describeAccountDelta(a, b)}`
             : describeValue(spec, b),

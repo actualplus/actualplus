@@ -17,13 +17,13 @@ const assert   = require('node:assert/strict');
 const { _nomeDaLinha, _conferir, SEGREDO_LEGADO } = require('../scripts/prune-env.js');
 const { BOOTSTRAP_VARS } = require('../lib/parameters.js');
 
-test('as 9 de bootstrap são DECLARADAS, não descritas num comentário', () => {
+test('as 10 de bootstrap são DECLARADAS, não descritas num comentário', () => {
   // A poda precisa saber o que preservar. Uma segunda lista dentro do script
   // seria a mesma armadilha que este refactor fecha em toda parte.
   assert.deepEqual([...BOOTSTRAP_VARS].sort(), [
     'ACTUALPLUS_CACHE_DIR', 'AB_DATA_DIR', 'AB_DIRECT_DB_PATH',
     'FRONTEND_ENABLE', 'FRONTEND_HOST', 'FRONTEND_PASSWORD_HASH', 'FRONTEND_PORT',
-    'FRONTEND_TRUST_PROXY', 'TZ',
+    'FRONTEND_TRUST_PROXY', 'TZ', 'ACTUALPLUS_MODULES_DIR',
   ].sort());
 });
 

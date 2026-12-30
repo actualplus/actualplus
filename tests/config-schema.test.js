@@ -363,7 +363,7 @@ test('início do Envelope só aceita AAAA-MM, e vazio é o default', () => {
 
 test('hora fora de 0–23 é recusada no arquivo', () => {
   assert.equal(errosEm(comCampo('daemon.syncWindows', [7, 25]), 'daemon.syncWindows').length, 1);
-  assert.equal(errosEm(comCampo('daemon.syncWindows', []), 'daemon.syncWindows').length, 0);
+  assert.equal(errosEm(comCampo('daemon.syncWindows', []), 'daemon.syncWindows').length, 1);
 });
 
 test('notify é a exceção deliberada: canal torto não invalida a config', () => {

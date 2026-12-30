@@ -302,6 +302,7 @@
   "validation.categoryDuplicate": "A category cannot appear twice.",
   "validation.hours": "Must be a list of hours.",
   "validation.hour": "\"{{value}}\" is not a valid hour (0–23).",
+  "validation.hoursRequired": "Enter at least one time: the full sync cannot be turned off.",
   "validation.pairs": "Must be a list of pairs.",
   "validation.pairFields": "Each pair needs \"category\" and \"schedule\".",
   "validation.accounts": "Configure at least one account.",

@@ -154,6 +154,11 @@ function _readForm() {
     // Slider parado não escreve: 0,655 no arquivo com o cursor em 66 viraria
     // alteração que ninguém fez. Até ser mexido, vale o que está gravado.
     if (spec.control === 'slider' && campo.dataset.touched !== '1') continue;
+    // Horários nunca gravados mostram o padrão: sem edição, continuam fora do arquivo.
+    if (spec.type === 'hours' && M.getPath(_payload.values, spec.path) === undefined
+      && campo.value === M.toField(spec, undefined)) {
+      continue;
+    }
     if (spec.control === 'switch') {
       M.setPath(doc, spec.path, M.switchValue(spec, campo.checked));
       continue;

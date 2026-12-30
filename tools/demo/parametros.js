@@ -92,8 +92,8 @@ function demoParameters({ serverUrl, password, budgetId, budgetName, accountIds,
   setPath(parameters, 'pushover', { user: '', token: '' });
   setPath(parameters, 'webpush', { enable: false, publicKey: '', privateKey: '', subject: '', detail: 'full' });
   setPath(parameters, 'coingecko.apiKey', '');
-  // Sem janelas de sync: o demo não conversa com banco nenhum.
-  setPath(parameters, 'daemon.syncWindows', []);
+  // O demo não agenda sincronização (`runDemoDaemon` não liga o agendador): os
+  // horários completos ficam no default do schema, que não aceita lista vazia.
   setPath(parameters, 'daemon.lightSyncWindows', []);
   setPath(parameters, 'autotransferencia', { documentos: [], modo: 'off' });
   setPath(parameters, 'localization.locale', locale);

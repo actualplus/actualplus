@@ -38,7 +38,9 @@ async function _sendLocalizedAlert(titleKey, bodyKey, values = {}) {
   return sendErrorAlert(_alertText(titleKey, values), _alertText(bodyKey, values));
 }
 const { broadcastWebPush, isConfigured: webPushConfigured } = require('../integrations/webpush');
-const { planNextWake, offlineRetryDelayMs } = require('./scheduler.js');
+const { planNextWake, offlineRetryDelayMs, _nextWindow } = require('./scheduler.js');
+const { sleepServingModules } = require('./module-wake.js');
+const { loadModules, hasModuleCandidates } = require('../lib/modules.js');
 const {
   readTrigger, markTriggerDone, watchTrigger,
 } = require('./trigger.js');
@@ -72,6 +74,10 @@ let _lastOutOfSyncWakeup  = 0;    // epoch ms; evita tight loop por múltiplos o
 // é o que separa "dormi até a hora leve" de "fui acordado antes por
 // out-of-sync/trigger" — o segundo caso precisa de tick completo.
 let _plannedLightWakeAt   = null;
+/** Um módulo atravessou a janela completa: o próximo tick a recupera. */
+let _fullTickOwed         = false;
+/** Houve `out-of-sync` desde o último tick; só pesa se um módulo rodar na espera. */
+let _outOfSyncSinceTick   = false;
 let _tickInProgress       = false; // true enquanto _tick() está rodando; consultado por daemon/http.js para rejeitar /api/download-budget
 let _offlineStreak        = 0;    // ticks consecutivos pulados por falta de rede; dirige a escada de retry
 let _retencaoAuditoriaDia = '';   // dia local em que o expurgo da auditoria já rodou neste processo
@@ -86,13 +92,34 @@ function _interruptSleep() {
   if (_wakeFromSleep) { _wakeFromSleep(); _wakeFromSleep = null; }
 }
 
+/** @returns {Promise<boolean>} `true` quando acordado antes da hora */
 async function _sleepInterruptible(untilMs) {
   const delay = Math.max(0, untilMs - Date.now());
-  if (delay === 0) return;
-  await new Promise(resolve => {
-    const timer = setTimeout(() => { _wakeFromSleep = null; resolve(); }, delay);
-    _wakeFromSleep = () => { clearTimeout(timer); resolve(); };
+  if (delay === 0) return false;
+  return new Promise(resolve => {
+    const timer = setTimeout(() => { _wakeFromSleep = null; resolve(false); }, delay);
+    _wakeFromSleep = () => { clearTimeout(timer); resolve(true); };
   });
+}
+
+/** Com configuração incompleta ou em crash storm, nenhum módulo é carregado nem roda. */
+const NO_MODULES = { nextWakeAt: () => null, runDue: async () => false };
+
+/** Carrega os módulos na primeira consulta fora do modo seguro. Sem módulo, não
+ * lê o estado: as consultas ao banco são as mesmas de um daemon sem carregador.
+ * @returns {() => import('./module-wake.js').ModuleHost} */
+function _moduleHost() {
+  let modules = null;
+  const installed = hasModuleCandidates();
+  return () => {
+    if (!installed || modules?.modules.length === 0) return NO_MODULES;
+    const safeMode = !_canRunQueuedAnalysis({
+      setupNeeded: config.setupNeeded, crashStorm: isCrashStorm(),
+    });
+    if (safeMode) return NO_MODULES;
+    modules ??= loadModules({ onWarning: warn });
+    return modules;
+  };
 }
 
 function _queueBackgroundReinit(reinit = _requestReinit) {
@@ -136,6 +163,7 @@ process.on('unhandledRejection', (reason) => {
   if (isOutOfSync) {
     warn('  🗑️  Limpando cache do orçamento — próximo tick re-sincroniza do zero.');
     _queueBackgroundReinit().catch(() => {}); // próxima loadActualAPI aguarda _reinitPromise
+    _outOfSyncSinceTick = true;
     // Duas proteções contra tight loop:
     // 1. _inStartupRetry: não interrompe sleeps de retry do startup (evita exaurir retries em ~30s).
     // 2. Cooldown 30min: se o servidor AB permanecer quebrado, não acorda o daemon a cada
@@ -591,6 +619,60 @@ async function runDemoDaemon() {
   await new Promise(() => {});
 }
 
+/** Análise pendente que pode rodar já, sem esperar o próximo wake agendado. */
+function _hasRunnableAnalysis(state) {
+  try {
+    return _shouldRecheckPendingBeforeSleep(state) && hasPendingAnalysisJob();
+  } catch (e) {
+    warn(`⚠️  Consulta de análises pendentes falhou: ${errMsg(e)}`);
+    return false;
+  }
+}
+
+/**
+ * Trigger ou `out-of-sync` chegados desde esta chamada: com um módulo rodando não
+ * há sono para `_interruptSleep` encerrar.
+ */
+function _watchWakeRequests() {
+  const outOfSyncSeen = _lastOutOfSyncWakeup;
+  return () => Boolean(readTrigger()) || _lastOutOfSyncWakeup !== outOfSyncSeen;
+}
+
+/** O que encerra a espera depois de um módulo: parada, pedido de wake ou análise que pode rodar. */
+function _pendingAfterModule(wakeRequested, { handledAnalysis, analysisStatus }) {
+  return () => _shuttingDown || wakeRequested() || _hasRunnableAnalysis({ handledAnalysis, analysisStatus,
+    canRunAnalysis: _canRunQueuedAnalysis({
+      setupNeeded: config.setupNeeded, crashStorm: isCrashStorm(),
+    }) });
+}
+
+/** Um módulo que segurou um tick leve além da janela completa não a faz sumir.
+ * @param {{at: Date, light: boolean}|null} heldTick */
+function _noteHeldLightTick(heldTick) {
+  if (!heldTick?.light) return;
+  if (_nextWindow(heldTick.at, config.daemon.syncWindows).getTime() <= Date.now()) {
+    _fullTickOwed = true;
+  }
+}
+
+/**
+ * O tipo do tick foi decidido lá no agendamento, mas só vale se o daemon de fato
+ * dormiu até o alvo: `_interruptSleep` (out-of-sync, trigger) acorda antes da
+ * hora, e esse wake precisa ser completo. Um módulo rodando não é sono que se
+ * interrompa: aí o `out-of-sync` é cobrado do tick pela marca.
+ * @param {boolean} moduleRan um módulo rodou na espera deste tick
+ * @returns {boolean} `true` para o tick leve
+ */
+function _consumeTickKind(moduleRan) {
+  const owed = _fullTickOwed || (moduleRan && _outOfSyncSinceTick);
+  const light = !owed
+    && _plannedLightWakeAt !== null && Date.now() >= _plannedLightWakeAt - 60_000;
+  _fullTickOwed = false;
+  _outOfSyncSinceTick = false;
+  _plannedLightWakeAt = null; // consome: qualquer wake seguinte é completo
+  return light;
+}
+
 // ─── LOOP PRINCIPAL ──────────────────────────────────────────────────────────
 
 /**
@@ -701,6 +783,8 @@ async function runDaemon() {
     }
   }
 
+  const moduleHost = _moduleHost();
+  moduleHost();
   const stopWatcher = watchTrigger(_interruptSleep);
   out('STATUS:DAEMON_STARTED');
 
@@ -709,6 +793,9 @@ async function runDaemon() {
   let _skipNextTick = false;
   /** @type {Date|null} */
   let offlineRetryAt = null;
+  /** Prazo de um tick que um módulo atravessou: vale até ser atendido.
+   * @type {{at: Date, light: boolean}|null} */
+  let heldTick = null;
   while (!_shuttingDown) {
     let handledAnalysis = false;
     let analysisStatus = null;
@@ -723,13 +810,17 @@ async function runDaemon() {
       }
       handledAnalysis = queuedWork.kind === 'analysis';
       analysisStatus = queuedWork.result?.status ?? null;
+      const overdue = heldTick !== null && Date.now() >= heldTick.at.getTime();
       const shouldRunTick = _shouldRunTickThisWake({
         queuedKind: queuedWork.kind,
-        skipNextTick: _skipNextTick,
+        skipNextTick: _skipNextTick && !overdue,
         setupNeeded: config.setupNeeded,
         crashStorm,
       });
       if (_skipNextTick) _skipNextTick = false; // trigger/daily já drenado: vai ao scheduler sem tick
+      _noteHeldLightTick(heldTick);
+      const moduleRanInWait = heldTick !== null;
+      if (shouldRunTick || config.setupNeeded || crashStorm) heldTick = null;
       if (!shouldRunTick && config.setupNeeded) {
         // Relido a cada volta, e não capturado antes do laço: a página
         // /configuracao muta a config in place, então isto vira false sozinho
@@ -749,12 +840,7 @@ async function runDaemon() {
           }
           offlineRetryAt = null;
           _offlineStreak = 0;
-          // O tipo do tick foi decidido lá no agendamento, mas só vale se o
-          // daemon de fato dormiu até o alvo: `_interruptSleep` (out-of-sync,
-          // trigger) acorda antes da hora, e esse wake precisa ser completo.
-          const light = _plannedLightWakeAt !== null && Date.now() >= _plannedLightWakeAt - 60_000;
-          _plannedLightWakeAt = null;   // consome: qualquer wake seguinte é completo
-          const ctx = await _tick({ light });
+          const ctx = await _tick({ light: _consumeTickKind(moduleRanInWait) });
           markDaemonSuccess();
           await _dailyBackup();
           _lastOutOfSyncWakeup = 0; // tick ok → próximo out-of-sync acorda imediatamente
@@ -815,18 +901,15 @@ async function runDaemon() {
       setupNeeded: config.setupNeeded,
       crashStorm: isCrashStorm(),
     });
-    try {
-      if (_shouldRecheckPendingBeforeSleep({ handledAnalysis, analysisStatus, canRunAnalysis: canRunAnalysisBeforeSleep }) && hasPendingAnalysisJob()) {
-        // O pedido chegou enquanto este wake ainda trabalhava. A análise roda
-        // já na próxima volta, mas o tick recém-concluído não é repetido.
-        _skipNextTick = true;
-        continue;
-      }
-    } catch (e) {
-      warn(`⚠️  Consulta de análises pendentes falhou: ${errMsg(e)}`);
+    if (_hasRunnableAnalysis({ handledAnalysis, analysisStatus,
+      canRunAnalysis: canRunAnalysisBeforeSleep })) {
+      // O pedido chegou enquanto este wake ainda trabalhava. A análise roda
+      // já na próxima volta, mas o tick recém-concluído não é repetido.
+      _skipNextTick = true;
+      continue;
     }
 
-    const plano = planNextWake(new Date(), {
+    const plano = heldTick ?? planNextWake(new Date(), {
       capMinutes: config.daemon.tickCapMinutes,
       minSeconds: config.daemon.tickMinSeconds,
       windows:      config.daemon.syncWindows,
@@ -835,13 +918,18 @@ async function runDaemon() {
     });
     const nextWake = plano.at;
     _plannedLightWakeAt = plano.light ? nextWake.getTime() : null;
-    const sleepSec = Math.round((nextWake.getTime() - Date.now()) / 1000);
+    const sleepSec = Math.max(0, Math.round((nextWake.getTime() - Date.now()) / 1000));
     log(`💤 Próximo wake${plano.light ? ' (leve)' : ''} em ${sleepSec}s `
       + `(${nextWake.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })})`);
     out(`METRIC:next_wake:${nextWake.toISOString()}`);
     setNextWake(nextWake);
 
-    await _sleepInterruptible(nextWake.getTime());
+    const wakeRequested = _watchWakeRequests();
+    const moduleRan = await sleepServingModules(plano, {
+      host: moduleHost, sleep: _sleepInterruptible,
+      interrupted: _pendingAfterModule(wakeRequested, { handledAnalysis, analysisStatus }),
+    });
+    if (moduleRan) heldTick = plano;
   }
 
   stopWatcher();

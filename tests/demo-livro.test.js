@@ -121,7 +121,7 @@ test('os parâmetros do demo passam na validação e nascem sem integração ext
   assert.equal(parameters.email.smtpHost, '');
   assert.equal(parameters.pluggy.clientId, '');
   assert.equal(parameters.webpush.enable, false);
-  assert.deepEqual(parameters.daemon.syncWindows, []);
+  assert.deepEqual(parameters.daemon.syncWindows, [7, 13, 19, 22]);
   assert.deepEqual(parameters.daemon.lightSyncWindows, []);
   assert.equal(parameters.localization.locale, 'pt-BR');
 });

@@ -48,6 +48,7 @@ const { defaultContext, issue, presentIssue } = require('./config-messages.js');
  * @property {string} path            caminho no JSON, em notação de ponto
  * @property {VarType} type
  * @property {boolean} [required]
+ * @property {boolean} [nonEmpty]    lista: ausente vale o default, `[]` é recusada
  * @property {boolean} [secret]       nunca volta ao browser em GET /api/config
  * @property {any} [default]
  * @property {string} [hint]
@@ -591,6 +592,7 @@ const SCHEMA_KEYS = [
     vars: [
       {
         path: 'daemon.syncWindows', type: 'hours', default: [7, 13, 19, 22], tier: 'core',
+        nonEmpty: true,
         label: "schema.fields.daemon.syncWindows.label",
         validateIssue: compactHoursIssue,
         hint: "schema.fields.daemon.syncWindows.hint",
@@ -1045,6 +1047,13 @@ function isEmpty(v) {
 }
 
 
+/** `nonEmpty`: ausente vale o padrão, mas a lista sem itens não desliga nada.
+ * @param {SchemaVar} spec @param {any} valor */
+function emptyIssue(spec, valor) {
+  if (spec.nonEmpty && Array.isArray(valor)) return issue('hoursRequired');
+  return spec.required ? issue('required') : null;
+}
+
 /**
  * Valida um campo escalar contra a sua declaração.
  * @param {SchemaVar} spec @param {any} valor
@@ -1053,7 +1062,7 @@ function isEmpty(v) {
 function validateValueIssue(spec, valor) {
   if (spec.path === 'localization.locale' && valor === 'pt_BR') valor = 'pt-BR';
   if (isEmpty(valor)) {
-    return spec.required ? issue('required') : null;
+    return emptyIssue(spec, valor);
   }
 
   switch (spec.type) {

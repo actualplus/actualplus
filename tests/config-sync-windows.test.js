@@ -24,6 +24,8 @@ const assert = require('node:assert/strict');
 
 const schema = require('../config/config-schema.js');
 const config = require('../config/config.js');
+const { planNextWake } = require('../daemon/scheduler.js');
+const { createLocaleContext } = require('../lib/i18n.js');
 const { parseSyncWindows } = require('../scripts/migrate-env-to-parameters.js');
 
 /**
@@ -65,6 +67,33 @@ test('hora fora de 0–23 ou não inteira é descartada, sem derrubar o resto', 
   assert.deepEqual(carregar({ syncWindows: /** @type {any} */ ('7,13') }).janelas, [7, 13, 19, 22]);
 });
 
+test('sincronização completa vazia ou só com horas inválidas usa o padrão', () => {
+  for (const syncWindows of [[], [24, -1, 7.5]]) {
+    const { janelas, leves } = carregar({ syncWindows, lightSyncWindows: [] });
+    assert.deepEqual(janelas, [7, 13, 19, 22], JSON.stringify(syncWindows));
+    const agora = new Date('2026-09-30T10:00:00');
+    const plano = planNextWake(agora, { windows: janelas, lightWindows: leves });
+    assert.ok(Number.isFinite(plano.at.getTime()), 'o próximo wake precisa ser uma data');
+  }
+});
+
+test('arquivo com a lista completa vazia não bloqueia a configuração', () => {
+  carregar({ syncWindows: [] });
+  assert.deepEqual(config.configErrors.filter(e => e.path === 'daemon.syncWindows'), []);
+});
+
+test('salvar lista vazia na completa é recusado nos dois idiomas; na leve passa', () => {
+  for (const [locale, texto] of /** @type {const} */ ([
+    ['pt-BR', /pelo menos um horário/], ['en', /at least one time/]])) {
+    const context = createLocaleContext(locale);
+    const erros = schema.validateParameters(
+      { daemon: { syncWindows: [], lightSyncWindows: [] } }, context)
+      .filter(e => e.path.startsWith('daemon.'));
+    assert.deepEqual(erros.map(e => e.path), ['daemon.syncWindows']);
+    assert.match(erros[0].message, texto);
+  }
+});
+
 // ─── Formato compacto (ponte de migração e entrada do formulário) ────────────
 
 test('intervalo com hífen expande, e CSV continua valendo', () => {
@@ -102,13 +131,16 @@ test('o validador do formulário aceita o mesmo formato compacto que o parser', 
   const cheia = vars.find(v => v.path === 'daemon.syncWindows');
   assert.ok(leve && cheia, 'as duas precisam estar no schema');
 
-  for (const bom of ['8-18', '8,12,16', '8-10,14', '', '0-23', 'off']) {
+  for (const bom of ['8-18', '8,12,16', '8-10,14', '0-23']) {
     assert.equal(leve.validate(bom), null, `"${bom}" deveria passar`);
     assert.equal(cheia.validate(bom), null, `"${bom}" deveria passar (janela cheia)`);
     assert.deepEqual(
       schema.validateValue({ ...leve, type: 'hours' }, parseSyncWindows(bom, [])), null,
       `a lista expandida de "${bom}" deveria passar na validação do arquivo`);
   }
+  // Só a leve se desliga: a lista vazia passa nela e é recusada na completa.
+  assert.equal(schema.validateValue(leve, []), null);
+  assert.notEqual(schema.validateValue(cheia, []), null);
   assert.notEqual(leve.validate('8-99'), null);
   assert.notEqual(leve.validate('18-8'), null);
   assert.notEqual(leve.validate('abc'), null);

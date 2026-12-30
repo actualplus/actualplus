@@ -583,3 +583,35 @@ test('fontes que chegam depois dos modelos de IA tiram o aviso de orçamento ile
       !document.querySelector('#cfg-state')?.textContent?.includes('orçamento'), null, { timeout: 3000 });
   }, { sourcesDeferred: true });
 });
+
+test('horários nunca gravados mostram o padrão e só mudam quando editados', async () => {
+  const parametros = comSegredos();
+  delete parametros.daemon?.syncWindows;
+  delete parametros.daemon?.lightSyncWindows;
+  await comPagina(async page => {
+    const salvar = async () => {
+      const antes = await page.evaluate(() => /** @type {any} */ (window).__puts.length);
+      await page.click('#cfg-save');
+      await page.waitForFunction(n => /** @type {any} */ (window).__puts.length > n, antes);
+      return page.evaluate(() => /** @type {any} */ (window).__puts.at(-1));
+    };
+    await abrirAba(page, 'Automação');
+    const completa = page.locator('[data-path="daemon.syncWindows"]');
+    const leve = page.locator('[data-path="daemon.lightSyncWindows"]');
+    assert.equal(await completa.inputValue(), '7,13,19,22');
+    assert.equal(await leve.inputValue(), '8-18');
+
+    await abrirAba(page, 'Sistema');
+    await page.fill('[data-path="frontend.sessionDays"]', '14');
+    const outro = await salvar();
+    assert.equal(outro.daemon?.syncWindows, undefined);
+    assert.equal(outro.daemon?.lightSyncWindows, undefined);
+
+    await abrirAba(page, 'Automação');
+    assert.equal(await leve.inputValue(), '8-18');
+    await leve.fill('');
+    assert.deepEqual((await salvar()).daemon.lightSyncWindows, []);
+    await completa.fill('');
+    assert.deepEqual((await salvar()).daemon.syncWindows, []);
+  }, { parametros });
+});

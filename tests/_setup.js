@@ -52,6 +52,9 @@ function bootstrap() {
     });
   }
 
+  // Módulo instalado na máquina não entra nos testes.
+  delete process.env.ACTUALPLUS_MODULES_DIR;
+
   // As 8 vars de bootstrap que sobraram no .env. Deletadas para que um ambiente
   // real exportando qualquer uma delas não vaze para dentro do teste.
   for (const key of ['AB_DATA_DIR', 'AB_DIRECT_DB_PATH', 'FRONTEND_ENABLE',

@@ -147,6 +147,15 @@ test('refList com default não-vazio trata branco como ausente, igual ao list', 
   assert.equal(M.toField(comDefault, undefined), '');
 });
 
+test('horários nunca gravados mostram o padrão; apagar aparece como mudança a partir dele', () => {
+  const vars = SCHEMA.flatMap(secao => secao.vars);
+  const leve = vars.find(v => v.path === 'daemon.lightSyncWindows');
+  assert.equal(M.toField(leve, undefined), '8-18');
+  const [mudanca] = M.collectChanges(SCHEMA, {}, { daemon: { lightSyncWindows: [] } })
+    .filter(item => item.path === leve.path);
+  assert.deepEqual([mudanca.de, mudanca.para], ['8-18', 'off']);
+});
+
 test('par categoria:agendamento parte no ÚLTIMO ":"', () => {
   // O nome da categoria pode conter ':'. Partir no primeiro quebraria
   // "Viagem: Férias:Férias" no lugar errado, em silêncio.

@@ -60,7 +60,7 @@
   "config/config-schema.js": 5,
   "config/config.js": 2,
   "daemon/captura-http.js": 6,
-  "daemon/daemon.js": 13,
+  "daemon/daemon.js": 11,
   "daemon/divida-extrato.js": 2,
   "daemon/ferramentas/modulos/10-pergunte.js": 9,
   "daemon/ferramentas/modulos/35-caixa-orcado-previsto-realizado.js": 3,

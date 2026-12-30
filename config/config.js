@@ -168,6 +168,16 @@ function _hours(v, fallback) {
   return [...new Set(horas)].sort((a, b) => a - b);
 }
 
+/**
+ * A sincronização completa não se desliga: sem hora válida, vale o padrão.
+ * @param {any} v @returns {number[]}
+ */
+function _fullSyncHours(v) {
+  const padrao = d('daemon.syncWindows');
+  const horas = _hours(v, padrao);
+  return horas.length ? horas : padrao;
+}
+
 // ─── Projeção ────────────────────────────────────────────────────────────────
 
 /** Objeto exportado. Mutado in place por `reloadParameters()`. */
@@ -542,7 +552,7 @@ function _project(p) {
     daemon: {
       tickCapMinutes: 600,
       tickMinSeconds: 10,
-      syncWindows:      _hours(daemon.syncWindows, d('daemon.syncWindows')),
+      syncWindows:      _fullSyncHours(daemon.syncWindows),
       // Default é a faixa 8–18 INTEIRA, não lista vazia: vazia significa
       // "tick leve desligado", e uma chave ausente num arquivo editado à mão
       // não pode desligar em silêncio o que o CLAUDE.md descreve como o

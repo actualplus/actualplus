@@ -1,0 +1,1 @@
+- Configuração: apagar os horários da sincronização completa não derruba mais o servidor; a página pede pelo menos um horário, e um arquivo que já esteja sem nenhum usa o padrão (7, 13, 19 e 22).

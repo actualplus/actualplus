@@ -302,6 +302,7 @@
   "validation.categoryDuplicate": "Uma categoria não pode aparecer duas vezes.",
   "validation.hours": "Precisa ser uma lista de horas.",
   "validation.hour": "\"{{value}}\" não é uma hora válida (0–23).",
+  "validation.hoursRequired": "Informe pelo menos um horário: a sincronização completa não pode ser desligada.",
   "validation.pairs": "Precisa ser uma lista de pares.",
   "validation.pairFields": "Cada par precisa de \"category\" e \"schedule\".",
   "validation.accounts": "Configure ao menos uma conta.",
