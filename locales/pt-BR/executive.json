@@ -38,11 +38,11 @@
     "net": "Aporte líquido do mês",
     "cash": "Caixa no fechamento",
     "investments": "Investimentos — crescimento (ações/ETFs)",
-    "savings": "Reserva de emergência (Tesouro Direto)"
+    "savings": "Reserva de emergência"
   },
   "alerts": {
     "negative": "Mês fechou no negativo: {{amount}}",
-    "fixedCritical": "Razão fixos/receita (média 3m) em {{pct}}% — crítico (alvo ≤ {{target}}%, Ramit canônico 50–60%)",
+    "fixedCritical": "Razão fixos/receita (média 3m) em {{pct}}% — crítico (alvo ≤ {{target}}%)",
     "fixedAbove": "Razão fixos/receita (média 3m) em {{pct}}% — acima do alvo configurado (≤ {{target}}%)",
     "reserve": "Reserva de emergência em {{coverage}} — foco aqui antes de escalar Investimentos",
     "reserveCoveredByBalance": "Reserva de emergência em {{coverage}} de saldo, com {{liquidity}} — confirme antes de escalar Investimentos",

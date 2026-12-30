@@ -1,0 +1,5 @@
+- O Resumo semanal e os quatro relatórios mensais agora saem após a última sincronização do primeiro dia útil seguinte ao fechamento. Cada edição pendente volta a ser tentada nas próximas sincronizações completas.
+- Se um banco falhar na importação, o semanal e os mensais esperam até a última sincronização do dia seguinte e então saem com os dados disponíveis.
+- O e-mail Orçamento e projeção mostra a mesma leitura da página Projeção no momento do envio.
+- Depois da atualização, só a edição vencida mais recente de cada relatório fica para envio; as anteriores não são reenviadas.
+- As conquistas de aporte do relatório mensal continuam sendo do mês relatado mesmo quando a edição sai atrasada, em um mês posterior ao previsto.

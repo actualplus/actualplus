@@ -111,15 +111,37 @@ test('dias úteis, tolerância bancária e atraso usam o prazo do calendário', 
   });
 });
 
-test('gates de relatório mensal seguem o primeiro dia civil, mesmo em dia não útil', t => {
-  const gates = require('../lib/gates.js');
-  /** @type {Array<[string, (now: Date) => boolean]>} */
-  const send = /** @type {any} */ (Object.entries(gates).filter(([name]) => /^shouldSend.*(Monthly|Big4|BudgetForecast)/.test(name)));
-  assert.ok(send.length >= 4);
+test('e-mails mensais esperam o primeiro dia útil e a foto da projeção sai no dia 1 civil', t => {
+  const { dueReportPeriod, initPeriodicEmails } = require('../lib/gates.js');
+  const { buildMonthlyReport, saveState } = require('../lib/state.js');
+  const smtpHost = config.email.smtpHost;
+  config.email.smtpHost = 'smtp.test';
+  t.after(() => {
+    config.email.smtpHost = smtpHost;
+    saveState({ periodicEmailsStart: null, periodicEmailOutages: null });
+  });
   installHolidays(t);
   inZones(t, () => {
-    for (const day of DAYS) {
-      for (const [name, fn] of send) assert.equal(fn(localDate(day)), day.endsWith('-01'), `${name} em ${day}`);
+    const days = new Set(DAYS);
+    for (const first of new Set(DAYS.map(day => monthOf(day) + '-01'))) {
+      const period = shift(first, -1);
+      const due = businessFrom(first, 1);
+      days.add(first);
+      days.add(due);
+      saveState({ periodicEmailsStart: null, periodicEmailOutages: null });
+      initPeriodicEmails(new Date(`${period}T12:00:00-03:00`));
+      const reports = /** @type {const} */ (['monthly', 'big4', 'spending', 'budget']);
+      for (const report of reports) {
+        for (let day = first; day < due; day = shift(day, 1)) {
+          assert.equal(dueReportPeriod(report, new Date(`${day}T22:00:00-03:00`)), null, `${report} em ${day}`);
+        }
+        assert.equal(dueReportPeriod(report, new Date(`${due}T21:59:59-03:00`)), null, `${report} em ${due} antes da janela`);
+        assert.equal(dueReportPeriod(report, new Date(`${due}T22:00:00-03:00`)), period, `${report} em ${due}`);
+      }
+    }
+    for (const day of days) {
+      const { report } = buildMonthlyReport({}, {}, {}, localDate(day));
+      assert.equal(Boolean(report), day.endsWith('-01'), `Foto em ${day}`);
     }
   });
 });

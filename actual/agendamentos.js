@@ -16,11 +16,10 @@
 
 const dates = require('../lib/dates.js');
 const { businessDueDate } = require('./schedule-calendar.js');
-const config = require('../config/config.js');
 const { scheduleDisplayCategory } = require('../lib/utils.js');
 const { withDb, _parseScheduleAmount } = require('./db.js');
 const {
-  _fetchCategoryMap, _fetchAllScheduleRows, _fetchLinkedTransactions, _contributionNames,
+  _fetchCategoryMap, _fetchAllScheduleRows, _fetchLinkedTransactions,
   _isCashBoundaryFlow, _placePastDue, _occurrencesInWindow, _recurrenceEndDateInt, _recurrenceLastDateInt,
   _toDateInt,
   _deriveScheduleDivergence, _scheduleDates, _budgetNamespace, _scheduleNamespace,
@@ -28,7 +27,7 @@ const {
 } = require('./cash-events.js');
 const { scheduleOccurrencesStore, coverageBySchedule, isManualResolution } = require('./schedule-occurrences.js');
 const { _bucketizeRow, _bucketSets } = require('./insights.js');
-const { resolveCategories } = require('./categories.js');
+const { resolveAporteCategoryIds, aporteCategoryIds } = require('./classificacao.js');
 const { projectScheduleDates } = require('./schedule-dates.js');
 
 /**
@@ -137,12 +136,12 @@ function perMonth(amount, recurrence) {
 /**
  * O que do agendamento entra no custo, em centavos com o sinal do valor: no dividido, só as
  * partes que cruzam o limite de caixa. `parts` são elas; sem split, o valor inteiro.
- * @param {any} row @param {number} amount @param {Set<string>} contributionNames
+ * @param {any} row @param {number} amount @param {Set<string>} contributionIds
  * @returns {{amount: number, parts?: any[]}}
  */
-function _costOf(row, amount, contributionNames) {
+function _costOf(row, amount, contributionIds) {
   if (!row.partsFor) return { amount };
-  const parts = row.partsFor(amount).filter(part => _isCashBoundaryFlow(part, contributionNames));
+  const parts = row.partsFor(amount).filter(part => _isCashBoundaryFlow(part, contributionIds));
   const sum = parts.reduce((total, part) => total + part.amount, 0);
   // Fora do custo por inteiro: o valor cheio é o que a lista mostra.
   if (!parts.length) return { amount };
@@ -153,12 +152,12 @@ function _costOf(row, amount, contributionNames) {
  * Por que o agendamento fica fora do custo; `null` quando entra. A ordem segue a
  * de `_isCashBoundaryFlow`, que decide de fato.
  * @param {any} row
- * @param {Set<string>} contributionNames
+ * @param {Set<string>} contributionIds
  * @returns {string|null}
  */
-function _outsideReason(row, contributionNames) {
+function _outsideReason(row, contributionIds) {
   const rows = row.partsFor ? row.partsFor(_parseScheduleAmount(row._amount)) : [row];
-  if (rows.some(part => _isCashBoundaryFlow(part, contributionNames))) return null;
+  if (rows.some(part => _isCashBoundaryFlow(part, contributionIds))) return null;
   if (row.sourceMissing) return 'sem-conta';
   if (row.sourceOffbudget) return 'conta-fora-do-orcamento';
   if (row.sourceClosed) return 'conta-fechada';
@@ -168,18 +167,19 @@ function _outsideReason(row, contributionNames) {
 }
 
 /**
- * Pilar da saída pela regra do Plano: aporte pelo nome VIVO da categoria de
- * Investimentos/Reserva (resolvido por ID), oculta ou sem categoria em Outros, o
+ * Pilar da saída pela regra do Plano: aporte pelo ID da categoria de
+ * Investimentos/Reserva, oculta ou sem categoria em Outros, o
  * resto por `_bucketizeRow`. Entrada não tem pilar.
  * @param {any} row
  * @param {number} amount
- * @param {{fixedSet: Set<string>, guiltFreeSet: Set<string>, investmentName: string, savingsName: string}} sets
+ * @param {{fixedSet: Set<string>, guiltFreeSet: Set<string>,
+ *   aportes: {investment: string[], savings: string[]}}} sets
  * @returns {'income'|'fixed'|'guiltFree'|'savings'|'investment'|'other'}
  */
 function _pillarOf(row, amount, sets) {
   if (amount > 0) return 'income';
-  if (row.category && row.category === sets.investmentName) return 'investment';
-  if (row.category && row.category === sets.savingsName) return 'savings';
+  if (sets.aportes.investment.includes(row.catId)) return 'investment';
+  if (sets.aportes.savings.includes(row.catId)) return 'savings';
   if (!row.category || !row.categoryVisible) return 'other';
   return BUCKET_TO_PILLAR[_bucketizeRow({ grp: row.group, cat: row.category }, sets.fixedSet, sets.guiltFreeSet)];
 }
@@ -423,7 +423,7 @@ function _inRange(dateInt, rule, range) {
 /**
  * Um agendamento ativo, pronto para a página.
  * @param {any} row
- * @param {{linked: Map<string, any[]>, sets: any, contributionNames: Set<string>, win: ReturnType<typeof _window>,
+ * @param {{linked: Map<string, any[]>, sets: any, contributionIds: Set<string>, win: ReturnType<typeof _window>,
  *   projection: Map<string, Projection>, occurrenceDocument: Record<string, any>, namespace: string,
  *   observations: Array<{scheduleId: string, date: string|null, namespace: string,
  *     occurrences: import('./schedule-occurrences.js').OccurrenceObservation[]}>}} ctx
@@ -446,8 +446,8 @@ function _item(row, ctx) {
   const occurrences = _settledOccurrences(dateInts, row.next_date, range, derived)
     .filter(occurrence => occurrence.divergence || _inRange(occurrence.dateInt, rule, shownRange));
   const payments = _payments(linked);
-  const outsideReason = _outsideReason(row, ctx.contributionNames);
-  const cost = _costOf(row, amount, ctx.contributionNames);
+  const outsideReason = _outsideReason(row, ctx.contributionIds);
+  const cost = _costOf(row, amount, ctx.contributionIds);
   const op = _amountOp(row._conditions);
   const divergences = (derived?.inferred || []).map(dateInt =>
     _occurrenceState({ dateInt, status: 'pending', divergence: true }, ctx.win.todayInt, rule));
@@ -457,7 +457,7 @@ function _item(row, ctx) {
     direction: amount > 0 ? 'in' : 'out',
     pillar: _pillarOf(row, amount, ctx.sets),
     pillarShares: _pillarShares(cost, ctx.sets),
-    category: scheduleDisplayCategory(row, ctx.contributionNames),
+    category: scheduleDisplayCategory(row, ctx.contributionIds),
     account: row.sourceAccount ? { id: row.sourceAccount, name: row.sourceName || '' } : null,
     recurrence,
     amount: Math.abs(amount),
@@ -545,15 +545,15 @@ function _totals(items) {
  * Concluído: o que o Actual marcou como encerrado. Sai do custo e da janela.
  * @param {any} row
  * @param {Map<string, any[]>} linked
- * @param {Set<string>} contributionNames
+ * @param {Set<string>} contributionIds
  */
-function _completedItem(row, linked, contributionNames) {
+function _completedItem(row, linked, contributionIds) {
   const payments = _payments(linked.get(row.id) || []);
   const rule = _parseRule(row._date);
   return {
     id: row.id,
     name: row.name || '',
-    category: scheduleDisplayCategory(row, contributionNames),
+    category: scheduleDisplayCategory(row, contributionIds),
     account: row.sourceAccount ? { id: row.sourceAccount, name: row.sourceName || '' } : null,
     recurrence: _recurrence(rule, row.next_date),
     amount: Math.abs(_parseScheduleAmount(row._amount)),
@@ -568,9 +568,8 @@ function _completedItem(row, linked, contributionNames) {
 function _buildSchedulesPage(db, now, rows, projection) {
   const win = _window(now);
   const linked = coverageBySchedule(_fetchLinkedTransactions(db, rows.map(row => row.id)));
-  const vivos = resolveCategories(db, config.actualBudget);
-  const sets = { ..._bucketSets(), investmentName: vivos.investmentName, savingsName: vivos.savingsName };
-  const ctx = { linked, sets, contributionNames: _contributionNames(db), win, projection,
+  const sets = { ..._bucketSets(), aportes: resolveAporteCategoryIds(db) };
+  const ctx = { linked, sets, contributionIds: aporteCategoryIds(db), win, projection,
     namespace: _budgetNamespace(db), occurrenceDocument: scheduleOccurrencesStore.read(), observations: [] };
   const items = rows.filter(row => !row.completed).map(row => _item(row, ctx))
     .sort((a, b) => (a.next?.dueDate ?? '9999').localeCompare(b.next?.dueDate ?? '9999')
@@ -582,7 +581,7 @@ function _buildSchedulesPage(db, now, rows, projection) {
     ..._totals(items),
     months: _months(items, win),
     items: items.map(({ occurrences: _occurrences, rule: _rule, ...item }) => ({ ...item, countsMonthly: countsMonthly(item) })),
-    completed: rows.filter(row => row.completed).map(row => _completedItem(row, linked, ctx.contributionNames)),
+    completed: rows.filter(row => row.completed).map(row => _completedItem(row, linked, ctx.contributionIds)),
   };
 }
 

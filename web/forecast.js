@@ -94,6 +94,8 @@ var _gradeDisabled = new Set();
 var Alternativas = window.CenarioAlternativas;
 var _cenario = Alternativas.create();
 var _cenarioSeq = 0;
+/** @typedef {{stale?: boolean, op: {id: string, type: string}, [key: string]: unknown}} CenResult */
+/** @type {CenResult[]} */
 var _cenarioResults = [];
 var _cenarioOpen = false;
 // Tipo do formulário aberto no painel do cenário: Cancelar devolve o foco ao
@@ -101,6 +103,13 @@ var _cenarioOpen = false;
 var _cenFormType = null;
 // Seletor do botão que abriu o formulário: é para ele que "Cancelar" devolve o foco.
 var _cenOpener = null;
+// Alternativa que estava ativa quando o formulário abriu: é nela que o rascunho é gravado.
+/** @type {string|null} */
+var _cenDraftAlt = null;
+// Último "remover alternativa" ou "limpar", enquanto ainda pode ser desfeito.
+/** @type {{before: {state: typeof _cenario, off: string[]}, list: unknown[], off: string,
+ *   message: string}|null} */
+var _cenUndo = null;
 // Dívidas que Insights pediu para abrir no painel (`CenarioModel.handoff`), uma por vez.
 var _cenarioQueue = [];
 
@@ -492,8 +501,7 @@ function _finishScenario(data, scenario) {
   scenario.netWorth = _netWorthCenario(data, scenario);
   var reservaAportes = scenario.grade && scenario.grade.bucketVals
     ? scenario.grade.bucketVals.res : null;
-  // O servidor omite buckets totalmente zerados. Isso significa zero na base
-  // projetada, mas no Orçado ainda precisamos preservar os meses sem cobertura.
+  // Um orçamento sem categorias de Reserva ainda tem zero nos meses cobertos.
   if (!reservaAportes) {
     reservaAportes = scenario.orc
       ? Totais.budgetCoverage(data).map(function (covered) { return covered ? 0 : null; })
@@ -837,27 +845,37 @@ function _cenarioView(data) {
   return applied.data;
 }
 
-/** A situação atual e cada alternativa, montadas como a página monta a ativa. */
-function _comparisonColumns(data) {
-  var compared = window.CenarioModel.compare(data, _cenario.list, _gradeDisabled);
-  var column = function (alt, view, results) {
+/** A situação atual e cada alternativa, montadas como a página monta a ativa.
+ * `computed` é o que a página já calculou para a ativa neste render.
+ * @param {object} data
+ * @param {{view: object, results: unknown[], cen: unknown}} [computed] */
+function _comparisonColumns(data, computed) {
+  /** @param {{id: string, letter: string, name: string|null}|null} alt @param {object} view
+   * @param {unknown[]} results @param {unknown} [cen] */
+  var column = function (alt, view, results, cen) {
     return { id: alt && alt.id, letter: alt && alt.letter, name: alt && _altName(alt), view: view,
-      results: results, cen: _scenario(view), live: _liquiditySnapshot(view) };
+      results: results, cen: cen || _scenario(view), live: _liquiditySnapshot(view) };
   };
-  return [column(null, data, [])].concat(compared.alternatives.map(function (result, i) {
-    return column(_cenario.list[i], result.data, result.results);
+  var reused = computed ? _cenario.activeId : null;
+  var others = _cenario.list.filter(function (alt) { return alt.id !== reused; });
+  var compared = window.CenarioModel.compare(data, others, _gradeDisabled).alternatives;
+  return [column(null, data, [])].concat(_cenario.list.map(function (alt) {
+    if (computed && alt.id === reused) return column(alt, computed.view, computed.results, computed.cen);
+    var result = compared.find(function (item) { return item.id === alt.id; });
+    if (!result) throw new Error('comparação sem a alternativa ' + alt.id);
+    return column(alt, result.data, result.results);
   }));
 }
 
 /** O card só compara depois da primeira mudança; antes, com o painel aberto, diz
  * onde a comparação vai aparecer. */
 function _renderComparison() {
-  if (!fcCompare) return;
+  if (!fcCompare || !_lastData || !_lastScenario) return;
   var changed = _cenario.list.some(function (alt) { return alt.ops.length > 0; });
   if (!changed && fcScenario.hidden) { window.CenarioComparacao.clear(fcCompare); return; }
   var months = _lastScenario.cen.months;
   window.CenarioComparacao.render(fcCompare, {
-    columns: changed ? _comparisonColumns(_lastData) : null,
+    columns: changed ? _comparisonColumns(_lastData, _lastScenario) : null,
     months: months,
     period: Totais.inicioTotais(_lastData)
       ? t('window.withoutCurrent', { period: _totalsRange(months, Totais.inicioTotais(_lastData)) })
@@ -1111,20 +1129,90 @@ function _openAltRename() {
   fcScenario.querySelector('[name="altName"]').select();
 }
 
-/** Fecha a edição do nome, gravando ou não, e devolve o foco a "Renomear". */
-function _closeAltRename(name) {
+/** Grava o nome digitado; o nome padrão salvo sem mudança continua padrão (segue o idioma).
+ * @param {string|null} name */
+function _applyAltName(name) {
   var atual = Alternativas.active(_cenario);
-  // O nome padrão salvo sem mudança continua padrão (segue o idioma).
   if (name != null && name !== _altName(atual)) _cenario = Alternativas.rename(_cenario, name);
   fcScenario.querySelector('.fc-cen-alts').cenHtml = null;
+}
+
+/** Fecha a edição do nome, gravando ou não, e devolve o foco a "Renomear".
+ * @param {string|null} name */
+function _closeAltRename(name) {
+  _applyAltName(name);
   _renderScenarioParts();
   fcScenario.querySelector('[data-alt-rename]').focus();
+}
+
+/** O nome digitado é gravado antes de trocar, duplicar ou remover a alternativa. */
+function _commitAltRename() {
+  var panel = /** @type {HTMLElement} */ (fcScenario);
+  var input = /** @type {HTMLInputElement|null} */ (
+    panel.querySelector('[data-alt-rename-form] [name="altName"]'));
+  if (input) _applyAltName(input.value);
+}
+
+/** Diz onde o formulário aberto vai gravar, quando não é na alternativa à vista. */
+function _syncDraftNote() {
+  var note = fcScenario && fcScenario.querySelector('.fc-cen-draft');
+  if (!note) return;
+  var moved = _cenDraftAlt !== _cenario.activeId;
+  note.hidden = !moved;
+  if (!moved) { note.textContent = ''; return; }
+  var origin = _cenario.list.find(function (alt) { return alt.id === _cenDraftAlt; });
+  var alvo = origin || Alternativas.active(_cenario);
+  if (!alvo) { note.textContent = t('cen.draft.removedNew'); return; }
+  var params = { name: _altName(alvo) };
+  if (origin) note.textContent = t('cen.draft.other', params);
+  else if (_cenDraftAlt) note.textContent = t('cen.draft.removed', params);
+  else note.textContent = t('cen.draft.current', params);
+}
+
+function _offKey() {
+  return Array.from(_gradeDisabled).sort().join('\n');
+}
+
+/** Aplica uma remoção guardando o que havia, para o "Desfazer".
+ * @param {string} message @param {() => void} change */
+function _withUndo(message, change) {
+  var before = { state: _cenario, off: Array.from(_gradeDisabled) };
+  change();
+  _cenUndo = { before: before, list: _cenario.list, off: _offKey(), message: message };
+  // O painel fica aberto: é nele que o "Desfazer" mora.
+  _cenarioOpen = true;
+}
+
+/** O desfazer vale só enquanto nada mais mudou nas alternativas e categorias. */
+function _renderCenUndo() {
+  var slot = fcScenario.querySelector('.fc-cen-undo');
+  var html = _cenUndo && _cenUndo.list === _cenario.list && _cenUndo.off === _offKey()
+    ? '<span id="fc-cen-undo-text">' + esc(_cenUndo.message) + '</span><button type="button" '
+      + 'class="btn btn--ghost" data-cen-undo aria-describedby="fc-cen-undo-text">'
+      + tx('cen.undo.action') + '</button>' : '';
+  if (slot.cenHtml === html) return;
+  slot.cenHtml = html;
+  slot.replaceChildren(document.createRange().createContextualFragment(html));
+}
+
+function _undoCen() {
+  if (!_cenUndo) return;
+  _cenario = _cenUndo.before.state;
+  _gradeDisabled.clear();
+  _cenUndo.before.off.forEach(function (/** @type {string} */ id) { _gradeDisabled.add(id); });
+  _cenUndo = null;
+  _renderScenarioParts();
+  var next = fcScenario.querySelector('[data-alt][aria-pressed="true"]')
+    || fcScenario.querySelector('[data-cen-form]');
+  if (next) next.focus();
 }
 
 function _onAltClick(hit) {
   if (hit.getAttribute('aria-disabled') === 'true') return;
   if (hit.hasAttribute('data-alt-rename')) { _openAltRename(); return; }
   if (hit.hasAttribute('data-alt-cancel')) { _closeAltRename(null); return; }
+  _commitAltRename();
+  var removing = false;
   if (hit.hasAttribute('data-alt-select')) {
     _cenario = Alternativas.select(_cenario, hit.getAttribute('data-alt-select'));
   } else if (hit.hasAttribute('data-alt-new')) {
@@ -1132,12 +1220,13 @@ function _onAltClick(hit) {
   } else if (hit.hasAttribute('data-alt-duplicate')) {
     _cenario = Alternativas.duplicate(_cenario);
   } else {
-    _cenario = Alternativas.remove(_cenario);
-    // Sem alternativa o painel continua aberto, no estado vazio.
-    _cenarioOpen = true;
+    removing = true;
+    _withUndo(t('cen.undo.removed', { name: _altName(Alternativas.active(_cenario)) }), function () {
+      _cenario = Alternativas.remove(_cenario);
+    });
   }
   _renderScenarioParts();
-  var next = fcScenario.querySelector('[data-alt][aria-pressed="true"]')
+  var next = fcScenario.querySelector(removing ? '[data-cen-undo]' : '[data-alt][aria-pressed="true"]')
     || fcScenario.querySelector('[data-cen-form]');
   if (next) next.focus();
 }
@@ -1160,6 +1249,10 @@ function _clearScenario() {
   _cenario = Alternativas.setOps(_cenario, []);
 }
 
+function _clearWithUndo() {
+  _withUndo(t('cen.undo.cleared'), _clearScenario);
+}
+
 // Barra de estado do cenário, agora painel: lista o que mudou, dá como sair e
 // abre o formulário de cada operação. A lista é reescrita a cada render; o
 // formulário mora num contêiner à parte, que só `_openCenForm` reescreve —
@@ -1167,16 +1260,28 @@ function _clearScenario() {
 function _renderScenarioBar(data, cen) {
   if (!fcScenario) return;
   // Uma única alternativa vazia não prende o painel: "Simular cenário" o recolhe.
-  var aberto = _cenarioOpen || cen.ativo || _cenario.list.length > 1
+  // Com simulação aplicada o painel não recolhe, e o botão que o recolheria sai.
+  var preso = cen.ativo || _cenario.list.length > 1
     || _cenario.list.some(function (alt) { return alt.ops.length > 0; });
-  if (fcCenOpen) fcCenOpen.setAttribute('aria-expanded', aberto ? 'true' : 'false');
+  var aberto = _cenarioOpen || preso;
+  if (fcCenOpen) {
+    fcCenOpen.hidden = preso;
+    fcCenOpen.setAttribute('aria-expanded', aberto ? 'true' : 'false');
+  }
   fcScenario.hidden = !aberto;
-  if (!aberto) { fcScenario.innerHTML = ''; return; }
+  if (!aberto) {
+    // Texto ainda não salvo fica guardado no painel recolhido.
+    if (!fcScenario.querySelector('.fc-cen-form form, [data-alt-rename-form]')) fcScenario.innerHTML = '';
+    return;
+  }
   if (!fcScenario.querySelector('.fc-cen-body')) {
-    fcScenario.innerHTML = '<div class="fc-cen-alts"></div><div class="fc-cen-body"></div><div class="fc-cen-actions"></div>'
+    fcScenario.innerHTML = '<div class="fc-cen-alts"></div><div class="fc-cen-undo" role="status"></div>'
+      + '<div class="fc-cen-body"></div><div class="fc-cen-actions"></div>'
       + '<div class="fc-cen-examples"></div><div class="fc-cen-form"></div>';
   }
   _renderCenAlts();
+  _renderCenUndo();
+  _syncDraftNote();
   fcScenario.querySelector('.fc-cen-body').innerHTML = _cenListHtml(data, cen);
   fcScenario.querySelector('.fc-cen-actions').innerHTML =
     '<button type="button" class="btn btn--ghost" data-cen-form="event">' + tx('cen.form.event') + '</button>'
@@ -1321,14 +1426,14 @@ function _cenPayrollFormHtml(data) {
     + _cenField(t('cen.payroll.field.earning'),
       '<select class="sel" name="rubrica">' + _cenOptions(_cenPayrollEarnings(data), '') + '</select>', true)
     + _cenField(t('cen.payroll.field.amount'),
-      '<input class="cfg-input" name="lost" inputmode="decimal" autocomplete="off">')
+      '<input class="cfg-input" name="lost" data-privacy-value inputmode="decimal" autocomplete="off">')
     + '<p class="fc-cen-empty text-note fc-cen-field--wide" data-pay-current></p>'
     + '</div>'
     + '<div class="fc-cen-payroll-group" data-pay="gain">'
     + _cenField(t('cen.payroll.field.gainAmount'),
-      '<input class="cfg-input" name="gain" inputmode="decimal" autocomplete="off">')
+      '<input class="cfg-input" name="gain" data-privacy-value inputmode="decimal" autocomplete="off">')
     + _cenField(t('cen.payroll.field.annual'),
-      '<input class="cfg-input" name="annual" inputmode="decimal" autocomplete="off" placeholder="0,00">')
+      '<input class="cfg-input" name="annual" data-privacy-value inputmode="decimal" autocomplete="off" placeholder="0,00">')
     + '</div>'
     + _cenField(t('cen.payroll.field.date'), '<input class="cfg-input" type="date" name="date" min="' + hoje + '">')
     + '<p class="fc-cen-empty text-note fc-cen-field--wide">' + esc(t('cen.payroll.formNote')) + '</p>'
@@ -1379,7 +1484,7 @@ function _cenFormHtml(type, data) {
     return '<form class="fc-cen-fields" data-cen-type="event" novalidate>'
       + _cenField(t('cen.field.event'), '<select class="sel" name="event">' + _cenOptions(eventos, '') + '</select>', true)
       + _cenField(t('cen.field.date'), '<input class="cfg-input" type="date" name="date" min="' + hoje + '">')
-      + _cenField(t('cen.field.amount'), '<input class="cfg-input" name="amount" inputmode="decimal" autocomplete="off">')
+      + _cenField(t('cen.field.amount'), '<input class="cfg-input" name="amount" data-privacy-value inputmode="decimal" autocomplete="off">')
       + '<label class="fc-cen-check"><input type="checkbox" name="skip"> ' + esc(t('cen.field.skip')) + '</label>'
       + CEN_SUBMIT + '</form>';
   }
@@ -1392,7 +1497,7 @@ function _cenFormHtml(type, data) {
       + _cenField(t('cen.field.category'), '<select class="sel" name="cat">' + _cenOptions(cats, '') + '</select>', true)
       + _cenField(t('cen.field.change'), '<select class="sel" name="direction">'
         + _cenOptions([{ value: '-1', label: t('cen.option.decrease') }, { value: '1', label: t('cen.option.increase') }], '-1') + '</select>')
-      + _cenField(t('cen.field.howMuch'), '<input class="cfg-input" name="value" inputmode="decimal" autocomplete="off">')
+      + _cenField(t('cen.field.howMuch'), '<input class="cfg-input" name="value" data-privacy-value inputmode="decimal" autocomplete="off">')
       + _cenField(t('cen.field.in'), '<select class="sel" name="mode">'
         + _cenOptions([{ value: 'amount', label: t('cen.option.perMonth') }, { value: 'percent', label: t('cen.option.percentMonth') }], 'amount') + '</select>')
       + _cenField(t('cen.field.from'), '<select class="sel" name="from">' + _cenOptions(meses, meses[0].value) + '</select>')
@@ -1411,13 +1516,13 @@ function _cenFormHtml(type, data) {
         { value: 'term', label: t('cen.option.term') },
         { value: 'installment', label: t('cen.option.installment') },
         { value: 'payoff', label: t('cen.option.payoff') }], 'term') + '</select>', true)
-      + _cenField(t('cen.field.value'), '<input class="cfg-input" name="amount" inputmode="decimal" autocomplete="off">')
+      + _cenField(t('cen.field.value'), '<input class="cfg-input" name="amount" data-privacy-value inputmode="decimal" autocomplete="off">')
       + _cenField(t('cen.field.payDate'), '<input class="cfg-input" type="date" name="date" min="' + hoje + '" value="' + hoje + '">')
       + _cenField(t('cen.field.payAccount'), '<select class="sel" name="account">' + _cenOptions(bancos, '') + '</select>')
       + '<label class="fc-cen-field fc-cen-field--wide" data-cen-pick hidden><span>' + esc(t('cen.field.installmentPick')) + '</span>'
       + '<select class="sel" name="schedule">' + _cenOptions(_cenInstallmentOptions(data), '') + '</select></label>'
       + '<label class="fc-cen-field" data-cen-only="installment" hidden><span>' + esc(t('cen.field.newInstallment')) + '</span>'
-      + '<input class="cfg-input" name="installment" inputmode="decimal" autocomplete="off"></label>'
+      + '<input class="cfg-input" name="installment" data-privacy-value inputmode="decimal" autocomplete="off"></label>'
       + '<label class="fc-cen-field" data-cen-only="payoff" hidden><span>' + esc(t('cen.field.validUntil')) + '</span>'
       + '<input class="cfg-input" type="date" name="validUntil"></label>'
       + '<p class="fc-cen-empty text-prose">' + esc(t('cen.form.debtNote')) + '</p>'
@@ -1427,7 +1532,7 @@ function _cenFormHtml(type, data) {
     + _cenField(t('cen.field.type'), '<select class="sel" name="direction">'
       + _cenOptions([{ value: 'out', label: t('cen.option.out') }, { value: 'in', label: t('cen.option.in') }], 'out') + '</select>')
     + _cenField(t('cen.field.description'), '<input class="cfg-input" name="name" maxlength="60" autocomplete="off">', true)
-    + _cenField(t('cen.field.total'), '<input class="cfg-input" name="total" inputmode="decimal" autocomplete="off">')
+    + _cenField(t('cen.field.total'), '<input class="cfg-input" name="total" data-privacy-value inputmode="decimal" autocomplete="off">')
     + _cenField(t('cen.field.firstCharge'), '<input class="cfg-input" type="date" name="date" min="' + hoje + '" value="' + hoje + '">')
     + _cenField(t('cen.field.installments'), '<input class="cfg-input" type="number" name="count" min="1" max="48" step="1" value="1" inputmode="numeric">')
     + _cenField(t('cen.field.account'), '<select class="sel" name="account">' + _cenOptions(_cenAccountOptions(data, 'out'), '') + '</select>')
@@ -1447,6 +1552,7 @@ function _openCenForm(type, prefill, note) {
   var slot = fcScenario && fcScenario.querySelector('.fc-cen-form');
   if (!slot || !_lastData) return;
   _cenFormType = type || null;
+  _cenDraftAlt = _cenario.activeId;
   slot.innerHTML = type ? _cenFormHtml(type, _lastData) : '';
   var form = slot.querySelector('form');
   if (!form) return;
@@ -1458,6 +1564,8 @@ function _openCenForm(type, prefill, note) {
   }
   if (type === 'debt') _syncDebtForm(form);
   if (type === 'payroll') _syncPayrollForm(form, true);
+  form.querySelector('.fc-cen-error').insertAdjacentHTML('beforebegin',
+    '<p class="fc-cen-draft fc-cen-empty fc-cen-field--wide text-note" role="status" hidden></p>');
   if (note) {
     form.querySelector('.fc-cen-error').insertAdjacentHTML('beforebegin',
       '<p class="fc-cen-empty text-prose">' + esc(t('cen.example.' + note + 'Note')) + '</p>');
@@ -1601,6 +1709,7 @@ function _onCenSubmit(e) {
   var erro = form.querySelector('.fc-cen-error');
   if (read.error) { erro.textContent = read.error; erro.hidden = false; return; }
   var op = read.op;
+  if (_cenDraftAlt) _cenario = Alternativas.select(_cenario, _cenDraftAlt);
   op.id = 'op' + (++_cenarioSeq);
   _cenario = Alternativas.setOps(_cenario, Alternativas.withOperation(Alternativas.activeOps(_cenario), op));
   _openCenForm(null);
@@ -1616,8 +1725,9 @@ function _onCenClick(e) {
   var alt = t.closest('[data-alt-select], [data-alt-new], [data-alt-rename], [data-alt-cancel], '
     + '[data-alt-duplicate], [data-alt-remove]');
   if (alt) { _onAltClick(alt); return; }
-  var hit = t.closest('[data-cen-form], [data-cen-example], [data-cen-remove], [data-cen-cat], [data-cen-cancel], #fc-scenario-clear');
+  var hit = t.closest('[data-cen-form], [data-cen-example], [data-cen-remove], [data-cen-cat], [data-cen-cancel], [data-cen-undo], #fc-scenario-clear');
   if (!hit) return;
+  if (hit.hasAttribute('data-cen-undo')) { _undoCen(); return; }
   if (hit.hasAttribute('data-cen-form') || hit.hasAttribute('data-cen-example')) {
     var example = hit.getAttribute('data-cen-example');
     _cenOpener = example ? '[data-cen-example="' + example + '"]'
@@ -1641,10 +1751,11 @@ function _onCenClick(e) {
   } else if (hit.hasAttribute('data-cen-cat')) {
     _gradeDisabled['delete'](hit.getAttribute('data-cen-cat'));
   } else {
-    _clearScenario();
+    _clearWithUndo();
   }
   _renderScenarioParts();
-  var next = fcScenario.querySelector('.fc-cen-x, [data-cen-form]') || fcCenOpen;
+  var next = fcScenario.querySelector('[data-cen-undo]')
+    || fcScenario.querySelector('.fc-cen-x, [data-cen-form]') || fcCenOpen;
   if (next) next.focus();
 }
 
@@ -1791,7 +1902,7 @@ function _renderChartAcum(data, cen) {
     [a11y.summary].concat(labels.map(function (label, i) {
       return values[i] == null
         ? t('chart.noBudgetMonth', { label: label })
-        : t('chart.balance', { label: label, amount: Charts.money(values[i], { plus: true }) });
+        : t('chart.balance', { label: label, amount: Charts.moneyText(values[i], { plus: true }) });
     })));
 
   _chartAcum = new window.Chart(fcCanvasAcum, {
@@ -1869,7 +1980,7 @@ function _renderChartRd(data, cen) {
     t('a11y.rd') + ' · ' + a11y.label,
     [a11y.summary].concat(labels.map(function (label, i) {
       if (receitas[i] == null || despesas[i] == null) return t('chart.noBudgetMonth', { label: label });
-      return t('chart.rd', { label: label, income: Charts.money(receitas[i]), expense: Charts.money(despesas[i]) });
+      return t('chart.rd', { label: label, income: Charts.moneyText(receitas[i]), expense: Charts.moneyText(despesas[i]) });
     })));
 
   _chartRd = new window.Chart(fcCanvasRd, {
@@ -2076,7 +2187,7 @@ function _renderChartNw(cen) {
   var rows = _markCurrent(labels, pontos).map(function (label, i) {
     return reais[i] == null
       ? t('chart.noBudgetMonth', { label: label })
-      : t('chart.balance', { label: label, amount: Charts.money(reais[i]) });
+      : t('chart.balance', { label: label, amount: Charts.moneyText(reais[i]) });
   });
   var primeiro = reais[Totais.inicioTotais(_lastData)];
   var ultimo = null;
@@ -2084,7 +2195,7 @@ function _renderChartNw(cen) {
     if (reais[k] != null) { ultimo = reais[k]; break; }
   }
   if (primeiro != null && ultimo != null) {
-    rows.push(t('chart.nwVariation', { amount: Charts.money(ultimo - primeiro) }));
+    rows.push(t('chart.nwVariation', { amount: Charts.moneyText(ultimo - primeiro) }));
   }
   _syncChartA11y(fcCanvasNw, fcSummaryNw,
     t('a11y.nw') + ' · ' + a11y.label, [a11y.summary].concat(rows));
@@ -2141,7 +2252,7 @@ function _renderScenarioParts() {
   // `view` é o payload com as operações do cenário; sem nenhuma, é o próprio.
   var view = _cenarioView(_lastData);
   var cen = _scenario(view);
-  _lastScenario = { view: view, cen: cen };
+  _lastScenario = { view: view, cen: cen, results: _cenarioResults };
   _renderHead(view, cen);
   _renderBaseSelector(view, cen);
   _renderScenarioBar(view, cen);
@@ -2212,13 +2323,19 @@ function _reservaAcumulada(saldoAtual, aportes, n) {
   return out;
 }
 
+/** @typedef {Array<number|null>} GradeCells */
+/** @typedef {{id: string, cat: string, fundingValues?: GradeCells}} GradeCategory */
+/** @typedef {{key: string, groups: Array<{grp: string, cats: GradeCategory[]}>}} GradeBucket */
+/** @typedef {{type: string, label: string, cells: GradeCells, children?: GradeDetailRow[],
+ *   key?: string, level?: string, cellCls?: string, rowCls?: string,
+ *   cellTips?: Array<string|null>|null, toggle?: {id: string, off: boolean}, tooltip?: string}} GradeDetailRow */
+
 /**
  * Linha de bucket da grade. Reserva e Investimentos são filhos de Aportes
- * líquidos, com as categorias direto abaixo do pilar; pilar sem categoria é
- * linha simples — chevron que abre nada é promessa falsa.
+ * líquidos, com as categorias direto abaixo do pilar.
  * @param {string} key @param {string} label @param {Array<number|null>} cells
- * @param {Array<string|null>} cellTips @param {any[]} children
- * @returns {any}
+ * @param {Array<string|null>} cellTips @param {GradeDetailRow[]} children
+ * @returns {GradeDetailRow}
  */
 function _gradeBucketRow(key, label, cells, cellTips, children) {
   if (key !== 'inv' && key !== 'res') {
@@ -2226,9 +2343,8 @@ function _gradeBucketRow(key, label, cells, cellTips, children) {
              cells: cells, cellTips: cellTips, children: children };
   }
   return {
-    type: children.length ? 'group' : 'row', key: key, level: 'group', label: label,
+    type: 'group', key: key, level: 'group', label: label,
     cells: cells, cellTips: cellTips, cellCls: 'grade-g-td',
-    labelCls: children.length ? undefined : 'grade-g-lbl',
     rowCls: 'grade-row grade-sub grade-pillar grade-pillar--' + key,
     children: children,
   };
@@ -2290,6 +2406,85 @@ function _currentNotes(months) {
   return notes;
 }
 
+/** Monta os detalhes visíveis com subtotais de todas as categorias.
+ * @param {{months: Array<{fundingReason?: string|null}>, buckets?: GradeBucket[]}} data
+ * @param {{envelope: boolean, grade: {
+ *   bucketVals: Record<string, GradeCells>, bucketOff: Record<string, GradeCells>,
+ *   grpVals: Record<string, GradeCells>, despesasFamiliares: GradeCells, receita: GradeCells
+ * }}} cen @param {string[]} labels
+ * @param {(category: GradeCategory) => GradeCells} categoryCells
+ * @param {(category: GradeCategory, cells: GradeCells) => boolean} include
+ */
+function _gradeBucketRows(data, cen, labels, categoryCells, include) {
+  var T = cen.grade;
+  var months = data.months;
+  var meta = /** @type {Record<string, {label: string}>} */ ({});
+  FC_BUCKETS.forEach(function (b) { meta[b.key] = b; });
+
+  var despesasFamiliares = T.despesasFamiliares;
+  var receita = T.receita;
+
+  var buckRowsByKey = /** @type {Record<string, GradeDetailRow>} */ ({});
+  (data.buckets || []).forEach(function (b) {
+    var m0 = meta[b.key] || { label: b.key };
+    var bv = T.bucketVals[b.key];
+    var bOff = T.bucketOff[b.key] || [];
+
+    // Reserva e Investimentos são filhos de Aportes líquidos, com as categorias
+    // direto abaixo do pilar: a grade tem dois níveis de colapso, e o grupo do
+    // Actual (em geral o técnico de transferências) não é decisão de ninguém.
+    var isAporte = b.key === 'inv' || b.key === 'res';
+
+    /** @param {GradeCategory} c @returns {GradeDetailRow|null} */
+    function catRow(c) {
+      var off = _gradeDisabled.has(c.id);
+      var cells = categoryCells(c);
+      if (!off && !include(c, cells)) return null;
+      return {
+        type: 'row',
+        label: c.cat,
+        rowCls: 'grade-row grade-sub grade-sub-cat grade-cat-row' + (off ? ' grade-cat-off' : ''),
+        cells: cells,
+        cellTips: cen.envelope ? _fundingCellTips(c, months, labels) : null,
+        toggle: { id: c.id, off: off },
+        tooltip: t('grade.catToggle', { action: t(off ? 'grade.include' : 'grade.exclude') }),
+      };
+    }
+
+    var children = /** @type {GradeDetailRow[]} */ ([]);
+    b.groups.forEach(function (g) {
+      var gkey = b.key + '::' + g.grp;
+      var cRows = g.cats.map(catRow).filter(function (row) { return row !== null; });
+      if (!cRows.length) return;
+      if (isAporte) { children = children.concat(cRows); return; }
+      children.push({
+        type: 'group', key: gkey, level: 'group', label: g.grp,
+        cells: T.grpVals[gkey], cellCls: 'grade-g-td', children: cRows,
+      });
+    });
+
+    if (!children.length) return;
+
+    // O percentual é inteiro, e a maioria das categorias é pequena demais para
+    // mover um ponto: sem dizer o valor que saiu, o tooltip parece não ter
+    // ouvido o toggle. Só aparece quando há algo fora neste bucket.
+    var cellTips = _bucketCellTips(b, bv, bOff, labels, despesasFamiliares, receita, cen);
+
+    buckRowsByKey[b.key] = _gradeBucketRow(b.key, m0.label, bv, cellTips, children);
+  });
+
+  return buckRowsByKey;
+}
+
+/** @param {string[]} names */
+function _hiddenGradeNote(names) {
+  if (!names.length) return '';
+  return '<details class="fc-grade-hidden dtable-note"><summary>'
+    + tx('grade.hiddenCategories', { count: names.length }) + '</summary><ul>'
+    + names.map(function (name) { return '<li>' + esc(name) + '</li>'; }).join('')
+    + '</ul></details>';
+}
+
 function _renderGrade(data, cen) {
   if (!data.months.length) {
     fcGrade.innerHTML = emptyState(t('grade.noMonths'));
@@ -2302,61 +2497,26 @@ function _renderGrade(data, cen) {
   var T = cen.grade;
   var receita = T.receita;
 
-  var meta = {};
-  FC_BUCKETS.forEach(function (b) { meta[b.key] = b; });
-
-  var dailyKeys = Totais.DAILY_KEYS;
-  var futureKeys = Totais.FUTURE_KEYS;
-  var despesasFamiliares = T.despesasFamiliares;
-  var aportesFuturos = T.aportesFuturos;
-
-  var buckRowsByKey = {};
-  buckets.forEach(function (b) {
-    var m0 = meta[b.key] || { label: b.key };
-    var bv = T.bucketVals[b.key];
-    var bOff = T.bucketOff[b.key] || [];
-
-    // Reserva e Investimentos são filhos de Aportes líquidos, com as categorias
-    // direto abaixo do pilar: a grade tem dois níveis de colapso, e o grupo do
-    // Actual (em geral o técnico de transferências) não é decisão de ninguém.
-    var isAporte = b.key === 'inv' || b.key === 'res';
-
-    function catRow(c) {
-      var off = _gradeDisabled.has(c.id);
-      var fundingTips = _fundingCellTips(c, months, labels);
-      return {
-        type: 'row',
-        label: c.cat,
-        rowCls: 'grade-row grade-sub grade-sub-cat grade-cat-row' + (off ? ' grade-cat-off' : ''),
-        // Totais.catValues, não c.values: bucket e grupo vêm de T.bucketVals/T.grpVals,
-        // que já respeitam a base ativa — a linha de categoria era a única lendo
-        // a série crua e ficava em "projetado" mesmo com "Orçado" selecionado.
-        cells: Totais.catValues(c, cen.orc),
-        cellTips: cen.envelope ? fundingTips : null,
-        toggle: { id: c.id, off: off },
-        tooltip: t('grade.catToggle', { action: t(off ? 'grade.include' : 'grade.exclude') }),
-      };
+  var hiddenNames = /** @type {string[]} */ ([]);
+  var coverage = cen.orc ? Totais.budgetCoverage(data) : null;
+  /** @param {GradeCategory} category */
+  function categoryCells(category) {
+    var cells = /** @type {GradeCells} */ (Totais.catValues(category, cen.orc));
+    if (!coverage) return cells;
+    var covered = coverage;
+    return cells.map(function (v, i) { return covered[i] ? v : null; });
+  }
+  /** @param {GradeCategory} category @param {GradeCells} cells */
+  function include(category, cells) {
+    if (gradeHasValue(cells) || (cen.envelope && category.fundingValues?.some(function (v) { return v != null && v > 0; }))) {
+      return true;
     }
+    hiddenNames.push(category.cat);
+    return false;
+  }
+  var buckRowsByKey = _gradeBucketRows(data, cen, labels, categoryCells, include);
 
-    var children = [];
-    b.groups.forEach(function (g) {
-      var gkey = b.key + '::' + g.grp;
-      var cRows = g.cats.map(catRow);
-      if (isAporte) { children = children.concat(cRows); return; }
-      children.push({
-        type: 'group', key: gkey, level: 'group', label: g.grp,
-        cells: T.grpVals[gkey], cellCls: 'grade-g-td', children: cRows,
-      });
-    });
-
-    // O percentual é inteiro, e a maioria das categorias é pequena demais para
-    // mover um ponto: sem dizer o valor que saiu, o tooltip parece não ter
-    // ouvido o toggle. Só aparece quando há algo fora neste bucket.
-    var cellTips = _bucketCellTips(b, bv, bOff, labels, despesasFamiliares, receita, cen);
-
-    buckRowsByKey[b.key] = _gradeBucketRow(b.key, m0.label, bv, cellTips, children);
-  });
-
+  /** @param {string[]} keys */
   function rowsFor(keys) {
     return keys.map(function (key) { return buckRowsByKey[key]; })
       .filter(function (r) { return !!r; });
@@ -2370,23 +2530,13 @@ function _renderGrade(data, cen) {
   var allocSummary = gradeAllocHtml(receita.slice(inicio), somadas, inicio
     ? { note: t('window.totalsTip', { period: _totalsRange(months, inicio) }) } : undefined);
 
-  // `fc-income-source` NÃO foi renomeado na Task 1, e continua assim de
-  // propósito: é marcador da linha de fonte de receita do what-if, que só a
-  // Projeção tem — mesma família de `.fc-scenario`/`.fc-base`, que a
-  // renomeação excluiu. `tests/forecast-browser.test.js:382,403` casam por ele.
-  //
-  // `data-income-id` do markup pré-refactor foi DELIBERADAMENTE não
-  // reproduzido aqui — `gradeTable` não tem como carregar atributo livre por
-  // linha, e não devia ganhar um passthrough genérico só para isso. O
-  // atributo não tinha nenhum leitor (grep em web/, tests/, daemon/, tools/):
-  // era gancho para um what-if de FONTE de receita que nunca foi construído —
-  // hoje só categoria de despesa é toggleável (`grade-cat-tog`). Perder um
-  // gancho morto não é regressão.
   var incomeChildren = incomeSources.map(function (source) {
-    return { type: 'row', label: source.cat, cells: Totais.catValues(source, cen.orc),
+    var cells = categoryCells(source);
+    if (!include(source, cells)) return null;
+    return { type: 'row', label: source.cat, cells: cells,
              rowCls: 'grade-row grade-sub fc-income-source',
              labelCls: 'grade-g-lbl', cellCls: 'grade-g-td' };
-  });
+  }).filter(Boolean);
   var recTip = t(cen.orc ? 'grade.incomeBudgeted' : 'grade.incomeProjected');
   var incomeBlock = incomeChildren.length
     ? { type: 'group', key: 'receita', level: 'bucket', label: t('grade.income'),
@@ -2398,14 +2548,15 @@ function _renderGrade(data, cen) {
 
   var familyRow = { type: 'row', label: t('grade.totalExpenses'),
     tooltip: t('grade.totalExpensesTip'),
-    cells: despesasFamiliares, cellCls: 'val-neg',
+    cells: T.despesasFamiliares, cellCls: 'val-neg',
     rowCls: 'grade-row grade-row--bold grade-row--subtotal' };
 
-  var aportesGroup = { type: 'group', key: 'aportes', level: 'bucket', label: t('grade.contributions'),
+  var aporteChildren = rowsFor(Totais.FUTURE_KEYS);
+  var aportesGroup = { type: aporteChildren.length ? 'group' : 'row', key: 'aportes', level: 'bucket', label: t('grade.contributions'),
     tooltip: t('grade.contributionsTip'),
-    cells: aportesFuturos, kind: 'signed',
+    cells: T.aportesFuturos, kind: 'signed',
     rowCls: 'grade-row grade-row--bold grade-row--subtotal',
-    children: rowsFor(futureKeys) };
+    children: aporteChildren };
 
   // Só no Envelope: o Gap de cobertura é Projetado − Capacidade e precisa da
   // linha à vista. No Tracking a conta mora no tooltip do Não alocado.
@@ -2457,7 +2608,7 @@ function _renderGrade(data, cen) {
 
   var rows = /** @type {any[]} */ ([incomeBlock])
     .concat({ type: 'section', label: t('grade.dailySection') })
-    .concat(rowsFor(dailyKeys), familyRow)
+    .concat(rowsFor(Totais.DAILY_KEYS), familyRow)
     .concat(aportesGroup)
     .concat(cen.envelope
       ? [totRow, fundedRow, toBudgetRow, fundingGapRow, sldRow, transfRow, acumRow]
@@ -2496,8 +2647,7 @@ function _renderGrade(data, cen) {
       rows: rows,
       dobra: { prefix: 'projecao.grade', abertos: openGrps },
     }) +
-    '</div>' +
-    '</div>';
+    '</div>' + _hiddenGradeNote(hiddenNames) + '</div>';
 
   // O toggle what-if re-renderiza só a grade (fora de _renderAll) — sem isso,
   // os data-tooltip das células recriadas ficam inacessíveis por teclado.
@@ -3179,7 +3329,7 @@ function _renderAll(data) {
   // base fica para rever no painel, sem ser aplicada.
   var view = _cenarioView(data);
   var cen = _scenario(view);
-  _lastScenario = { view: view, cen: cen };
+  _lastScenario = { view: view, cen: cen, results: _cenarioResults };
   _renderHead(view, cen);
   _renderBaseSelector(view, cen);
   _renderScenarioBar(view, cen);
@@ -3226,38 +3376,26 @@ function _takeCenHandoff(data) {
 
 // ─── LOAD ─────────────────────────────────────────────────────────────────────
 function loadForecast() {
-  // Chart.js e a fonte antes do fetch: os gráficos são construídos dentro do
-  // primeiro render, e medir texto sem a fonte carregada desalinha os
-  // rótulos. A espera de fonte é centralizada em Charts.ensureChartJs().
-  //
-  // A geração é capturada ANTES da espera: o Chart.js pode levar segundos, e
-  // um teardown nesse meio-tempo não pode deixar a continuação iniciar o fetch
-  // de uma página que já saiu.
-  var token = _loader.token();
-  return Charts.ensureChartJs().then(function () {
-    if (!_loader.isCurrent(token)) return;
-    return _loader.load('/api/forecast', {
-      onData: function (json) {
-        _lastData = json;
-        window.ForecastAno.offer(json.anoCivil);
-        _renderAll(json);   // revela o conteúdo ao fim
-        _takeCenHandoff(json);
-        // Os charts nascem com o container ainda `hidden`: o Chart.js mede
-        // largura 0 nesse instante e o inline style resultante não se
-        // autocorrige quando o container aparece. Resize explícito no reveal.
-        if (_chartAcum) _chartAcum.resize();
-        if (_chartRd)   _chartRd.resize();
-        if (_chartB4)   _chartB4.resize();
-        if (_chartNw) _chartNw.resize();
-      },
-      retry: loadForecast,
-    });
-  }, function () {
-    // Sem Chart.js não há como desenhar a página. Antes, a rejeição subia para
-    // o router (sem catch) e a tela ficava no skeleton, sem mensagem e sem
-    // como tentar de novo.
-    if (!_loader.isCurrent(token)) return;
-    _loader.fail(t('state.chartsError'), loadForecast);
+  // Chart.js e dados são pedidos juntos; o primeiro render espera os dois,
+  // porque os gráficos nascem nele e medir texto sem a fonte carregada
+  // desalinha os rótulos (a espera de fonte é de Charts.ensureChartJs()).
+  return _loader.load('/api/forecast', {
+    ready: Charts.ensureChartJs(),
+    readyError: t('state.chartsError'),
+    onData: function (json) {
+      _lastData = json;
+      window.ForecastAno.offer(json.anoCivil);
+      _renderAll(json);   // revela o conteúdo ao fim
+      _takeCenHandoff(json);
+      // Os charts nascem com o container ainda `hidden`: o Chart.js mede
+      // largura 0 nesse instante e o inline style resultante não se
+      // autocorrige quando o container aparece. Resize explícito no reveal.
+      if (_chartAcum) _chartAcum.resize();
+      if (_chartRd)   _chartRd.resize();
+      if (_chartB4)   _chartB4.resize();
+      if (_chartNw) _chartNw.resize();
+    },
+    retry: loadForecast,
   });
 }
 

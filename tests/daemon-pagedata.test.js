@@ -105,7 +105,7 @@ function baseMockActual(overrides = {}) {
     dailyBudgetGoals,
     fetchSalaryCategoryIds: () => new Set(['cat-sal']),
     nextSalarySchedule: require('../actual/budget.js').nextSalarySchedule,
-    fetchContributionCategoryNames: () => new Set(),
+    fetchContributionCategoryIds: () => new Set(),
     ...overrides,
   };
 }
@@ -238,7 +238,7 @@ test('_buildDashboardData: mês e dia saem da mesma leitura do relógio', async 
         forecast: { income: 0, expense: 0, technical: 0, net: 0 },
       }),
       fetchMonthKnownEvents: () => [],
-      fetchContributionCategoryNames: () => new Set(),
+      fetchContributionCategoryIds: () => new Set(),
     }, async ({ _buildDashboardData }) => {
       const result = await _buildDashboardData('2099-01');
       assert.equal(result.currentMonth, '2026-07');
@@ -519,11 +519,11 @@ test('_buildDashboardData: hoje/atrasados ganham category do schedule; do grupo 
       ]),
       fetchScheduleCategories: () => ({
         sched_aluguel: { category: '🏠 Aluguel', group: '🏠 Moradia' },
-        sched_aporte: { category: '📈 Investimentos', group: '🔄 Xfers' },
+        sched_aporte: { category: '📈 Investimentos', catId: 'c-inv', group: '🔄 Xfers' },
         sched_capital: { category: '📥 Empréstimos', group: '🔄 Xfers' },
         sched_ipva: { category: '🚗 IPVA', group: '🚗 Transporte' },
       }),
-      fetchContributionCategoryNames: () => new Set(['📈 Investimentos']),
+      fetchContributionCategoryIds: () => new Set(['c-inv']),
     }),
     async ({ _buildDashboardData, _currentMonth }) => {
       const result = await _buildDashboardData(_currentMonth());
@@ -683,12 +683,12 @@ test('_buildDashboardData: upcoming mostra o aporte e suprime o resto do grupo X
     baseMockActual({
       fetchProjecaoCaixa: () => ([
         { id: 's1', date: '2026-07-20', name: 'Aluguel', amount: -180000, category: '🏠 Aluguel', group: '🏠 Moradia' },
-        { id: 's2', date: '2026-07-31', name: 'Aporte', amount: -30000, category: '📈 Investimentos', group: '🔄 Xfers' },
+        { id: 's2', date: '2026-07-31', name: 'Aporte', amount: -30000, catId: 'c-inv', category: '📈 Investimentos', group: '🔄 Xfers' },
         { id: 's3', date: '2026-07-31', name: 'Parcela', amount: -50000, category: '📥 Empréstimos', group: '🔄 Xfers' },
       ]),
       fetchTodaySchedules: async () => [],
       fetchOverdueSchedules: async () => [],
-      fetchContributionCategoryNames: () => new Set(['📈 Investimentos']),
+      fetchContributionCategoryIds: () => new Set(['c-inv']),
     }),
     async ({ _buildDashboardData, _currentMonth }) => {
       const result = await _buildDashboardData(_currentMonth());
@@ -1899,6 +1899,7 @@ test('_buildDashboardData: dailyBudget negativo preserva o sinal (sem Math.abs)'
 
 function baseMockActualHorizonte(overrides = {}) {
   return {
+    fetchScheduleOccurrences: () => [],
     fetchBig4History: async () => ({
       history: [
         { year: 2026, month: 5, monthKey: '2026-05', income: 800000, receivedIncome: 800000, partial: false,
@@ -2056,24 +2057,26 @@ test('_buildHorizonteData: pendências compõem os produtores, uma vez cada, e a
   });
 });
 
-test('_buildHorizonteData: entrada agendada sem categoria vira pendência; leitura que falha é não conferida', async t => {
+test('_buildHorizonteData: agendamento sem categoria nos próximos 12 meses vira pendência; falha é não conferida', async t => {
   t.mock.timers.enable({ apis: ['Date'], now: new Date(CASH_NOW) });
   t.mock.method(debitSource, 'listUncapturedDebits', () => []);
-  const schedule = (name, amount, isIncome, transfer = false) => ({ id: name, name, amount, isIncome, transfer });
+  const event = (name, amount, isIncome, transfer = false) => (
+    { id: name, name, date: '2027-09-01', amount, isIncome, transfer });
+  const scheduleOccurrences = t.mock.fn((/** @type {string} */ _to) => [event('Aluguel', -150000, null), event('Salário', 900000, 1),
+    event('Resgate', 50000, null, true)]);
+  await withMockActual(baseMockActualHorizonte(cashMock({ fetchScheduleOccurrences: scheduleOccurrences })),
+    async ({ _buildHorizonteData }) => {
+      const { pendencias } = await _buildHorizonteData();
+      assert.deepEqual(pendencias.items.filter(item => item.source === 'agendamento-sem-categoria'),
+        [{ source: 'agendamento-sem-categoria', id: 'agendamento-sem-categoria', count: 1,
+          entries: [{ id: 'Aluguel', name: 'Aluguel', amount: -150000, date: '2027-09-01' }] }]);
+    });
+  assert.equal(scheduleOccurrences.mock.calls[0].arguments[0], '2027-10-12');
   await withMockActual(baseMockActualHorizonte(cashMock({
-    fetchPendingMonthSchedules: () => [schedule('Reembolso', 60000, null), schedule('Salário', 900000, 1),
-      schedule('Resgate', 50000, null, true)],
+    fetchScheduleOccurrences: () => { throw new Error('agendamentos boom'); },
   })), async ({ _buildHorizonteData }) => {
     const { pendencias } = await _buildHorizonteData();
-    assert.deepEqual(pendencias.items.filter(item => item.source === 'entrada-sem-categoria'),
-      [{ source: 'entrada-sem-categoria', id: 'entrada-sem-categoria', count: 1,
-        entries: [{ name: 'Reembolso', amount: 60000 }] }]);
-  });
-  await withMockActual(baseMockActualHorizonte(cashMock({
-    fetchPendingMonthSchedules: () => { throw new Error('agendamentos boom'); },
-  })), async ({ _buildHorizonteData }) => {
-    const { pendencias } = await _buildHorizonteData();
-    assert.deepEqual(pendencias.unchecked, ['entrada-sem-categoria']);
+    assert.deepEqual(pendencias.unchecked, ['agendamento-sem-categoria']);
   });
 });
 
@@ -2697,6 +2700,11 @@ function baseMockActualForecast(overrides = {}) {
       contas: [],
     }),
     fetchAccountBalanceByRole: () => null,
+    // Painel do cenário: sem dívida nem evento é leitura completa, não falha.
+    fetchScenarioDebts: () => [],
+    fetchSalaryCategoryIds: () => new Set(),
+    fetchAccountCashEvents: () => [],
+    nextSalarySchedule: require('../actual/budget.js').nextSalarySchedule,
     ...overrides,
   };
 }
@@ -3093,7 +3101,7 @@ function baseMockActualHistorico(overrides = {}) {
       { name: 'Cartão', date: '2026-07-10', amount: -200000 },
     ]),
     computeSavingsRateTarget: () => 10,
-    fetchContributionCategoryNames: () => new Set(),
+    fetchContributionCategoryIds: () => new Set(),
     computeSpendConcentration: () => null,
     computeSpendTrend: () => null,
     ...overrides,
@@ -3398,10 +3406,10 @@ test('_buildAgenda: do grupo Xfers, só o aporte configurado leva categoria na l
       fetchOverdueSchedules: async () => [],
       fetchPendingMonthSchedules: () => [],
       fetchScheduleCategories: () => ({
-        apt: { category: 'Investimentos', group: '🔄 Xfers' },
+        apt: { category: 'Investimentos', catId: 'c-inv', group: '🔄 Xfers' },
         cap: { category: 'Empréstimos', group: '🔄 Xfers' },
       }),
-      fetchContributionCategoryNames: () => new Set(['Investimentos']),
+      fetchContributionCategoryIds: () => new Set(['c-inv']),
     }),
     async ({ _buildAgenda }) => {
       const agenda = await _buildAgenda();
@@ -3745,21 +3753,30 @@ test('_buildDashboardData: mês futuro leva só o agendado — sem relatório de
         { id: 't1', kind: 'future-transaction', name: 'Parcela', date: '2099-01-09', amount: -17500,
           accountName: null, category: null, group: null, isIncome: null, transfer: false },
         { id: 's2', kind: 'schedule', name: 'Aporte', date: '2099-01-20', amount: -88132,
-          accountName: 'Conta Corrente A', category: 'Investimentos', group: '🔄 Xfers', isIncome: 0, transfer: true },
+          accountName: 'Conta Corrente A', categoryId: 'c-inv', category: 'Investimentos', group: '🔄 Xfers', isIncome: 0, transfer: true },
         { id: 's3', kind: 'schedule', name: 'Capital', date: '2099-01-25', amount: -50000,
           accountName: 'Conta Corrente A', category: 'Empréstimos', group: '🔄 Xfers', isIncome: 0, transfer: true },
       ],
-      fetchContributionCategoryNames: () => new Set(['Investimentos']),
+      fetchContributionCategoryIds: () => new Set(['c-inv']),
+      loadBudgetContext: async () => null,
+      fetchForecastBalance: ({ month, events, net, transfers }) => {
+        assert.equal(month, monthsAhead(1));
+        assert.equal(events.length, 4, 'o cálculo recebe os mesmos fatos da lista');
+        return { available: true, unscheduled: 0, budgetedIncome: 0, balance: net + transfers };
+      },
     },
     async ({ _buildDashboardData }) => {
       const result = await _buildDashboardData(monthsAhead(1));
       assert.equal(result.regime, 'future');
+      assert.deepEqual(result.forecastBalance,
+        { available: true, unscheduled: 0, budgetedIncome: 0, balance: 744368 });
       assert.deepEqual(result.scheduled,
         { income: 900000, expense: 17500, technical: -138132, net: 882500 });
       assert.equal(result.scheduled.net,
         result.scheduled.income - result.scheduled.expense,
         'o resultado agendado fecha com receita − despesa, sem dupla contagem');
-      assert.deepEqual(Object.keys(result).sort(), ['currentMonth', 'regime', 'scheduled', 'today', 'upcoming']);
+      assert.deepEqual(Object.keys(result).sort(),
+        ['currentMonth', 'forecastBalance', 'regime', 'scheduled', 'today', 'upcoming']);
       assert.deepEqual(result.upcoming.map(row => [row.name, row.kind, row.category, row.accountName]), [
         ['Salário', 'schedule', 'Salário', 'Conta Corrente A'],
         ['Parcela', 'future-transaction', null, null],
@@ -3771,11 +3788,61 @@ test('_buildDashboardData: mês futuro leva só o agendado — sem relatório de
   );
 });
 
+test('_buildDashboardData: mês futuro com leitura do orçado falhando fica indisponível e sem cache', async () => {
+  await withMockActual(
+    {
+      fetchMonthlyProjection: month => ({ month, forecast: { income: 0, expense: 0, net: 0 } }),
+      fetchMonthKnownEvents: () => [],
+      loadBudgetContext: async () => null,
+      fetchForecastBalance: () => { throw new Error('banco ocupado'); },
+    },
+    async ({ _buildDashboardData }) => {
+      const result = await _buildDashboardData(monthsAhead(1));
+      assert.deepEqual(result.forecastBalance, { available: false });
+      assert.equal(result.incomplete, true);
+    },
+  );
+});
+
+/** Mês futuro em que o cálculo não acha saldo; só o retrato do orçado varia.
+ * @param {string} mode @param {string|null} reason retrato indisponível; `null` é mês sem retrato */
+async function futuroSemSaldo(mode, reason) {
+  const month = monthsAhead(1);
+  const snapshots = new Map(reason
+    ? [[month, { mode, month, available: false, unavailableReason: reason }]] : []);
+  return withMockActual(
+    {
+      fetchMonthlyProjection: () => ({ month, forecast: { income: 0, expense: 0, net: 0 } }),
+      fetchMonthKnownEvents: () => [],
+      loadBudgetContext: async () => ({ mode, snapshots }),
+      fetchForecastBalance: () => ({ available: false }),
+    },
+    async ({ _buildDashboardData }) => _buildDashboardData(month),
+  );
+}
+
+for (const reason of ['snapshot_api_error', 'snapshot_invalid']) {
+  test(`_buildDashboardData: mês futuro em Envelope com ${reason} sai incompleto`, async () => {
+    const result = await futuroSemSaldo('envelope', reason);
+    assert.deepEqual(result.forecastBalance, { available: false });
+    assert.equal(result.incomplete, true);
+  });
+}
+
+test('_buildDashboardData: mês futuro sem orçamento não sai incompleto', async () => {
+  assert.equal('incomplete' in await futuroSemSaldo('envelope', null), false);
+  assert.equal('incomplete' in await futuroSemSaldo('tracking', null), false);
+  // Tracking lê o orçado do banco: a falha do retrato não muda o bloco.
+  assert.equal('incomplete' in await futuroSemSaldo('tracking', 'snapshot_api_error'), false);
+});
+
 test('_buildDashboardData: mês futuro repassa o parcelamento da parcela já lançada, e só dela', async () => {
   const installment = { number: 2, total: 3, linkState: 'complete', linkedCount: 3, transactions: [] };
   await withMockActual(
     {
       fetchMonthlyProjection: month => ({ month, forecast: { income: 0, expense: 22500, net: -22500 } }),
+      loadBudgetContext: async () => null,
+      fetchForecastBalance: () => ({ available: false }),
       fetchMonthKnownEvents: () => [
         { id: 't1', kind: 'future-transaction', name: 'Parcela', date: '2099-01-09', amount: -17500,
           accountName: null, category: null, group: null, isIncome: null, transfer: false, installment },
@@ -4321,4 +4388,24 @@ test('_buildAgenda: atrasado antecipado por feriado mostra o dia útil e age pel
       assert.equal(row.originalDueDate, '2026-12-25');
     },
   );
+});
+
+test('_buildForecastData: falha de cada bloco marca incomplete; ausência legítima não', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date(CASH_NOW) });
+  const boom = () => { throw new Error('boom'); };
+  const incomplete = async overrides => {
+    /** @type {any} */
+    let result;
+    await withMockActual(baseMockActualForecast(cashMock(overrides)),
+      async ({ _buildForecastData }) => { result = await _buildForecastData(); });
+    return result.incomplete;
+  };
+  assert.equal(await incomplete({}), undefined, 'sem dívida, holerite nem parcela é completa');
+  for (const name of ['fetchFutureInstallments', 'fetchScenarioDebts', 'fetchAccountCashEvents',
+    'fetchAccountBalanceByRole', 'fetchOffBudgetProjectionInputs']) {
+    assert.equal(await incomplete({ [name]: boom }), true, name);
+  }
+  const { payslipStore } = require('../actual/holerite.js');
+  t.mock.method(payslipStore, 'read', boom);
+  assert.equal(await incomplete({}), true, 'holerite');
 });

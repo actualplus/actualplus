@@ -980,18 +980,10 @@ declare module '../lib/utils.js' {
   function isMondayMorning(): boolean;
   function shouldEmitWeeklyReport(): boolean;
   function markWeeklyReportSent(): void;
-  function shouldSendMonthlyEmail(_now?: Date): boolean;
-  function markMonthlyEmailSent(): void;
-  function shouldSendBig4Email(_now?: Date): boolean;
-  function markBig4EmailSent(): void;
-  function shouldSendMonthlySpendingReport(_now?: Date): boolean;
-  function markMonthlySpendingReportSent(_now?: Date): void;
   function shouldSendDailyEmail(): boolean;
   function markDailyEmailSent(): void;
   function shouldSendMorningBriefing(_now?: Date): boolean;
   function markMorningBriefingSent(): void;
-  function shouldSendWeeklyEmailReport(): boolean;
-  function markWeeklyEmailSent(): void;
   function wantsChannel(type: string, channel: string): boolean;
   function parseMonthlyOf(str: string): { year: number; month: number } | null;
   const DAEMON_LOCK_FILE: string;
@@ -1067,18 +1059,10 @@ declare module './lib/utils.js' {
   function isMondayMorning(): boolean;
   function shouldEmitWeeklyReport(): boolean;
   function markWeeklyReportSent(): void;
-  function shouldSendMonthlyEmail(_now?: Date): boolean;
-  function markMonthlyEmailSent(): void;
-  function shouldSendBig4Email(_now?: Date): boolean;
-  function markBig4EmailSent(): void;
-  function shouldSendMonthlySpendingReport(_now?: Date): boolean;
-  function markMonthlySpendingReportSent(_now?: Date): void;
   function shouldSendDailyEmail(): boolean;
   function markDailyEmailSent(): void;
   function shouldSendMorningBriefing(_now?: Date): boolean;
   function markMorningBriefingSent(): void;
-  function shouldSendWeeklyEmailReport(): boolean;
-  function markWeeklyEmailSent(): void;
   function wantsChannel(type: string, channel: string): boolean;
   function parseMonthlyOf(str: string): { year: number; month: number } | null;
   const DAEMON_LOCK_FILE: string;
@@ -1154,18 +1138,10 @@ declare module './utils.js' {
   function isMondayMorning(): boolean;
   function shouldEmitWeeklyReport(): boolean;
   function markWeeklyReportSent(): void;
-  function shouldSendMonthlyEmail(_now?: Date): boolean;
-  function markMonthlyEmailSent(): void;
-  function shouldSendBig4Email(_now?: Date): boolean;
-  function markBig4EmailSent(): void;
-  function shouldSendMonthlySpendingReport(_now?: Date): boolean;
-  function markMonthlySpendingReportSent(_now?: Date): void;
   function shouldSendDailyEmail(): boolean;
   function markDailyEmailSent(): void;
   function shouldSendMorningBriefing(_now?: Date): boolean;
   function markMorningBriefingSent(): void;
-  function shouldSendWeeklyEmailReport(): boolean;
-  function markWeeklyEmailSent(): void;
   function wantsChannel(type: string, channel: string): boolean;
   function parseMonthlyOf(str: string): { year: number; month: number } | null;
   const DAEMON_LOCK_FILE: string;
@@ -1212,6 +1188,7 @@ declare module './_setup.js' {}
 interface IndicadorPoint {
   refDate: string;
   value: number;
+  firstSeen?: string;
 }
 
 /** Série de um indicador com valor corrente, anterior e histórico do sparkline. */

@@ -16,7 +16,7 @@ const {
   out, log, warn, errMsg, loadState,
   acquireDaemonLock, releaseDaemonLock,
   getHttpRetryCount, isTransientNetworkError,
-  markDaemonStart, markDaemonSuccess, isCrashStorm,
+  markDaemonStart, markDaemonSuccess, isCrashStorm, initPeriodicEmails,
   shouldNotifyServerVersionUpdate, markServerVersionNotified,
   probeConnectivity, formatProbes,
 } = require('../lib/utils.js');
@@ -686,6 +686,13 @@ async function _probeAndRecord() {
   return verdict;
 }
 
+function _startDaemonState() {
+  // As janelas de importação e os períodos dos relatórios seguem Brasília.
+  process.env.TZ = 'America/Sao_Paulo';
+  markDaemonStart();
+  if (!config.setupNeeded) initPeriodicEmails();
+}
+
 async function runDaemon() {
   log('🤖 Iniciando Actual+ daemon...');
 
@@ -695,7 +702,7 @@ async function runDaemon() {
     process.exit(1);
   }
 
-  markDaemonStart();
+  _startDaemonState();
   try { require('../lib/state.js').purgeLegacyPluggySession(); }
   catch (e) { warn(`⚠️  Limpeza da sessão antiga do portal Pluggy falhou: ${errMsg(e)}`); }
   try {

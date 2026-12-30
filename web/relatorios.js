@@ -1174,14 +1174,21 @@ function _gradeRubricRow(c) {
            rowCls: 'grade-row grade-sub grade-sub-cat grade-cat-row', labelCls: 'grade-c-lbl' };
 }
 
+/** @typedef {{values: Array<number|null>, cats?: GradeCategoryDetail[]}} GradeCategoryDetail */
+/** @param {GradeCategoryDetail} c */
+function _gradeCategoryVisible(c) {
+  return gradeHasValue(c.values) || (c.cats || []).some(_gradeCategoryVisible);
+}
+
 /** Categoria dentro de um grupo: linha simples, ou grupo próprio quando abre em rubricas.
  * @param {any} c @param {string} key chave do grupo que a contém @returns {any} */
 function _gradeCatRow(c, key) {
-  if (!c.cats) return _gradeRubricRow(c);
+  var children = (c.cats || []).filter(_gradeCategoryVisible).map(_gradeRubricRow);
+  if (!children.length) return _gradeRubricRow(c);
   return { type: 'group', key: key + '::' + c.labelKey, level: 'group',
     label: _gradeLabel(c, c.cat), cells: c.values, avg: c.avg, payslip: c.origin === 'payroll',
     rowCls: 'grade-row grade-sub grade-cat-row', cellCls: 'grade-g-td',
-    children: c.cats.map(_gradeRubricRow) };
+    children: children };
 }
 
 /**
@@ -1209,18 +1216,18 @@ function _gradeExpenseRows(bucket, groups) {
     var legacyKey = unique ? byName[i] : null;
     var key = g.key || !unique ? 'grupo::' + bucket + '::' + (g.key || 'legacy:' + i) : /** @type {string} */ (legacyKey);
     var payroll = g.origin === 'payroll';
-    return {
+    return /** @type {GradeExpenseRow} */ ({
       type: 'group', key: key, legacyKey: legacyKey, level: 'group',
       label: _gradeLabel(g, g.grp), tooltip: payroll ? Model.gradeDeductionsTip() : null,
       cells: g.values, cellCls: 'grade-g-td', payslip: payroll,
-      children: g.cats.map(function (c) {
+      children: g.cats.filter(_gradeCategoryVisible).map(function (c) {
         /** @type {GradeRubricRow|GradeCategoryGroupRow} */
         var row = _gradeCatRow(c, key);
         if (legacyKey && row.type === 'group') row.legacyKey = legacyKey + '::' + c.labelKey;
         return row;
       }),
-    };
-  });
+    });
+  }).filter(function (group) { return group.children.length; });
 }
 
 /** Fonte de receita: linha simples, ou grupo quando o holerite diz de que rubricas é feita.
@@ -1230,9 +1237,10 @@ function _gradeIncomeRow(s) {
   var row = { type: 'row', label: _gradeLabel(s, s.cat), cells: s.values,
               tooltip: payslip ? Model.gradeIncomeSourceTip(s.labelKey) : null, payslip: payslip,
               rowCls: 'grade-row grade-sub', labelCls: 'grade-g-lbl', cellCls: 'grade-g-td' };
-  if (!s.cats) return row;
+  var children = (s.cats || []).filter(_gradeCategoryVisible).map(_gradeRubricRow);
+  if (!children.length) return row;
   return Object.assign(row, { type: 'group', key: 'receita::payroll::' + s.labelKey,
-    level: 'group', children: s.cats.map(_gradeRubricRow) });
+    level: 'group', children: children });
 }
 
 /**
@@ -1249,6 +1257,8 @@ function _gradeAporteRow(b, months, saldoReserva) {
   // Sem aporte lançado não há grupos: o descontado no holerite abre direto nas rubricas.
   var cats = (b.groups || []).reduce(function (acc, g) { return acc.concat(g.cats); },
     b.cats || []);
+  var visibleCats = cats.filter(_gradeCategoryVisible);
+  if (!visibleCats.length && (cats.length || !gradeHasValue(b.values))) return null;
   var row = {
     key: b.key, label: GRADE_BUCKETS[b.key], cells: b.values, kind: 'signed',
     rowCls: 'grade-row grade-sub grade-pillar grade-pillar--' + b.key,
@@ -1259,10 +1269,10 @@ function _gradeAporteRow(b, months, saldoReserva) {
       });
     }),
   };
-  if (!cats.length) return Object.assign(row, { type: 'row', labelCls: 'grade-g-lbl' });
+  if (!visibleCats.length) return Object.assign(row, { type: 'row', labelCls: 'grade-g-lbl' });
   return Object.assign(row, {
     type: 'group', level: 'group',
-    children: cats.map(function (c) { return _gradeCatRow(c, b.key); }),
+    children: visibleCats.map(function (c) { return _gradeCatRow(c, b.key); }),
   });
 }
 
@@ -1330,7 +1340,7 @@ function renderGrade(grade, saldos, reservaSaldos, unavailable) {
 
   var rows = [];
 
-  var incomeChildren = (grade.incomeSources || []).map(_gradeIncomeRow);
+  var incomeChildren = (grade.incomeSources || []).filter(_gradeCategoryVisible).map(_gradeIncomeRow);
   if (incomeChildren.length) {
     // `containerCls`/`rowCls` NÃO são opcionais aqui: sem eles o bloco Receita
     // sai com o visual genérico de bucket (chevron de despesa, sem a cor de
@@ -1352,11 +1362,13 @@ function renderGrade(grade, saldos, reservaSaldos, unavailable) {
   function bucketRow(key) {
     var b = buckets.find(function (x) { return x.key === key; });
     if (!b) return null;
+    var children = _gradeExpenseRows(key, b.groups || []);
+    if (!children.length) return null;
     return {
       type: 'group', key: key, level: 'bucket', label: GRADE_BUCKETS[key] || key,
       cells: b.values,
       cellTips: b.values.map(function (v, i) { return gradeShareTip(key, v, months[i]); }),
-      children: _gradeExpenseRows(key, b.groups || []),
+      children: children,
     };
   }
 
@@ -1371,15 +1383,14 @@ function renderGrade(grade, saldos, reservaSaldos, unavailable) {
               cells: months.map(function (m) { return m.despesa; }), cellCls: 'val-neg',
               rowCls: 'grade-row grade-row--bold grade-row--subtotal' });
 
-  rows.push({ type: 'group', key: 'aportes', level: 'bucket', label: t('grade.contributions'),
-              tooltip: Model.gradeContributionsTip(),
+  var saldoReserva = serie(reservaSaldos);
+  var aporteChildren = ['res', 'inv'].map(function (key) {
+    return buckets.find(function (b) { return b.key === key; });
+  }).filter(Boolean).map(function (b) { return _gradeAporteRow(b, months, saldoReserva); }).filter(Boolean);
+  rows.push({ type: aporteChildren.length ? 'group' : 'row', key: 'aportes', level: 'bucket',
+              label: t('grade.contributions'), tooltip: Model.gradeContributionsTip(),
               cells: months.map(function (m) { return m.aportes; }), kind: 'signed',
-              rowCls: 'grade-row grade-row--bold grade-row--subtotal',
-              children: ['res', 'inv'].map(function (k) {
-                return buckets.find(function (b) { return b.key === k; });
-              }).filter(Boolean).map(function (b) {
-                return _gradeAporteRow(b, months, serie(reservaSaldos));
-              }) });
+              rowCls: 'grade-row grade-row--bold grade-row--subtotal', children: aporteChildren });
   rows.push({ type: 'row', label: t('grade.notAllocated'),
               tooltip: Model.gradeNotAllocatedTip({ envelope: envelope }),
               cells: months.map(function (m) { return m.saldo; }), kind: 'signed',

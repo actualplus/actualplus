@@ -107,7 +107,7 @@ new value.
 
 | Path | Type | Default | Description |
 |---|---|---|---|
-| `categorias.receitaRecorrente` | refList | `["💼 Salário Líquido"]` | Salary. Any income category outside this list (thirteenth-month salary, vacation pay, bonuses, reimbursements or one-off income) counts as variable income in the Income card on Reports. |
+| `categorias.receitaRecorrente` | refList | `["💼 Salário Líquido"]` | Salary. Any income category outside this list (thirteenth-month salary, vacation pay, bonuses, reimbursements or one-off income) counts as variable income in the Income card on Reports. Outside this list, the Projection estimates income from history only with 9 months and a value in 80% of them; inside it, with 4 months and a value in half. |
 
 ### Contribution
 

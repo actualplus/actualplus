@@ -38,6 +38,7 @@ for (const scenario of ['sem-banco', 'legado', 'inicializado']) {
     assert.equal(results.listar_contas.balancesAvailable, true);
     assert.ok(results.buscar_transacoes.rows.length > 0);
     assert.ok(results.holerite.latest);
+    assert.ok(results.resumo_anual.result.income > 0);
     assert.ok(results.conciliacao_remuneracao.rows.length > 0);
     // O leitor real dos efeitos alcançou o orçamento: aporte e consignado orçado são conhecidos.
     for (const row of results.conciliacao_remuneracao.rows) assert.equal(row.efeitos.reconhecimentoDisponivel, true, row.id);

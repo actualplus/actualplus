@@ -56,7 +56,7 @@ function _buildSchedulesTableHtml(r, t, schedules, m) {
           : r.pill(m.t('status.receivable', 'A receber'), 'info');
       const amt = s.paid
         ? `<span style="color:${t.text.muted};white-space:nowrap">${isDebit ? '−' : '+'}${m.fmt(s.amount)}</span>`
-        : r.signedAmount(s.amount);
+        : r.signedAmount(s.amount, { transfer: s.transfer });
       return [s.name, { html: amt }, { html: status }];
     }),
   });
@@ -77,7 +77,7 @@ function _buildOverdueTableHtml(r, t, overdue, m) {
     : (s.daysLate === 1 ? '1 dia' : `${s.daysLate} dias`);
       return [
         s.name,
-        { html: r.signedAmount(s.amount) },
+        { html: r.signedAmount(s.amount, { transfer: s.transfer }) },
         dueDateFmt,
         { html: r.pill(m.t('daysLatePill', '{{days}} de atraso', { days: daysLabel }), 'bad') },
       ];
@@ -361,7 +361,7 @@ function buildMorningBriefingHtml(data, theme, /** @type {MorningHtmlOptions} */
     r.sectionCard({
       title: m.t('sections.schedules', 'Agendamentos de hoje'),
       content: schedulesHtml,
-      link: { path: '/dashboard', label: m.t('links.agenda', 'Ver agenda completa') },
+      link: { path: '/agendamentos', label: m.t('links.agenda', 'Ver agenda completa') },
     }),
     _dueBillsHtml(data, r, m),
     r.renderOverdraftAlert(data.overdraftInUse),
@@ -428,7 +428,7 @@ function buildMorningBriefingDocument(data, theme, { publicUrl = '', context } =
   const dueLines = _dueBillLines(data, m);
   const links = publicUrl
     ? [
-        { label: m.t('links.agenda', 'Ver agenda completa'), url: `${publicUrl}/dashboard` },
+        { label: m.t('links.agenda', 'Ver agenda completa'), url: `${publicUrl}/agendamentos` },
         ...(dueLines.length ? [{ label: m.t('dueBills.link', 'Ver faturas em Contas'), url: `${publicUrl}/contas` }] : []),
         ...(model.priorityLink ? [{ label: model.priorityLink.label, url: `${publicUrl}${model.priorityLink.path}` }] : []),
         ...(model.hasFavorites || model.hasBalances ? [{ label: m.t('links.balances', 'Ver saldos e contas'), url: `${publicUrl}/contas` }] : []),

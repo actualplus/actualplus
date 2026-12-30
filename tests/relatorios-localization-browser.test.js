@@ -69,7 +69,7 @@ async function renderRelatorios(page, locale) {
     for (const name of ['esc', 'bankAvatar', 'bankLogoHtml', 'txnAccountHtml', 'txnCategoryBadge',
       'txnRowHtml', 'categoryIconHtml', 'lateSeverity', 'schedStatusBadge', 'legendHtml', 'emptyState',
       'offlineEmptyState', 'infoIcon', 'chartSummary', 'chartCard', 'chartCardEmpty', 'listMoreHtml',
-      'gradeTable', 'gradeCellHtml', 'gradeVal', 'gradeAllocHtml', 'gradeShareTip', 'gradeFreeTip',
+      'gradeTable', 'gradeCellHtml', 'gradeVal', 'gradeHasValue', 'gradeAllocHtml', 'gradeShareTip', 'gradeFreeTip',
       'gradeReservaTip']) {
       w[name] = w.ActualUI[name];
     }

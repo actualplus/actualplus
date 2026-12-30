@@ -20,12 +20,14 @@
     "dailyUp": "Spending rose {{pct}}% versus yesterday",
     "dailyDown": "Spending fell {{pct}}% versus yesterday",
     "dailyStable": "Spending was stable versus yesterday",
-    "weekly": "The week’s trend, deviations and next adjustments."
+    "weekly": "The week’s trend, deviations and next adjustments.",
+    "driverFall": ", biggest drop in {{category}}"
   },
   "hero": {
     "comparison": "{{delta}} vs {{previous}}{{amount}}",
     "driver": "{{comparison}} · driven by {{category}}",
-    "noComparison": "no comparison"
+    "noComparison": "no comparison",
+    "driverFall": "{{comparison}} · biggest drop in {{category}}"
   },
   "daily": {
     "hero": "Today’s spending",
@@ -60,8 +62,8 @@
     "title": "Where the money went",
     "scope": "{{shown}} of {{total}}",
     "empty": "No spending by category in this period.",
-    "new": "{{name}}: {{value}} (new)",
-    "compare": "{{name}}: {{value}} ({{sign}}{{difference}} vs previous week)"
+    "compare": "{{name}}: {{value}} ({{sign}}{{difference}} vs previous week)",
+    "noPreviousSpending": "{{name}}: {{value}} (no spending the week before)"
   },
   "balances": {
     "title": "Balances",
@@ -100,7 +102,8 @@
     "outliers": "Out-of-pattern purchases",
     "dailyAllowance": "Daily allowance",
     "agenda": "Agenda",
-    "overdraft": "Overdraft (change this week)"
+    "overdraft": "Overdraft (change this week)",
+    "topFall": "Biggest drop vs previous week: {{category}} (−{{amount}})"
   },
   "text": {
     "result": "Result",

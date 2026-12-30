@@ -305,3 +305,23 @@ test('buscar_transacoes: semFavorecido e payeeMissing documentados', () => {
   assert.match(tool.description, /payeeMissing/);
   assert.match(tool.description, /semFavorecido/);
 });
+
+test('pendências: agendamentos sem categoria preenchidos, vazios e indisponíveis', async () => {
+  const event = (id, amount, over = {}) => ({ id, name: `Agendamento ${id}`, date: '2027-05-10', amount,
+    isIncome: null, transfer: false, ...over });
+  const asked = [];
+  const sources = { ...fakeSources(), scheduleOccurrences: async to => { asked.push(to);
+    return [event('a', -150000), event('b', 60000, { date: '2027-04-01' }), event('c', -100, { transfer: true })]; } };
+  const filled = await runTool(sources, 'pendencias', {});
+  assert.deepEqual(filled.agendamentosSemCategoria, { count: 2, truncated: false, rows: [
+    { id: 'b', name: 'Agendamento b', amount: 600, nextDate: '2027-04-01' },
+    { id: 'a', name: 'Agendamento a', amount: -1500, nextDate: '2027-05-10' }] });
+  assert.equal(asked[0], `${Number(sources.today().slice(0, 4)) + 1}${sources.today().slice(4)}`);
+  const empty = await runTool({ ...fakeSources(), scheduleOccurrences: async () => [] }, 'pendencias', {});
+  assert.deepEqual(empty.agendamentosSemCategoria, { count: 0, truncated: false, rows: [] });
+  const failed = await runTool({ ...fakeSources(),
+    scheduleOccurrences: async () => { throw new Error('x'); } }, 'pendencias', {});
+  assert.equal(failed.agendamentosSemCategoria, null);
+  assert.deepEqual(failed.indisponiveis, ['agendamentosSemCategoria']);
+  assert.ok(TOOLS.find(item => item.name === 'pendencias').outputSchema.properties.agendamentosSemCategoria);
+});

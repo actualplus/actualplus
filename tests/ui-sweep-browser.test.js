@@ -41,7 +41,7 @@ const PROFILES = [
 /** Contagens anteriores à trava, sem forma singular própria. A lista só diminui. */
 const KNOWN_COUNTS = new Set([
   '.agendamentos.average.label', '.agendamentos.average.tip.payments', '.contas.updated.day',
-  '.contas.updated.days', '.contas.updated.minutes', '.dashboard.pending.entrada.more',
+  '.contas.updated.days', '.contas.updated.minutes',
   '.mes.moneyflow.aria', '.notifications.errors.crashStorm.body', '.pergunte.both',
   '.pergunte.expenses', '.pergunte.genericTruncated', '.pergunte.income',
   '.period.importIntegrity.more', '.plano.base.median', '.relatorios.chart.concentrationLead',

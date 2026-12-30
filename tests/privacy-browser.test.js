@@ -224,3 +224,31 @@ test('privacy: observer cobre dinheiro fora de main.db-main', async t => {
   });
   assert.equal(await page.locator('#h').innerText(), 'R$ \u2022\u2022,\u2022\u2022');
 });
+
+test('privacy: campo preenchido pelo app vira senha no modo e volta ao sair', async t => {
+  const page = await withPage(t, '<body><form id="f"></form></body>');
+  await page.evaluate(() => {
+    const form = /** @type {HTMLFormElement} */ (document.getElementById('f'));
+    form.insertAdjacentHTML('beforeend',
+      '<input name="antes" data-privacy-value autocomplete="off" value="1.234,56">');
+    const w = /** @type {any} */ (window);
+    w.Privacy.init();
+    w.Privacy.setEnabled(true);
+    const later = document.createElement('input');
+    later.name = 'depois';
+    later.setAttribute('data-privacy-value', '');
+    later.value = '78,90';
+    form.append(later);
+  });
+  for (const name of ['antes', 'depois']) {
+    await page.waitForSelector(`[name="${name}"][type="password"]`);
+  }
+  const sent = () => page.evaluate(() => Object.fromEntries(
+    new FormData(/** @type {HTMLFormElement} */ (document.getElementById('f')))));
+  assert.deepEqual(await sent(), { antes: '1.234,56', depois: '78,90' }, 'o envio usa o valor real');
+
+  await page.evaluate(() => (/** @type {any} */ (window)).Privacy.setEnabled(false));
+  assert.equal(await page.locator('[type="password"]').count(), 0);
+  assert.equal(await page.locator('[name="antes"]').getAttribute('type'), 'text');
+  assert.equal(await page.locator('[name="antes"]').getAttribute('autocomplete'), 'off');
+});

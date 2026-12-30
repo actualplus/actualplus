@@ -139,10 +139,22 @@ new Chart(document.getElementById('bar'), {
 </script>`;
 }
 
+const BIG4_AMOUNTS = ['fixed', 'guiltFree', 'savings', 'investment', 'other'];
+
+/** Histórico a partir do primeiro mês com dado: antes dele não há coluna nem
+ * período a anunciar. Buraco no meio da janela continua na série.
+ * @param {any[]|undefined} history @returns {any[]} */
+function monthsWithData(history) {
+  const months = history || [];
+  const first = months.findIndex(month => Boolean(month.income || month.receivedIncome
+    || BIG4_AMOUNTS.some(key => month[key]?.amount || month[key]?.pct)));
+  return first < 0 ? [] : months.slice(first);
+}
+
 function buildBig4ChartsHtml(data, theme, context = null) {
   const t      = theme.chart;
   const tr     = makeT(context, 'charts');
-  const months = data.history;
+  const months = monthsWithData(data.history);
 
   // Rótulo em duas linhas (mês sobre ano): em 552 px, doze "Set/25" lado a lado
   // encostavam uns nos outros.
@@ -234,4 +246,5 @@ module.exports = {
   BIG4_COLORS,
   buildBig4ChartsHtml,
   generateBig4ChartImages,
+  monthsWithData,
 };

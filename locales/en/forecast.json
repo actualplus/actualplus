@@ -92,6 +92,8 @@
     "gap": "Coverage gap",
     "gapCell": "{{amount}} in {{month}}",
     "gapTip": "Projected amount without matching capacity.",
+    "hiddenCategories_one": "{{count}} category with no value in this period",
+    "hiddenCategories_other": "{{count}} categories with no value in this period",
     "include": "include",
     "income": "Income",
     "incomeBudgeted": "Budgeted income",
@@ -160,7 +162,7 @@
     "balanceTooltip": "the cash of on-budget BRL accounts (including card bill and overdraft) added to {{base}}",
     "balanceUnavailable": "account balance unavailable",
     "baseOrc": "income and expenses budgeted in Actual Budget across the available window",
-    "baseProj": "income and expenses projected across the projection window — scheduled when available, otherwise the historical median per category",
+    "baseProj": "income and expenses projected across the projection window — scheduled when available, otherwise the historical median per category; income outside the recurring categories needs 9 months of history with a value in 80% of them (otherwise it counts only when scheduled, budgeted or linked to a cadence)",
     "budgetIncomplete": "incomplete budget",
     "cashToday": "cash today {{amount}}",
     "creditEndsMonth": "credit runs out in {{month}}",
@@ -255,7 +257,7 @@
     "rdOrc": "Budgeted Income × Expenses",
     "rdOrcTip": "budgeted income and operating expenses in Actual Budget, by month; contributions and transfers stay out",
     "rdProj": "Projected Income × Expenses",
-    "rdProjTip": "projected income and operating expenses by month: schedules + the historical median of categories without schedules. Contributions and transfers stay out. In the month in progress, it differs from the Dashboard, which only sums actuals and schedules",
+    "rdProjTip": "projected income and operating expenses by month: schedules + the historical median of categories without schedules; income outside the recurring categories needs 9 months of history with a value in 80% of them (otherwise it counts only when scheduled, budgeted or linked to a cadence). Contributions and transfers stay out. In the month in progress, it differs from the Dashboard, which only sums actuals and schedules",
     "tip": {
       "period": "window: {{period}}",
       "opening": "opening balance: {{amount}}",
@@ -273,7 +275,7 @@
       "bandProj": "the band grows with the horizon; the end of the window is conjecture",
       "incomplete": "months without a defined budget have no result",
       "cashAnchorUnavailable": "opening balance unavailable: the result is only the period sum, not the cash at the end of the window",
-      "rdCompositionProj": "projected income and operating expenses: schedules + the historical median of categories without schedules",
+      "rdCompositionProj": "projected income and operating expenses: schedules + the historical median of categories without schedules; income outside the recurring categories needs 9 months of history with a value in 80% of them (otherwise it counts only when scheduled, budgeted or linked to a cadence)",
       "rdCompositionOrc": "budgeted income and operating expenses in Actual Budget",
       "rdIncome": "income: {{amount}}",
       "rdExpense": "expenses: {{amount}}",
@@ -537,6 +539,17 @@
         "annual": "Enter the annual increase in BRL, or leave it blank."
       },
       "end": "At the contract end"
+    },
+    "draft": {
+      "other": "Draft for {{name}}: saving stores it there.",
+      "removed": "The alternative for this draft was removed. Saving stores it in {{name}}.",
+      "removedNew": "The alternative for this draft was removed. Saving creates a new one.",
+      "current": "Saving stores it in {{name}}."
+    },
+    "undo": {
+      "removed": "{{name}} removed.",
+      "cleared": "Changes cleared.",
+      "action": "Undo"
     }
   },
   "cash": {

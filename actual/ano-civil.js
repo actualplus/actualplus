@@ -302,7 +302,9 @@ async function fetchAnoCivil({ big4Cfg = null, onContextError, now = new Date() 
   const { data, budgetContext, failed: contextFailed } = await readForecast(onContextError);
   const year = Math.floor(data.fcMonths[data.inicioTotais] / 100);
   const closed = Math.floor(data.currentMo / 100) === year ? (data.currentMo % 100) - 1 : 0;
-  const opening = openingCash(now);
+  const closing = openingCash(now);
+  // O saldo inicial de conta aberta no mês entra na base, como na Projeção.
+  const opening = closing === null ? null : closing + (data.aberturaNoMes || 0);
   const history = closedMonths(closed, year, budgetContext, now);
   const ctx = {
     data, year, openingKnown: opening !== null, openingCash: opening,

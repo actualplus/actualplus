@@ -107,7 +107,7 @@ digita um valor novo.
 
 | Caminho | Tipo | Padrão | Descrição |
 |---|---|---|---|
-| `categorias.receitaRecorrente` | refList | `["💼 Salário Líquido"]` | Salário. Qualquer categoria de receita FORA desta lista (13º, férias, bônus, reembolsos, receita avulsa) conta como receita variável no card "Receita" de Relatórios. |
+| `categorias.receitaRecorrente` | refList | `["💼 Salário Líquido"]` | Salário. Qualquer categoria de receita FORA desta lista (13º, férias, bônus, reembolsos, receita avulsa) conta como receita variável no card "Receita" de Relatórios. Fora da lista, a Projeção só estima a receita pelo histórico com 9 meses e valor em 80% deles; dentro dela, com 4 meses e valor em metade. |
 
 ### Aporte
 

@@ -4,7 +4,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const {
   collectPendencias, fromBalanceCheck, fromCardArtifacts, fromStaleDebts, fromCardBills, fromConsent, fromProjection,
-  fromPurchaseProposals, fromUncategorizedIncome,
+  fromPurchaseProposals, fromUncategorizedSchedules,
 } = require('../actual/pendencias');
 
 const NOW = new Date('2026-10-12T12:00:00-03:00');
@@ -97,28 +97,56 @@ test('compras a conciliar: integração desconectada não cria pendência; leitu
   assert.deepEqual(result, { items: [], unchecked: ['conciliacao-amazon'] });
 });
 
-test('entrada agendada sem categoria: só valor positivo, não transferência e sem categoria', () => {
-  const schedule = (over = {}) => ({ id: 's', name: 'Reembolso', amount: 60000, categoryId: null,
-    isIncome: null, transfer: false, ...over });
-  assert.deepEqual(fromUncategorizedIncome([
-    schedule({ id: 'a', name: 'Reembolso', amount: 60000 }),
-    schedule({ id: 'b', name: 'Salário', categoryId: 'c1', isIncome: 1 }),
-    schedule({ id: 'c', name: 'Abatimento', categoryId: 'c2', isIncome: 0 }),
-    schedule({ id: 'd', name: 'Resgate', transfer: true }),
-    schedule({ id: 'e', name: 'Aluguel', amount: -150000 }),
-    schedule({ id: 'f', name: 'Freela', amount: 25000 }),
-  ]), [{ id: 'entrada-sem-categoria', count: 2, entries: [
-    { name: 'Reembolso', amount: 60000 }, { name: 'Freela', amount: 25000 },
-  ] }]);
-  assert.deepEqual(fromUncategorizedIncome([]), [], 'sem entrada sem categoria, sem pendência');
-  // Categoria apagada: o id existe no agendamento mas o grupo some (`isIncome` nulo) — a categoria ainda está lá.
-  assert.deepEqual(fromUncategorizedIncome([schedule({ categoryId: 'apagada' })]).length, 1);
+const scheduleEvent = (over = {}) => ({ id: 'a', name: 'Reembolso', date: '2026-10-20', amount: 60000,
+  isIncome: null, transfer: false, ...over });
+const uncategorizedItem = entries => [{ id: 'agendamento-sem-categoria',
+  count: new Set(entries.map(entry => entry.id)).size, entries }];
+const entryOf = event => ({ id: event.id, name: event.name, amount: event.amount, date: event.date });
+
+test('agendamento sem categoria: só entrada, só saída e as duas', () => {
+  const entrada = scheduleEvent();
+  const saida = scheduleEvent({ id: 'b', name: 'Aluguel', amount: -150000, date: '2026-10-25' });
+  assert.deepEqual(fromUncategorizedSchedules([entrada]), uncategorizedItem([entryOf(entrada)]));
+  assert.deepEqual(fromUncategorizedSchedules([saida]), uncategorizedItem([entryOf(saida)]));
+  assert.deepEqual(fromUncategorizedSchedules([saida, entrada]),
+    uncategorizedItem([entryOf(entrada), entryOf(saida)]), 'na ordem da próxima data');
 });
 
-test('entrada agendada sem categoria: fonte que falha é "não conferida"', () => {
-  assert.equal(fromUncategorizedIncome(null), null);
-  const result = collectPendencias({ 'entrada-sem-categoria': () => fromUncategorizedIncome(null) });
-  assert.deepEqual(result, { items: [], unchecked: ['entrada-sem-categoria'] });
+test('agendamento sem categoria: recorrente conta uma vez, com a próxima ocorrência', () => {
+  const events = ['2026-12-05', '2026-10-05', '2026-11-05'].map(date => scheduleEvent({ date }));
+  assert.deepEqual(fromUncategorizedSchedules(events),
+    uncategorizedItem([entryOf(scheduleEvent({ date: '2026-10-05' }))]));
+});
+
+test('agendamento sem categoria: categorizado, transferência e nenhum caso ficam fora', () => {
+  assert.deepEqual(fromUncategorizedSchedules([
+    scheduleEvent({ isIncome: 1 }), scheduleEvent({ isIncome: 0, amount: -100 }),
+    scheduleEvent({ transfer: true }), scheduleEvent({ transfer: true, amount: -100 }),
+  ]), []);
+  assert.deepEqual(fromUncategorizedSchedules([]), []);
+});
+
+test('agendamento dividido: entra com o valor da parte sem categoria, sem a transferência', () => {
+  const part = (amount, over = {}) => ({ amount, isIncome: null, transfer: false, ...over });
+  const split = scheduleEvent({ name: 'Parcela', amount: -100000, isIncome: 0,
+    parts: [part(-70000, { isIncome: 0 }), part(-20000), part(-10000, { transfer: true })] });
+  assert.deepEqual(fromUncategorizedSchedules([split]),
+    uncategorizedItem([{ ...entryOf(split), amount: -20000 }]));
+  assert.deepEqual(fromUncategorizedSchedules([{ ...split,
+    parts: [part(-70000, { isIncome: 0 }), part(-30000, { transfer: true })] }]), []);
+});
+
+test('agendamento dividido com parte de entrada e de saída sem categoria: nenhuma some', () => {
+  const split = scheduleEvent({ parts: [{ amount: 5000, isIncome: null }, { amount: -5000, isIncome: null }] });
+  const [item] = fromUncategorizedSchedules([split]);
+  assert.equal(item.count, 1, 'um agendamento');
+  assert.deepEqual(item.entries.map(entry => entry.amount), [5000, -5000]);
+});
+
+test('agendamento sem categoria: fonte que falha é "não conferida"', () => {
+  assert.equal(fromUncategorizedSchedules(null), null);
+  const result = collectPendencias({ 'agendamento-sem-categoria': () => fromUncategorizedSchedules(null) });
+  assert.deepEqual(result, { items: [], unchecked: ['agendamento-sem-categoria'] });
 });
 
 test('consentimento: produto parado há mais de um dia e autorização a vencer', () => {
@@ -141,4 +169,10 @@ test('secret da Pluggy: só situação fora do "ok" vira pendência, com estado,
     [{ id: 'pluggy-secret', state: 'expiring', days: 9, date: '2027-03-01', presumed: true }]);
   assert.deepEqual(fromPluggySecret({ state: 'pluggy-client-disabled', daysLeft: 90, expiresOn: '2027-03-01', presumido: false }),
     [{ id: 'pluggy-secret', state: 'pluggy-client-disabled', days: 90, date: '2027-03-01', presumed: false }]);
+});
+
+test('janela de 12 meses: mesmo dia no ano seguinte; 29/02 cai em 28/02', () => {
+  const { oneYearAfter } = require('../lib/dates');
+  assert.equal(oneYearAfter('2026-12-31'), '2027-12-31');
+  assert.equal(oneYearAfter('2028-02-29'), '2029-02-28');
 });

@@ -1122,6 +1122,121 @@
     ]
    }
   },
+  "resumo_anual": {
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "ano": {
+      "type": "string",
+      "pattern": "^\\d{4}$",
+      "description": "YYYY"
+     }
+    },
+    "required": [
+     "ano"
+    ],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "type": "object",
+    "properties": {
+     "currency": {
+      "const": "BRL"
+     },
+     "year": {
+      "type": "integer"
+     },
+     "asOf": {
+      "type": "string"
+     },
+     "through": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "coverage": {
+      "type": [
+       "object",
+       "null"
+      ]
+     },
+     "months": {
+      "type": [
+       "array",
+       "null"
+      ]
+     },
+     "result": {
+      "type": [
+       "object",
+       "null"
+      ]
+     },
+     "expenses": {
+      "type": [
+       "object",
+       "null"
+      ]
+     },
+     "budget": {
+      "type": [
+       "object",
+       "null"
+      ]
+     },
+     "payroll": {
+      "type": [
+       "object",
+       "null"
+      ]
+     },
+     "debt": {
+      "type": [
+       "object",
+       "null"
+      ]
+     },
+     "wealth": {
+      "type": [
+       "object",
+       "null"
+      ]
+     },
+     "transfers": {
+      "type": [
+       "object",
+       "null"
+      ]
+     },
+     "health": {
+      "type": [
+       "object",
+       "null"
+      ]
+     },
+     "reason": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "currency",
+     "year",
+     "asOf",
+     "through",
+     "coverage",
+     "months",
+     "result",
+     "expenses",
+     "budget",
+     "payroll",
+     "debt",
+     "wealth",
+     "transfers",
+     "health"
+    ]
+   }
+  },
   "previsao_saldo": {
    "inputSchema": {
     "type": "object",
@@ -2984,6 +3099,12 @@
       ]
      },
      "debitosSemCaptura": {
+      "type": [
+       "object",
+       "null"
+      ]
+     },
+     "agendamentosSemCategoria": {
       "type": [
        "object",
        "null"
@@ -16277,6 +16398,56 @@
    ],
    "total": 1
   },
+  "resumo_anual · default": {
+   "currency": "BRL",
+   "year": 2026,
+   "asOf": "2026-06-12",
+   "through": "2026-06-12",
+   "coverage": {
+    "days": 163
+   },
+   "months": [
+    {
+     "month": "2026-06",
+     "income": 123.45
+    }
+   ],
+   "result": {
+    "income": 123.45,
+    "expense": 1.23,
+    "result": 122.22
+   },
+   "expenses": {},
+   "budget": {
+    "expense": {
+     "monthsWithin": null,
+     "reason": "no_budget"
+    }
+   },
+   "payroll": {
+    "realGain": {
+     "value": null,
+     "reason": "no_payslip"
+    }
+   },
+   "debt": {
+    "cost": {
+     "total": 1.23
+    }
+   },
+   "wealth": {
+    "change": null,
+    "reason": "no_prior_history"
+   },
+   "transfers": {},
+   "health": {
+    "debtService": {
+     "value": 0.5,
+     "numerator": 1.23,
+     "denominator": 2.46
+    }
+   }
+  },
   "resumo_mes · default": {
    "currency": "BRL",
    "month": "2026-06",
@@ -17090,6 +17261,11 @@
     }
    ],
    "debitosSemCaptura": {
+    "count": 0,
+    "truncated": false,
+    "rows": []
+   },
+   "agendamentosSemCategoria": {
     "count": 0,
     "truncated": false,
     "rows": []
@@ -33054,6 +33230,18 @@
     "count": 0,
     "truncated": false,
     "rows": []
+   },
+   "agendamentosSemCategoria": {
+    "count": 1,
+    "truncated": false,
+    "rows": [
+     {
+      "id": "v-ausente",
+      "name": "Exemplo",
+      "amount": null,
+      "nextDate": "2026-06-20"
+     }
+    ]
    },
    "indisponiveis": []
   },

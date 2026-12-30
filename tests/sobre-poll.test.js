@@ -342,8 +342,8 @@ test('Sobre: faixa mostra pendência e falha recente do Pluggy', async (t) => {
   });
 });
 
-// O e-mail de Orçamento e projeção sai no dia 1 do mês, como os outros
-// mensais. A seção listava 6 dos 7 e-mails: sem a linha, um envio parado
+// Orçamento e projeção segue a mesma cadência dos outros mensais.
+// A seção listava 6 dos 7 e-mails: sem a linha, um envio parado
 // nunca aparecia na página que existe para mostrar exatamente isso.
 test('Sobre lista o e-mail de Orçamento e projeção com o semáforo mensal', async (t) => {
   const sobre = montaSobre(t, {
@@ -367,7 +367,7 @@ test('Sobre lista o e-mail de Orçamento e projeção com o semáforo mensal', a
   sobre.teardown();
 });
 
-// A linha "Resumo semanal" é o E-MAIL de domingo (`lastWeeklyEmail`). Ela lia
+// A linha "Resumo semanal" é o e-mail semanal (`lastWeeklyEmail`). Ela lia
 // `lastWeeklyReport`, a revisão de stdout de segunda — um e-mail semanal parado
 // passava verde enquanto o daemon rodasse às segundas.
 // O carimbo é ISO completo e a página exibe o dia em BRT.

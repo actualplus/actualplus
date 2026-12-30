@@ -4,11 +4,12 @@
 // decide quando o daemon deve acordar para reavaliar gates temporais.
 //
 // Janelas fixas diárias de sincronização completa (`daemon.syncWindows`):
-//   07h — morning briefing, weekly, monthly; no dia 1 do mês: executivo, orçado,
-//         Big4 e Orçado vs Realizado do mês fechado
+//   07h — Agenda do dia
 //   13h — sincronização intermediária
 //   19h — sincronização intermediária
-//   22h — e-mail diário
+//   22h — Resumo diário; no primeiro dia útil após o fechamento, também o
+//         Resumo semanal e os quatro relatórios mensais, conforme o período.
+//         Edições pendentes voltam na próxima sincronização completa.
 //
 // Janelas leves (`daemon.lightSyncWindows`, padrão 8h–18h): só bank sync,
 // vínculo de transferências e Web Push; sem e-mail nem IA. Horário presente nas

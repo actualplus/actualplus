@@ -1,0 +1,1 @@
+- Relatórios: leitura anual em centavos com o mesmo resultado do Dashboard, despesas e orçamento por categoria, holerite, dívida, transferências, patrimônio e indicadores de saúde financeira.

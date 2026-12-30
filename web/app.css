@@ -1637,6 +1637,8 @@ h1.phead-month { margin: 0; }
   color: var(--muted);
   margin-top: var(--space-2);
 }
+.phead-sum { margin-top: var(--space-1); }
+.phead-item { display: inline-block; }
 .phead-ctx b {
   color: var(--text);
   font-weight: var(--fw-bold);
@@ -7675,6 +7677,7 @@ button.trx-rev-hdr:focus-visible { outline: 2px solid var(--focus-ring); outline
 .fc-scenario .btn[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
 .fc-cen-rename > label { flex: 1 1 200px; }
 .fc-cen-rename .cfg-input { width: 100%; min-width: 0; }
+.fc-cen-undo:not(:empty) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-bottom: var(--space-2); font-size: var(--type-help); color: var(--text2); overflow-wrap: anywhere; }
 .fc-cen-list { list-style: none; margin: 0 0 var(--space-2); padding: 0; }
 .fc-cen-row {
   display: flex;
@@ -7997,6 +8000,9 @@ button.trx-rev-hdr:focus-visible { outline: 2px solid var(--focus-ring); outline
 }
 .grade-head .sec-label { margin-bottom: var(--space-1); }
 .grade-head .dtable-note { margin-bottom: 0; }
+.fc-grade-hidden { margin: var(--space-3) 0 0; }
+.fc-grade-hidden ul { margin: var(--space-1) 0 0; padding-inline-start: var(--space-6); }
+.fc-grade-hidden li { overflow-wrap: anywhere; }
 .fc-transition-note {
   margin: var(--space-2) 0 0;
   padding: var(--space-2) var(--space-3);

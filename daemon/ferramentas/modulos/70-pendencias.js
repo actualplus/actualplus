@@ -1,16 +1,19 @@
 'use strict';
 // @ts-check
 // Ferramenta MCP `pendencias`: o que precisa de atenção no orçamento (lançamentos sem
-// categoria, compras no débito sem captura, transferências não vinculadas e problemas de Open Finance).
+// categoria, agendamentos sem categoria, compras no débito sem captura, transferências não vinculadas e problemas de Open Finance).
 
 const C = require('../comum.js');
 const D = require('../../mcp-diagnostico.js');
+const { fromUncategorizedSchedules } = require('../../../actual/pendencias.js');
+const { oneYearAfter } = require('../../../lib/dates.js');
+const { warn, errMsg } = require('../../../lib/utils.js');
 const { withMonthCache, readHistory, payeeNames } = require('../../mcp-anotacao.js');
 
 const definicoes = [
-  { name: 'pendencias', title: 'Pendências do orçamento', description: 'O que precisa de atenção: lançamentos sem categoria no mês (semCategoria: count e total de todos; rows paginadas com id, data, conta, valor, favorecido, payeeId e suggestion, a categoria sugerida pelo histórico (favorecido exato ou um único parecido) ou o motivo de não haver), transferências entre contas próprias não vinculadas (transferenciasNaoVinculadas: sim/não; transferenciasPendentes: count e até 20 rows, as mais recentes, com id, data, conta, valor, descrição, categoria da Pluggy e o motivo: sem par, ambíguo, conexão não identificada ou par achado aguardando vínculo), compras no débito sem favorecido e sem captura nos últimos 30 dias (debitosSemCaptura: count e até 20 rows), e contas do Open Finance com conexão com problema ou sincronização atrasada (mais de 3 dias). Fonte que falhou vem null e listada em indisponiveis.',
+  { name: 'pendencias', title: 'Pendências do orçamento', description: 'O que precisa de atenção: lançamentos sem categoria no mês (semCategoria: count e total de todos; rows paginadas com id, data, conta, valor, favorecido, payeeId e suggestion, a categoria sugerida pelo histórico (favorecido exato ou um único parecido) ou o motivo de não haver), transferências entre contas próprias não vinculadas (transferenciasNaoVinculadas: sim/não; transferenciasPendentes: count e até 20 rows, as mais recentes, com id, data, conta, valor, descrição, categoria da Pluggy e o motivo: sem par, ambíguo, conexão não identificada ou par achado aguardando vínculo), compras no débito sem favorecido e sem captura nos últimos 30 dias (debitosSemCaptura: count e até 20 rows), agendamentos ativos sem categoria com ocorrência nos próximos 12 meses, transferências fora (agendamentosSemCategoria: count de agendamentos e até 20 rows, pela próxima data, com id, name, amount com sinal e nextDate; no dividido, o valor das partes sem categoria, uma linha por direção), e contas do Open Finance com conexão com problema ou sincronização atrasada (mais de 3 dias). Fonte que falhou vem null e listada em indisponiveis.',
     inputSchema: { type: 'object', properties: { cursor: C.CURSOR }, required: [], additionalProperties: false },
-    outputSchema: C.objectOut({ nextCursor: { type: 'string' }, semCategoria: { type: ['object', 'null'] }, transferenciasNaoVinculadas: { type: ['boolean', 'null'] }, transferenciasPendentes: { type: ['object', 'null'] }, openFinance: { type: ['array', 'null'] }, debitosSemCaptura: { type: ['object', 'null'] }, indisponiveis: { type: 'array', items: { type: 'string' } } }) },
+    outputSchema: C.objectOut({ nextCursor: { type: 'string' }, semCategoria: { type: ['object', 'null'] }, transferenciasNaoVinculadas: { type: ['boolean', 'null'] }, transferenciasPendentes: { type: ['object', 'null'] }, openFinance: { type: ['array', 'null'] }, debitosSemCaptura: { type: ['object', 'null'] }, agendamentosSemCategoria: { type: ['object', 'null'] }, indisponiveis: { type: 'array', items: { type: 'string' } } }) },
 ];
 
 /** Lançamentos sem categoria do mês: contagem e total de todos, linhas só da página (com sugestão). `section: null` se a lista falhar. */
@@ -55,6 +58,21 @@ async function uncapturedDebitsSection(sources, today) {
   } catch { return null; }
 }
 
+/** Agendamentos sem categoria (a mesma regra da pendência do Dashboard). `null` se a leitura falhar. */
+async function uncategorizedSchedulesSection(sources, today) {
+  try {
+    const found = fromUncategorizedSchedules(await sources.scheduleOccurrences(oneYearAfter(today)));
+    if (!found) return null;
+    const all = found[0]?.entries ?? [];
+    return { count: found[0]?.count ?? 0, truncated: all.length > C.LIST_MAX,
+      rows: all.slice(0, C.LIST_MAX).map(item => ({ id: item.id, name: item.name,
+        amount: C.reais(item.amount), nextDate: item.date })) };
+  } catch (error) {
+    warn(`⚠️  agendamentos sem categoria: ${errMsg(error)}`);
+    return null;
+  }
+}
+
 async function pending(sources, args = {}) {
   const today = sources.today();
   const now = Date.parse(`${today}T12:00:00Z`);
@@ -71,8 +89,9 @@ async function pending(sources, args = {}) {
   }).filter(item => item.state !== 'connected' || item.stale || item.produtosDesatualizados.length));
   const finance = Array.isArray(openFinance) ? openFinance : null;
   const debitosSemCaptura = await uncapturedDebitsSection(sources, today);
-  const indisponiveis = [semCategoria === null && 'semCategoria', ...degraded, transferenciasNaoVinculadas === null && 'transferenciasNaoVinculadas', transferenciasPendentes === null && 'transferenciasPendentes', finance === null && 'openFinance', debitosSemCaptura === null && 'debitosSemCaptura'].filter(Boolean);
-  return { semCategoria, transferenciasNaoVinculadas, transferenciasPendentes, openFinance: finance, debitosSemCaptura, indisponiveis, ...(nextCursor ? { nextCursor } : {}) };
+  const agendamentosSemCategoria = await uncategorizedSchedulesSection(sources, today);
+  const indisponiveis = [semCategoria === null && 'semCategoria', ...degraded, transferenciasNaoVinculadas === null && 'transferenciasNaoVinculadas', transferenciasPendentes === null && 'transferenciasPendentes', finance === null && 'openFinance', debitosSemCaptura === null && 'debitosSemCaptura', agendamentosSemCategoria === null && 'agendamentosSemCategoria'].filter(Boolean);
+  return { semCategoria, transferenciasNaoVinculadas, transferenciasPendentes, openFinance: finance, debitosSemCaptura, agendamentosSemCategoria, indisponiveis, ...(nextCursor ? { nextCursor } : {}) };
 }
 
 module.exports = { definicoes, executores: { pendencias: pending }, argsDeTeste: { pendencias: {} } };

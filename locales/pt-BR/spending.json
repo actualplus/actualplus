@@ -56,7 +56,10 @@
     "moreSources_other": "+{{count}} outras fontes",
     "textReceived": "Receita recebida: {{received}} de {{budgeted}} orçado.",
     "textSource": "{{name}}: {{received}} de {{budgeted}} orçado.",
-    "moreSources_many": "+{{count}} outras fontes"
+    "moreSources_many": "+{{count}} outras fontes",
+    "noBudget": "sem orçamento",
+    "textReceivedNoBudget": "Receita recebida: {{received}}; sem orçamento.",
+    "textSourceNoBudget": "{{name}}: {{received}}; sem orçamento."
   },
   "plan": {
     "title": "Plano Consciente",

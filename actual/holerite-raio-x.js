@@ -136,4 +136,4 @@ function salaryXray(doc, month) {
     types: PAYSLIP_TYPES.filter(t => list.some(p => p.tipo === t)), sections, raise: salaryRaise(doc, month) };
 }
 
-module.exports = { salaryXray, salaryRaise };
+module.exports = { salaryXray, salaryRaise, baseSalary };

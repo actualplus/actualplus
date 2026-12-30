@@ -21,11 +21,10 @@ const dbPath = path.join(tmpDir, 'db.sqlite');
 config.actualBudget.directDbPath = dbPath;
 
 const { buildFixture } = require('./_um-numero-fixture.js');
-const { fetchStartingBalanceByCategory } = require('../actual/fluxo.js');
+const { fetchFlowRows } = require('../actual/fluxo.js');
 const { fetchHistorico, fetchHistoricoCompleto, fetchMonthSummary } = require('../actual/historico.js');
 
 const ABERTURA = '🏁 Abertura de contas';
-const SALARIO = '💼 Salário Líquido';
 const NOW = new Date(2026, 8, 15, 12);
 
 buildFixture(dbPath, { budgetType: 'tracking' });
@@ -62,21 +61,15 @@ function withFixtureDb(fn) {
   try { return fn(db); } finally { db.close(); }
 }
 
-test('saldo inicial por categoria soma só o lançamento marcado, com sinal', () => {
-  const agosto = withFixtureDb(db => fetchStartingBalanceByCategory(db, { from: 20260801, to: 20260901 }));
-  assert.deepEqual([...agosto], [[ABERTURA, 20000]]);
-});
+const aberturas = (from, to) => withFixtureDb(db => fetchFlowRows(db, { from, to })
+  .filter(row => row.kind === 'abertura')
+  .reduce((total, row) => total + row.credit - row.debit, 0));
 
-test('saldo inicial que caiu na categoria do salário sai com o nome dela', () => {
-  const julho = withFixtureDb(db => fetchStartingBalanceByCategory(db, { from: 20260701, to: 20260801 }));
-  assert.deepEqual([...julho], [[SALARIO, 1000000]]);
-});
-
-test('saldo inicial por categoria respeita a janela, com o fim exclusivo', () => {
-  const antes = withFixtureDb(db => fetchStartingBalanceByCategory(db, { from: 20260801, to: 20260803 }));
-  const noDia = withFixtureDb(db => fetchStartingBalanceByCategory(db, { from: 20260803, to: 20260804 }));
-  assert.deepEqual([...antes], []);
-  assert.deepEqual([...noDia], [[ABERTURA, 30000]]);
+test('saldo inicial sai como abertura, com sinal, e respeita a janela', () => {
+  assert.equal(aberturas(20260801, 20260901), 20000);
+  assert.equal(aberturas(20260701, 20260801), 1000000, 'mesmo na categoria do salário');
+  assert.equal(aberturas(20260801, 20260803), 0, 'o fim da janela é exclusivo');
+  assert.equal(aberturas(20260803, 20260804), 30000);
 });
 
 const SURFACES = {
@@ -95,7 +88,7 @@ for (const [surface, read] of Object.entries(SURFACES)) {
         'mês só com saldo inicial não inicia o histórico, mesmo categorizado como salário');
       return;
     }
-    assert.equal(julho.incomeReceived, 1000000, 'o total recebido do mês não muda');
+    assert.equal(julho.incomeReceived, 0, 'a abertura não é receita');
     assert.equal(julho.incomeRecurring, 0);
     assert.equal(julho.incomeVariable, 0);
   });
@@ -103,7 +96,7 @@ for (const [surface, read] of Object.entries(SURFACES)) {
   test(`${surface}: categoria de saldo inicial com outro nome fica fora, menos o que não tem marcador`, t => {
     t.mock.timers.enable({ apis: ['Date'], now: NOW });
     const agosto = read().find(m => m.month === '2026-08');
-    assert.equal(agosto.incomeReceived, 522321, 'o total recebido do mês não muda');
+    assert.equal(agosto.incomeReceived, 502321, 'a abertura não é receita');
     assert.equal(agosto.incomeRecurring, 495321);
     assert.equal(agosto.incomeVariable, 7000);
   });

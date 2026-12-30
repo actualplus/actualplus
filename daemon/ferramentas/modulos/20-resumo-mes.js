@@ -9,7 +9,7 @@ const C = require('../comum.js');
 const MONTHS_BACK = 24;
 
 const definicoes = [
-  { name: 'resumo_mes', title: 'Resumo do mês', description: 'Orçado × realizado do mês por categoria (orçado, gasto ou recebido, saldo) e os totais do mês. Os totais (orçado, recebido, gasto e saldo) não somam o grupo de transferência, como agregar; as linhas por categoria dele continuam. No mês em andamento o realizado (gasto, recebido, totais e saldo) vai até hoje, como na tela Plano: lançamento pós-datado não entra; meses fechados trazem o mês inteiro. inProgress=true: mês em andamento (valores parciais). budgetMode é o modo do orçamento (envelope ou tracking). Sem o orçamento aberto no servidor, responde erro budget_not_open (nunca zeros).',
+  { name: 'resumo_mes', title: 'Resumo do mês', description: 'Orçado × realizado do mês por categoria (orçado, gasto ou recebido, saldo) e os totais do mês. Os totais (orçado, recebido, gasto e saldo) não somam transferências (grupo de transferência e categorias de aporte) nem saldo inicial de conta, como agregar; as linhas por categoria das transferências continuam. No mês em andamento o realizado (gasto, recebido, totais e saldo) vai até hoje, como na tela Plano: lançamento pós-datado não entra; meses fechados trazem o mês inteiro. inProgress=true: mês em andamento (valores parciais). budgetMode é o modo do orçamento (envelope ou tracking). Sem o orçamento aberto no servidor, responde erro budget_not_open (nunca zeros).',
     inputSchema: { type: 'object', properties: { mes: C.MONTH, cursor: C.CURSOR }, required: [], additionalProperties: false },
     outputSchema: C.objectOut({ month: { type: 'string' }, inProgress: { type: 'boolean' }, budgetMode: { type: ['string', 'null'] }, totals: { type: 'object' }, ...C.PAGED }) },
 ];
@@ -22,13 +22,16 @@ function checkMonth(month, today) {
 }
 
 /**
- * Tira o grupo de transferência dos quatro totais do Actual, como `fetchFlowRows`
- * faz com o realizado. As linhas por categoria ficam. No envelope, o Actual guarda
- * `totalBudgeted` com o sinal invertido. Valor ausente deixa o total desconhecido.
- * @param {any} raw
+ * Tira as transferências (grupo técnico e categorias de aporte) dos quatro totais do
+ * Actual, como `fetchFlowRows` faz com o realizado. As linhas por categoria ficam. No
+ * envelope, o Actual guarda `totalBudgeted` com o sinal invertido. Valor ausente deixa
+ * o total desconhecido.
+ * @param {any} raw @param {Set<string>} aporteIds
+ * @returns {{summary: any, outOfTotals: Set<string>}} `outOfTotals`: as categorias tiradas
  */
-function withoutTransferGroups(raw) {
-  const groups = (raw.categoryGroups || []).filter(group => isTransferGroup(group.name));
+function withoutTransfers(raw, aporteIds) {
+  const groups = (raw.categoryGroups || []).map(group => (isTransferGroup(group.name) ? group
+    : { ...group, categories: (group.categories || []).filter(c => aporteIds.has(c.id)) }));
   const sum = (/** @type {boolean} */ income, /** @type {string} */ field) => groups
     .filter(group => !!group.is_income === income)
     .flatMap(group => group.categories || [])
@@ -37,11 +40,43 @@ function withoutTransferGroups(raw) {
   // Total nulo ou ausente continua como veio: subtrair transformaria null em 0.
   const minus = (/** @type {any} */ total, /** @type {number} */ part) =>
     (Number.isFinite(total) ? total - part : total);
-  return { ...raw,
-    totalBudgeted: minus(raw.totalBudgeted, sign * sum(false, 'budgeted')),
-    totalIncome: minus(raw.totalIncome, sum(true, 'received')),
-    totalSpent: minus(raw.totalSpent, sum(false, 'spent')),
-    totalBalance: minus(raw.totalBalance, sum(false, 'balance')) };
+  return {
+    outOfTotals: new Set(groups.flatMap(group => (group.categories || []).map(c => c.id))),
+    summary: { ...raw,
+      totalBudgeted: minus(raw.totalBudgeted, sign * sum(false, 'budgeted')),
+      totalIncome: minus(raw.totalIncome, sum(true, 'received')),
+      totalSpent: minus(raw.totalSpent, sum(false, 'spent')),
+      totalBalance: minus(raw.totalBalance, sum(false, 'balance')) } };
+}
+
+/**
+ * Tira o saldo inicial de conta do recebido/gasto e do saldo do Actual, na linha e
+ * no total: é abertura, não receita nem despesa. A conta é a de `cutMonthAtToday`:
+ * o saldo da linha acompanha o realizado e o total só o gasto. Categoria já fora
+ * dos totais só ajusta a linha. Valor ausente continua ausente.
+ * @param {any} raw @param {Map<string, number>} openings centavos com sinal, por categoria
+ * @param {Set<string>} outOfTotals de `withoutTransfers`
+ */
+function withoutOpenings(raw, openings, outOfTotals) {
+  let income = 0;
+  let spent = 0;
+  const minus = (/** @type {any} */ total, /** @type {number} */ part) =>
+    (Number.isFinite(total) ? total - part : total);
+  const categoryGroups = (raw.categoryGroups || []).map(group => ({
+    ...group,
+    categories: (group.categories || []).map(category => {
+      const amount = openings.get(category.id);
+      if (!amount) return category;
+      if (!outOfTotals.has(category.id)) {
+        if (group.is_income) income += amount; else spent += amount;
+      }
+      const field = group.is_income ? 'received' : 'spent';
+      return { ...category, [field]: minus(category[field], amount),
+        balance: minus(category.balance, group.is_income ? -amount : amount) };
+    }),
+  }));
+  return { ...raw, categoryGroups, totalIncome: minus(raw.totalIncome, income),
+    totalSpent: minus(raw.totalSpent, spent), totalBalance: minus(raw.totalBalance, spent) };
 }
 
 /**
@@ -81,9 +116,13 @@ async function monthSummary(sources, args) {
   const offset = C.decodeCursor(args.cursor);
   const raw = await sources.budgetMonth(month);
   const inProgress = month === today.slice(0, 7);
-  const operational = withoutTransferGroups(raw);
+  const excluded = await sources.monthExclusions?.(month);
+  const { summary: operational, outOfTotals } =
+    withoutTransfers(raw, excluded?.aporteCategoryIds ?? new Set());
+  // No mês em andamento o realizado já vem sem a abertura (`monthActivity`).
   const summary = inProgress && sources.monthActivity
-    ? cutMonthAtToday(operational, await sources.monthActivity(month)) : operational;
+    ? cutMonthAtToday(operational, await sources.monthActivity(month))
+    : withoutOpenings(operational, excluded?.openings ?? new Map(), outOfTotals);
   const rows = (summary.categoryGroups || []).filter(group => !group.hidden).flatMap(group => (group.categories || [])
     .filter(category => !category.hidden)
     .map(category => ({ group: group.name, category: category.name, income: !!group.is_income,

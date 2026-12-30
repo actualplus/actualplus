@@ -37,7 +37,7 @@ const UI_GLOBALS = [
   'txnDescription', 'txnLineBadge', 'txnScopeHtml',
   'schedStatusBadge', 'legendHtml', 'compactSelect', 'emptyState', 'offlineEmptyState', 'infoIcon',
   'chartSummary', 'chartCard', 'cardHeading', 'chartCardEmpty', 'listMoreHtml', 'noteFactsHtml', 'gradeTable', 'payslipBadge',
-  'gradeCellHtml', 'gradeVal', 'gradeAllocHtml', 'gradeShareTip',
+  'gradeCellHtml', 'gradeVal', 'gradeHasValue', 'gradeAllocHtml', 'gradeShareTip',
   'gradeFreeTip', 'gradeReservaTip', 'paginationWindow', 'paginationControls',
   'tooltipText',
 ];

@@ -81,14 +81,6 @@ export function shouldNotifyMissedReports(missed: MissedReportSig[], _now?: Date
 export function markMissedReportsNotified(missed: MissedReportSig[], _now?: Date): void;
 export function shouldEmitWeeklyReport(_now?: Date): boolean;
 export function markWeeklyReportSent(): void;
-export function shouldSendMonthlyEmail(_now?: Date): boolean;
-export function markMonthlyEmailSent(): void;
-export function shouldSendBig4Email(_now?: Date): boolean;
-export function markBig4EmailSent(): void;
-export function shouldSendMonthlySpendingReport(_now?: Date): boolean;
-export function markMonthlySpendingReportSent(_now?: Date): void;
-export function shouldSendBudgetForecastEmail(_now?: Date): boolean;
-export function markBudgetForecastEmailSent(_now?: Date): void;
 export function shouldSendDailyEmail(): boolean;
 export function markDailyEmailSent(): void;
 export function newImportIntegrityKeys(keys: string[], fingerprint: string | null): string[];
@@ -97,8 +89,6 @@ export function shouldSendMorningBriefing(_now?: Date): boolean;
 export function markMorningBriefingSent(): void;
 export function shouldSendPredictiveAlerts(sig: string): boolean;
 export function markPredictiveAlertsSent(sig: string): void;
-export function shouldSendWeeklyEmailReport(_now?: Date): boolean;
-export function markWeeklyEmailSent(_now?: Date): void;
 export function wantsChannel(type: string, channel: string): boolean;
 export function parseMonthlyOf(str: string): { year: number; month: number } | null;
 export const DAEMON_LOCK_FILE: string;
@@ -132,8 +122,13 @@ export function transferGroupConfigStatus(
   patterns?: string[],
 ): { configured: string[]; disabled: boolean; matched: boolean; issue: 'disabled' | 'unmatched' | null };
 export function scheduleDisplayCategory(
-  row: { category?: string | null; group?: string | null },
-  contributionNames: Set<string>,
+  row: {
+    category?: string | null;
+    group?: string | null;
+    catId?: string | null;
+    categoryId?: string | null;
+  },
+  contributionIds: Set<string>,
 ): string | null;
 export function request(url: string, options?: object, body?: any, _retries?: number): Promise<{ status: number; body: any }>;
 export function getHttpRetryCount(): number;
@@ -154,3 +149,5 @@ export function classifyNegativeAccounts(
   creditCardAccounts: ClassifiedAccount[];
   loanAccounts: ClassifiedAccount[];
 };
+
+export { closedReportPeriod, initPeriodicEmails, dueReportPeriod, markReportPeriodSent } from './gates.js';

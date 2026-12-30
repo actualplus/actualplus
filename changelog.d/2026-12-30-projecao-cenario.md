@@ -1,0 +1,7 @@
+- Projeção: com o modo privacidade ligado, os valores que o app preenche nos formulários do cenário ficam ocultos.
+- Projeção: um formulário aberto é salvo na alternativa em que foi começado, com aviso quando ela não está à vista.
+- Projeção: remover uma alternativa ou limpar as mudanças pode ser desfeito.
+- Projeção: o botão "Simular cenário" some enquanto há simulação aplicada, em vez de não fazer nada.
+- Projeção: os resumos dos gráficos para leitor de tela voltam a mostrar os valores ao desligar a privacidade.
+- Projeção: falha ao ler parte dos dados não fica mais guardada como se a página estivesse completa.
+- Projeção: a página abre mais rápido, buscando dados e gráficos ao mesmo tempo.

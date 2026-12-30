@@ -29,6 +29,53 @@ o visual, no [DESIGN.md](DESIGN.md); a segurança, no [THREAT-MODEL.md](THREAT-M
   porque o nome muda no Actual. Referência perdida não cai em outra por semelhança.
 - **Relatório usa o valor pago**, não o agendado.
 
+## Natureza do dinheiro
+
+Todo lançamento, agendamento, parte de divisão e valor orçado ou projetado tem uma única natureza,
+decidida por `naturezaDe` (`actual/classificacao.js`):
+
+- **Receita**: dinheiro ganho. **Despesa**: consumo, juros e encargos; reembolso em categoria de
+  despesa abate a despesa.
+- **Transferência**: empréstimo, amortização de principal, aporte, resgate e movimento interno entre
+  contas. Muda o caixa ou o patrimônio, nunca o resultado. Aporte, resgate, empréstimo e interna são
+  subtipos dela.
+- **Categoria de aporte**: só a configurada em Investimentos e Reserva. Configurada por ID, vale
+  aquela categoria (ou o destino, se foi fundida), e outra com o mesmo nome segue a natureza do grupo;
+  se o ID não existe mais, nenhuma vale. Configurada em texto, casa pelo nome, sem diferenciar
+  maiúsculas.
+- **Abertura**: o saldo inicial de conta. Não é receita, despesa nem transferência e não entra em
+  total de nenhuma das três.
+- Na parcela de dívida dividida, o principal é transferência e os juros são despesa.
+- Em centavos: resultado = receita − despesa; variação do caixa = resultado + transferências que
+  cruzam as contas do orçamento (+ abertura); o movimento interno soma zero.
+
+| Caso | Natureza |
+|---|---|
+| Saldo inicial de conta, positivo ou negativo | abertura |
+| Entrada sem categoria | despesa (abate) |
+| Saída sem categoria | despesa |
+| Reembolso em categoria de despesa | despesa (abate) |
+| Estorno em categoria de receita | receita (abate) |
+| Empréstimo recebido ou pago, com conta vinculada | transferência (empréstimo) |
+| Empréstimo recebido ou pago no grupo de transferência, sem vínculo | transferência |
+| Parcela dividida: principal / juros | transferência / despesa |
+| Parcela de dívida não dividida, categoria de despesa | despesa (a conta inteira) |
+| Juros lançados na conta da dívida | fora do resultado (conta fora do orçamento) |
+| Aporte e resgate, com ou sem conta vinculada, em qualquer grupo | transferência (aporte, resgate) |
+| Pagamento de fatura e movimento entre contas do orçamento | transferência (interna) |
+| Transferência para conta fechada, fora do orçamento ou em dólar | transferência |
+| Divisão | cada parte com a sua natureza |
+| Categoria oculta | a do grupo |
+| Categoria apagada | como sem categoria |
+| Categoria fundida | a da categoria de destino |
+| Grupo de transferência renomeado, fora dos padrões | a do grupo (receita ou despesa) |
+| Lista de padrões de transferência vazia | grupo não marca transferência; vínculo e aporte marcam |
+
+Entrada sem categoria, parcela não dividida e juros na conta da dívida dependem de decisão de
+produto e estão assim até lá. Tendência, concentração e alertas de Insights, tags, totais do dia e
+da semana, conciliação e regras de importação ainda têm critério próprio
+(`tests/natureza-guarda.test.js` lista os arquivos; a lista só diminui).
+
 ## Tempo
 
 - **Mês em andamento não é mês fechado.** O realizado termina hoje; `desvio`, `déficit` e
@@ -77,7 +124,8 @@ o visual, no [DESIGN.md](DESIGN.md); a segurança, no [THREAT-MODEL.md](THREAT-M
 - **Limite em uso não é fatura em aberto**: o primeiro é o razão inteiro do cartão.
 - **A folga não conta receita não recebida nem cheque especial.** Sem folga não há teto diário.
 - **Projeção não inventa receita esporádica**: ela entra só se agendada, orçada ou com cadência
-  ligada (`actual/forecast.js`).
+  ligada. Fora de `categorias.receitaRecorrente`, só é regular a receita com 9 meses desde o
+  primeiro lançamento e valor em 80% deles; dentro dela, 4 meses e metade (`actual/forecast.js`).
 - **A janela da Projeção é o mês em curso mais os 12 meses completos seguintes** (`PAGE_WINDOW`).
   Grade, gráficos e caixa acumulado mostram os 13; totais, médias e comparações somam só os 12
   completos e dizem o período.

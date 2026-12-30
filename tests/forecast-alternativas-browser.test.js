@@ -65,7 +65,7 @@ test('PROJEÇÃO: a página mostra a ativa e cada alternativa parte da situaçã
   assert.equal(await focused(page, 'data-alt'), 'a', 'o foco fica no seletor');
 });
 
-test('PROJEÇÃO: três é o limite, com o motivo, e excluir a ativa preserva o foco', async t => {
+test('PROJEÇÃO: três é o limite, com o motivo, e excluir a ativa leva o foco ao Desfazer', async t => {
   const page = await open(t);
   await addPurchase(page, 'Sofá', '100');
   await panel(page).locator('[data-alt-duplicate]').click();
@@ -84,12 +84,12 @@ test('PROJEÇÃO: três é o limite, com o motivo, e excluir a ativa preserva o 
   await panel(page).locator('[data-alt-remove]').click();
   assert.deepEqual(await panel(page).locator('[data-alt]').allInnerTexts(), ['A', 'C']);
   assert.equal(await pressed(page), 'c');
-  assert.equal(await focused(page, 'data-alt'), 'c');
+  assert.equal(await focused(page, 'data-cen-undo'), '');
 
   await panel(page).locator('[data-alt-remove]').click();
   await panel(page).locator('[data-alt-remove]').click();
   assert.match(await panel(page).innerText(), /Monte até três alternativas/);
-  assert.equal(await focused(page, 'data-cen-form'), 'event', 'sem alternativa, foco nas mudanças');
+  assert.equal(await focused(page, 'data-cen-undo'), '', 'sem alternativa, o foco segue no Desfazer');
 });
 
 test('PROJEÇÃO: renomear escapa o texto, limita o tamanho e Esc cancela', async t => {
@@ -251,4 +251,92 @@ test('PROJEÇÃO: redesenhar a página não apaga o nome que está sendo digitad
   await panel(page).locator('[name="altName"]').fill('Viagem');
   await toggle(page, 'cinema');
   assert.equal(await panel(page).locator('[name="altName"]').inputValue(), 'Viagem');
+});
+
+async function startDraft(page, name) {
+  await panel(page).locator('[data-cen-form="extra"]').click();
+  const form = panel(page).locator('form[data-cen-type="extra"]');
+  await form.locator('[name="name"]').fill(name);
+  await form.locator('[name="total"]').fill('100');
+  await form.locator('[name="date"]').fill('2026-07-15');
+  return form;
+}
+
+const WIDTHS = [390, 1440];
+
+test('PROJEÇÃO: o rascunho começado em A é salvo em A, com aviso ao trocar', async t => {
+  for (const width of WIDTHS) {
+    const page = await open(t, { realCss: true, localize: true }, { width, height: 900 });
+    await addPurchase(page, 'Sofá', '100');
+    await panel(page).locator('[data-alt-new]').click();
+    await tab(page, 'a').click();
+    const form = await startDraft(page, 'Mesa');
+    const note = form.locator('.fc-cen-draft');
+    assert.equal(await note.isHidden(), true);
+
+    await tab(page, 'b').click();
+    assert.equal(await form.locator('[name="name"]').inputValue(), 'Mesa', 'o digitado fica');
+    assert.equal(await note.innerText(), 'Rascunho da Alternativa A: salvar grava nela.');
+    await form.locator('button[type="submit"]').click();
+    assert.equal(await pressed(page), 'a');
+    assert.match(await panel(page).innerText(), /Mesa/);
+    await tab(page, 'b').click();
+    assert.doesNotMatch(await panel(page).innerText(), /Mesa/);
+  }
+});
+
+test('PROJEÇÃO: remover a alternativa do rascunho avisa onde ele será salvo', async t => {
+  const page = await open(t, { localize: true });
+  await addPurchase(page, 'Sofá', '100');
+  await panel(page).locator('[data-alt-new]').click();
+  const form = await startDraft(page, 'Mesa');
+  await panel(page).locator('[data-alt-remove]').click();
+  assert.equal(await form.locator('.fc-cen-draft').innerText(),
+    'A alternativa deste rascunho foi removida. Salvar grava na Alternativa A.');
+});
+
+test('PROJEÇÃO: o botão some enquanto há simulação aplicada', async t => {
+  for (const width of WIDTHS) {
+    const page = await open(t, { realCss: true, localize: true }, { width, height: 900 });
+    assert.equal(await openButton(page).isVisible(), true);
+    await addPurchase(page, 'Sofá', '100');
+    assert.equal(await openButton(page).isHidden(), true);
+    assert.equal(await panel(page).isVisible(), true);
+  }
+});
+
+test('PROJEÇÃO: remover a alternativa e limpar podem ser desfeitos', async t => {
+  for (const width of WIDTHS) {
+    const page = await open(t, { realCss: true, localize: true }, { width, height: 900 });
+    await addPurchase(page, 'Sofá', '100');
+    const applied = await snapshot(page);
+    const undo = panel(page).locator('[data-cen-undo]');
+
+    await page.locator('#fc-scenario-clear').click();
+    assert.equal(await undo.evaluate(el => el === document.activeElement), true);
+    await undo.click();
+    assert.equal((await snapshot(page)).acumulado, applied.acumulado);
+    assert.equal(await focused(page, 'data-alt'), 'a');
+
+    await panel(page).locator('[data-alt-remove]').click();
+    assert.equal(await undo.evaluate(el => el === document.activeElement), true);
+    await undo.click();
+    assert.equal(await pressed(page), 'a');
+    assert.match(await panel(page).innerText(), /Sofá/);
+    assert.equal(await undo.count(), 0);
+  }
+});
+
+test('PROJEÇÃO: o resumo dos gráficos volta a ter os valores ao desligar a privacidade', async t => {
+  const page = await open(t, { localize: true });
+  await page.addScriptTag({ path: require('node:path').join(__dirname, '..', 'web', 'privacy.js') });
+  const setPrivacy = on => page.evaluate(value => (/** @type {any} */ (window)).Privacy.setEnabled(value), on);
+  const summary = () => page.locator('#fc-summary-acum').textContent();
+  await page.evaluate(() => (/** @type {any} */ (window)).Privacy.init());
+  await setPrivacy(true);
+  await addPurchase(page, 'Sofá', '100');
+  assert.match(await summary(), /•/);
+  await setPrivacy(false);
+  assert.doesNotMatch(await summary(), /•/);
+  assert.match(await summary(), /R\$\s?-?\d/);
 });

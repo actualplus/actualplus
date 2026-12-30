@@ -247,16 +247,16 @@ function effectsOfMonth({ payslips, month, naturezas, evidence }) {
 function cashLoanPayments(db, { from, to, openAccountsOnly }) {
   const { flowPerimeterSql } = require('./fluxo.js');
   const { joins, where } = flowPerimeterSql(db, { openAccountsOnly });
-  const { investment, savings } = require('./aportes.js').resolveAporteCategoryIds(db);
+  const { aporteCategoryIds, aporteSql } = require('./classificacao.js');
   return new Map(db.prepare(`
     SELECT peer.acct AS accountId, -SUM(t.amount) AS amount FROM transactions t
     ${joins}
     JOIN transactions peer ON peer.id = t.transferred_id
     WHERE ${where} AND g.is_income = 0
-      AND COALESCE(t.starting_balance_flag, 0) = 0 AND c.id IS NOT ? AND c.id IS NOT ?
+      AND COALESCE(t.starting_balance_flag, 0) = 0 AND NOT ${aporteSql(aporteCategoryIds(db))}
       AND t.date >= ? AND t.date < ?
     GROUP BY peer.acct
-  `).all(investment ?? '', savings ?? '', from, to).map(row => [row.accountId, row.amount]));
+  `).all(from, to).map(row => [row.accountId, row.amount]));
 }
 
 /** Aportes e consignado orçado como o Plano os lê, com o corte operacional quando solicitado.

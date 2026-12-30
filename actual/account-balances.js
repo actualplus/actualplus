@@ -9,6 +9,28 @@ const { withDb } = require('./db.js');
 const dates = require('../lib/dates.js');
 const { todayISO } = require('../lib/format-shared.js');
 
+/**
+ * Saldos do razão no corte da tela Contas, base do histórico de saldo.
+ * Saldo nulo indica ausência de lançamentos no corte. O razão completo inclui parcelas futuras.
+ * @param {any} db @param {number} balanceCut AAAAMMDD exclusivo
+ * @param {number} [endDate] corte das contas off-budget, exclusivo
+ * @param {boolean} [includeClosed]
+ * @returns {{id: string, name: string, offbudget: number, balance: number|null, ledgerBalance: number}[]}
+ */
+function readLedgerAccountBalances(db, balanceCut, endDate = balanceCut, includeClosed = false) {
+  return db.prepare(`
+    SELECT a.id, a.name, a.offbudget,
+           (SELECT SUM(t.amount) FROM transactions t
+             WHERE t.acct = a.id AND t.tombstone = 0 AND (t.isParent IS NULL OR t.isParent = 0)
+               AND t.date < CASE WHEN a.offbudget = 0 THEN ? ELSE ? END) AS balance,
+           COALESCE((SELECT SUM(t.amount) FROM transactions t
+             WHERE t.acct = a.id AND t.tombstone = 0 AND (t.isParent IS NULL OR t.isParent = 0)), 0) AS ledgerBalance
+    FROM accounts a
+    WHERE a.tombstone = 0 AND (? OR a.closed = 0)
+    ORDER BY a.sort_order
+  `).all(balanceCut, endDate, Number(includeClosed));
+}
+
 /** @param {any} handle @param {number} cutoff AAAAMMDD exclusivo */
 function aggregate(handle, cutoff) {
   return handle.prepare(`
@@ -92,4 +114,4 @@ function fetchClosedAccounts({ today = todayISO() } = {}, db) {
   return db ? read(db) : withDb(read);
 }
 
-module.exports = { fetchAccountFlowDetails, fetchClosedAccounts };
+module.exports = { readLedgerAccountBalances, fetchAccountFlowDetails, fetchClosedAccounts };

@@ -332,6 +332,7 @@ const gradeFreeTip     = ActualUI.gradeFreeTip;
 const gradeReservaTip  = ActualUI.gradeReservaTip;
 const gradeCellHtml    = ActualUI.gradeCellHtml;
 const gradeVal         = ActualUI.gradeVal;
+const gradeHasValue    = ActualUI.gradeHasValue;
 const paginationWindow = ActualUI.paginationWindow;
 const paginationControls = ActualUI.paginationControls;
 const tooltipText    = ActualUI.tooltipText;

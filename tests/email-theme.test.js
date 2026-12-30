@@ -357,11 +357,11 @@ test('sectionTitle: espaçamento sai de padding, não de margin em <table>', () 
 
 // ─── Componentes espelhados do web (PR 2 — fundação de tema) ─────────────────
 
-test('signedAmount: negativo em valNeg com −, positivo em valPos com +', () => {
+test('signedAmount: saída em valOut com −, entrada em valPos com +', () => {
   const t = getTheme();
   const r = createRenderers(t);
   const neg = r.signedAmount(-150000);
-  assert.ok(neg.includes(t.valNeg) && neg.includes('−'), 'negativo');
+  assert.ok(neg.includes(t.valOut) && neg.includes('−'), 'negativo');
   const pos = r.signedAmount(150000);
   assert.ok(pos.includes(t.valPos) && pos.includes('+'), 'positivo');
 });
@@ -959,7 +959,7 @@ test('renderDestinoSection: legenda lista os seis maiores e resume o resto sem e
   assert.match(html, /R\$\s600,00/, 'soma de 3+2+1 × R$ 100,00');
 });
 
-test('renderCategoryComparison: par de barras na mesma escala, valores impressos, "novo" sem anterior', () => {
+test('renderCategoryComparison: par de barras na mesma escala, valores impressos, frase sem anterior', () => {
   const t = getTheme();
   const r = createRenderers(t);
   const html = r.renderCategoryComparison({
@@ -971,7 +971,7 @@ test('renderCategoryComparison: par de barras na mesma escala, valores impressos
   });
   assert.match(html, /R\$\s750,00/);
   assert.match(html, /R\$\s2\.400,00/);
-  assert.match(html, />novo</, 'sem gasto anterior não imprime R$ 0,00');
+  assert.match(html, />sem gasto na semana anterior</, 'sem gasto anterior não imprime R$ 0,00');
   assert.ok(html.includes('width:100%;height:100%;background:' + t.chart.barPrev), 'maior valor ocupa a escala inteira');
   assert.ok(html.includes('Semana anterior'), 'legenda HTML das duas séries');
   assert.ok(!/<img/.test(html));
@@ -981,7 +981,7 @@ test('renderCategoryComparison: par de barras na mesma escala, valores impressos
 test('destino: grupo com gasto que arredonda para 0% sai como "<1%", nunca "0%"', () => {
   const r = createRenderers(getTheme());
   const html = r.renderDestinoSection({ groups: SAMPLE_WEEK_GROUPS, buckets: SAMPLE_WEEK_BUCKETS, periodPhrase: 'na semana' });
-  assert.match(html, /R\$\s5,00 <span[^>]*>&lt;1%<\/span>/, '📋 Encargos, R$ 5,00 de R$ 2.400,00');
+  assert.match(html, /R\$\s5,00<\/td>\s*<td[^>]*>&lt;1%<\/td>/, '📋 Encargos, R$ 5,00 de R$ 2.400,00');
   assert.doesNotMatch(html, />0%</);
   const { destinoTextLines } = require('../email/theme.js');
   assert.ok(destinoTextLines(SAMPLE_WEEK_GROUPS, 'na semana').includes('📋 Encargos: R$\u00a05,00 (<1%)'));

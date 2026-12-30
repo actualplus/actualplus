@@ -4,6 +4,7 @@
 // mesmas da Projeção e da Agenda, com a origem holerite quando o valor vem do holerite.
 
 const C = require('../comum.js');
+const { oneYearAfter } = require('../../../lib/dates.js');
 
 const definicoes = [
   { name: 'agendamentos', title: 'Agendamentos futuros e atrasados', description: 'Ocorrências de agendamento futuras e atrasadas, as mesmas da Projeção e da Agenda, para explicar de onde vem cada receita e despesa projetada. Cada linha traz data, dueDate (vencimento original; difere de date quando overdue), payee, category e categoryId, account e accountId, amount com sinal (receita positiva), overdue e, quando o valor vem do holerite, source=holerite e sourceMonth (competência do holerite). Agendamento que divide o pagamento é uma linha só com o total, category e categoryId nulos e parts (category, categoryId, amount, transfer) somando o amount; some por categoria pelas parts. Divergência: quando o Actual avançou o agendamento sem pagamento registrado para uma ocorrência, a linha inferida vem com overdue=true e divergence=true (dueDate é a ocorrência perdida). Só o holerite mensal substitui o valor do agendamento: holerite fora do mensal não entra na projeção (abono, PLR, 13º) e não aparece aqui; um extra da projeção é um agendamento comum. Período from/to de até 12 meses (padrão: de hoje até 12 meses depois); atrasadas vêm sempre, inclusive antes de from. flow filtra receita, despesa ou ambos (padrão). Pagina com nextCursor.',
@@ -20,13 +21,6 @@ function isRealDate(value) {
   const [year, month, day] = match.slice(1).map(Number);
   const date = new Date(Date.UTC(year, month - 1, day));
   return date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
-}
-
-/** Mesmo dia um ano depois; 29/02 vira 28/02 se o ano seguinte não for bissexto. @param {string} from */
-function oneYearAfter(from) {
-  const [year, month, day] = from.split('-').map(Number);
-  const next = new Date(Date.UTC(year + 1, month - 1, day));
-  return next.getUTCMonth() === month - 1 ? next.toISOString().slice(0, 10) : `${year + 1}-${String(month).padStart(2, '0')}-28`;
 }
 
 /** Período de `agendamentos`: padrão de hoje a 12 meses; no máximo 12 meses, sem inversão. @param {any} args @param {string} today */

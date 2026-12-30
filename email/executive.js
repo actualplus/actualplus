@@ -12,6 +12,19 @@ const Indicadores = require('./indicadores.js');
 
 // ─── RELATÓRIO EXECUTIVO MENSAL ──────────────────────────────────────────────
 
+/** Resgate da Reserva só vira Prioridade acima desta fração da despesa média
+ * mensal; abaixo dela fica só no bloco da Reserva. */
+const RESERVE_WITHDRAWAL_PRIORITY_SHARE = 0.05;
+
+/** Sem despesa média conhecida não há piso: o resgate continua Prioridade.
+ * @param {number} net centavos, negativo no resgate
+ * @param {number|null|undefined} avgSpending centavos */
+function _isRelevantReserveWithdrawal(net, avgSpending) {
+  if (!(net < 0)) return false;
+  const average = Number(avgSpending);
+  return !(average > 0) || -Number(net) > average * RESERVE_WITHDRAWAL_PRIORITY_SHARE;
+}
+
 const EXECUTIVE_PREHEADER = 'Resultado, aportes, patrimônio e reserva.';
 const NO_EXECUTIVE_PRIORITIES = 'Nenhuma prioridade crítica neste fechamento.';
 
@@ -88,8 +101,8 @@ function _buildExecFlowBlockHtml(r, t, title, flow, link, m) {
   const bal = flow.balance ?? 0;
   const content = `
     ${r.renderKvRow({ label: m.t('flow.grossIn', 'Aportes brutos'), value: m.fmt(flow.grossIn) })}
-    ${r.renderKvRow({ label: m.t('flow.out', 'Resgates'), value: flow.grossOut > 0 ? r.signedAmount(-flow.grossOut) : m.fmt(0), variant: undefined })}
-    ${r.renderKvRow({ label: m.t('flow.net', 'Aporte líquido do mês'), value: r.signedAmount(flow.net), variant: 'net' })}
+    ${r.renderKvRow({ label: m.t('flow.out', 'Resgates'), value: flow.grossOut > 0 ? r.signedAmount(-flow.grossOut, { transfer: true }) : m.fmt(0), variant: undefined })}
+    ${r.renderKvRow({ label: m.t('flow.net', 'Aporte líquido do mês'), value: r.signedAmount(flow.net, { transfer: true }), variant: 'net' })}
     ${bal > 0 ? r.renderKvRow({ label: m.t('flow.cash', 'Caixa no fechamento'), value: m.fmt(bal), bold: true }) : ''}
   `;
   return r.sectionCard({ title, content, link });
@@ -130,7 +143,7 @@ function _buildExecAlerts(t, data, saldo, m) {
     // abaixo, mostra a razão DO MÊS. Sem nomear a janela o leitor vê dois
     // números para "fixos sobre receita" (114% e 155% em julho/2026) sem nada
     // dizendo que são grandezas diferentes — o inverso da duplicação.
-    if (fpct > ftarget + 10) push('bad', m.t('alerts.fixedCritical', 'Razão fixos/receita (média 3m) em {{pct}}% — crítico (alvo ≤ {{target}}%, Ramit canônico 50–60%)', { pct: fpct, target: ftarget }));
+    if (fpct > ftarget + 10) push('bad', m.t('alerts.fixedCritical', 'Razão fixos/receita (média 3m) em {{pct}}% — crítico (alvo ≤ {{target}}%)', { pct: fpct, target: ftarget }));
     else if (fpct > ftarget) push('warn', m.t('alerts.fixedAbove', 'Razão fixos/receita (média 3m) em {{pct}}% — acima do alvo configurado (≤ {{target}}%)', { pct: fpct, target: ftarget }));
   }
   if (data.reserveHealth && !data.reserveHealth.complete) {
@@ -150,7 +163,7 @@ function _buildExecAlerts(t, data, saldo, m) {
   }
   if (data.investimentos.net < 0)
     push('warn', m.t('alerts.investmentWithdrawal', 'Investimentos: resgate líquido de {{amount}} — capital de crescimento consumido no mês', { amount: m.fmt(-data.investimentos.net) }));
-  if (data.economias?.net < 0 && data.economias.balance > 0)
+  if (_isRelevantReserveWithdrawal(data.economias?.net, data.avgSpending) && data.economias.balance > 0)
     push('warn', m.t('alerts.savingsWithdrawal', 'Reserva: {{amount}} resgatado no mês — confirme se foi emergência ou uso já agendado', { amount: m.fmt(-data.economias.net) }));
   if (data.economias?.balance <= 0)
     push('warn', m.t('alerts.savingsZero', 'Reserva zerada — sem reserva de emergência'));
@@ -343,7 +356,7 @@ function buildExecutiveEmailHtml(data, theme, { publicUrl = '', context = null }
   const invHtml              = _buildExecFlowBlockHtml(r, t, m.t('flow.investments', 'Investimentos — crescimento (ações/ETFs)'), data.investimentos, undefined, m);
   const hasEconomiasActivity = data.economias && (data.economias.grossIn > 0 || data.economias.grossOut > 0 || data.economias.balance > 0);
   const economiasHtml        = hasEconomiasActivity
-    ? _buildExecFlowBlockHtml(r, t, m.t('flow.savings', 'Reserva de emergência (Tesouro Direto)'), data.economias, undefined, m)
+    ? _buildExecFlowBlockHtml(r, t, m.t('flow.savings', 'Reserva de emergência'), data.economias, undefined, m)
     : '';
   const destinationHtml = r.renderDestinoSection({
     groups: data.despesas.byGroup, buckets: data.despesas.buckets, periodPhrase: m.t('destino.period', 'no mês'),

@@ -54,7 +54,7 @@ async function renderForecast(page, locale, mutate) {
     for (const name of ['esc', 'bankAvatar', 'bankLogoHtml', 'txnAccountHtml', 'txnCategoryBadge',
       'txnRowHtml', 'dateCellHtml', 'categoryIconHtml', 'lateSeverity', 'schedStatusBadge', 'legendHtml', 'emptyState',
       'offlineEmptyState', 'infoIcon', 'chartSummary', 'chartCard', 'chartCardEmpty', 'listMoreHtml',
-      'gradeTable', 'gradeCellHtml', 'gradeVal', 'gradeAllocHtml', 'gradeShareTip', 'gradeFreeTip', 'compactSelect',
+      'gradeTable', 'gradeCellHtml', 'gradeVal', 'gradeHasValue', 'gradeAllocHtml', 'gradeShareTip', 'gradeFreeTip', 'compactSelect',
       'gradeReservaTip', 'noteFactsHtml', 'installmentChipHtml', 'paginationWindow', 'paginationControls']) {
       w[name] = w.ActualUI[name];
     }

@@ -55,7 +55,10 @@
     "moreSources_one": "+{{count}} more source",
     "moreSources_other": "+{{count}} more sources",
     "textReceived": "Income received: {{received}} of {{budgeted}} budgeted.",
-    "textSource": "{{name}}: {{received}} of {{budgeted}} budgeted."
+    "textSource": "{{name}}: {{received}} of {{budgeted}} budgeted.",
+    "noBudget": "not budgeted",
+    "textReceivedNoBudget": "Income received: {{received}}; not budgeted.",
+    "textSourceNoBudget": "{{name}}: {{received}}; not budgeted."
   },
   "plan": {
     "title": "Conscious Plan",

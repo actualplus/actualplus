@@ -136,33 +136,38 @@ const fontesDeAgendamentos = {
   seriesRecorrentes: now => require('../../actual').fetchRecurringEvidence(now),
 };
 
+/** Saldos da tela Contas com compensado, pendente e data do último lançamento. */
+async function accountBalancesSource() {
+  const pagedata = require('../pagedata.js');
+  const data = await pagedata._buildContasData(pagedata._currentMonth());
+  // Em caso de falha na leitura do razão, essas três colunas ficam null.
+  let details = null;
+  try {
+    const offBudgetIds = new Set((data.accounts?.offBudget || []).map(row => row.id));
+    details = require('../../actual/account-balances.js').fetchAccountFlowDetails({ offBudgetIds });
+  } catch { details = null; }
+  const shown = [...(data.accounts?.onBudget || []), ...(data.accounts?.offBudget || [])]
+    .map(row => ({ id: row.id, balance: row.balance, offBudget: !!row.offbudget,
+      clearedBalance: details?.get(row.id)?.clearedBalance ?? null,
+      unclearedBalance: details?.get(row.id)?.unclearedBalance ?? null,
+      lastTransactionDate: details?.get(row.id)?.lastTransactionDate ?? null }));
+  return [...shown, ...(data.paidOffLoans || []).map(loan => ({ ...loan, balance: 0 }))];
+}
+
 /** Leituras das telas e do orçamento, sem as quatro fontes do Pergunte. */
 function fontesExtras() {
   const pagedata = () => require('../pagedata.js'), actual = () => require('../../actual');
   return {
     ...planoSources(), ...fontesDeDesvios, ...fontesDeAgendamentos, payeeDuplicates: () => require('../../actual/payee-duplicates.js').fetchPayeeDuplicates(),
-    accountBalances: async () => {
-      const data = await pagedata()._buildContasData(pagedata()._currentMonth());
-      // Compensado × pendente e último lançamento vêm do livro; falha de leitura não
-      // derruba o saldo da tela — essas colunas ficam null.
-      let details = null;
-      try {
-        const offBudgetIds = new Set((data.accounts?.offBudget || []).map((/** @type {any} */ row) => row.id));
-        details = require('../../actual/account-balances.js').fetchAccountFlowDetails({ offBudgetIds });
-      } catch { details = null; }
-      const shown = [...(data.accounts?.onBudget || []), ...(data.accounts?.offBudget || [])]
-        .map(row => ({ id: row.id, balance: row.balance, offBudget: !!row.offbudget,
-          clearedBalance: details?.get(row.id)?.clearedBalance ?? null,
-          unclearedBalance: details?.get(row.id)?.unclearedBalance ?? null,
-          lastTransactionDate: details?.get(row.id)?.lastTransactionDate ?? null }));
-      return [...shown, ...(data.paidOffLoans || []).map(loan => ({ ...loan, balance: 0 }))];
-    },
+    accountBalances: accountBalancesSource,
     contas: async () => pagedata()._buildContasData(pagedata()._currentMonth()),
     ptax: async () => (await pagedata()._buildContasData(pagedata()._currentMonth())).ptax,
+    annualSummary: (year, asOf) => actual().fetchAnnualSummary(year, { asOf }),
     budgetMonth: async month => ({ ...(await require('../../actual/budget.js').fetchBudgetMonth(month)),
       budgetMode: require('../../actual/budget-semantics.js').readBudgetMode() }),
     monthActivity: async month => require('../../actual/budget.js').fetchMonthActivity(month),
     cashMonth: month => require('../../actual/cash-month.js').fetchCashMonth(month),
+    monthExclusions: async month => require('../../actual/budget.js').fetchMonthExclusions(month),
     debtService: (month, incomeOf) => require('../../actual/comprometimento.js').fetchDebtServiceForMonth(month, incomeOf), creditShortTerm: (month, income) => require('../../actual/credito-curto-prazo.js').fetchCreditShortTermMonth(month, { income }),
     forecast: () => pagedata()._buildForecastData(),
     outliers: () => pagedata()._buildOutliersData(),

@@ -40,6 +40,35 @@ function comSegredos() {
 
 test.afterEach(() => { writeParameters(); });
 
+test('religar o semanal pela Configuração pula as semanas desligadas entre sincronizações', t => {
+  const { initPeriodicEmails, dueReportPeriod, markReportPeriodSent } = require('../lib/gates.js');
+  const { loadState, saveState } = require('../lib/state.js');
+  const fields = ['periodicEmailsStart', 'periodicEmailOutages', 'lastWeeklyEmail', 'lastWeeklyEmailPeriod'];
+  const saved = loadState();
+  t.after(() => saveState(Object.fromEntries(fields.map(key => [key, saved[key] ?? null]))));
+  saveState(Object.fromEntries(fields.map(key => [key, null])));
+  const p = baseParameters();
+  p.email = { smtpHost: 'smtp.test', smtpPort: 587, smtpUser: 'u', smtpPass: 'p', from: 'a@b.c', to: 'd@e.f' };
+  writeParameters(p);
+  const started = new Date('2026-10-31T12:00:00-03:00');
+  t.mock.timers.enable({ apis: ['Date'], now: started });
+  initPeriodicEmails(started);
+
+  t.mock.timers.setTime(Date.parse('2026-11-04T12:00:00-03:00'));
+  p.notify.weekly = 'off';
+  assert.equal(applyEdit(p).ok, true);
+  assert.equal(dueReportPeriod('weekly'), null);
+
+  t.mock.timers.setTime(Date.parse('2026-11-23T12:00:00-03:00'));
+  p.notify.weekly = 'email';
+  assert.equal(applyEdit(p).ok, true);
+  assert.equal(dueReportPeriod('weekly'), '2026-10-31', 'preserva a edição que venceu com o canal ligado');
+  markReportPeriodSent('weekly', '2026-10-31');
+  assert.equal(dueReportPeriod('weekly'), null, 'pula todas as edições vencidas com o canal desligado');
+  t.mock.timers.setTime(Date.parse('2026-11-23T22:00:00-03:00'));
+  assert.equal(dueReportPeriod('weekly'), '2026-11-21');
+});
+
 // ─── Leitura ─────────────────────────────────────────────────────────────────
 
 test('nenhum segredo aparece no payload do GET', () => {

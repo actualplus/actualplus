@@ -201,9 +201,10 @@ function _statementRows(contractsDoc, window, loanIds, live, splitMonths = new M
  * @param {Date} [now]
  * @param {{contas?: {id: string, papel?: string}[]}} [ab] `config.actualBudget`
  * @param {import('./contratos-divida.js').DebtContractsDocument} [contractsDoc]
+ * @param {number} [days] Dias da janela, incluindo a data de corte.
  */
-function readMoneyCost(db, now = new Date(), ab = config.actualBudget, contractsDoc = debtContractsStore.read()) {
-  const window = dates.rollingWindow(now, WINDOW_DAYS);
+function readMoneyCost(db, now = new Date(), ab = config.actualBudget, contractsDoc = debtContractsStore.read(), days = WINDOW_DAYS) {
+  const window = dates.rollingWindow(now, days);
   const live = new Map(db.prepare('SELECT id, name FROM accounts WHERE tombstone = 0').all()
     .map(row => [row.id, row.name]));
   const loanIds = (ab.contas || [])

@@ -281,8 +281,12 @@ function applyEdit(enviado, context = defaultContext()) {
   if (errors.length) return { ok: false, errors, restartNeeded: [] };
 
   const restartNeeded = restartNeededFor(atual, proposto);
+  // Uma edição da configuração pode desligar e religar o canal entre dois syncs.
+  const { initPeriodicEmails } = require('../lib/gates.js');
+  if (!config.setupNeeded) initPeriodicEmails();
   saveParameters(proposto);
   config.reloadParameters();
+  if (!config.setupNeeded) initPeriodicEmails();
 
   return { ok: true, errors: [], restartNeeded };
 }

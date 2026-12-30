@@ -375,12 +375,15 @@ test('isTransferGroup: nome normal → false', () => {
 // ─── scheduleDisplayCategory ─────────────────────────────────────────────────
 
 test('scheduleDisplayCategory: aporte configurado aparece; o resto do grupo técnico não', () => {
-  const aportes = new Set(['🐷 Reserva', '📈 Investimentos']);
-  const row = (category, group) => ({ category, group });
+  const aportes = new Set(['c-res', 'c-inv']);
+  const ids = { '🐷 Reserva': 'c-res', '📈 Investimentos': 'c-inv' };
+  const row = (category, group) => ({ category, group, catId: ids[category] ?? 'c-outra' });
   assert.equal(scheduleDisplayCategory(row('🏠 Aluguel', '🏠 Moradia'), aportes), '🏠 Aluguel');
   assert.equal(scheduleDisplayCategory(row('🐷 Reserva', '🔄 Xfers'), aportes), '🐷 Reserva');
   assert.equal(scheduleDisplayCategory(row('📈 Investimentos', '🔄 Xfers'), aportes), '📈 Investimentos');
   assert.equal(scheduleDisplayCategory(row('📥 Empréstimos', '🔄 Xfers'), aportes), null);
+  assert.equal(scheduleDisplayCategory(
+    { category: '🐷 Reserva', group: '🔄 Xfers', categoryId: 'c-homonima' }, aportes), null);
 });
 
 test('scheduleDisplayCategory: sem categoria ou sem aporte configurado', () => {

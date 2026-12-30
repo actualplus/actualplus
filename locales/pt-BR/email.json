@@ -46,7 +46,7 @@
     "rest_many": "{{count}} outros grupos"
   },
   "category": {
-    "new": "novo"
+    "noPreviousSpending": "sem gasto na semana anterior"
   },
   "overdraftTier": {
     "ok": "menos de 30%",
@@ -62,7 +62,9 @@
     "up": "subiu",
     "down": "desceu"
   },
-  "reserveCoverage": "{{value}}/{{target}} meses",
+  "reserveCoverage_one": "{{value}}/{{target}} mês",
+  "reserveCoverage_many": "{{value}}/{{target}} meses",
+  "reserveCoverage_other": "{{value}}/{{target}} meses",
   "big4Reference": {
     "unavailable": "Entradas até agora: {{received}}. Histórico insuficiente e sem receita-base projetada — percentuais indisponíveis.",
     "medianLow": "Entradas até agora: {{received}}. Receita-base mensal: {{amount}}. Base: mediana da receita {{kind}} de {{months}} meses fechados na janela dos últimos 6 meses. {{percentages}} Margem estimada não representa saldo disponível.",

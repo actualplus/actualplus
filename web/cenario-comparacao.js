@@ -148,8 +148,8 @@
       var last = points[points.length - 1];
       var low = points.reduce(function (a, b) { return b.value < a.value ? b : a; });
       return t('summaryLine', { name: columnName(columns[i]),
-        end: Charts.money(last.value / 100), endMonth: month(months[last.j].ym),
-        low: Charts.money(low.value / 100), lowMonth: month(months[low.j].ym) });
+        end: Charts.moneyText(last.value / 100), endMonth: month(months[last.j].ym),
+        low: Charts.moneyText(low.value / 100), lowMonth: month(months[low.j].ym) });
     }).join(' ');
   }
 

@@ -1,0 +1,1 @@
+- Projeção: receita que só apareceu em alguns meses (diária de viagem, reembolso, venda) deixa de ser repetida todo mês; a receita projetada pode cair. Fora das categorias de receita recorrente, o histórico só estima com 9 meses e valor em 80% deles; o resto entra quando agendado, orçado ou ligado a uma cadência.

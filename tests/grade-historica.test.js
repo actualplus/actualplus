@@ -415,3 +415,13 @@ test('GRADE HIST: sem variação medida do caixa, Outras transferências é null
   ]);
   assert.deepEqual(g.months.map(m => m.transferencias), [null, null, null]);
 });
+
+test('GRADE HIST: categorias com valores opostos sobrevivem num bucket de soma zero', () => {
+  const report = makeReport({ fixos: { spent: 0, groups: [{ group: 'Moradia', categories: [
+    { name: 'Aluguel', spent: 500 }, { name: 'Estorno', spent: -500 },
+  ] }] } });
+  const grade = buildHistoricalGrade([{ month: '2026-07', label: 'jul/26', report }]);
+  const bucket = grade.buckets.find(b => b.key === 'fixos');
+  assert.deepEqual(bucket.values, [0]);
+  assert.deepEqual(bucket.groups[0].cats.map(c => c.values), [[500], [-500]]);
+});

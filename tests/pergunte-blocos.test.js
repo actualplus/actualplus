@@ -213,6 +213,7 @@ function conferirDinheiro(tool, original, formatado, schema, path = '') {
 test('toda chave monetária de qualquer schema de saída é formatada nos fatos', async () => {
   const sources = fakeSources();
   const args = { listar_favorecidos: { busca: 'pa' }, holerite_detalhe: { mes: '2026-05' }, irpf: { ano: '2026' }, irpf_deducoes: { ano: '2026' },
+    resumo_anual: { ano: '2026' },
     auditoria_fechamento: { mes: '2026-05', incluirAlteracoes: true },
     irpf_simular: { ano: '2026', scenarios: [{ id: 'a', label: 'Atual', filingMethod: 'compare' }] },
     lancamento_origem: { id: 't1' }, automacao_trace: { transactionId: 't1' },

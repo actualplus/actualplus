@@ -1,0 +1,1 @@
+- Projeção: o quadro mensal mostra as categorias com valor na base selecionada. As categorias sem valor ficam numa lista no fim do quadro, e os totais continuam incluindo todos os centavos. O quadro de realizado em Relatórios também oculta categorias sem valor exibido.

@@ -644,6 +644,12 @@
     return Fmt.fmtReaisInteiros(cents);
   }
 
+  /** Algum mês tem valor na precisão exibida pela grade?
+   * @param {Array<number|null>|undefined} cells */
+  function gradeHasValue(cells) {
+    return (cells || []).some(function (v) { return v != null && v !== 0 && gradeVal(v) !== '0'; });
+  }
+
   /** @param {string} tone @returns {string} */
   function _toneSuffix(tone) { return tone ? ' ' + tone : ''; }
 
@@ -1073,6 +1079,7 @@
     gradeReservaTip: gradeReservaTip,
     gradeCellHtml: gradeCellHtml,
     gradeVal: gradeVal,
+    gradeHasValue: gradeHasValue,
     paginationWindow: paginationWindow,
     paginationControls: paginationControls,
     tooltipText: TooltipBlocks.tooltipText,

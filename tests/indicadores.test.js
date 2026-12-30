@@ -570,6 +570,13 @@ test('fetchIndicators: série mensal guarda o dia em que a competência nova foi
   assert.equal(nova.series.ipca12.refDate, '2026-09-01');
   assert.equal(nova.series.ipca12.prevValue, 4.22);
   assert.equal(nova.series.ipca12.firstSeen, '2026-10-09');
+  assert.deepEqual(nova.series.ipca12.history.at(-1), { ...setembro.at(-1), firstSeen: '2026-10-09' });
+  const outubro = [...setembro, { refDate: '2026-10-01', value: 4.5 }];
+  const posterior = await withClient({ sgs: sgs(outubro), ptax: fail },
+    () => fetchIndicators(nova, { today: '2026-11-12' }));
+  assert.deepEqual(posterior.series.ipca12.history.slice(-2), [
+    { ...setembro.at(-1), firstSeen: '2026-10-09' }, { ...outubro.at(-1), firstSeen: '2026-11-12' },
+  ]);
 
   // Dias seguintes — leitura vigente (não buscada), busca repetida e busca que
   // falha — preservam o dia.

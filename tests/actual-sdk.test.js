@@ -850,7 +850,7 @@ test('auditoria do razão: troca de orçamento vale já no próximo evento', asy
 // débito que nunca esteve lá — R$ 610 de parcela viravam R$ 610 a mais para
 // gastar. Achado pela revisão do PR #917.
 
-test('fetchBalances (SDK): o saldo inclui o razão inteiro, não só até hoje', async () => {
+test('fetchBalances (SDK): usa o saldo integral por padrão e aceita a data de fechamento', async () => {
   const tmpDir  = fs.mkdtempSync(path.join(os.tmpdir(), 'ab-ledger-end-'));
   const dataDir = path.join(tmpDir, 'actual-budget');
   fs.mkdirSync(dataDir, { recursive: true });
@@ -885,6 +885,9 @@ test('fetchBalances (SDK): o saldo inclui o razão inteiro, não só até hoje',
     assert.ok(cutoff.getFullYear() >= 9999,
       'o cutoff precisa cobrir o razão inteiro, como o ramo SQLite; parar em hoje deixaria a '
       + 'parcela futura fora do saldo enquanto a folga diária a desconta');
+    const through = new Date(2026, 11, 31);
+    await sdk.fetchBalances(through);
+    assert.deepEqual(cutoffs, [cutoff, through]);
   } finally {
     if (origApi) require.cache[apiPath] = origApi; else delete require.cache[apiPath];
     freshConfig.actualBudget.accounts     = origAccounts;

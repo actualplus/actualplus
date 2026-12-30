@@ -5,7 +5,7 @@ const dates = require('../lib/dates.js');
 const crypto = require('node:crypto');
 const config = require('../config/config.js');
 const { isTransferGroup, isUSDAccount } = require('../lib/utils.js');
-const { classifyEntry, isDebtExpense } = require('./classificacao.js');
+const { naturezaDe, classifyEntry, aporteCategoryIds } = require('./classificacao.js');
 const { hasSplit, scheduleParts, mainPart } = require('./schedule-split.js');
 const { scheduleRowsSql, _scheduleRule } = require('./schedule-definitions.js');
 const { adjustWeekend, businessDueDate, isIsoDate, lastCountedDate, nominalDates, ruleDates } = require('./schedule-calendar.js');
@@ -579,7 +579,8 @@ function _fetchCategoryMap(db) {
     JOIN category_groups g ON g.id = c.cat_group
     WHERE c.tombstone = 0 AND g.tombstone = 0
   `).all();
-  return new Map(rows.concat(mapped).map(row => [row.id, row]));
+  return Object.assign(new Map(rows.concat(mapped).map(row => [row.id, row])),
+    { aporteCatIds: aporteCategoryIds(db) });
 }
 
 /** Eligible facts without a visible Actual category share one explicit bucket. */
@@ -595,46 +596,13 @@ function _normalizeCashCategory(row) {
 }
 
 /**
- * Nomes VIVOS das categorias de aporte. A configuração guarda
- * `{id, rotulo, tipo}` e `row.category` é o nome dentro do orçamento — comparar
- * a referência crua nunca casa, e aporte dentro de Xfers deixaria de cruzar o
- * perímetro de caixa em silêncio (ver actual/categories.js).
- * @param {import('better-sqlite3').Database} db
- * @returns {Set<string>}
- */
-function _contributionNames(db) {
-  const { resolveCategories } = require('./categories.js');
-  const vivos = resolveCategories(db, config.actualBudget);
-  return new Set([vivos.investmentName, vivos.savingsName].filter(Boolean));
-}
-
-/**
- * IDs vivos das categorias de aporte (os mesmos nomes de `_contributionNames`),
- * a chave da classificação única (`classifyEntry`).
- * @param {import('better-sqlite3').Database} db
- * @returns {Set<string>}
- */
-function _contributionIds(db) {
-  const ids = new Set();
-  for (const name of _contributionNames(db)) {
-    // O nome configurado pode estar em outra caixa da do orçamento — a busca de
-    // categorias da Projeção e `_aporteCategoryIds` já comparam sem diferenciar.
-    for (const row of db.prepare(
-      'SELECT id FROM categories WHERE LOWER(name) = LOWER(?) AND tombstone = 0').all(name)) {
-      ids.add(row.id);
-    }
-  }
-  return ids;
-}
-
-/**
- * Os mesmos nomes para quem monta a linha fora desta camada (a Agenda do
- * Dashboard decide com eles qual categoria do grupo técnico aparece).
+ * IDs das categorias de aporte para quem monta a linha fora desta camada (a
+ * Agenda do Dashboard decide com eles qual categoria do grupo técnico aparece).
  * @param {import('better-sqlite3').Database} [db]
  * @returns {Set<string>}
  */
-function fetchContributionCategoryNames(db) {
-  return db ? _contributionNames(db) : withDb(_contributionNames);
+function fetchContributionCategoryIds(db) {
+  return db ? aporteCategoryIds(db) : withDb(aporteCategoryIds);
 }
 
 /**
@@ -714,10 +682,10 @@ function _accountInOpenCash(accountId, offbudget, closed, usd) {
 /**
  * True when a row changes open, on-budget BRL cash at its posting date.
  * @param {object} row
- * @param {Set<string>} contributionNames nomes vivos, de `_contributionNames`
+ * @param {Set<string>} contributionIds IDs de `aporteCategoryIds`
  * @param {Set<string>|null} [externalOutflowIds] IDs de `_externalOutflowCategoryIds`
  */
-function _isCashBoundaryFlow(row, contributionNames, externalOutflowIds) {
+function _isCashBoundaryFlow(row, contributionIds, externalOutflowIds) {
   if (row.sourceMissing || row.sourceOffbudget || row.sourceClosed || row.sourceUsd) return false;
   if (row.transferAccount) {
     // Pernas já lançadas em datas diferentes mudam o saldo de cada dia,
@@ -734,28 +702,29 @@ function _isCashBoundaryFlow(row, contributionNames, externalOutflowIds) {
   // Sem o conjunto (chamadas antigas) ou sem categoria resolvida, o vínculo é a
   // única evidência; com ele, o ID da categoria decide, não o nome.
   if (isTransferGroup(row.group) && row.catId && externalOutflowIds) {
-    return externalOutflowIds.has(row.catId) || contributionNames.has(row.category);
+    return externalOutflowIds.has(row.catId) || contributionIds.has(row.catId);
   }
   return true;
 }
 
 /**
- * Marca o fato que cruza o perímetro SEM ser receita nem despesa: transferência
- * vinculada a conta off-budget ou lançamento no grupo de transferência (aporte).
- * A categorizada como despesa para uma dívida é despesa (`isDebtExpense`).
- * Lido antes de `_normalizeCashCategory`, que troca o grupo de categoria oculta
- * por "Sem categoria". O Calendário e o Fluxo do Dashboard põem esses eventos na
- * linha do saldo e fora da despesa (actual/historico.js).
+ * Marca o fato que é transferência (`naturezaDe`): muda o caixa sem ser receita
+ * nem despesa. Lido antes de `_normalizeCashCategory`, que troca o grupo de
+ * categoria oculta por "Sem categoria". O Calendário e o Fluxo do Dashboard põem
+ * esses eventos na linha do saldo e fora da despesa (actual/historico.js).
  * @param {object} row
+ * @param {any} categoryMap de `_fetchCategoryMap`, com `aporteCatIds`
  */
-function _withTransferFlag(row) {
-  const debtExpense = Boolean(row.transferAccount) && isDebtExpense({
-    counterparty: { id: row.destinationAccount, name: row.destinationName,
-      offBudget: row.destinationOffbudget },
-    group: row.group, isIncome: row.isIncome,
+function _withTransferFlag(row, categoryMap) {
+  const { natureza } = naturezaDe({
+    categoryId: row.scheduleCatId ?? row.catId, isIncome: row.isIncome, group: row.group,
+    counterparty: row.transferAccount
+      ? { id: row.destinationAccount, name: row.destinationName,
+        offBudget: row.destinationOffbudget }
+      : null,
+    aporteCatIds: categoryMap.aporteCatIds,
   });
-  const transfer = Boolean(row.transferAccount) || isTransferGroup(row.group);
-  return { ...row, transfer: transfer && !debtExpense };
+  return { ...row, transfer: natureza === 'transferencia' };
 }
 
 /**
@@ -880,7 +849,7 @@ function _splitPartRow(part, row, { categoryMap, payees }) {
   const internal = _accountInOpenCash(destination.destinationAccount, destination.destinationOffbudget,
     destination.destinationClosed, destination.destinationUsd);
   const fields = _categoryFields(internal ? null : part.categoryId, categoryMap);
-  return _normalizeCashCategory({ ..._withTransferFlag({ ...row, ...destination, ...fields }),
+  return _normalizeCashCategory({ ..._withTransferFlag({ ...row, ...destination, ...fields }, categoryMap),
     amount: part.amount, internal });
 }
 
@@ -1166,17 +1135,17 @@ function _schedulesLeftPending() {
  * @param {object} db
  * @param {Map<string, object>} categoryMap de `_fetchCategoryMap`
  * @param {number} maxNextDateInt YYYYMMDD
- * @param {Set<string>} contributionNames de `_contributionNames`
+ * @param {Set<string>} contributionIds de `aporteCategoryIds`
  * @param {boolean} [byAccount] sem o filtro de perímetro (só BRL): a visão por
  *   conta precisa da transferência interna e do agendamento no cartão
  * @param {Set<string>|null} [externalOutflowIds] de `_externalOutflowCategoryIds`
  * @param {number} [todayInt] data da projeção das parcelas de dívida
  * @returns {object[]}
  */
-function _loadScheduleRows(db, categoryMap, maxNextDateInt, contributionNames,
+function _loadScheduleRows(db, categoryMap, maxNextDateInt, contributionIds,
   byAccount = false, externalOutflowIds = null, todayInt = dates.abDateInt(new Date())) {
   const splitPayees = _lazySplitPayees(db);
-  const inCash = row => _isCashBoundaryFlow(row, contributionNames, externalOutflowIds);
+  const inCash = row => _isCashBoundaryFlow(row, contributionIds, externalOutflowIds);
   const rows = db.prepare(`${scheduleRowsSql(', s.completed')}
       AND s.next_date IS NOT NULL AND s.next_date > 0
       AND ((s.completed = 0 AND s.next_date <= ?) OR s.id IN (SELECT value FROM json_each(?)))
@@ -1188,7 +1157,8 @@ function _loadScheduleRows(db, categoryMap, maxNextDateInt, contributionNames,
       if (byAccount) return !row.sourceUsd;
       return row.partsFor ? row.partsFor(_parseScheduleAmount(row._amount)).some(inCash) : inCash(row);
     })
-    .map(row => _normalizeCashCategory(row.partsFor ? _withSplitTransferFlag(row) : _withTransferFlag(row)));
+    .map(row => _normalizeCashCategory(row.partsFor
+      ? _withSplitTransferFlag(row) : _withTransferFlag(row, categoryMap)));
 }
 
 /** A linha do pai só é transferência quando todas as partes são. @param {object} row */
@@ -1210,15 +1180,15 @@ function _eventPart(part, classify) {
  * consolidado e, na visão por conta, vira evento próprio com o destino.
  * @param {object[]} events
  * @param {{scheduleById: Map<string, object>, classify: (row: object) => string, byAccount: boolean,
- *   contributionNames: Set<string>, externalOutflowIds: Set<string>}} context
+ *   contributionIds: Set<string>, externalOutflowIds: Set<string>}} context
  */
-function _withSplitParts(events, { scheduleById, classify, byAccount, contributionNames, externalOutflowIds }) {
+function _withSplitParts(events, { scheduleById, classify, byAccount, contributionIds, externalOutflowIds }) {
   return events.flatMap(event => {
     const row = scheduleById.get(event.id);
     if (!row?.partsFor) return [event];
     const all = row.partsFor(event.amount, Number(event.originalDueDate.replace(/-/g, '')));
     const parts = all.filter(part => byAccount ? !part.internal
-      : _isCashBoundaryFlow(part, contributionNames, externalOutflowIds));
+      : _isCashBoundaryFlow(part, contributionIds, externalOutflowIds));
     const transfers = byAccount ? all.filter(part => part.internal) : [];
     const parent = parts.length ? [{ ...event, amount: _sumAmounts(parts),
       transfer: parts.every(part => part.transfer), parts: parts.map(part => _eventPart(part, classify)) }] : [];
@@ -1273,14 +1243,14 @@ function _unassignedPaymentIds(coverage, divergences) {
  */
 function _fetchKnownCashTimeline(db, { todayInt, endInclusiveInt, byAccount = false }) {
   const categoryMap = _fetchCategoryMap(db);
-  const contributionNames = _contributionNames(db);
-  const aporteCatIds = _contributionIds(db);
+  const { aporteCatIds } = categoryMap;
+  const contributionIds = aporteCatIds;
   const classify = row => classifyEntry({
     categoryId: row.sourceCatId, isIncome: row.isIncome, transfer: row.transfer, aporteCatIds,
   });
   const externalOutflowIds = _externalOutflowCategoryIds(db);
   const monthEndInt = _monthEndInt(endInclusiveInt), expandEndInt = _withHolidayMargin(monthEndInt);
-  const scheduleRows = _loadScheduleRows(db, categoryMap, expandEndInt, contributionNames,
+  const scheduleRows = _loadScheduleRows(db, categoryMap, expandEndInt, contributionIds,
     byAccount, externalOutflowIds, todayInt);
   const scheduleById = new Map(scheduleRows.map(row => [row.id, row]));
   const coverage = _fetchScheduleCoverage(db);
@@ -1350,8 +1320,8 @@ function _fetchKnownCashTimeline(db, { todayInt, endInclusiveInt, byAccount = fa
         };
       }
     }
-    if (byAccount ? row.sourceUsd : !_isCashBoundaryFlow(row, contributionNames, externalOutflowIds)) continue;
-    futureRows.push(_normalizeCashCategory(_withTransferFlag(row)));
+    if (byAccount ? row.sourceUsd : !_isCashBoundaryFlow(row, contributionIds, externalOutflowIds)) continue;
+    futureRows.push(_normalizeCashCategory(_withTransferFlag(row, categoryMap)));
   }
 
   const scheduleEvents = [];
@@ -1410,7 +1380,7 @@ function _fetchKnownCashTimeline(db, { todayInt, endInclusiveInt, byAccount = fa
   }
   const salaried = _withPayslipSalary(db, scheduleEvents, { names: eventNames, scheduleRows, byAccount });
   const events = _withSplitParts(salaried,
-    { scheduleById, classify, byAccount, contributionNames, externalOutflowIds })
+    { scheduleById, classify, byAccount, contributionIds, externalOutflowIds })
     .filter(event => event.date <= endIso)
     .concat(futureEvents)
     .sort((a, b) => a.date.localeCompare(b.date) || a.amount - b.amount);
@@ -1704,8 +1674,8 @@ function fetchPendingMonthSchedules(db, now = new Date()) {
  * lançamento, não agendamento.
  * @param {string} toIso YYYY-MM-DD @param {object} [db] @param {Date} [now]
  * @returns {Array<{id: string, name: string, date: string, originalDueDate: string, amount: number,
- *   account: string|null, categoryId: string|null, category: string|null, overdue: boolean, divergence?: boolean,
- *   adjustedDueDate?: string, parts?: SchedulePart[],
+ *   account: string|null, categoryId: string|null, category: string|null, isIncome: number|null,
+ *   transfer: boolean, overdue: boolean, divergence?: boolean, adjustedDueDate?: string, parts?: SchedulePart[],
  *   source?: 'holerite', sourceMonth?: string, sourceDetail?: 'abono', sourceAbonoIncluded?: number}>}
  */
 function fetchScheduleOccurrences(toIso, db, now = new Date()) {
@@ -1724,6 +1694,9 @@ function fetchScheduleOccurrences(toIso, db, now = new Date()) {
       // Dividido: a categoria está em cada parte, nunca no total.
       categoryId: /** @type {any} */ (event).parts ? null : event.categoryId || null,
       category: /** @type {any} */ (event).parts ? null : event.category || null,
+      // `null` = sem categoria visível no orçamento (ausente ou apagada); no dividido, ver `parts`.
+      isIncome: /** @type {any} */ (event).parts ? null : event.isIncome ?? null,
+      transfer: Boolean(event.transfer),
       overdue: event.overdue,
       ..._adjustedField(event),
       ..._partsField(event),
@@ -1746,7 +1719,7 @@ function fetchScheduleOccurrences(toIso, db, now = new Date()) {
  * @param {string} month YYYY-MM
  * @param {object} [db] @param {Date} [now]
  * @returns {Array<{id:string, kind:string, name:string, date:string, amount:number,
- *   accountName:string|null, category:string|null, group:string|null,
+ *   accountName:string|null, categoryId:string|null, category:string|null, group:string|null,
  *   isIncome:number|null, transfer:boolean, parts?:SchedulePart[], installment?:object, source?:'holerite',
  *   sourceMonth?:string, sourceDetail?:'abono', sourceAbonoIncluded?:number}>} `kind` é `schedule` ou
  *   `future-transaction`; `installment` só na parcela de cartão já lançada
@@ -1772,6 +1745,7 @@ function fetchMonthKnownEvents(month, db, now = new Date()) {
         date: event.date,
         amount: event.amount,
         accountName: accountNames.get(event.account) || null,
+        categoryId: event.categoryId || null,
         category: event.category || null,
         group: event.group || null,
         isIncome: event.isIncome ?? null,
@@ -1870,10 +1844,10 @@ function _todayEntries(pending, settledToday, coverage, todayInt) {
 
 /** Linha do Hoje de uma ocorrência.
  * @param {any} row @param {{dueInt: number, paid: boolean}} entry @param {string} today
- * @param {Set<string>} contributionNames @param {Set<string>} externalOutflowIds */
-function _todayRow(row, { dueInt, paid }, today, contributionNames, externalOutflowIds) {
+ * @param {Set<string>} contributionIds @param {Set<string>} externalOutflowIds */
+function _todayRow(row, { dueInt, paid }, today, contributionIds, externalOutflowIds) {
   const parts = row.partsFor?.(_parseScheduleAmount(row._amount), dueInt)
-    .filter(part => _isCashBoundaryFlow(part, contributionNames, externalOutflowIds));
+    .filter(part => _isCashBoundaryFlow(part, contributionIds, externalOutflowIds));
   return {
     id: row.id,
     name: row.name || row.id.slice(0, 8),
@@ -1903,10 +1877,10 @@ function fetchTodaySchedules(db, now = new Date()) {
   const compute = _db => {
     const todayInt = dates.abDateInt(now);
     const today = dates.isoDate(now);
-    const contributionNames = _contributionNames(_db);
+    const contributionIds = aporteCategoryIds(_db);
     const externalOutflowIds = _externalOutflowCategoryIds(_db);
     const scheduleRows = _loadScheduleRows(
-      _db, _fetchCategoryMap(_db), 99991231, contributionNames, false, externalOutflowIds, todayInt);
+      _db, _fetchCategoryMap(_db), 99991231, contributionIds, false, externalOutflowIds, todayInt);
     const coverage = _fetchScheduleCoverage(_db);
     const { divergences, occurrences } = _reconciledScheduleOccurrences(
       scheduleRows, coverage, scheduleOccurrencesStore.read(), _withHolidayMargin(todayInt), _db, todayInt);
@@ -1914,7 +1888,7 @@ function fetchTodaySchedules(db, now = new Date()) {
     return scheduleRows
       .flatMap(row => _todayEntries(pending.get(row.id),
         Boolean(divergences.get(row.id)?.paidCounts.has(todayInt)), coverage.get(row.id) || [], todayInt)
-        .map(entry => _todayRow(row, entry, today, contributionNames, externalOutflowIds)))
+        .map(entry => _todayRow(row, entry, today, contributionIds, externalOutflowIds)))
       .sort((a, b) => (a.amount < 0 ? 1 : 0) - (b.amount < 0 ? 1 : 0));
   };
   return db ? compute(db) : withDb(compute);
@@ -1925,7 +1899,7 @@ module.exports = {
   fetchPendingMonthSchedules,
   fetchScheduleOccurrences,
   fetchMonthKnownEvents,
-  fetchContributionCategoryNames,
+  fetchContributionCategoryIds,
   fetchOverdueSchedules,
   fetchTodaySchedules,
   UNALLOCATED_CASH_CATEGORY_ID,
@@ -1934,8 +1908,6 @@ module.exports = {
   _expandEventParts,
   _fetchAccountNames,
   fetchKnownCashEvents,
-  _contributionNames,
-  _contributionIds,
   _externalOutflowCategoryIds,
   _isCashBoundaryFlow,
   _fetchCategoryMap,

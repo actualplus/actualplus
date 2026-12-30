@@ -189,12 +189,36 @@ function _currentMonthScheduledIncome(readSchedules = _pendingSchedulesReader())
  * técnico inteiro sem categoria: a linha perde o ícone, nunca ganha um errado.
  * @returns {Set<string>}
  */
-function _contributionCategoryNames() {
+function _contributionCategoryIds() {
   try {
-    return require('../actual').fetchContributionCategoryNames();
+    return require('../actual').fetchContributionCategoryIds();
   } catch (e) {
-    warn(`⚠️  fetchContributionCategoryNames erro: ${errMsg(e)}`);
+    warn(`⚠️  fetchContributionCategoryIds erro: ${errMsg(e)}`);
     return new Set();
+  }
+}
+
+/**
+ * Saldo previsto do mês futuro. Tracking lê o orçado do banco; Envelope precisa
+ * do retrato do mês, e sem ele o bloco sai indisponível. Falha marca a resposta
+ * como incompleta, para não ficar em cache.
+ * @param {{month: string, events: any[], net: number, transfers: number}} facts
+ * @returns {Promise<{forecastBalance: {available: boolean}, incomplete?: true}>}
+ */
+async function _forecastBalanceBlock(facts) {
+  const { fetchForecastBalance } = require('../actual');
+  const context = await _loadBudgetContext([facts.month]);
+  try {
+    const snapshot = _budgetSnapshot(context, facts.month);
+    const forecastBalance = fetchForecastBalance({ ...facts, snapshot });
+    // Tracking lê o orçado do banco. Retrato ilegível só conta no Envelope; mês
+    // sem retrato é mês sem orçamento, não falha.
+    const unread = !context || (context.mode === 'envelope' && snapshot?.available === false);
+    const failed = unread && !forecastBalance.available;
+    return { forecastBalance, ...(failed ? { incomplete: /** @type {const} */ (true) } : {}) };
+  } catch (e) {
+    warn(`⚠️  saldo previsto erro: ${errMsg(e)}`);
+    return { forecastBalance: { available: false }, incomplete: true };
   }
 }
 
@@ -206,10 +230,10 @@ function _contributionCategoryNames() {
  * categoria, como na Agenda do mês em andamento.
  * @param {string} month
  */
-function _buildFutureDashboardData(month) {
+async function _buildFutureDashboardData(month) {
   const { fetchMonthlyProjection, fetchMonthKnownEvents } = require('../actual');
   const { forecast } = fetchMonthlyProjection(month);
-  const contributionNames = _contributionCategoryNames();
+  const contributionIds = _contributionCategoryIds();
   const events = fetchMonthKnownEvents(month);
   const technical = events.flatMap(event => /** @type {Array<{amount: number, transfer: boolean}>} */ (event.parts || [event]))
     .filter(part => part.transfer).reduce((sum, part) => sum + part.amount, 0);
@@ -218,7 +242,7 @@ function _buildFutureDashboardData(month) {
     name: event.name,
     date: event.date,
     amount: event.amount,
-    category: scheduleDisplayCategory(event, contributionNames),
+    category: scheduleDisplayCategory(event, contributionIds),
     accountName: event.accountName,
     accountType: event.accountName ? _getAccountType(event.accountName) : null,
     kind: event.kind,
@@ -228,6 +252,8 @@ function _buildFutureDashboardData(month) {
       ...(event.sourceAbonoIncluded ? { sourceAbonoIncluded: event.sourceAbonoIncluded } : {}) } : {}),
   }));
   return {
+    ...await _forecastBalanceBlock(
+      { month, events, net: forecast.net, transfers: technical }),
     regime: /** @type {const} */ ('future'),
     // `forecast.net` já é `income − expense`; somar o técnico de novo
     // duplicaria a transferência. `technical` (total de transferências e
@@ -275,14 +301,14 @@ function _upcomingWithProjection(upcoming, todayScheduleIds, fetchProjection, to
   const seen = new Set(upcoming.map(_scheduleKey));
   // Mesma regra de exibição da Agenda: do grupo Xfers só o aporte
   // configurado (Investimentos/Reserva) leva categoria.
-  const contributionNames = _contributionCategoryNames();
+  const contributionIds = _contributionCategoryIds();
   const extra = fetchProjection(15)
     .filter(r => r.date !== todayIso && (!r.id || !todayScheduleIds.has(r.id)))
     .filter(r => wholeProjection || r.kind === 'future-transaction')
     .filter(r => !seen.has(_scheduleKey(r)))
     .map(r => ({
       ...r,
-      category: scheduleDisplayCategory(r, contributionNames),
+      category: scheduleDisplayCategory(r, contributionIds),
       accountType: r.accountName ? _getAccountType(r.accountName) : null,
     }));
   return [...upcoming, ...extra].sort((a, b) => String(a.date).localeCompare(String(b.date)));
@@ -323,7 +349,7 @@ async function _buildDashboardData(month, now = new Date()) {
   const currentMonth = dates.monthKey(now);
   const today = dates.isoDate(now);
   if (monthRegime(month, currentMonth) === 'future') {
-    return { currentMonth, today, ..._buildFutureDashboardData(month) };
+    return { currentMonth, today, ...await _buildFutureDashboardData(month) };
   }
   const { fetchMonthlySpendingReport, buildAllocationSummary } = require('../actual');
   const isCurrentMonth   = month === currentMonth;
@@ -381,7 +407,7 @@ function _scenarioDebts() {
 
 /** Agendamento do salário para a folha do cenário: o id vem da linha "Próximo
  * salário" e a categoria, do próprio evento ou da configuração de receitas. */
-function _payrollSalary(live, shaped) {
+function _payrollSalary(live, shaped, onFail) {
   const salary = live?.accountCash?.salary;
   if (!salary?.id) return null;
   const scheduleId = salary.scheduleId || salary.id;
@@ -389,21 +415,26 @@ function _payrollSalary(live, shaped) {
     .find(candidate => candidate.id === scheduleId || candidate.scheduleId === scheduleId);
   let catId = event?.catId || null;
   if (!catId) {
-    try { catId = [...require('../actual').fetchSalaryCategoryIds()][0] || null; } catch { /* sem a configuração */ }
+    try { catId = [...require('../actual').fetchSalaryCategoryIds()][0] || null; }
+    catch (error) {
+      warn(`⚠️  categoria do salário indisponível: ${errMsg(error)}`);
+      onFail();
+    }
   }
   return { id: scheduleId, catId };
 }
 
 /** Folha para o cenário: só o último `mensal`, com proventos e consignado.
- * Sem holerite, `null` — e as operações antigas seguem sem nenhuma mudança. */
-function _scenarioPayroll(live, shaped) {
+ * Sem holerite, `null` — e as operações antigas seguem sem nenhuma mudança.
+ * `onFail` avisa que alguma leitura falhou. */
+function _scenarioPayroll(live, shaped, onFail) {
   try {
     const doc = require('../actual/holerite.js').payslipStore.read();
     if (!doc || !Object.keys(doc.holerites).length) return null;
     const payroll = require('../actual/cenario-folha.js').buildScenarioPayroll({
       doc,
       contractsDoc: require('../actual/contratos-divida.js').debtContractsStore.read(),
-      salary: _payrollSalary(live, shaped),
+      salary: _payrollSalary(live, shaped, onFail),
     });
     if (!payroll) return null;
     // "Dívida na renda" é o indicador do mês (todas as dívidas), não só o
@@ -415,10 +446,12 @@ function _scenarioPayroll(live, shaped) {
       };
     } catch (error) {
       warn(`⚠️  dívida na renda indisponível para o cenário do holerite: ${errMsg(error)}`);
+      onFail();
     }
     return payroll;
   } catch (error) {
     warn(`⚠️  holerite do cenário indisponível: ${errMsg(error)}`);
+    onFail();
     return null;
   }
 }
@@ -568,15 +601,21 @@ function _withSnapshotUsd(accounts, entry, isCurrentMonth) {
   if (!byId) return { ...accounts, usdSnapshotTotal: snapshot.balance };
   // O agregado vai junto: conta USD encerrada depois do fechamento some do relatório,
   // e só o agregado ainda carrega o saldo dela no total.
-  const patch = (/** @type {any[]} */ list) => list.map(a => {
-    if (!isUSDAccount(a.name) || !Number.isFinite(byId[a.id])) return a;
-    return { ...a, balance: byId[a.id], balanceSource: 'fechamento' };
+  const patch = (/** @type {ReportAccounts['onBudget']} */ list) => list.map(a => {
+    const balance = byId[a.id];
+    if (!isUSDAccount(a.name) || typeof balance !== 'number' || !Number.isFinite(balance)) return a;
+    return { ...a, balance, balanceSource: /** @type {const} */ ('fechamento') };
   });
   return { ...accounts, onBudget: patch(accounts.onBudget), offBudget: patch(accounts.offBudget),
     usdSnapshotTotal: snapshot.balance };
 }
 
-/** Linha de crédito da conta no bloco mensal (cartão ou cheque especial). */
+/** @typedef {{valor: number|null, formula: string, escopo: string, motivo: string|null}} CreditMonthCell */
+
+/** Linha de crédito da conta no bloco mensal (cartão ou cheque especial).
+ * @returns {{contaId: string, encargos?: CreditMonthCell, taxaImplicita?: CreditMonthCell,
+ *   faturaSobreReceita?: CreditMonthCell,
+ *   parcelasFuturas?: {razao: CreditMonthCell, valorParcelas: CreditMonthCell}}|null} */
 function _creditMonthFor(creditShortTerm, id, type, profile) {
   if (!creditShortTerm) return null;
   const isCard = type === 'creditCard' || profile?.kind === 'credit-card';
@@ -1458,8 +1497,8 @@ function _pendencias(accountCash, now) {
     projecao: () => pend.fromProjection(accountCash),
     'debito-sem-captura': () => pend.fromUncapturedDebit(
       require('../actual/debito-sem-captura.js').listUncapturedDebits(dates.isoDate(now))),
-    'entrada-sem-categoria': () => pend.fromUncategorizedIncome(
-      require('../actual').fetchPendingMonthSchedules(undefined, now)),
+    'agendamento-sem-categoria': () => pend.fromUncategorizedSchedules(
+      require('../actual').fetchScheduleOccurrences(dates.oneYearAfter(dates.isoDate(now)), undefined, now)),
     'conciliacao-amazon': () => pend.fromPurchaseProposals('amazon', _purchaseProposals('amazon')),
     'conciliacao-mercado-livre': () => pend.fromPurchaseProposals('mercado-livre', _purchaseProposals('mercado-livre')),
   });
@@ -1693,7 +1732,7 @@ async function _buildAgenda(readSchedules = _pendingSchedulesReader(), today = t
   try { acctMap = fetchScheduleAccounts(); } catch (e) { warn(`⚠️  fetchScheduleAccounts erro: ${errMsg(e)}`); }
   // Grupo Xfers é técnico (CLAUDE.md) e não ganha ícone de categoria na linha,
   // menos o aporte configurado (Reserva, Investimentos): `scheduleDisplayCategory`.
-  const contributionNames = _contributionCategoryNames();
+  const contributionIds = _contributionCategoryIds();
   // `accountName`/`accountType` alimentam a coluna Conta; conta ausente vira
   // null e a linha renderiza a célula vazia (nunca um "Conta" inventado).
   const withCat = s => {
@@ -1701,7 +1740,8 @@ async function _buildAgenda(readSchedules = _pendingSchedulesReader(), today = t
     const group = entry?.group ?? null;
     const accountName = acctMap[s.id]?.name ?? null;
     return {
-      category: scheduleDisplayCategory({ category: entry?.category, group }, contributionNames),
+      category: scheduleDisplayCategory(
+        { category: entry?.category, catId: entry?.catId, group }, contributionIds),
       group,
       accountName,
       accountType: accountName ? _getAccountType(accountName) : null,
@@ -1832,8 +1872,12 @@ async function _buildForecastData() {
   // orçamento: Envelope ganha capacidade e diagnóstico de financiamento,
   // Tracking ganha o limite explícito do plano — a mesma leitura do e-mail e do
   // registro de projeções emitidas.
+  // Qualquer bloco que não deu para ler marca a resposta `incomplete`.
+  let leituraFalhou = false;
+  /** @param {string} bloco @param {unknown} erro */
+  const falhou = (bloco, erro) => { leituraFalhou = true; warn(`⚠️  ${bloco}: ${errMsg(erro)}`); };
   const { data, budgetContext } = await require('../actual/projecao-emitida.js').fetchForecastWithContext(
-    e => warn(`⚠️  contexto de orçamento indisponível: ${errMsg(e)}`));
+    e => falhou('contexto de orçamento indisponível', e));
 
   // Duas âncoras distintas, de propósito:
   //   saldoBase = fechamento do mês anterior → ancora a série mensal, cujo primeiro
@@ -1852,7 +1896,7 @@ async function _buildForecastData() {
   let saldoBase = 0, reservaHoje = null;
   let saldoBaseIndisponivel = false, saldoIndisponivel = live.saldoIndisponivel;
   try {
-    saldoBase = fetchCashOpeningBalance(undefined, primeiroDoMes);
+    saldoBase = fetchCashOpeningBalance(undefined, primeiroDoMes) + (data.aberturaNoMes || 0);
   } catch (e) {
     saldoBaseIndisponivel = true;
     saldoIndisponivel = true;
@@ -1861,7 +1905,7 @@ async function _buildForecastData() {
   try {
     reservaHoje = fetchAccountBalanceByRole('reserva', tomorrowInt);
   } catch (e) {
-    warn(`⚠️  forecast saldo da reserva erro: ${errMsg(e)}`);
+    falhou('forecast saldo da reserva erro', e);
   }
 
   const shaped = shapeForecastForWeb(data, big4Cfg(), saldoBase, saldoHoje);
@@ -1887,18 +1931,17 @@ async function _buildForecastData() {
     const offBudget = fetchOffBudgetProjectionInputs(
       primeiroDoMes, data.histMonths || []);
     netWorthProjection = computeNetWorthProjection(shaped, data, offBudget);
-  } catch (e) { warn(`⚠️  forecast projeção patrimônio erro: ${errMsg(e)}`); }
+  } catch (e) { falhou('forecast projeção patrimônio erro', e); }
 
   const primeiroMesTotais = data.fcMonths?.[data.inicioTotais];
+
+  const painel = _scenarioBlocks(live, shaped);
 
   return {
     ...shaped,
     // O ano da visão anual, o mesmo que actual/ano-civil.js escolhe.
     anoCivil: primeiroMesTotais == null ? null : Math.floor(primeiroMesTotais / 100),
-    futureInstallments: _futureInstallments(),
-    debts: _scenarioDebts(),
-    payroll: _scenarioPayroll(live, shaped),
-    accountCash: live.accountCash,
+    ...painel.blocos,
     netWorthProjection,
     projecao,
     liquidez,
@@ -1907,7 +1950,8 @@ async function _buildForecastData() {
     projecaoIndisponivel,
     // Leitura transitória falhou: a rota não guarda o payload degradado, senão
     // o "saldo indisponível" ficaria servido até o cache vencer.
-    ...(saldoIndisponivel || projecaoIndisponivel ? { incomplete: true } : {}),
+    ...(leituraFalhou || painel.falhou || saldoIndisponivel || projecaoIndisponivel
+      ? { incomplete: true } : {}),
     budgetSemantics: budgetContext ? {
       mode: budgetContext.mode,
       available: [...budgetContext.snapshots.values()].every(snapshot => snapshot.available),
@@ -1917,13 +1961,34 @@ async function _buildForecastData() {
   };
 }
 
+/** Os blocos do painel da Projeção. `falhou` marca leitura que não deu para fazer; ausência
+ * legítima (sem dívida, holerite ou parcela) não marca.
+ * @param {ReturnType<typeof _liveLiquidity>} live @param {any} shaped */
+function _scenarioBlocks(live, shaped) {
+  let falhaDaFolha = false;
+  const blocos = {
+    futureInstallments: _futureInstallments(),
+    debts: _scenarioDebts(),
+    payroll: _scenarioPayroll(live, shaped, () => { falhaDaFolha = true; }),
+    accountCash: live.accountCash,
+  };
+  // Nos outros três, `null` só sai de leitura que falhou.
+  const falhou = falhaDaFolha
+    || [blocos.futureInstallments, blocos.debts, blocos.accountCash].includes(null);
+  return { blocos, falhou };
+}
+
 /** O ano civil da Projeção: realizado dos meses fechados, projetado dos demais e orçado. */
 async function _buildForecastAnoData() {
+  let semContexto = false;
   const year = await require('../actual/ano-civil.js').fetchAnoCivil({
     big4Cfg: big4Cfg(),
-    onContextError: e => warn(`⚠️  contexto de orçamento indisponível: ${errMsg(e)}`),
+    onContextError: e => {
+      semContexto = true;
+      warn(`⚠️  contexto de orçamento indisponível: ${errMsg(e)}`);
+    },
   });
-  return { ...year, temHolerite: _hasPayslip() };
+  return { ...year, temHolerite: _hasPayslip(), ...(semContexto ? { incomplete: true } : {}) };
 }
 
 /** Há holerite importado. Leitura falha conta como não: só muda a explicação de um tooltip. */

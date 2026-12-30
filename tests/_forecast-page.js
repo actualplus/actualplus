@@ -48,8 +48,9 @@ function loadForecastFromContext(context) {
       setOps: function (ops) { _cenario = Alternativas.setOps(Alternativas.create(), ops); },
       results: function () { return _cenarioResults; },
       setAlternatives: function (lists) {
-        _cenario = lists.reduce(function (state, ops, i) {
-          return Alternativas.setOps(i ? Alternativas.add(state) : state, ops);
+        // Lista vazia também é uma alternativa; setOps não a criaria.
+        _cenario = lists.reduce(function (state, ops) {
+          return Alternativas.add(state, ops);
         }, Alternativas.create());
       },
       // Simula o clique no seletor: além de trocar a base, marca a escolha do
@@ -106,6 +107,10 @@ function pageContext() {
         yearBoundaryPlugin: (years) => ({ id: 'yearBoundary', years }),
         money: (v) => {
           if (v == null) throw new Error('Charts.money recebeu null');
+          return String(v);
+        },
+        moneyText: (v) => {
+          if (v == null) throw new Error('Charts.moneyText recebeu null');
           return String(v);
         },
         maskMoney: (v) => v, chartFont: () => ({}), brlTick: () => () => '',

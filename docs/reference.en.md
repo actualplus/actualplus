@@ -44,7 +44,7 @@ example is [`.env.example.en`](../.env.example.en); the Portuguese one is
 [`.env.example`](../.env.example).
 
 ```ini
-TZ=America/Sao_Paulo         # optional; the default is already São Paulo
+TZ=America/Sao_Paulo         # optional for standalone commands; the daemon uses São Paulo
 ACTUALPLUS_CACHE_DIR=        # optional; where parameters.json lives
 
 FRONTEND_ENABLE=1            # serve the interface (and the configuration page itself)
@@ -65,8 +65,8 @@ One channel per type, in **Behavior › Notifications**: `pushover` · `email` �
 |---|---|---|
 | `notify.errors` | Actual Budget failures | `pushover` |
 | `notify.morning` · `notify.daily` | Once a day (morning · evening) | `email` |
-| `notify.weekly` | Sunday morning | `email` |
-| `notify.monthly` · `big4` · `spending` · `budget` | day 1 of the month | `email` |
+| `notify.weekly` | Last sync window on the first business day after the Sunday–Saturday week closes | `email` |
+| `notify.monthly` · `big4` · `spending` · `budget` | Last sync window on the first business day of the month; covers the closed month, except `budget`, which projects from the send date | `email` |
 
 **Web Push** (`webpush.enable`) is a separate channel: new transactions and alerts that need action
 go through it, with Pushover as a fallback when no device receives them. Errors never go through Web
@@ -118,10 +118,14 @@ The daemon sleeps until the next window, with 1–9 min of random variation:
 
 | Window | Time | What runs |
 |---|---|---|
-| Morning | 07:00 | Imports statement from Actual Budget → daily agenda; weekly summary on Sundays; on day 1, the four monthly reports |
+| Morning | 07:00 | Imports statement from Actual Budget → daily agenda |
 | Afternoon | 13:00 | Imports statement from Actual Budget → alerts if something changed |
 | Late afternoon | 19:00 | Imports statement from Actual Budget → alerts if something changed |
-| Evening | 22:00 | Imports statement from Actual Budget → daily summary |
+| Evening | 22:00 | Imports statement from Actual Budget → daily summary, plus the weekly and monthly reports when due |
+
+Pending weekly and monthly editions are retried after the next full sync. If any account fails to
+import, the edition waits until the last window of the day after it is due and then goes out with the
+data available. After an app update, only the most recent overdue edition of each report stays pending.
 
 - **Light sync** — every hour from 08:00 to 18:00 (`daemon.lightSyncWindows`): bank sync,
   self-transfer and Web Push of new transactions only. No email, no LLM.

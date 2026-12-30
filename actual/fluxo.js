@@ -25,9 +25,11 @@
 // sendo a soma.
 
 const dates = require('../lib/dates.js');
-const { isTransferGroup, isUSDAccount } = require('../lib/utils.js');
+const { isUSDAccount } = require('../lib/utils.js');
 const { _budgetTxnSql, _debtExpenseSql, _brlAccountSql, _transferExclusionSql } = require('./db.js');
-const { classifyEntry, isDebtExpense } = require('./classificacao.js');
+const {
+  naturezaDe, classifyEntry, aporteCategoryIds, aberturaSql, aporteSql,
+} = require('./classificacao.js');
 const { buildAccountFlow, aporteContributions } = require('./plano.js');
 
 const UNCATEGORIZED = 'Sem categoria';
@@ -76,23 +78,12 @@ function flowPerimeterSql(db, { openAccountsOnly = false } = {}) {
  * @property {boolean} uncategorized
  * @property {boolean} startingBalance  lançamento de abertura de conta
  * @property {number|null} isIncome      grupo da categoria é de receita
- * @property {'abertura'|'aporte'|'transferencia'|'receita'|'despesa'} classe
- * @property {'receita'|'despesa'} kind  compatibilidade: abertura segue o grupo
+ * @property {import('./classificacao.js').Classe} classe  natureza com o aporte à parte
+ * @property {import('./classificacao.js').Natureza} kind  natureza do lançamento
  * @property {number} credit        Σ créditos, centavos ≥ 0
  * @property {number} debit         Σ débitos, centavos ≥ 0
  * @property {number} debitCount
  */
-
-/**
- * Bancos antigos e fixtures parciais podem não ter `starting_balance_flag`;
- * sem a coluna, nenhum lançamento é abertura.
- * @param {import('better-sqlite3').Database} db
- * @returns {boolean}
- */
-function _hasStartingBalanceColumn(db) {
-  return db.prepare('PRAGMA table_info(transactions)').all()
-    .some((/** @type {any} */ row) => row.name === 'starting_balance_flag');
-}
 
 /**
  * Despesa de caixa dos lançamentos selecionados, incluindo os filhos de splits.
@@ -104,7 +95,7 @@ function _hasStartingBalanceColumn(db) {
 function sumCashExpensesForTransactions(db, { from, to, aporteCatIds }, ids) {
   if (!ids.size) return 0;
   const { joins, where } = flowPerimeterSql(db);
-  const startingExpr = _hasStartingBalanceColumn(db) ? 't.starting_balance_flag' : '0';
+  const startingExpr = aberturaSql(db);
   const rows = db.prepare(`
     WITH selected AS (SELECT value AS id FROM json_each(?))
     SELECT -t.amount AS expense, ${startingExpr} AS startingBalance,
@@ -124,16 +115,17 @@ function sumCashExpensesForTransactions(db, { from, to, aporteCatIds }, ids) {
  * A abertura é uma dimensão própria: no mesmo dia/conta/categoria, o saldo
  * inicial não se mistura com o fluxo (senão excluir a abertura excluiria o
  * lançamento comum junto).
- * `aporteCatIds` só classifica (`classe`); nenhum total daqui muda por causa
- * dele — quem consome o realizado operacional filtra pela classe.
+ * Abertura e aporte saem com a própria natureza em `kind`: não entram em total
+ * de receita nem de despesa.
  * @param {import('better-sqlite3').Database} db
  * @param {{from: number, to: number, openAccountsOnly?: boolean,
  *   aporteCatIds?: Set<string>}} window  YYYYMMDD; `to` EXCLUSIVO
  * @returns {FlowRow[]}
  */
-function fetchFlowRows(db, { from, to, openAccountsOnly = false, aporteCatIds = new Set() }) {
+function fetchFlowRows(db, { from, to, openAccountsOnly = false,
+  aporteCatIds = aporteCategoryIds(db) }) {
   const { joins, where } = flowPerimeterSql(db, { openAccountsOnly });
-  const startingExpr = _hasStartingBalanceColumn(db) ? 't.starting_balance_flag' : '0';
+  const startingExpr = aberturaSql(db);
   return db.prepare(`
     SELECT t.date AS date, a.id AS accountId, a.name AS account,
       c.id AS categoryId, c.name AS category, c.hidden AS categoryHidden,
@@ -164,36 +156,13 @@ function fetchFlowRows(db, { from, to, openAccountsOnly = false, aporteCatIds = 
       startingBalance,
       isIncome: row.isIncome,
       classe: classifyEntry({ startingBalance, categoryId, isIncome: row.isIncome, aporteCatIds }),
-      kind: classifyEntry({ isIncome: row.isIncome }) === 'receita' ? 'receita' : 'despesa',
+      kind: naturezaDe({ startingBalance, categoryId, isIncome: row.isIncome, aporteCatIds })
+        .natureza,
       credit: row.credit,
       debit: row.debit,
       debitCount: row.debitCount,
     };
   });
-}
-
-/**
- * Saldo inicial de conta por categoria na janela, com sinal: o lançamento que o
- * Actual marca com `starting_balance_flag` ao criar a conta. Ele cai numa
- * categoria de receita — a chamada "starting balances" ou, sem ela, a primeira
- * que o Actual achar — e por isso `fetchFlowRows` o soma como receita. Quem
- * separa a receita por natureza desconta daqui, sem depender do nome da categoria.
- * @param {import('better-sqlite3').Database} db
- * @param {{from: number, to: number, openAccountsOnly?: boolean}} window  YYYYMMDD; `to` EXCLUSIVO
- * @returns {Map<string, number>} nome vivo da categoria → centavos
- */
-function fetchStartingBalanceByCategory(db, { from, to, openAccountsOnly = false }) {
-  const { joins, where } = flowPerimeterSql(db, { openAccountsOnly });
-  const rows = db.prepare(`
-    SELECT c.name AS category, SUM(t.amount) AS amount
-    FROM transactions t
-    ${joins}
-    WHERE ${where}
-      AND t.starting_balance_flag = 1 AND c.id IS NOT NULL
-      AND t.date >= ? AND t.date < ?
-    GROUP BY c.id
-  `).all(from, to);
-  return new Map(rows.map((/** @type {any} */ row) => [row.category, row.amount]));
 }
 
 /**
@@ -216,7 +185,7 @@ function summarizeFlows(rows) {
     if (row.kind === 'receita') {
       totals.receita += row.credit - row.debit;
       totals.estorno += row.debit;
-    } else {
+    } else if (row.kind === 'despesa') {
       totals.despesa += row.debit - row.credit;
       totals.reembolso += row.credit;
       totals.despesaBruta += row.debit;
@@ -273,29 +242,30 @@ function monthWindow(month, now) {
 // contas do perímetro é `interna`: soma zero e não entra em nenhum total.
 
 /**
- * Tipo de fluxo de UM lançamento já lido — a mesma regra de `fetchFlowRows` e de
- * `fetchTransferRows`, para quem lista lançamento a lançamento (Transações).
+ * Tipo de fluxo de UM lançamento já lido, para quem lista lançamento a lançamento
+ * (Transações, Contas, MCP). A natureza é a de `naturezaDe`; aqui só entra o
+ * perímetro: conta fora do orçamento e interna.
  * @param {{offBudget: boolean, accountClosed?: boolean, accountName: string,
  *   counterparty: null | {id?: string|null, offBudget: boolean, closed: boolean, name: string},
- *   groupName: string|null, isIncome: number|null}} txn
- * @returns {'receita'|'despesa'|'transferencia'|'interna'|'fora'}
+ *   groupName: string|null, isIncome: number|null, categoryId?: string|null,
+ *   startingBalance?: boolean, aporteCatIds?: Set<string>}} txn
+ * @returns {'receita'|'despesa'|'transferencia'|'interna'|'abertura'|'fora'}
  */
 function classifyTransaction(txn) {
+  const peer = txn.counterparty;
+  const { natureza, subtipo } = naturezaDe({
+    startingBalance: txn.startingBalance, categoryId: txn.categoryId, isIncome: txn.isIncome,
+    group: txn.groupName, counterparty: peer, aporteCatIds: txn.aporteCatIds,
+    inside: peer ? !peer.offBudget && !peer.closed && !isUSDAccount(peer.name) : false,
+  });
+  if (natureza === 'abertura') return natureza;
   if (txn.offBudget || isUSDAccount(txn.accountName)) return 'fora';
   // Conta encerrada só sai das transferências (perímetro de `fetchTransferRows`);
   // receita e despesa, inclusive o pagamento de dívida, seguem `flowPerimeterSql`,
   // que não filtra `closed`.
-  const closed = Boolean(txn.accountClosed);
-  if (txn.counterparty) {
-    const peer = txn.counterparty;
-    if (isDebtExpense({ counterparty: peer, group: txn.groupName, isIncome: txn.isIncome })) {
-      return 'despesa';
-    }
-    if (closed) return 'fora';
-    return !peer.offBudget && !peer.closed && !isUSDAccount(peer.name) ? 'interna' : 'transferencia';
-  }
-  if (txn.groupName && isTransferGroup(txn.groupName)) return closed ? 'fora' : 'transferencia';
-  return classifyEntry({ isIncome: txn.isIncome }) === 'receita' ? 'receita' : 'despesa';
+  if (natureza !== 'transferencia') return natureza;
+  if (txn.accountClosed) return 'fora';
+  return subtipo === 'interna' ? 'interna' : 'transferencia';
 }
 
 /**
@@ -304,11 +274,12 @@ function classifyTransaction(txn) {
  * transferência externa (empréstimo, aporte). Espera o alias da conta par
  * (`pa` por padrão) já no escopo da consulta.
  * @param {string} [alias]
+ * @param {boolean} [includeClosedAccounts]
  * @returns {string}
  */
-function _peerInsideSql(alias = 'pa') {
+function _peerInsideSql(alias = 'pa', includeClosedAccounts = false) {
   return `(${alias}.id IS NOT NULL AND ${alias}.tombstone = 0 AND ${alias}.offbudget = 0
-    AND ${alias}.closed = 0 AND ${_brlAccountSql(alias)})`;
+    ${includeClosedAccounts ? '' : `AND ${alias}.closed = 0`} AND ${_brlAccountSql(alias)})`;
 }
 
 /**
@@ -324,10 +295,12 @@ function _peerInsideSql(alias = 'pa') {
  */
 function fetchTransferRows(db, { from, to }) {
   const isXfer = `(g.id IS NOT NULL AND NOT ${_transferExclusionSql('g')})`;
+  const isAporte = aporteSql(aporteCategoryIds(db));
   const linked = `(t.transferred_id IS NOT NULL AND t.transferred_id <> '')`;
   const peerInside = _peerInsideSql('pa');
   return db.prepare(`
-    SELECT t.date AS date, CASE WHEN ${isXfer} THEN c.name ELSE NULL END AS xferCategory,
+    SELECT t.date AS date,
+      CASE WHEN ${isXfer} OR ${isAporte} THEN c.name ELSE NULL END AS xferCategory,
       SUM(CASE WHEN t.amount > 0 THEN t.amount ELSE 0 END) AS credit,
       SUM(CASE WHEN t.amount < 0 THEN -t.amount ELSE 0 END) AS debit
     FROM transactions t
@@ -340,8 +313,9 @@ function fetchTransferRows(db, { from, to }) {
     WHERE t.tombstone = 0 AND (t.isParent IS NULL OR t.isParent = 0)
       AND a.tombstone = 0 AND a.closed = 0 AND a.offbudget = 0 AND ${_brlAccountSql('a')}
       AND t.date >= ? AND t.date < ?
-      AND ((${linked} AND NOT ${peerInside}) OR (NOT ${linked} AND ${isXfer}))
-      AND NOT ${_debtExpenseSql(db)}
+      AND ((${linked} AND NOT ${peerInside}) OR (NOT ${linked} AND (${isXfer} OR ${isAporte})))
+      AND NOT ${aberturaSql(db)}
+      AND NOT (${_debtExpenseSql(db)} AND NOT ${isAporte})
     GROUP BY t.date, xferCategory
   `).all(from, to).map((/** @type {any} */ row) => ({
     date: row.date,
@@ -353,19 +327,24 @@ function fetchTransferRows(db, { from, to }) {
 
 /**
  * Os lançamentos que formam a transferência realizada do caixa, um por linha: o
- * universo de `fetchTransferRows` mais a abertura de conta. O aporte fica de
- * fora, porque tem pilar próprio.
+ * universo de `fetchTransferRows`, menos o aporte que já está no pilar. O de
+ * categoria que o pilar não mostra (oculta) continua aqui.
  * @param {import('better-sqlite3').Database} db
  * @param {{from: number, to: number,
- *   aporteAccounts: Set<string>, aporteCatIds: Set<string>}} window  `to` INCLUSIVO
- * @returns {Array<{id: string, date: number, amount: number, label: string|null}>}
+ *   aporteAccounts?: Set<string>, pillarCatIds?: Set<string>, aporteAccountIds?: Set<string>,
+ *   includeClassification?: boolean, includeClosedAccounts?: boolean}} window  `to` INCLUSIVO
+ * @returns {Array<{id: string, date: number, amount: number, label: string|null, categoryId?: string|null, category?: string|null, classification?: ReturnType<typeof naturezaDe>}>}
  */
-function fetchTransferItems(db, { from, to, aporteAccounts, aporteCatIds }) {
+function fetchTransferItems(db, { from, to, aporteAccounts, pillarCatIds, aporteAccountIds,
+  includeClassification = false, includeClosedAccounts = false }) {
   const isXfer = `(g.id IS NOT NULL AND NOT ${_transferExclusionSql('g')})`;
   const linked = `(t.transferred_id IS NOT NULL AND t.transferred_id <> '')`;
-  const opening = _hasStartingBalanceColumn(db) ? 't.starting_balance_flag = 1' : '0';
+  const aporteIds = aporteCategoryIds(db);
+  const isAporte = aporteSql(aporteIds);
+  const expense = _debtExpenseSql(db);
   return db.prepare(`
     SELECT t.id, t.date, t.amount, ${linked} AS linked, pa.name AS peerAccount,
+      pa.id AS peerId, pa.offbudget AS peerOffBudget, g.is_income AS isIncome, g.name AS grp,
       c.id AS categoryId, c.name AS category, p.name AS payee, t.notes
     FROM transactions t
     JOIN accounts a ON a.id = t.acct
@@ -376,18 +355,25 @@ function fetchTransferItems(db, { from, to, aporteAccounts, aporteCatIds }) {
     LEFT JOIN accounts pa ON pa.id = peer.acct
     LEFT JOIN payees p ON p.id = t.description AND p.tombstone = 0
     WHERE t.tombstone = 0 AND (t.isParent IS NULL OR t.isParent = 0)
-      AND a.tombstone = 0 AND a.closed = 0 AND a.offbudget = 0
+      AND a.tombstone = 0 AND a.offbudget = 0 ${includeClosedAccounts ? '' : 'AND a.closed = 0'}
       AND ${_brlAccountSql('a')}
       AND t.date >= ? AND t.date <= ?
-      AND ((${linked} AND NOT ${_peerInsideSql('pa')} AND NOT ${_debtExpenseSql(db)})
-        OR (NOT ${linked} AND ${isXfer}) OR ${opening})
+      AND ((${linked} AND NOT ${_peerInsideSql('pa', includeClosedAccounts)}
+          AND NOT (${expense}${includeClassification ? ` AND NOT ${isAporte}` : ''}))
+        OR (NOT ${linked} AND (${isXfer} OR ${isAporte})))
+      AND NOT ${aberturaSql(db)}
     ORDER BY t.date, t.amount
   `).all(from, to)
     .filter((/** @type {any} */ row) => row.linked
-      ? !aporteAccounts.has(row.peerAccount) : !aporteCatIds.has(row.categoryId))
+      ? !aporteAccountIds?.has(row.peerId) && !aporteAccounts?.has(row.peerAccount)
+      : !pillarCatIds?.has(row.categoryId))
     .map((/** @type {any} */ row) => ({
       id: row.id, date: row.date, amount: row.amount,
       label: row.peerAccount || row.payee || row.notes || row.category || null,
+      ...(includeClassification ? { categoryId: row.categoryId, category: row.category,
+        classification: naturezaDe({ transfer: true,
+        categoryId: row.categoryId, group: row.grp, isIncome: row.isIncome, amount: row.amount, aporteCatIds: aporteIds,
+        counterparty: row.peerId ? { id: row.peerId, name: row.peerAccount, offBudget: row.peerOffBudget } : null }) } : {}),
     }));
 }
 
@@ -451,7 +437,6 @@ module.exports = {
   flowPerimeterSql,
   fetchFlowRows,
   sumCashExpensesForTransactions,
-  fetchStartingBalanceByCategory,
   summarizeFlows,
   groupNet,
   monthWindow,

@@ -57,6 +57,7 @@ const ALLOWLIST = [
   { term: 'economias', file: 'web/components.js', motivo: 'chave de casamento do avatar da conta' },
   { term: 'CSP', file: 'daemon/http.js', motivo: 'rota do relatório de Content-Security-Policy, outro CSP' },
   { term: 'custos', file: 'site/index.html', motivo: 'preço de serviço de terceiro (Pluggy, LLM), não despesa do orçamento' },
+  { term: 'previsto', snippet: 'saldo previsto', motivo: 'Saldo previsto do mês é termo do CONTEXT.md: soma orçado ao agendado, não é o Agendado' },
   { term: 'efetivo', snippet: 'não é a taxa efetiva', motivo: 'taxa efetiva de juros do contrato, não a receita efetiva' },
   { term: 'previsto', file: 'integrations/llm/tool-schema.js', snippet: 'propriedade não prevista', motivo: 'mensagem de validação de esquema (propriedade fora do contrato), não projeção' },
   { term: 'Xfers', snippet: '"xfer" casa', motivo: 'nome real do grupo no Actual, citado para explicar o casamento' },

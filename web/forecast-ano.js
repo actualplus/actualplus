@@ -74,13 +74,11 @@
   }
 
   function loadYear() {
-    var token = _loader.token();
-    return Charts.ensureChartJs().then(function () {
-      if (!_loader.isCurrent(token) || !isYear()) return undefined;
-      return _loader.load('/api/forecast/ano', { onData: render, retry: load });
-    }, function () {
-      if (!_loader.isCurrent(token)) return;
-      _loader.fail(window.Locale.tSafe('forecast:state.chartsError'), load);
+    return _loader.load('/api/forecast/ano', {
+      ready: Charts.ensureChartJs(),
+      readyError: window.Locale.tSafe('forecast:state.chartsError'),
+      onData: render,
+      retry: load,
     });
   }
 

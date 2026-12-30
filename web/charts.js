@@ -367,9 +367,16 @@
    * @returns {string}
    */
   function money(reais, opts) {
+    return maskMoney(moneyText(reais, opts));
+  }
+
+  /** O mesmo formato sem a máscara, para texto que vai ao DOM: quem mascara e
+   * restaura é `web/privacy.js`, que não desfaz o "•" escrito por aqui.
+   * @param {number} reais @param {{plus?: boolean}} [opts] */
+  function moneyText(reais, opts) {
     var F = _F;
-    if (!F || !F.fmtMoneyReais) return maskMoney(_formatBRL(reais, { decimals: 2 }));
-    return maskMoney(F.fmtMoneyReais(reais, opts));
+    if (!F || !F.fmtMoneyReais) return _formatBRL(reais, { decimals: 2 });
+    return F.fmtMoneyReais(reais, opts);
   }
 
   /**
@@ -760,6 +767,7 @@
     defaultOptions:   defaultOptions,
     brlTick:          brlTick,
     money:            money,
+    moneyText:        moneyText,
     maskMoney:        maskMoney,
     endLabelPlugin:   endLabelPlugin,
     textBox:          textBox,

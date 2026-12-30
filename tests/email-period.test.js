@@ -639,47 +639,29 @@ test('buildPeriodEmailHtml: daily regressão — hero/bullets/categoryBars/saldo
 
 // ─── _topDriver (helper puro) ────────────────────────────────────────────────
 
-test('_topDriver: categoria com maior delta positivo vence', () => {
-  const byCategory = [
-    { grupo: 'A', categoria: 'X', total: 100 },
-    { grupo: 'A', categoria: 'Y', total: 200 },
-  ];
-  const prevByName = { X: 90, Y: 50 }; // deltaX=10, deltaY=150
-  const result = _topDriver(byCategory, prevByName);
-  assert.deepEqual(result, { categoria: 'Y', delta: 150 });
+const driverData = (totals, prevByName, delta = 1) => ({
+  delta, prev: { byName: prevByName },
+  byCategory: Object.entries(totals).map(([categoria, total]) => ({ grupo: 'A', categoria, total })),
 });
 
-test('_topDriver: nenhuma categoria com delta positivo → null', () => {
-  const byCategory = [
-    { grupo: 'A', categoria: 'X', total: 50 },
-    { grupo: 'A', categoria: 'Y', total: 20 },
-  ];
-  const prevByName = { X: 100, Y: 100 };
-  assert.equal(_topDriver(byCategory, prevByName), null);
+test('_topDriver: em alta, a categoria que mais subiu', () => {
+  assert.deepEqual(_topDriver(driverData({ X: 100, Y: 200 }, { X: 90, Y: 50 })),
+    { categoria: 'Y', delta: 150, fall: false });
 });
 
-test('_topDriver: byCategory vazio → null', () => {
-  /** @type {Record<string, number>} */
-  const empty = {};
-  assert.equal(_topDriver([], empty), null);
-  assert.equal(_topDriver(undefined, empty), null);
+test('_topDriver: em queda, a que mais caiu, mesmo zerada no período atual', () => {
+  assert.deepEqual(_topDriver(driverData({ X: 60, Y: 20 }, { X: 10, Y: 100, Z: 300 }, -1)),
+    { categoria: 'Z', delta: -300, fall: true });
 });
 
-test('_topDriver: empate mantém a primeira na ordem de entrada', () => {
-  const byCategory = [
-    { grupo: 'A', categoria: 'First', total: 100 },
-    { grupo: 'A', categoria: 'Second', total: 100 },
-  ];
-  /** @type {Record<string, number>} */
-  const prevByName = {}; // ambos delta=100
-  const result = _topDriver(byCategory, prevByName);
-  assert.equal(result.categoria, 'First');
+test('_topDriver: sem categoria na direção da variação, ou total estável → null', () => {
+  assert.equal(_topDriver(driverData({ X: 50 }, { X: 100 })), null);
+  assert.equal(_topDriver(driverData({ X: 200 }, { X: 100 }, 0)), null);
+  assert.equal(_topDriver(driverData({}, {})), null);
 });
 
-test('_topDriver: categoria sem entrada em prevByName trata anterior como 0', () => {
-  const byCategory = [{ grupo: 'A', categoria: 'Nova', total: 50 }];
-  const result = _topDriver(byCategory, {});
-  assert.deepEqual(result, { categoria: 'Nova', delta: 50 });
+test('_topDriver: empate mantém a primeira; sem anterior conta como 0', () => {
+  assert.equal(_topDriver(driverData({ First: 100, Second: 100 }, {})).categoria, 'First');
 });
 
 // ─── _sendPeriodReport ────────────────────────────────────────────────────────
@@ -836,7 +818,7 @@ test('semana sem gasto vira bullet, com concordância', () => {
 });
 
 // S4. Sem gasto na semana anterior, a diferença É o total e o parêntese vira eco.
-test('semanal: categoria nova diz "novo" em vez de repetir o próprio total', () => {
+test('semanal: categoria sem gasto anterior diz isso em vez de repetir o próprio total', () => {
   const doc = buildPeriodEmailDocument({
     data: {
       ...weeklyData(),
@@ -845,7 +827,7 @@ test('semanal: categoria nova diz "novo" em vez de repetir o próprio total', ()
     },
     theme, variant: 'weekly',
   });
-  assert.ok(doc.text.includes(`Presentes: ${fmt(296629)} (novo)`));
+  assert.ok(doc.text.includes(`Presentes: ${fmt(296629)} (sem gasto na semana anterior)`));
   assert.ok(!doc.text.includes(`+${fmt(296629)} vs semana anterior`), 'não ecoa o próprio número');
 });
 
@@ -1011,11 +993,13 @@ test('fatos da leitura: folga até o salário — teto diário só com folga; se
     dailyBudget: { mode: 'envelope', available: true, perDay: 1000, daysRemaining: 3 } }), /Folga diária/);
 });
 
-test('fatos da leitura: trazem o "puxado por" do topo do e-mail', () => {
-  // weeklyData: Supermercado +R$ 100,00, Cinema −R$ 50,00 ⇒ a alta é Supermercado.
-  assert.match(weeklyReadingFacts(weeklyData()), /Maior alta vs semana anterior: Supermercado \(\+R\$\u00a0100,00\)/);
-  const semAlta = { ...weeklyData(), prev: { byName: { Supermercado: 90000, Cinema: 90000 } } };
-  assert.doesNotMatch(weeklyReadingFacts(semAlta), /Maior alta/, 'nenhuma categoria subiu, nenhuma linha');
+test('fatos da leitura: trazem a categoria nomeada no topo do e-mail', () => {
+  // weeklyData: total em queda, Cinema −R$ 50,00 ⇒ a queda é Cinema.
+  assert.match(weeklyReadingFacts(weeklyData()), /Maior queda vs semana anterior: Cinema \(−R\$\u00a050,00\)/);
+  const up = { ...weeklyData(), delta: 20000, pct: 20 };
+  assert.match(weeklyReadingFacts(up), /Maior alta vs semana anterior: Supermercado \(\+R\$\u00a0100,00\)/);
+  const semQueda = { ...weeklyData(), prev: { byName: { Supermercado: 1000, Cinema: 1000 } } };
+  assert.doesNotMatch(weeklyReadingFacts(semQueda), /Maior (alta|queda)/, 'nada caiu, nenhuma linha');
 });
 
 test('semanal: "R$" da leitura não se separa do valor na quebra de linha', () => {

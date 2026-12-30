@@ -243,7 +243,7 @@ const KNOWN = {
   // Rótulo truncado sem tooltip nas grades e cabeçalhos.
   'texto cortado sem alternativa': {
     '/forecast': [
-      '#fc-grade span.trunc', '#fc-oneoffs span.num', '#fc-oneoffs span.num.prv',
+      '#fc-oneoffs span.num', '#fc-oneoffs span.num.prv',
       '#fc-prj-table span.num.prv', '#fc-prj-table span.trunc',
     ],
     '/relatorios': [

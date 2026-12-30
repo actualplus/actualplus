@@ -609,13 +609,15 @@ async function refreshBudget() {
 // virada do dia — mesma âncora de `scripts/envelope-migration.js`.
 const LEDGER_END = new Date(9999, 11, 31);
 
-async function fetchBalances() {
+/** @param {Date} [through] Último dia incluído no saldo. */
+async function fetchBalances(through) {
   if (config.actualBudget.directDbPath) {
+    const cutoff = through ? dates.abDateInt(through) : null;
     const result = {};
     for (const acct of config.actualBudget.accounts) {
       const row = withDb(db => db.prepare(
-        'SELECT COALESCE(SUM(amount), 0) AS balance FROM transactions WHERE acct = ? AND isParent = 0 AND tombstone = 0'
-      ).get(acct.id));
+        'SELECT COALESCE(SUM(amount), 0) AS balance FROM transactions WHERE acct = ? AND isParent = 0 AND tombstone = 0 AND (? IS NULL OR date <= ?)'
+      ).get(acct.id, cutoff, cutoff));
       result[acct.id] = { name: acct.name, balance: row ? row.balance : 0 };
     }
     return result;
@@ -624,7 +626,7 @@ async function fetchBalances() {
   const result = {};
   for (const acct of config.actualBudget.accounts) {
     try {
-      result[acct.id] = { name: acct.name, balance: await ab.getAccountBalance(acct.id, LEDGER_END) };
+      result[acct.id] = { name: acct.name, balance: await ab.getAccountBalance(acct.id, through || LEDGER_END) };
     } catch (e) {
       warn(`  ⚠️  saldo de ${acct.name} indisponível: ${errMsg(e)}`);
       result[acct.id] = { name: acct.name, balance: null };

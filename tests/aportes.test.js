@@ -66,7 +66,7 @@ test('scheduledAportesForMonth: soma o aporte agendado de cada zona no mês', ()
   const result = scheduledAportesForMonth(db, '2026-08', PLAN_CONFIG);
   assert.equal(result.investment, 30000);
   assert.equal(result.savings, 60000);
-  assert.deepEqual(result.categoryIds, { investment: 'cat_inv', savings: 'cat_res' });
+  assert.deepEqual(result.categoryIds, { investment: ['cat_inv'], savings: ['cat_res'] });
 });
 
 // O caso que define a âncora. Assim que o aporte de agosto dispara, o Actual
@@ -167,7 +167,7 @@ test('scheduledAportesForMonth: categoria configurada que não existe degrada pa
     savingsCategoryName: 'Outra Que Não Existe',
   });
   assert.equal(result.investment, 0);
-  assert.deepEqual(result.categoryIds, { investment: null, savings: null });
+  assert.deepEqual(result.categoryIds, { investment: [], savings: [] });
 });
 
 // Ocorrência única: o Actual grava uma data ISO crua em vez de regra JSON, e aí
@@ -186,8 +186,8 @@ test('scheduledAportesForMonth: aporte de ocorrência única conta só no seu m�
 test('resolveAporteCategoryIds: resolve por nome exato de categoria', () => {
   const db = makeDb();
   assert.deepEqual(resolveAporteCategoryIds(db, PLAN_CONFIG),
-    { investment: 'cat_inv', savings: 'cat_res' });
-  assert.deepEqual(resolveAporteCategoryIds(db, {}), { investment: null, savings: null });
+    { investment: ['cat_inv'], savings: ['cat_res'] });
+  assert.deepEqual(resolveAporteCategoryIds(db, {}), { investment: [], savings: [] });
 });
 
 test('resolveAporteCategoryIds: referência por ID acompanha categoria renomeada', () => {
@@ -196,7 +196,7 @@ test('resolveAporteCategoryIds: referência por ID acompanha categoria renomeada
   assert.deepEqual(resolveAporteCategoryIds(db, {
     investmentCategoryName: { id: 'cat_inv', rotulo: '📈 Investimentos', tipo: 'categoria' },
     savingsCategoryName: { id: 'cat_res', rotulo: '🐷 Reserva', tipo: 'categoria' },
-  }), { investment: 'cat_inv', savings: 'cat_res' });
+  }), { investment: ['cat_inv'], savings: ['cat_res'] });
 });
 
 // ─── aporteSchedulesPresent: presença, não ocorrência no mês ────────────────

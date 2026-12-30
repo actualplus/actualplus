@@ -14,13 +14,9 @@ const {
   markBudgetDownloadRun, markBudgetDownloadFailure,
   isBankQuietHours,
   shouldEmitWeeklyReport, markWeeklyReportSent,
-  shouldSendBudgetForecastEmail, markBudgetForecastEmailSent,
-  shouldSendMonthlyEmail, markMonthlyEmailSent,
-  shouldSendBig4Email, markBig4EmailSent,
-  shouldSendMonthlySpendingReport, markMonthlySpendingReportSent,
+  closedReportPeriod, initPeriodicEmails, dueReportPeriod, markReportPeriodSent,
   shouldSendDailyEmail, markDailyEmailSent,
   shouldSendMorningBriefing, markMorningBriefingSent,
-  shouldSendWeeklyEmailReport, markWeeklyEmailSent,
   isReportLate, computeMissedReports, shouldNotifyMissedReports, markMissedReportsNotified,
   buildMonthlyReport, buildWeeklyReport, todayStr,
   buildSyncFingerprint, fingerprintDiff: _fingerprintDiff,
@@ -52,7 +48,7 @@ const {
   normalizeFinancialProfile, resolveFinancialProfiles, financialProfileStore,
   fetchTodaySchedules, fetchOverdueSchedules,
   fetchDebtTimeline, detectCashFlowPivots, computeIncomeTarget,
-  fetchIncomeBreakdown, nextIncomeSchedule,
+  fetchIncomeBreakdown, fetchMonthExclusions, nextIncomeSchedule,
   fetchTodayTransactions, buildDaySummary, extractUncategorized,
   applyCategorizations,
   linkSelfTransfers,
@@ -301,33 +297,39 @@ function setFlags(flags) {
 
 // ─── HELPERS ──────────────────────────────────────────────────────────────────
 
-async function sendBig4ReportEmail(budgetContextByMonth = null) {
+async function _reportSnapshots(cached, months) {
+  if (months.every(month => cached?.has(month))) return cached;
+  try { return (await loadBudgetContext(months)).snapshots; }
+  catch (e) {
+    warn(`⚠️  Contexto do orçamento do relatório indisponível: ${errMsg(e)}`);
+    return cached;
+  }
+}
+
+function _lastClosedMonth() {
+  return closedReportPeriod('monthly', dates.isoDateBRT()).slice(0, 7);
+}
+
+async function sendBig4ReportEmail(budgetContextByMonth = null, monthStr = _lastClosedMonth(), through = undefined) {
   const { sendBig4Report } = require('../email');
-  // Sai no dia 1 do mês sobre o mês anterior JÁ FECHADO: 12 meses completos
-  // terminando no mês passado, sem o mês corrente. Diverge de propósito da
-  // página CSP da web (daemon/pagedata.js), que mostra 12 meses + corrente ao
-  // vivo — o e-mail é o retrato do mês fechado.
+  // Doze meses fechados, terminando no mês da edição.
   const monthsBack = 12;
+  const referenceDate = dates.parseIso(dates.addMonths(monthStr + '-01', 1));
+  const months = Array.from({ length: monthsBack }, (_, index) =>
+    dates.monthKey(dates.monthsAgo(referenceDate, monthsBack - index)));
   log(`📊 Gerando relatório do Plano Consciente — últimos ${monthsBack} meses fechados...`);
 
-  if (!budgetContextByMonth) {
-    const now = new Date();
-    const months = Array.from({ length: monthsBack }, (_, index) =>
-      dates.monthKey(dates.monthsAgo(now, monthsBack - index)));
-    try { budgetContextByMonth = (await loadBudgetContext(months)).snapshots; }
-    catch (e) { warn(`⚠️  contexto Plano Consciente indisponível: ${errMsg(e)}`); }
-  }
+  budgetContextByMonth = await _reportSnapshots(budgetContextByMonth, months);
   const big4History = await fetchBig4History(monthsBack, big4Cfg(), {
-    includeCurrentMonth: false,
-    budgetContextByMonth,
+    includeCurrentMonth: false, referenceDate, budgetContextByMonth,
   });
 
   let reserveHealth = null;
   try {
-    const avgSpending = fetchAvgMonthlySpending(config.limits.avgSpendingMonths);
+    const avgSpending = fetchAvgMonthlySpending(config.limits.avgSpendingMonths, referenceDate);
     reserveHealth = await computeReserveHealth({
       savingsAccountName:  aporteAccountNames().savingsName,
-      avgSpending,
+      avgSpending, through,
       reserveTargetMonths: config.actualBudget.reserveTargetMonths,
     });
   } catch (e) { warn(`⚠️  Reserve health não calculada: ${errMsg(e)}`); }
@@ -336,22 +338,17 @@ async function sendBig4ReportEmail(budgetContextByMonth = null) {
     log('📧 [dry-run] Relatório Plano Consciente não enviado.');
   } else {
     await sendBig4Report(config.email, { ...big4History, reserveHealth }, emailLocaleContext());
-    _recordReportEmail('big4', { date: dates.monthKey(dates.monthsAgo(new Date(), 1)) });
+    _recordReportEmail('big4', { date: monthStr });
   }
 }
 
-async function sendMonthlySpendingReportEmail(budgetContextByMonth = null) {
+async function sendMonthlySpendingReportEmail(budgetContextByMonth = null, monthStr = _lastClosedMonth()) {
   const { sendMonthlySpendingReport } = require('../email');
-  // Mês anterior JÁ FECHADO — sai no dia 1, junto do e-mail mensal.
-  // Mês fechado ⇒ `partial` é false e `scheduledIncome` é ignorado rio abaixo.
-  const monthStr = dates.monthKey(dates.monthsAgo(new Date(), 1));
   log(`📊 Gerando relatório "Orçado vs Realizado" — ${monthStr}...`);
-  if (!budgetContextByMonth) {
-    try { budgetContextByMonth = (await loadBudgetContext([monthStr])).snapshots; }
-    catch (e) { warn(`⚠️  contexto de despesas indisponível: ${errMsg(e)}`); }
-  }
-  const budgetSnapshot = budgetContextByMonth?.get?.(monthStr) || budgetContextByMonth?.[monthStr] || null;
-  const data = fetchMonthlySpendingReport(monthStr, undefined, 0, { budgetSnapshot });
+  const snapshots = await _reportSnapshots(budgetContextByMonth, [monthStr]);
+  const budgetSnapshot = snapshots?.get(monthStr) || null;
+  const referenceDate = dates.parseIso(dates.addMonths(monthStr + '-01', 1));
+  const data = fetchMonthlySpendingReport(monthStr, undefined, 0, { budgetSnapshot, referenceDate });
   if (!DRY_RUN) {
     await sendMonthlySpendingReport(config.email, data, emailLocaleContext());
     _recordReportEmail('spending', { date: monthStr });
@@ -364,6 +361,7 @@ function _attachMonthlyExtras(reportData, monthlyExtras) {
   reportData.big4          = monthlyExtras.big4;
   reportData.fixedRatio    = monthlyExtras.fixedRatio;
   reportData.reserveHealth = monthlyExtras.reserveHealth;
+  reportData.avgSpending   = monthlyExtras.avgSpending;
   reportData.recurring     = monthlyExtras.recurring;
   reportData.achievements  = monthlyExtras.achievements;
 }
@@ -517,6 +515,8 @@ async function doBankSync(ctx) {
   ctx.missedReports = computeMissedReports(loadState());
 
   const now = new Date();
+  ctx.periodicEmailTickAt = now;
+  if (!SKIP_SYNC && !DRY_RUN) initPeriodicEmails(now);
   const quiet = isBankQuietHours(now, config.limits.bankQuietStart, config.limits.bankQuietEnd);
 
   if (SKIP_SYNC) {
@@ -1838,7 +1838,9 @@ async function doScheduleCheck(ctx) {
     if (todaySchedules.length > 0) {
       ctx.scheduleInfo = {
         isFirstRun: ctx.isFirstRunToday,
-        schedules: todaySchedules.map(s => ({ name: s.name, amount: s.amount, paid: s.paid })),
+        schedules: todaySchedules.map(s => ({
+          name: s.name, amount: s.amount, paid: s.paid, transfer: s.transfer,
+        })),
       };
       const pending = todaySchedules.filter(s => !s.paid);
       if (pending.length > 0) {
@@ -2164,6 +2166,7 @@ async function doForwardLooking(ctx) {
       ctx.incomeBreakdown = fetchIncomeBreakdown(ctx.budgetMonth.month, {
         snapshot,
         schedules: ctx.monthSchedules,
+        openings: snapshot ? fetchMonthExclusions(ctx.budgetMonth.month).openings : undefined,
       });
       const received = ctx.incomeBreakdown.reduce((sum, row) => sum + (row.received || 0), 0);
       const budgeted = ctx.incomeBreakdown.reduce((sum, row) => sum + (row.budgeted || 0), 0);
@@ -2254,60 +2257,85 @@ function _ptaxAtual(ctx) {
   return require('../actual/indicadores.js').dolarPtax({ document: ctx.indicadores || undefined })?.value ?? null;
 }
 
+/** @param {'monthly'|'big4'|'spending'|'budget'|'weekly'} report */
+function _scheduledEmail(ctx, report) {
+  const imported = ctx.bankSync?.importCompleted;
+  if (ANY_EMAIL_FLAG || imported === undefined || !config.email.smtpHost || !wantsChannel(report, 'email')) return null;
+  return dueReportPeriod(report, ctx.periodicEmailTickAt, { importFailed: !imported });
+}
+
+async function _sendExecutiveEmail(ctx, reportMonthStr, period) {
+  const { sendExecutiveReport } = require('../email');
+  const [year, month] = reportMonthStr.split('-').map(Number);
+  const snapshots = period
+    ? await _reportSnapshots(ctx.budgetContext?.snapshots, [reportMonthStr])
+    : ctx.budgetContext?.snapshots;
+  const reportData = fetchExecutiveReportData(year, month, {
+    investmentAccountName: aporteAccountNames().investmentName,
+    savingsAccountName: aporteAccountNames().savingsName,
+    budgetSnapshot: snapshots?.get(reportMonthStr) || null,
+    asOfDate: period ? dates.abDateInt(dates.parseIso(dates.addDays(period, 1))) : null,
+  });
+  const indicators = require('../actual/indicadores.js');
+  reportData.mercado = period ? indicators.readIndicatorsAsOf(year, month) : indicators.readIndicators();
+  const through = period ? dates.parseIso(period) : undefined;
+  const extras = through ? await fetchMonthlyReportExtras({
+    ...big4Cfg(), year, month, through,
+    investmentTarget: config.actualBudget.investmentTarget,
+    savingsTarget: config.actualBudget.savingsTarget,
+    reserveTargetMonths: config.actualBudget.reserveTargetMonths,
+    budgetContextByMonth: snapshots,
+  }).catch(e => {
+    warn(`⚠️  Contexto do Executivo mensal indisponível: ${errMsg(e)}`);
+    return null;
+  }) : ctx.monthlyExtras;
+  if (extras) {
+    _attachMonthlyExtras(reportData, extras);
+    reportData.goalProgress = extras.goalProgress;
+    reportData.savingsGoalProgress = extras.savingsGoalProgress;
+    const balances = through ? await fetchBalances(through) : ctx.onBudgetBalances;
+    const ptax = through ? indicators.dolarPtax({ document: reportData.mercado })?.value : _ptaxAtual(ctx);
+    reportData.netWorth = buildNetWorthSnapshot(balances, through ? {} : ctx.offBudgetBalances,
+      ctx.netWorthHistory, through || new Date(), { ptax });
+  }
+  reportData.reading = await _executiveReading(ctx, reportData);
+  if (DRY_RUN) {
+    log('📧 [dry-run] Relatório executivo não enviado.');
+    return;
+  }
+  await sendExecutiveReport(config.email, reportData, emailLocaleContext());
+  if (period) markReportPeriodSent('monthly', period);
+  _emailSent(ctx, 'monthly');
+  _recordReportEmail('monthly', { date: reportMonthStr });
+}
+
 async function doExecutiveReport(ctx) {
   if (MORNING_ONLY) return;
 
-  if ((FORCE_MONTHLY || (!ANY_EMAIL_FLAG && shouldSendMonthlyEmail())) && config.email.smtpHost && wantsChannel('monthly', 'email')) {
-    try {
-      const { sendExecutiveReport } = require('../email');
-      const now         = new Date();
-      const curMonth1   = now.getMonth() + 1;
-      const reportMonth = curMonth1 === 1 ? 12 : curMonth1 - 1;
-      const reportYear  = curMonth1 === 1 ? now.getFullYear() - 1 : now.getFullYear();
-      const reportMonthStr = `${reportYear}-${String(reportMonth).padStart(2, '0')}`;
-      const reportData  = fetchExecutiveReportData(reportYear, reportMonth, {
-        investmentAccountName: aporteAccountNames().investmentName,
-        savingsAccountName:    aporteAccountNames().savingsName,
-        budgetSnapshot: ctx.budgetContext?.snapshots?.get?.(reportMonthStr) || null,
-      });
-      reportData.mercado = require('../actual/indicadores.js').readIndicators();
-      if (ctx.monthlyExtras) {
-        _attachMonthlyExtras(reportData, ctx.monthlyExtras);
-        reportData.goalProgress        = ctx.monthlyExtras.goalProgress;
-        reportData.savingsGoalProgress = ctx.monthlyExtras.savingsGoalProgress;
-        reportData.netWorth = buildNetWorthSnapshot(ctx.onBudgetBalances, ctx.offBudgetBalances, ctx.netWorthHistory, new Date(),
-          { ptax: _ptaxAtual(ctx) });
-      }
-      reportData.reading = await _executiveReading(ctx, reportData);
-      if (!DRY_RUN) {
-        await sendExecutiveReport(config.email, reportData, emailLocaleContext());
-        _emailSent(ctx, 'monthly');
-        _recordReportEmail('monthly', { date: reportMonthStr });
-        if (!FORCE_MONTHLY) markMonthlyEmailSent();
-      } else {
-        log('📧 [dry-run] Relatório executivo não enviado.');
-      }
-    } catch (e) { warn(`⚠️  E-mail Executivo mensal falhou: ${errMsg(e)}`); }
+  const monthly = _scheduledEmail(ctx, 'monthly');
+  if (monthly || (FORCE_MONTHLY && config.email.smtpHost && wantsChannel('monthly', 'email'))) {
+    try { await _sendExecutiveEmail(ctx, monthly?.slice(0, 7) || _lastClosedMonth(), monthly); }
+    catch (e) { warn(`⚠️  E-mail Executivo mensal falhou: ${errMsg(e)}`); }
   }
 
-  if (!ANY_EMAIL_FLAG && shouldSendBig4Email() && config.email.smtpHost && wantsChannel('big4', 'email')) {
+  const big4 = _scheduledEmail(ctx, 'big4');
+  if (big4) {
     try {
-      await sendBig4ReportEmail(ctx.budgetContext?.snapshots || null);
-      // O envio é suprimido dentro de sendBig4ReportEmail sob DRY_RUN — a
-      // marcação também, senão o dry-run carimba o gate e o e-mail que só
-      // existe 1×/mês nunca sai (idem bloco do relatório executivo acima).
-      if (!DRY_RUN) markBig4EmailSent();
+      await sendBig4ReportEmail(ctx.budgetContext?.snapshots || null, big4.slice(0, 7), dates.parseIso(big4));
+      if (!DRY_RUN) markReportPeriodSent('big4', big4);
     } catch (e) { warn(`⚠️  Email do relatório Plano Consciente falhou: ${errMsg(e)}`); }
   }
 
-  if (!ANY_EMAIL_FLAG && shouldSendMonthlySpendingReport() && config.email.smtpHost && wantsChannel('spending', 'email')) {
+  const spending = _scheduledEmail(ctx, 'spending');
+  if (spending) {
     try {
-      await sendMonthlySpendingReportEmail(ctx.budgetContext?.snapshots || null);
-      if (!DRY_RUN) markMonthlySpendingReportSent();
+      await sendMonthlySpendingReportEmail(ctx.budgetContext?.snapshots || null, spending.slice(0, 7));
+      if (!DRY_RUN) markReportPeriodSent('spending', spending);
     } catch (e) { warn(`⚠️  Email do relatório de despesas mensais falhou: ${errMsg(e)}`); }
   }
 
-  if ((FORCE_BUDGET || (!ANY_EMAIL_FLAG && shouldSendBudgetForecastEmail())) && config.email.smtpHost && wantsChannel('budget', 'email')) {
+  const budget = _scheduledEmail(ctx, 'budget');
+  if (budget || (FORCE_BUDGET && config.email.smtpHost && wantsChannel('budget', 'email'))) {
     try {
       const { sendBudgetForecastReport } = require('../email');
       // A mesma leitura da página Projeção. Sem o contexto o e-mail ainda sai,
@@ -2317,9 +2345,9 @@ async function doExecutiveReport(ctx) {
         e => warn(`⚠️  Contexto Envelope do email de forecast indisponível: ${errMsg(e)}`));
       if (!DRY_RUN) {
         await sendBudgetForecastReport(config.email, data, emailLocaleContext());
+        if (budget) markReportPeriodSent('budget', budget);
         _emailSent(ctx, 'budget');
         _recordReportEmail('budget');
-        if (!FORCE_BUDGET) markBudgetForecastEmailSent();
       } else {
         log('📧 [dry-run] Relatório de orçamento/forecast não enviado.');
       }
@@ -2357,16 +2385,25 @@ async function doWeeklyReview(ctx) {
     } catch (e) { warn(`⚠️  Email do resumo diário falhou: ${errMsg(e)}`); }
   }
 
-  if ((FORCE_WEEKLY || (!ANY_EMAIL_FLAG && shouldSendWeeklyEmailReport())) && config.email.smtpHost && wantsChannel('weekly', 'email')) {
+  const weekly = _scheduledEmail(ctx, 'weekly');
+  if (weekly || (FORCE_WEEKLY && config.email.smtpHost && wantsChannel('weekly', 'email'))) {
     try {
       const { sendWeeklyReport } = require('../email');
-      const weeklyData = fetchWeeklyReportData(todayStr(), big4Cfg(), { budgetSnapshot });
+      const close = weekly || closedReportPeriod('weekly', dates.isoDateBRT());
+      const month = close.slice(0, 7);
+      const snapshots = await _reportSnapshots(ctx.budgetContext?.snapshots, [month]);
+      const weeklyData = fetchWeeklyReportData(dates.addDays(close, 1), big4Cfg(), {
+        budgetSnapshot: snapshots?.get(month) || null,
+      });
+      weeklyData.dataNotice = { pluggyStale: ctx.bankSync?.importCompleted === false };
       weeklyData.reading = await _weeklyReading(ctx, weeklyData);
       if (!DRY_RUN) {
         await sendWeeklyReport(config.email, weeklyData, emailLocaleContext());
+        if (weekly) markReportPeriodSent('weekly', weekly);
         _emailSent(ctx, 'weekly');
-        _recordReportEmail('weekly', { date: todayStr() });
-        if (!FORCE_WEEKLY) markWeeklyEmailSent();
+        _recordReportEmail('weekly', {
+          date: close, href: `/transacoes?de=${weeklyData.startDate}&ate=${close}`,
+        });
       } else {
         log('📧 [dry-run] Resumo semanal não enviado.');
       }
@@ -2406,7 +2443,7 @@ async function _weeklyReading(ctx, weeklyData) {
   if (!llmConfigured(config.llm)) return null;
   const context = createLocaleContext(config.localization.locale);
   try {
-    weeklyData.outliers = fetchOutliers().items;
+    weeklyData.outliers = fetchOutliers(dates.parseIso(dates.addDays(weeklyData.endDate, -1)), { days: 7 }).items;
   } catch (e) {
     warn(`⚠️  Compras fora do padrão indisponíveis para a leitura da semana: ${errMsg(e)}`);
   }

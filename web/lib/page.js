@@ -140,12 +140,34 @@ function _showFailure(refs, context, text, retry, options = {}) {
 }
 
 /**
+ * `ready` é um recurso de que o desenho depende (Chart.js), pedido em paralelo com os dados:
+ * o desenho espera os dois, inclusive o da revalidação, e a falha dele mostra `readyError`
+ * com "tentar de novo". Revalidação de um load antigo não desenha.
+ * @param {Promise<unknown>|undefined} resource @param {(data: unknown) => void} paint
+ * @param {() => boolean} current
+ */
+function _readyGate(resource, paint, current) {
+  const ready = resource ? resource.then(() => true, () => false) : null;
+  /** @param {unknown} data */
+  const repaint = data => {
+    if (current() && /** @type {{ok?: boolean}|null} */ (data)?.ok) paint(data);
+  };
+  /** @param {unknown} data */
+  const onUpdate = data => {
+    if (ready) void ready.then(ok => { if (ok) repaint(data); });
+    else repaint(data);
+  };
+  return { ready, onUpdate };
+}
+
+/**
  * Carregador com guarda de geração. Cada `load()` invalida os anteriores, de
  * modo que uma resposta lenta de um mês antigo nunca pinta por cima do atual.
  * @param {PageRefs} refs
  * @returns {{ load: <Url extends import('../data-contract').CacheUrl>(url: Url, opts: {
  *             onData: (json: import('../data-contract').DataSuccess<Url>, fresh?: boolean) => void,
- *             retry: () => void, usable?: (data: import('../data-contract').DataResponse<Url>) => boolean}) => Promise<void>,
+ *             retry: () => void, usable?: (data: import('../data-contract').DataResponse<Url>) => boolean,
+ *             ready?: Promise<unknown>, readyError?: string}) => Promise<void>,
  *             invalidate: () => void, isCurrent: (token: number) => boolean, token: () => number,
  *             fail: (message: string, retry: () => void) => void }}
  */
@@ -204,18 +226,18 @@ function createPageLoader(refs) {
         fail(text, opts.retry, options);
       };
 
+      const gate = _readyGate(opts.ready, fresh => paint(
+        /** @type {import('../data-contract').DataSuccess<typeof url>} */ (fresh), true),
+      () => token === generation);
       try {
         /** @type {{data: import('../data-contract').DataResponse<typeof url>|null, fromCache: boolean}} */
         const result = await cachedFetch(url, {
           usable: opts.usable,
-          onUpdate: fresh => {
-            if (token !== generation) return;   // revalidação de um load antigo
-            /** @type {import('../data-contract').DataResponse<typeof url>} */
-            const response = fresh;
-            if (response && response.ok) paint(response, true);
-          },
+          onUpdate: gate.onUpdate,
         });
+        const missing = gate.ready && !(await gate.ready);
         if (token !== generation) return;
+        if (missing) { failLoad(opts.readyError ?? ''); return; }
 
         if (!result || !result.data) {
           failLoad(message('states.loadError', 'Erro: desconhecido'));

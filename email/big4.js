@@ -5,7 +5,7 @@ const config                                    = require('../config/config.js')
 const { createRenderers, createFormatters, fmtPct, fmtPp, esc, getTheme, FS, FW, isPillarUnavailable, fmtReserveCoverage } = require('./theme.js');
 const FormatShared = require('../lib/format-shared.js');
 const { adherenceStanding, isNoCommitmentPillar, pillarLabel } = FormatShared;
-const { BIG4_COLORS, generateBig4ChartImages } = require('./charts.js');
+const { BIG4_COLORS, generateBig4ChartImages, monthsWithData } = require('./charts.js');
 const { send }                                  = require('./transport.js');
 const { createEmailDocument, renderTextDocument } = require('./document.js');
 const { big4ReferenceNote } = require('./big4-reference.js');
@@ -60,7 +60,7 @@ function _historyPeriodLabel(months, m = _big4Helpers(null)) {
 }
 
 function _periodContext(data, m = _big4Helpers(null)) {
-  const months = data.history || [];
+  const months = monthsWithData(data.history);
   const curr = months.find(month => month.partial) || months[months.length - 1] || null;
   const prev = curr
     ? months.slice(0, months.indexOf(curr)).reverse().find(month => !month.partial) || null
@@ -401,7 +401,7 @@ function _buildBig4ReserveHtml(r, t, rh, m) {
       : m.t('reserve.buildingPill', 'Em construção');
   const meter = r.renderMeter({ pct: Math.max(2, Math.min(100, rh.pct)), color: rh.complete ? t.seg.res : t.warning.accent });
   return r.sectionCard({
-    title: m.t('reserve.emergencyTitle', 'Reserva de emergência (hierarquia Ramit)'),
+    title: m.t('reserve.emergencyTitle', 'Reserva de emergência'),
     content: `<table width="100%" cellpadding="0" cellspacing="0" role="presentation"><tr>
         <td style="font-size:${FS.title}px;font-weight:${FW.extrabold};color:${t.text.primary}">${m.fmtReserveCoverage(rh.currentMonths, rh.targetMonths)}</td>
         <td style="text-align:right">${r.pill(pillLabel, status)}</td>
@@ -579,7 +579,7 @@ function buildBig4ReportDocument(data, charts, theme, { publicUrl = '', context 
   const subject = _big4Subject(data, m);
   const PILLAR_DEF = _pillarDefinitions(data.hasGuiltFree, m);
   const { curr, prev, currShort, prevShort } = _periodContext(data, m);
-  const periodLbl = _historyPeriodLabel(data.history || [], m);
+  const periodLbl = _historyPeriodLabel(monthsWithData(data.history), m);
   const currEvaluable = _isEvaluablePeriod(curr);
   const currOk = PILLAR_DEF.filter(pillar => curr?.[pillar.key]?.ok).length;
   // Denominador conta só o que dá para medir — `_aggregateBig4` já faz isso

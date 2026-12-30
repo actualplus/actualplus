@@ -138,8 +138,8 @@ function getTheme({ generatedAt, quote } = {}) {
     borderSoft:  '#1b2334',   // trilho do medidor: --border aliviado (sem box-shadow no client)
     text: {
       primary:   '#dde6f2',   // --text
-      secondary: '#899fbe',   // --muted (nomes, texto de apoio)
-      tertiary:  '#899fbe',
+      secondary: '#a8b5c8',   // --text2 (nomes, texto de apoio)
+      tertiary:  '#899fbe',   // --muted
       muted:     '#899fbe',   // --muted (eyebrows/labels)
       faint:     '#7392b8',   // --nav-txt (menor texto legível; era o --text2 até ele clarear)
       total:     '#899fbe',
@@ -194,7 +194,8 @@ function getTheme({ generatedAt, quote } = {}) {
     tealL:   '#2dd4bf',                           // --teal-l
     purpleL: '#a78bfa',                           // --purple-l
     valPos:  '#4ade80',        // --val-pos (--green-l)
-    valNeg:  '#f87171',        // --val-neg (--red-h)
+    valNeg:  '#f87171',        // --val-neg (--red-h): só problema
+    valOut:  '#dba3a7',        // --val-out: saída comum
     // Badge de status. Fundo = tom do status a 22% sobre --surface2, já composto
     // em hex (Outlook não faz alpha): ok --green, warn --amber-l, bad --red-h,
     // info --accent, mute --muted. Texto --green-txt/--amber-txt/--red-txt ou
@@ -469,6 +470,19 @@ function _raiseBadgeHtml(t, f, tr, raise) {
     <span style="display:inline-block;background:${t.raise.bg};color:${t.raise.ink};border-radius:999px;padding:6px 12px;font-size:${FS.body}px;font-weight:${FW.bold};line-height:${LH.snug};white-space:nowrap">${esc(badge)}</span>
     <p style="margin:6px 0 0;font-size:${FS.small}px;color:${t.text.secondary};line-height:${LH.snug}">${esc(text)}</p>
   </td></tr></table>`;
+}
+
+/** Cor de lançamento (docs/DESIGN.md): entrada verde, saída `valOut`;
+ * transferência e zero sem cor. @param {any} t @param {number} value @param {boolean} transfer */
+function _flowColor(t, value, transfer) {
+  if (transfer || value === 0) return t.text.primary;
+  return value < 0 ? t.valOut : t.valPos;
+}
+
+/** `keepWords`: quebra só entre palavras — `anywhere` deixa a coluna encolher
+ * até partir "Jan/27" e "Alimentação" no meio. @param {{keepWords?: boolean}} col */
+function _wrapFor(col) {
+  return col.keepWords ? 'overflow-wrap:break-word;word-break:normal;' : WRAP;
 }
 
 function _makeBaseRenderers(t, publicUrl = '', f = LEGACY_FORMATTERS, tr = _legacyTr, context = null) {
@@ -763,8 +777,8 @@ function _makeBaseRenderers(t, publicUrl = '', f = LEGACY_FORMATTERS, tr = _lega
   // ── Componentes espelhados do web (padrão de tabelas/dataviz 2026-07) ──────
 
   // Valor monetário com sinal — semântica única +/- (--val-pos/--val-neg).
-  const signedAmount = v =>
-    `<span style="color:${v < 0 ? t.valNeg : t.valPos};font-weight:${FW.bold};white-space:nowrap">${v < 0 ? '−' : '+'}${fmt(v)}</span>`;
+  const signedAmount = (v, { transfer = false } = {}) =>
+    `<span style="color:${_flowColor(t, v, transfer)};font-weight:${FW.bold};white-space:nowrap">${v < 0 ? '−' : '+'}${fmt(v)}</span>`;
 
   // Badge de status: glifo + palavra, caixa normal, sem borda. O glifo é a
   // codificação secundária (a cor nunca é o único canal) e sai do tom — ✓ ok,
@@ -868,7 +882,7 @@ function _makeBaseRenderers(t, publicUrl = '', f = LEGACY_FORMATTERS, tr = _lega
     // só tinha atravessado pela metade. `num` sai em cellAttrs, e não solto no
     // template, para continuar valendo a regra de uma fonte só por coluna.
     const cellAttrs = (col, i) => {
-      const align = col.align === 'right' ? 'text-align:right;white-space:nowrap;' : `text-align:left;${WRAP}`;
+      const align = col.align === 'right' ? 'text-align:right;white-space:nowrap;' : `text-align:left;${_wrapFor(col)}`;
       const num   = col.align === 'right' ? 'font-variant-numeric:tabular-nums;' : '';
       const width = col.width ? `width:${col.width}px;` : '';
       const pad   = i === 0 ? 'padding:6px 8px 6px 0' : 'padding:6px 0 6px 8px';
@@ -964,7 +978,8 @@ function _makeBaseRenderers(t, publicUrl = '', f = LEGACY_FORMATTERS, tr = _lega
 
     const legendRow = (swatch, label, total) => `<tr>
       <td style="${WRAP}padding:7px 0;font-size:${FS.small}px;color:${t.text.secondary}">${swatch}${esc(label)}</td>
-      <td style="padding:7px 0 7px 8px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:${FS.small}px;color:${t.text.primary};font-weight:${FW.bold}">${fmt(total)} <span style="font-weight:${FW.normal};color:${t.text.muted}">${esc(share(total))}%</span></td>
+      <td style="padding:7px 0 7px 8px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:${FS.small}px;color:${t.text.primary};font-weight:${FW.bold}">${fmt(total)}</td>
+      <td width="40" style="width:40px;padding:7px 0 7px 12px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:${FS.small}px;color:${t.text.muted}">${esc(share(total))}%</td>
     </tr>`;
     const swatch = color => `<span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${color};vertical-align:-1px;margin-right:8px"></span>`;
     const legendRows = shown.map(g => legendRow(swatch(bucketColor(buckets[g.name])), g.name, g.total)).join('')
@@ -989,8 +1004,7 @@ function _makeBaseRenderers(t, publicUrl = '', f = LEGACY_FORMATTERS, tr = _lega
   // Maiores categorias contra o período anterior, em HTML. Duas barras finas
   // por categoria na MESMA escala (o maior valor dos dois períodos), cada uma
   // com o valor impresso ao lado — o PNG de 800 px reduzido a 358 px deixava
-  // o rótulo do eixo com ~6 px. Sem gasto anterior, "novo": um "R$ 0,00" ao
-  // lado de uma barra vazia não diz nada que a palavra não diga melhor.
+  // o rótulo do eixo com ~6 px. Sem gasto anterior a frase diz isso, não "R$ 0,00".
   /**
    * @param {{ rows: Array<{name:string,curr:number,prev:number}>, labelCurr: string, labelPrev: string }} args
    */
@@ -1005,7 +1019,7 @@ function _makeBaseRenderers(t, publicUrl = '', f = LEGACY_FORMATTERS, tr = _lega
     const items = rows.map(row => `<table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="margin-bottom:12px">
       <tr><td colspan="2" style="${WRAP}font-size:${FS.small}px;color:${t.text.secondary}">${esc(row.name)}</td></tr>
       ${meterRow(row.curr, t.chart.barCurr, `<span style="font-size:${FS.small}px;font-weight:${FW.bold};color:${t.text.primary}">${fmtPlain(row.curr)}</span>`)}
-      ${meterRow(row.prev, t.chart.barPrev, `<span style="font-size:${FS.caption}px;color:${t.text.muted}">${row.prev > 0 ? fmt(row.prev) : tr('category.new', 'novo')}</span>`)}
+      ${meterRow(row.prev, t.chart.barPrev, `<span style="font-size:${FS.caption}px;color:${t.text.muted}">${row.prev > 0 ? fmt(row.prev) : `<span style="display:inline-block;white-space:normal">${tr('category.noPreviousSpending', 'sem gasto na semana anterior')}</span>`}</span>`)}
     </table>`).join('');
     const key = renderLegend([
       { label: labelCurr, color: t.chart.barCurr },
@@ -1286,12 +1300,11 @@ function overdraftChangeLines(current, atStart, context = null) {
  * @param {number} current @param {number} target @returns {string}
  */
 function fmtReserveCoverage(current, target, context = null) {
-  if (context) {
-    const months = (context.fmt?.fmtMonths || fmtMonths)(current);
-    const value = String(months).replace(/ (meses|months)$/, '');
-    return context.t('email:reserveCoverage', { value, target });
-  }
-  return `${fmtMonths(current).replace(/ meses$/, '')}/${target} meses`;
+  // Só o número: a unidade sai uma vez, concordando com o alvo ("0,0/1 mês").
+  const months = (context?.fmt?.fmtMonths || fmtMonths)(current);
+  const value = String(months).replace(/\s+\p{L}+$/u, '');
+  if (context) return context.t('email:reserveCoverage', { value, target, count: target });
+  return `${value}/${target} ${target === 1 ? 'mês' : 'meses'}`;
 }
 
 module.exports = {

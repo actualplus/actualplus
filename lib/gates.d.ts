@@ -49,14 +49,6 @@ export function shouldNotifyMissedReports(missed: MissedReportSig[], _now?: Date
 export function markMissedReportsNotified(missed: MissedReportSig[], _now?: Date): void;
 export function shouldEmitWeeklyReport(_now?: Date): boolean;
 export function markWeeklyReportSent(): void;
-export function shouldSendMonthlyEmail(_now?: Date): boolean;
-export function markMonthlyEmailSent(): void;
-export function shouldSendBig4Email(_now?: Date): boolean;
-export function markBig4EmailSent(): void;
-export function shouldSendMonthlySpendingReport(_now?: Date): boolean;
-export function markMonthlySpendingReportSent(_now?: Date): void;
-export function shouldSendBudgetForecastEmail(_now?: Date): boolean;
-export function markBudgetForecastEmailSent(_now?: Date): void;
 export function shouldSendDailyEmail(): boolean;
 export function markDailyEmailSent(): void;
 export function newImportIntegrityKeys(keys: string[], fingerprint: string | null): string[];
@@ -65,7 +57,13 @@ export function shouldSendMorningBriefing(_now?: Date): boolean;
 export function markMorningBriefingSent(): void;
 export function shouldSendPredictiveAlerts(sig: string): boolean;
 export function markPredictiveAlertsSent(sig: string): void;
-export function shouldSendWeeklyEmailReport(_now?: Date): boolean;
-export function markWeeklyEmailSent(_now?: Date): void;
 export function wantsChannel(type: string, channel: string): boolean;
 export function parseMonthlyOf(str: string): { year: number; month: number } | null;
+
+type PeriodicEmail = 'weekly' | 'monthly' | 'big4' | 'spending' | 'budget';
+export function closedReportPeriod(report: PeriodicEmail, day: string): string;
+export function initPeriodicEmails(now?: Date): void;
+export function dueReportPeriod(
+  report: PeriodicEmail, now?: Date, options?: { importFailed?: boolean },
+): string | null;
+export function markReportPeriodSent(report: PeriodicEmail, period: string, now?: Date): void;

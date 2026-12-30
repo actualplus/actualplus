@@ -35,7 +35,7 @@ function _spendingArgs(themeOrOptions, maybeOptions) {
 }
 
 // ─── MONTHLY SPENDING REPORT — Orçado vs Realizado ───────────────────────────
-// Envia no último dia do mês (>= 20h) o dashboard de despesas vs orçado/receita.
+// Envia no dia 1, sobre o mês fechado: despesas vs orçado e receita.
 // Dados vindos de fetchMonthlySpendingReport() em actual/insights.js.
 
 const SPENDING_PREHEADER = 'Onde o orçamento funcionou e onde houve desvios.';
@@ -217,6 +217,7 @@ function _buildIncomeSection(t, r, income, m) {
   }
   const visibleCategories = income.categories.slice(0, 3);
   const rows = visibleCategories.map(c => {
+    if (!(c.budgeted > 0)) return _unbudgetedIncomeRow(t, c, m);
     const pct      = _pct(c.received, c.budgeted || c.received);
     const barColor = pct >= 95 ? t.valPos : t.warning.accent;
     // Recebido em cheio já se vê no próprio "X% recebido" à esquerda — sem
@@ -244,6 +245,14 @@ function _buildIncomeSection(t, r, income, m) {
     ? `<p style="margin:8px 0 0;font-size:${FS.caption}px;color:${t.text.muted}">${m.t('income.moreSources', overflow === 1 ? '+{{count}} outra fonte' : '+{{count}} outras fontes', { count: overflow })}</p>`
     : '';
   return r.sectionCard({ title: m.t('income.title', 'Receita — orçado vs recebido'), content: rows + overflowHtml });
+}
+
+/** Fonte sem orçado: não há percentual nem barra a calcular. */
+function _unbudgetedIncomeRow(t, category, m) {
+  return `<table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="margin-bottom:16px"><tr>
+    <td style="${WRAP}font-size:${FS.body}px;color:${t.text.secondary};vertical-align:top">${esc(category.name)}</td>
+    <td style="text-align:right;font-variant-numeric:tabular-nums;font-size:${FS.small}px;color:${t.text.muted}"><strong style="color:${t.text.primary}">${m.fmtPlain(category.received)}</strong> · ${esc(m.t('income.noBudget', 'sem orçamento'))}</td>
+  </tr></table>`;
 }
 
 // ─── SEÇÃO: BIG 4 ─────────────────────────────────────────────────────────────
@@ -350,6 +359,8 @@ function _topCategoryDeviations(bucket, mode = 'tracking') {
         : (category.budgeted ?? 0);
       const available = mode === 'envelope' ? category.available : null;
       if (spent === 0 && budgeted === 0 && (available == null || available === 0)) continue;
+      // "Maiores desvios" é só de quem saiu do orçado; no Envelope a seção lista estados.
+      if (mode !== 'envelope' && spent === budgeted) continue;
       categories.push({
         ...category,
         group: group.group,
@@ -624,13 +635,20 @@ function _big4TextLines(data, m) {
 
 /** Receita por fonte, como a seção do HTML. @param {any} income @param {any} m @returns {string[]} */
 function _incomeTextLines(income, m) {
-  const lines = [m.t('income.textReceived', 'Receita recebida: {{received}} de {{budgeted}} orçado.', {
-    received: m.fmtPlain(_bankReceived(income)), budgeted: m.fmt(income.budgeted ?? 0),
-  })];
+  const received = m.fmtPlain(_bankReceived(income));
+  const lines = [income.budgeted > 0
+    ? m.t('income.textReceived', 'Receita recebida: {{received}} de {{budgeted}} orçado.', {
+      received, budgeted: m.fmt(income.budgeted),
+    })
+    : m.t('income.textReceivedNoBudget', 'Receita recebida: {{received}}; sem orçamento.', { received })];
   for (const category of (income.categories || []).slice(0, 3)) {
-    lines.push(m.t('income.textSource', '{{name}}: {{received}} de {{budgeted}} orçado.', {
-      name: category.name, received: m.fmt(category.received), budgeted: m.fmt(category.budgeted),
-    }));
+    lines.push(category.budgeted > 0
+      ? m.t('income.textSource', '{{name}}: {{received}} de {{budgeted}} orçado.', {
+        name: category.name, received: m.fmt(category.received), budgeted: m.fmt(category.budgeted),
+      })
+      : m.t('income.textSourceNoBudget', '{{name}}: {{received}}; sem orçamento.', {
+        name: category.name, received: m.fmtPlain(category.received),
+      }));
   }
   return lines;
 }
@@ -686,6 +704,7 @@ function buildMonthlySpendingDocument(data, themeOrOptions = {}, maybeOptions = 
   });
 }
 
+// O envio agendado usa o mês fechado e ocorre no fim do primeiro dia útil.
 async function sendMonthlySpendingReport(emailConfig, data, context = null) {
   const resolved = resolveEmailContext(context);
   const m = _spendingHelpers(resolved);

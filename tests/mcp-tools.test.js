@@ -85,7 +85,7 @@ test('cada ferramenta publica título humano, descrição de leitura e documenta
 
 test('toda ferramenta responde com moeda BRL e no formato do outputSchema', async () => {
   const sources = fakeSources();
-  const args = { listar_favorecidos: { busca: 'pa' }, holerite_detalhe: { mes: '2026-05' }, irpf: { ano: '2026' }, irpf_deducoes: { ano: '2026' },
+  const args = { resumo_anual: { ano: '2026' }, listar_favorecidos: { busca: 'pa' }, holerite_detalhe: { mes: '2026-05' }, irpf: { ano: '2026' }, irpf_deducoes: { ano: '2026' },
     auditoria_fechamento: { mes: '2026-05', incluirAlteracoes: true },
     irpf_simular: { ano: '2026', scenarios: [{ id: 'a', label: 'Atual' }] }, lancamento_origem: { id: 't1' },
     automacao_trace: { transactionId: 't1' },

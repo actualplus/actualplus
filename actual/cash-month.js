@@ -12,7 +12,6 @@ const {
   fetchAporteFlow, fetchFlowRows, groupNet, monthWindow, summarizeFlows,
 } = require('./fluxo.js');
 const { resolveAccounts } = require('./accounts.js');
-const { resolveAporteCategoryIds } = require('./aportes.js');
 
 /** Primeiro dia do mês e do mês seguinte, em YYYYMMDD. @param {string} month */
 function janelaDoMes(month) {
@@ -55,12 +54,7 @@ function atividadeOperacional(db, month, now) {
 /** Os fluxos do mês que são receita ou despesa.
  * @param {any} db @param {string} month YYYY-MM @param {Date} now */
 function linhasOperacionais(db, month, now) {
-  const { from, to } = monthWindow(month, now);
-  const { investment, savings } = resolveAporteCategoryIds(db);
-  const aporteCatIds = new Set();
-  if (investment) aporteCatIds.add(investment);
-  if (savings) aporteCatIds.add(savings);
-  return fetchFlowRows(db, { from, to, aporteCatIds })
+  return fetchFlowRows(db, monthWindow(month, now))
     .filter(row => row.classe === 'receita' || row.classe === 'despesa');
 }
 

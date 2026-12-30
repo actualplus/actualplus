@@ -378,7 +378,7 @@ function buildHistoricalGrade(monthReports) {
 
   const buckets = BUCKET_ORDER
     .map(key => bucketsDespesa.concat(bucketsAporte).find(b => b.key === key))
-    .filter(b => b && b.values.some(v => v != null && v !== 0));
+    .filter(b => b && (b.groups?.length || b.cats?.length || b.values.some(v => v != null && v !== 0)));
 
   // ── Linhas de fechamento de fluxo ──────────────────────────────────────────
   const months = meses.map((m, i) => _fluxoDoMes(m, vivo[i], envelope));

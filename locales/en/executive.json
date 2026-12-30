@@ -42,7 +42,7 @@
   },
   "alerts": {
     "negative": "Month closed negative: {{amount}}",
-    "fixedCritical": "Fixed/revenue ratio (3m average) at {{pct}}% — critical (target ≤ {{target}}%, canonical Ramit 50–60%)",
+    "fixedCritical": "Fixed/revenue ratio (3m average) at {{pct}}% — critical (target ≤ {{target}}%)",
     "fixedAbove": "Fixed/revenue ratio (3m average) at {{pct}}% — above the configured target (≤ {{target}}%)",
     "reserve": "Emergency fund at {{coverage}} — focus here before scaling Investments",
     "reserveCoveredByBalance": "Emergency fund with {{coverage}} in balance, with {{liquidity}} — confirm before scaling Investments",

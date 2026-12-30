@@ -44,7 +44,7 @@
     "period": "this month"
   },
   "category": {
-    "new": "new"
+    "noPreviousSpending": "no spending the week before"
   },
   "overdraftTier": {
     "ok": "under 30%",
@@ -60,7 +60,9 @@
     "up": "rose",
     "down": "fell"
   },
-  "reserveCoverage": "{{value}}/{{target}} months",
+  "reserveCoverage_one": "{{value}}/{{target}} month",
+  "reserveCoverage_many": "{{value}}/{{target}} months",
+  "reserveCoverage_other": "{{value}}/{{target}} months",
   "big4Reference": {
     "unavailable": "Income so far: {{received}}. Insufficient history and no projected base income — percentages unavailable.",
     "medianLow": "Income so far: {{received}}. Monthly base income: {{amount}}. Basis: median of {{kind}} income over {{months}} closed months in the last 6-month window. {{percentages}} Estimated margin does not represent available cash.",

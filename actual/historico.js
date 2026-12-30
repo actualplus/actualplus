@@ -16,7 +16,7 @@ const {
   fetchOverdueSchedules, fetchTodaySchedules, _occurrencesInWindow, _expandScheduleRows,
 } = require('./cash-events.js');
 const {
-  fetchFlowRows, fetchTransferRows, fetchStartingBalanceByCategory, monthWindow,
+  fetchFlowRows, fetchTransferRows,
 } = require('./fluxo.js');
 
 
@@ -82,13 +82,11 @@ function _leftInCash(report) {
 /**
  * @param {string} monthStr
  * @param {object|null} report  result of fetchMonthlySpendingReport
- * @param {Map<string, number>} [startingBalance]  saldo inicial de conta somado em
- *   cada categoria de receita do mês (`fetchStartingBalanceByCategory`)
  * @param {import('./holerite.js').PayslipDocument|null} [payslipDoc]  holerites importados;
  *   o do mês gera `savingsRateWithPayroll` (sem holerite: null, a linha não existe)
  * @returns {object}
  */
-function _summarizeMonth(monthStr, report, startingBalance = new Map(), payslipDoc = null) {
+function _summarizeMonth(monthStr, report, payslipDoc = null) {
   const incomeEffective   = report?.income?.effective    ?? 0;
   const fixedSpent        = report?.fixos?.spent         ?? 0;
   const fixedBudgeted     = report?.fixos?.budgeted      ?? 0;
@@ -133,18 +131,15 @@ function _summarizeMonth(monthStr, report, startingBalance = new Map(), payslipD
   );
   // Receita recorrente (salário, RECURRING_INCOME_CATEGORIES) vs variável (13º/
   // bônus/reembolsos/depósitos avulsos) — alimenta o card "Receita" de Relatórios.
-  // Saldo inicial de conta é técnico (criação de conta) e não entra em nenhum dos
-  // dois. Sai pelo valor que o Actual marcou, nunca pelo nome da categoria: ele
-  // pode cair na categoria do salário, e a categoria pode ser renomeada.
+  // O saldo inicial de conta já vem fora da receita do relatório (natureza abertura).
   // Nome VIVO: a configuração pode referenciar a categoria por ID, e comparar
   // com o rótulo guardado deixaria toda receita cair em "variável" depois de uma
   // renomeação no Actual — sem erro, só um card mentindo. Ver actual/categories.js.
   const recurringSet = new Set(resolveCategoryNames().recurringIncomeNames);
   let incomeRecurring = 0, incomeVariable = 0;
   for (const c of (report?.income?.categories ?? [])) {
-    const received = c.received - (startingBalance.get(c.name) ?? 0);
-    if (recurringSet.has(c.name)) incomeRecurring += received;
-    else incomeVariable += received;
+    if (recurringSet.has(c.name)) incomeRecurring += c.received;
+    else incomeVariable += c.received;
   }
   // Mês com dado (orçamento já existia) versus mês anterior ao orçamento. Fonte
   // única é a MESMA checagem da grade (`grade-historica.temDadoReport`), para o
@@ -183,20 +178,9 @@ function _summarizeMonth(monthStr, report, startingBalance = new Map(), payslipD
   };
 }
 
-/**
- * Resumo do mês com o saldo inicial de conta lido do banco, na janela do
- * realizado (no mês em andamento, até hoje). Mês sem categoria de receita não
- * tem o que descontar e não consulta.
- * @param {import('better-sqlite3').Database} db
- * @param {string} monthStr 'YYYY-MM'
- * @param {object|null} report  result of fetchMonthlySpendingReport
- * @returns {object}
- */
-function _summarizeMonthFromDb(db, monthStr, report) {
-  const startingBalance = report?.income?.categories?.length
-    ? fetchStartingBalanceByCategory(db, monthWindow(monthStr, new Date()))
-    : new Map();
-  return _summarizeMonth(monthStr, report, startingBalance, require('./holerite.js').payslipStore.read());
+/** @param {string} monthStr 'YYYY-MM' @param {object|null} report */
+function _summarizeMonthWithPayslips(monthStr, report) {
+  return _summarizeMonth(monthStr, report, require('./holerite.js').payslipStore.read());
 }
 
 /**
@@ -209,7 +193,7 @@ function fetchHistorico(n = 6, anchorMonth = _monthKey(new Date()), { budgetCont
   const { fetchMonthlySpendingReport } = require('./insights.js');
   const { withDb } = require('./db.js');
   return withDb(db => _lastNMonths(n, anchorMonth).map(m => {
-    try { return _summarizeMonthFromDb(db, m, fetchMonthlySpendingReport(m, db, 0, {
+    try { return _summarizeMonthWithPayslips(m, fetchMonthlySpendingReport(m, db, 0, {
       budgetSnapshot: budgetContextByMonth?.get?.(m) || budgetContextByMonth?.[m] || null,
     })); }
     catch { return _summarizeMonth(m, null); }
@@ -367,7 +351,7 @@ function fetchHistoricoCompleto(n = 6, anchorMonth = _monthKey(new Date()), db, 
       ? []
       : monthReports.slice(firstAvailableIndex);
     return {
-      meses: availableMonthReports.map(m => _summarizeMonthFromDb(_db, m.month, m.report)),
+      meses: availableMonthReports.map(m => _summarizeMonthWithPayslips(m.month, m.report)),
       grade: buildHistoricalGrade(availableMonthReports),
       // Só viaja entre módulos Node (daemon → `fetchCashBalanceHistory`).
       cashClosings,
@@ -416,8 +400,8 @@ function fetchReservaBalanceHistory(n = 6, anchorMonth = _monthKey(new Date()), 
 function fetchMonthSummary(monthStr, { budgetSnapshot = null } = {}) {
   const { fetchMonthlySpendingReport } = require('./insights.js');
   const { withDb } = require('./db.js');
-  return withDb(db => _summarizeMonthFromDb(
-    db, monthStr, fetchMonthlySpendingReport(monthStr, db, 0, { budgetSnapshot }),
+  return withDb(db => _summarizeMonthWithPayslips(
+    monthStr, fetchMonthlySpendingReport(monthStr, db, 0, { budgetSnapshot }),
   ));
 }
 
@@ -541,7 +525,7 @@ function _fetchCatById(db) {
     WHERE c.tombstone = 0 AND g.tombstone = 0
   `).all().map(c => [c.id, c]));
   for (const mapped of db.prepare(`
-    SELECT cm.id, c.name AS cat, g.name AS grp, g.is_income AS isIncome
+    SELECT cm.id, c.id AS catId, c.name AS cat, g.name AS grp, g.is_income AS isIncome
     FROM category_mapping cm
     JOIN categories c ON c.id = cm.transferId
     JOIN category_groups g ON g.id = c.cat_group
@@ -914,10 +898,12 @@ function _fetchFutureTxnRows(db, todayInt, endInt, catById, occurrences) {
  * ("set category"), keyed by schedule id.
  * @param {Array<{id:string, _actions?:string|null, _amount?:number|string}>} rows
  * @param {{[catId:string]: {cat:string, grp:string}}} catById
- * @returns {{[scheduleId:string]: {category:string|null, group:string|null}}}
+ * @returns {{[scheduleId:string]:
+ *   {category:string|null, group:string|null, catId:string|null}}}
  */
 function _buildScheduleCategoryMap(rows, catById) {
-  /** @type {{[scheduleId:string]: {category:string|null, group:string|null}}} */
+  /** @type {{[scheduleId:string]:
+ *   {category:string|null, group:string|null, catId:string|null}}} */
   const result = {};
   for (const r of rows) {
     // Dividido: a linha leva a categoria da parte principal, como na linha do tempo.
@@ -926,7 +912,8 @@ function _buildScheduleCategoryMap(rows, catById) {
         part => isTransferGroup(catById[part.categoryId]?.grp)).categoryId
       : scheduleCategory(r._actions);
     const cat = catId ? catById[catId] : null;
-    result[r.id] = { category: cat?.cat ?? null, group: cat?.grp ?? null };
+    result[r.id] = { category: cat?.cat ?? null, group: cat?.grp ?? null,
+      catId: cat ? /** @type {{catId?: string}} */ (cat).catId ?? catId : null };
   }
   return result;
 }
@@ -934,7 +921,8 @@ function _buildScheduleCategoryMap(rows, catById) {
 /**
  * Category/group for every non-tombstoned schedule, keyed by schedule id — used to
  * enrich schedule lists fetched via the Actual SDK (which does not expose `_actions`).
- * @returns {{[scheduleId:string]: {category:string|null, group:string|null}}}
+ * @returns {{[scheduleId:string]:
+ *   {category:string|null, group:string|null, catId:string|null}}}
  */
 function fetchScheduleCategories() {
   return withDb(db => {
@@ -1059,6 +1047,8 @@ function _emptyProjectionDay() {
   };
 }
 
+const _emptyFlowDay = () => ({ receita: 0, estorno: 0, despesa: 0, reembolso: 0, abertura: 0 });
+
 /**
  * Realizado por dia (regras 1 e 2 de `_fetchMonthlyProjection`). Crédito sem
  * categoria fica fora de receita e despesa e cai em `technical`.
@@ -1072,14 +1062,17 @@ function _addActualByDay(db, byDay, somInt, actualThroughInt) {
   const throughDate = dates.parseAbDate(actualThroughInt);
   const to = dates.abDateInt(new Date(
     throughDate.getFullYear(), throughDate.getMonth(), throughDate.getDate() + 1));
-  /** @type {Map<number, {receita:number, estorno:number, despesa:number, reembolso:number}>} */
+  /** @type {Map<number, {receita:number, estorno:number, despesa:number, reembolso:number,
+   *   abertura:number}>} */
   const flowByDate = new Map();
   for (const row of fetchFlowRows(db, { from: somInt, to })) {
-    const day = flowByDate.get(row.date) || { receita: 0, estorno: 0, despesa: 0, reembolso: 0 };
-    if (row.kind === 'receita') {
+    const day = flowByDate.get(row.date) || _emptyFlowDay();
+    if (row.kind === 'abertura') {
+      day.abertura += row.credit - row.debit;
+    } else if (row.kind === 'receita') {
       day.receita += row.credit - row.debit;
       day.estorno += row.debit;
-    } else {
+    } else if (row.kind === 'despesa') {
       day.despesa += row.debit - row.credit;
       day.reembolso += row.credit;
     }
@@ -1102,7 +1095,7 @@ function _addActualByDay(db, byDay, somInt, actualThroughInt) {
 
   let income = 0, expense = 0, technical = 0;
   for (const date of new Set([...flowByDate.keys(), ...cashByDate.keys()])) {
-    const flow = flowByDate.get(date) || { receita: 0, estorno: 0, despesa: 0, reembolso: 0 };
+    const flow = flowByDate.get(date) || _emptyFlowDay();
     const daily = _emptyProjectionDay();
     daily.income = flow.receita;
     daily.expense = flow.despesa;
@@ -1111,7 +1104,8 @@ function _addActualByDay(db, byDay, somInt, actualThroughInt) {
       expense: flow.despesa,
       refund: flow.reembolso,
       estorno: flow.estorno,
-      technical: (cashByDate.get(date) || 0) - (flow.receita - flow.despesa),
+      technical: (cashByDate.get(date) || 0) - (flow.receita - flow.despesa) - flow.abertura,
+      ...(flow.abertura ? { opening: flow.abertura } : {}),
     };
     byDay.set(date % 100, daily);
     income += flow.receita;

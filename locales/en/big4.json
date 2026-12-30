@@ -80,7 +80,7 @@
     "unconfirmedLiquidity": "liquidity not confirmed",
     "liquidityPill": "Liquidity to confirm",
     "gap": "{{amount}} short ({{months}}) — priority before scaling investments",
-    "emergencyTitle": "Emergency fund (Ramit hierarchy)",
+    "emergencyTitle": "Emergency fund",
     "readyPill": "Ready",
     "buildingPill": "Building",
     "detail": "{{balance}} of {{target}} · {{pct}}% of target ({{months}}× average spending · {{window}}: {{average}}/month) · {{name}}",

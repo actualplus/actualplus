@@ -50,6 +50,9 @@ const _median = (/** @type {number[]} */ values) => {
 const _signedHtml = (/** @type {number} */ value, m = _forecastHelpers(null)) =>
   `${value >= 0 ? '+' : '−'}${m.fmt(Math.abs(value))}`;
 
+/** Cor de um valor assinado: zero sem cor. */
+const _signColor = (t, value, negative) => (value === 0 ? t.text.primary : value < 0 ? negative : t.valPos);
+
 const _plainAmount = (/** @type {number} */ value, m = _forecastHelpers(null)) =>
   m.fmt(Math.abs(value)).replaceAll('&nbsp;', ' ').replaceAll('\u00a0', ' ');
 
@@ -166,13 +169,13 @@ function _groupRecommendations(data, m = _forecastHelpers(null)) {
 }
 
 function _topDivergences(data) {
-  return [...data.divergences]
+  return data.divergences.filter(divergence => divergence.delta !== 0)
     .sort((left, right) => Math.abs(right.delta) - Math.abs(left.delta))
     .slice(0, 5);
 }
 
 function _topFundingDivergences(data) {
-  return [...(data.fundingDivergences || [])]
+  return (data.fundingDivergences || []).filter(divergence => divergence.gap !== 0)
     .sort((left, right) => Math.abs(right.gap) - Math.abs(left.gap))
     .slice(0, 5);
 }
@@ -258,14 +261,14 @@ function _projectionHtml(t, r, months, envelope = false, m = _forecastHelpers(nu
       title: m.t('projection.envelopeTitle', 'Próximos meses · capacidade'),
       content: r.renderDataTable({
         columns: [
-          { label: m.t('projection.month', 'Mês') },
+          { label: m.t('projection.month', 'Mês'), keepWords: true },
           { label: m.t('projection.projected', 'Projetado'), align: 'right', width: 104 },
           { label: m.t('projection.capacity', 'Capacidade'), align: 'right', width: 104 },
           { label: m.t('projection.gap', 'Gap'), align: 'right', width: 104 },
         ],
         rows: months.slice(0, 3).map(month => [
           month.label,
-          { html: `<span style="color:${t.valNeg};white-space:nowrap">${m.fmt(month.projected)}</span>` },
+          { html: `<span style="color:${t.valOut};white-space:nowrap">${m.fmt(month.projected)}</span>` },
           { html: `<span style="color:${month.funded == null ? t.text.muted : t.valPos};white-space:nowrap">${_amountOrUnavailable(month.funded, m)}</span>` },
           { html: `<span style="color:${month.gap == null ? t.text.muted : month.gap > 0 ? t.valNeg : t.valPos};font-weight:${FW.bold};white-space:nowrap">${month.gap == null ? '—' : _signedHtml(month.gap, m)}</span>` },
         ]),
@@ -278,7 +281,7 @@ function _projectionHtml(t, r, months, envelope = false, m = _forecastHelpers(nu
     title: m.t('projection.title', 'Próximos meses'),
     content: r.renderDataTable({
       columns: [
-        { label: m.t('projection.month', 'Mês') },
+        { label: m.t('projection.month', 'Mês'), keepWords: true },
         { label: m.t('projection.income', 'Receita'), align: 'right', width: 96 },
         { label: m.t('projection.expense', 'Despesa'), align: 'right', width: 96 },
         { label: m.t('projection.result', 'Resultado'), align: 'right', width: 96 },
@@ -287,15 +290,15 @@ function _projectionHtml(t, r, months, envelope = false, m = _forecastHelpers(nu
       rows: months.slice(0, 3).map(month => [
         month.label,
         { html: `<span style="color:${t.valPos};white-space:nowrap">${m.fmt(month.income)}</span>` },
-        { html: `<span style="color:${t.valNeg};white-space:nowrap">${m.fmt(month.expense)}</span>` },
+        { html: `<span style="color:${t.valOut};white-space:nowrap">${m.fmt(month.expense)}</span>` },
         {
-          html: `<span style="color:${month.balance >= 0 ? t.valPos : t.valNeg};font-weight:${FW.bold};white-space:nowrap">${_signedHtml(month.balance, m)}</span>`,
+          html: `<span style="color:${_signColor(t, month.balance, t.valNeg)};font-weight:${FW.bold};white-space:nowrap">${_signedHtml(month.balance, m)}</span>`,
         },
         {
-          html: `<span style="color:${month.cashVariation >= 0 ? t.valPos : t.valNeg};white-space:nowrap">${_signedHtml(month.cashVariation, m)}</span>`,
+          html: `<span style="color:${_signColor(t, month.cashVariation, t.valOut)};white-space:nowrap">${_signedHtml(month.cashVariation, m)}</span>`,
         },
       ]),
-      note: m.t('projection.note', 'Cenário híbrido: agendamento quando existe, mediana histórica no restante.'),
+      note: m.t('projection.note', 'Estimativa: vale o que está agendado; onde não há agendamento, o valor do meio dos meses anteriores (mediana). Receita fora das categorias recorrentes só entra pela mediana com 9 meses de histórico e valor em 80% deles.'),
       mobileColumns: [0, 3, 4],
     }),
   });
@@ -310,10 +313,10 @@ function _oneoffsHtml(t, r, data, m) {
     title: m.t('oneoffs.title', 'Avulsos'),
     content: r.renderDataTable({
       columns: [
-        { label: m.t('oneoffs.schedule', 'Agendamento') },
-        { label: m.t('oneoffs.months', 'Meses') },
+        { label: m.t('oneoffs.schedule', 'Agendamento'), keepWords: true },
+        { label: m.t('oneoffs.months', 'Meses'), keepWords: true },
         { label: m.t('oneoffs.amount', 'Valor'), align: 'right', width: 104 },
-        { label: m.t('oneoffs.category', 'Categoria') },
+        { label: m.t('oneoffs.category', 'Categoria'), keepWords: true },
       ],
       rows: data.oneoffs.slice(0, 5).map(oneoff => {
         const category = data.catById[oneoff.catId];
@@ -324,7 +327,7 @@ function _oneoffsHtml(t, r, data, m) {
           oneoff.name || '?',
           _oneoffMonthLabels(oneoff, data, m),
           {
-            html: `<span style="color:${oneoff.amt >= 0 ? t.valPos : t.valNeg};font-weight:${FW.bold};white-space:nowrap">${_signedHtml(oneoff.amt, m)}</span>`,
+            html: `<span style="color:${_signColor(t, oneoff.amt, t.valOut)};font-weight:${FW.bold};white-space:nowrap">${_signedHtml(oneoff.amt, m)}</span>`,
           },
           { html: categoryHtml },
         ];
@@ -366,58 +369,75 @@ function _divergenceSummaryHtml(t, data, m) {
     : '';
 }
 
+function _divergenceName(t, divergence, m) {
+  return { html: `${esc(divergence.cat)}${divergence.isDriven
+    ? ` <span style="color:${t.text.muted}">${m.t('divergence.scheduled', '(agendado)')}</span>`
+    : ''}` };
+}
+
+function _gapCell(t, value, m) {
+  const color = value > 0 ? t.valNeg : value < 0 ? t.valPos : t.text.muted;
+  return { html: `<span style="color:${color};font-weight:${FW.bold};white-space:nowrap">${_signedHtml(value, m)}</span>` };
+}
+
+const _plainCell = (value, m) => ({ html: `<span style="white-space:nowrap">${m.fmt(value)}</span>` });
+
+function _divergenceRow(t, divergence, envelope, m) {
+  const [projected, reference, gap] = envelope
+    ? [divergence.forecastTotal, divergence.fundingTotal, divergence.gap]
+    : [divergence.fcTotal, divergence.bgtTotal, divergence.delta];
+  return [_divergenceName(t, divergence, m), divergence.grp, _plainCell(projected, m),
+    _plainCell(reference, m), _gapCell(t, gap, m)];
+}
+
+/** Acima e abaixo da referência não dividem a mesma lista: o título e o resumo
+ * falam do que está acima. */
+function _splitDivergences(data, divergences) {
+  const key = _isEnvelope(data) ? 'gap' : 'delta';
+  return {
+    above: divergences.filter(divergence => divergence[key] > 0),
+    below: divergences.filter(divergence => divergence[key] < 0),
+  };
+}
+
+function _belowTitle(data, m) {
+  return _isEnvelope(data)
+    ? esc(m.t('divergence.belowCapacity', 'Abaixo da capacidade'))
+    : esc(m.t('divergence.belowBudget', 'Abaixo do orçado'));
+}
+
+function _divergenceTables(t, r, data, divergences, m) {
+  const envelope = _isEnvelope(data);
+  const columns = [
+    { label: m.t('divergence.category', 'Categoria'), keepWords: true },
+    { label: m.t('divergence.group', 'Grupo'), keepWords: true },
+    { label: envelope ? m.t('projection.projected', 'Projetado') : m.t('divergence.projection', 'Projeção'), align: 'right', width: 96 },
+    { label: envelope ? m.t('projection.capacity', 'Capacidade') : m.t('divergence.budgeted', 'Orçado'), align: 'right', width: 96 },
+    { label: envelope ? m.t('projection.gap', 'Gap') : m.t('divergence.delta', 'Δ'), align: 'right', width: 96 },
+  ];
+  const note = envelope
+    ? m.t('divergence.fundingNote', 'Comparação restrita ao mês em andamento. Gap positivo indica despesa projetada sem capacidade correspondente.')
+    : m.t('divergence.deltaNote', 'Δ positivo indica projeção acima do orçado.');
+  const table = (rows, tableNote) => r.renderDataTable({
+    columns, rows: rows.map(divergence => _divergenceRow(t, divergence, envelope, m)),
+    note: tableNote, mobileColumns: [0, 4],
+  });
+  const { above, below } = _splitDivergences(data, divergences);
+  if (above.length === 0 && below.length === 0) return table([], note);
+  const belowHtml = below.length > 0
+    ? `<p style="margin:14px 0 6px;font-size:${FS.body}px;font-weight:${FW.bold};color:${t.text.secondary}">${_belowTitle(data, m)}</p>${table(below, '')}`
+    : '';
+  return `${above.length > 0 ? table(above, note) : ''}${belowHtml}`;
+}
+
 function _divergencesHtml(t, r, data, divergences, m) {
-  if (_isEnvelope(data)) {
-    return r.sectionCard({
-      title: m.t('divergence.fundingTitle', 'Maiores gaps de cobertura do mês'),
-      scope: data.fundingDivergLabel,
-      content: _divergenceSummaryHtml(t, data, m) + r.renderDataTable({
-        columns: [
-          { label: m.t('divergence.category', 'Categoria') },
-          { label: m.t('divergence.group', 'Grupo') },
-          { label: m.t('projection.projected', 'Projetado'), align: 'right', width: 96 },
-          { label: m.t('projection.capacity', 'Capacidade'), align: 'right', width: 96 },
-          { label: m.t('projection.gap', 'Gap'), align: 'right', width: 96 },
-        ],
-        rows: divergences.map(divergence => [
-          { html: `${esc(divergence.cat)}${divergence.isDriven ? ` <span style="color:${t.text.muted}">${m.t('divergence.scheduled', '(agendado)')}</span>` : ''}` },
-          divergence.grp,
-          { html: `<span style="white-space:nowrap">${m.fmt(divergence.forecastTotal)}</span>` },
-          { html: `<span style="white-space:nowrap">${m.fmt(divergence.fundingTotal)}</span>` },
-          { html: `<span style="color:${divergence.gap > 0 ? t.valNeg : divergence.gap < 0 ? t.valPos : t.text.muted};font-weight:${FW.bold};white-space:nowrap">${_signedHtml(divergence.gap, m)}</span>` },
-        ]),
-        note: m.t('divergence.fundingNote', 'Comparação restrita ao mês em andamento. Gap positivo indica despesa projetada sem capacidade correspondente.'),
-        mobileColumns: [0, 4],
-      }),
-    });
-  }
+  const envelope = _isEnvelope(data);
   return r.sectionCard({
-    title: m.t('divergence.title', 'Maiores divergências'),
-    scope: data.divergLabel,
-    content: _divergenceSummaryHtml(t, data, m) + r.renderDataTable({
-      columns: [
-        { label: m.t('divergence.category', 'Categoria') },
-        { label: m.t('divergence.group', 'Grupo') },
-        { label: m.t('divergence.projection', 'Projeção'), align: 'right', width: 96 },
-        { label: m.t('divergence.budgeted', 'Orçado'), align: 'right', width: 96 },
-        { label: m.t('divergence.delta', 'Δ'), align: 'right', width: 96 },
-      ],
-      rows: divergences.map(divergence => [
-        {
-          html: `${esc(divergence.cat)}${divergence.isDriven
-            ? ` <span style="color:${t.text.muted}">${m.t('divergence.scheduled', '(agendado)')}</span>`
-            : ''}`,
-        },
-        divergence.grp,
-        { html: `<span style="white-space:nowrap">${m.fmt(divergence.fcTotal)}</span>` },
-        { html: `<span style="white-space:nowrap">${m.fmt(divergence.bgtTotal)}</span>` },
-        {
-          html: `<span style="color:${divergence.delta > 0 ? t.valNeg : divergence.delta < 0 ? t.valPos : t.text.muted};font-weight:${FW.bold};white-space:nowrap">${_signedHtml(divergence.delta, m)}</span>`,
-        },
-      ]),
-      note: m.t('divergence.deltaNote', 'Δ positivo indica projeção acima do orçado.'),
-      mobileColumns: [0, 4],
-    }),
+    title: envelope
+      ? m.t('divergence.fundingTitle', 'Maiores gaps de cobertura do mês')
+      : m.t('divergence.title', 'Maiores divergências'),
+    scope: envelope ? data.fundingDivergLabel : data.divergLabel,
+    content: _divergenceSummaryHtml(t, data, m) + _divergenceTables(t, r, data, divergences, m),
   });
 }
 
@@ -427,11 +447,11 @@ function _envelopeTransitionHtml(t, r, data, m) {
   return r.sectionCard({
     title: m.t('transition.title', 'Transição para Envelope'),
     content: `<p style="margin:0;font-size:${FS.caption}px;line-height:1.55;color:${t.text.secondary}">${m.context
-      ? m.t('transition.body', '{{title}} Há {{months}} meses entre {{first}} e {{last}}. Esses valores não financiam o Envelope e permanecem disponíveis para rollback.', {
+      ? m.t('transition.body', '{{title}} Há {{months}} meses entre {{first}} e {{last}}. Esses valores não financiam o Envelope e continuam guardados caso você volte ao modo anterior.', {
         title: `<strong style="color:${t.warning.text}">${m.t('transition.preserved', 'Plano Tracking preservado, mas inativo.')}</strong>`,
         months: plan.months, count: plan.months, first: esc(plan.firstMonth), last: esc(plan.lastMonth),
       })
-      : `<strong style="color:${t.warning.text}">Plano Tracking preservado, mas inativo.</strong> Há ${plan.months} ${plan.months === 1 ? 'mês' : 'meses'} entre ${esc(plan.firstMonth)} e ${esc(plan.lastMonth)}. Esses valores não financiam o Envelope e permanecem disponíveis para rollback.`}</p>`,
+      : `<strong style="color:${t.warning.text}">Plano Tracking preservado, mas inativo.</strong> Há ${plan.months} ${plan.months === 1 ? 'mês' : 'meses'} entre ${esc(plan.firstMonth)} e ${esc(plan.lastMonth)}. Esses valores não financiam o Envelope e continuam guardados caso você volte ao modo anterior.`}</p>`,
   });
 }
 
@@ -476,7 +496,7 @@ function buildBudgetForecastHtml(data, themeOrOptions = {}, maybeOptions = {}) {
     r.renderHero({
       eyebrow: envelope ? m.t('hero.envelope', 'Margem projetada · Envelope') : m.t('hero.tracking', 'Margem projetada'),
       value: _signedHtml(projectedMargin, m),
-      contextHtml: `${esc(margin.context)} · ${envelope ? m.t('hero.envelopeContext', 'projeção comportamental; capacidade separada') : m.t('hero.trackingContext', 'cenário híbrido')}`,
+      contextHtml: `${esc(margin.context)} · ${envelope ? m.t('hero.envelopeContext', 'estimativa pelo histórico; capacidade mostrada à parte') : m.t('hero.trackingContext', 'agendamentos e histórico')}`,
     }),
     r.renderPriorityList(priorities),
     r.renderKpiRow(envelope ? [
@@ -587,6 +607,16 @@ function _fundingTextLines(divergences, m) {
   );
 }
 
+function _divergenceSectionLines(data, divergences, m) {
+  const lines = _isEnvelope(data) ? _fundingTextLines : _divergenceTextLines;
+  const { above, below } = _splitDivergences(data, divergences);
+  if (above.length === 0 && below.length === 0) return lines([], m);
+  return [
+    ...(above.length > 0 ? lines(above, m) : []),
+    ...(below.length > 0 ? [`${_belowTitle(data, m)}:`, ...lines(below, m)] : []),
+  ];
+}
+
 /**
  * Builds a complete EmailDocument for the budget forecast report.
  * @param {object} data Return value of fetchBudgetForecastData()
@@ -619,7 +649,7 @@ function buildBudgetForecastDocument(data, themeOrOptions = {}, maybeOptions = {
       lines: [
         m.t('text.projectedMargin', 'Margem projetada: {{amount}} no {{scenario}} ({{period}}).', {
           amount: _signedText(projectedMargin, m),
-          scenario: envelope ? m.t('text.envelope', 'Envelope') : m.t('text.hybrid', 'cenário híbrido'),
+          scenario: envelope ? m.t('text.envelope', 'Envelope') : m.t('text.hybrid', 'cenário com agendamentos e histórico'),
           period: margin.context,
         }),
         m.t('text.historicalMargin', 'Margem média histórica: {{amount}}.', { amount: _signedText(data.avgInc - data.totalAvgExp, m) }),
@@ -668,7 +698,7 @@ function buildBudgetForecastDocument(data, themeOrOptions = {}, maybeOptions = {
     { heading: m.t('oneoffs.title', 'Avulsos'), lines: _oneoffTextLines(data, m) },
     { heading: envelope ? m.t('text.coverageGaps', 'Gaps de cobertura') : m.t('text.divergences', 'Divergências'), lines: [
       ...[_divergenceSummary(data, m)?.text].filter(Boolean),
-      ...(envelope ? _fundingTextLines(divergences, m) : _divergenceTextLines(divergences, m)),
+      ..._divergenceSectionLines(data, divergences, m),
     ] },
   ];
   if (links.length === 0) {

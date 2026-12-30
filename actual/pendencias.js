@@ -23,7 +23,7 @@ const PRODUCT_STALE_MS = 24 * 60 * 60 * 1000;
 /**
  * @typedef {{id: string, accountId?: string, name?: string|null, amount?: number, count?: number,
  *   date?: string|null, days?: number|null, estimated?: boolean, presumed?: boolean, state?: string, products?: string[],
- *   entries?: Array<{name: string, amount: number}>}} PendingItem
+ *   entries?: Array<{id: string, name: string, amount: number, date: string}>}} PendingItem
  */
 
 /**
@@ -167,21 +167,44 @@ function fromPurchaseProposals(source, pending) {
   return count ? [{ id: `conciliacao:${source}`, name: source, count }] : [];
 }
 
+/** @typedef {{amount: number, isIncome?: number|boolean|null, transfer?: boolean}} CategoryFact */
+
+/** Valores sem categoria visível no orçamento (`isIncome` nulo: ausente ou apagada) e que não são
+ * transferência, somados por direção: entrada e saída do mesmo split não se anulam.
+ * @param {CategoryFact & {parts?: CategoryFact[]}} event @returns {number[]} */
+function _uncategorizedAmounts(event) {
+  let inflow = 0;
+  let outflow = 0;
+  for (const fact of event.parts || [event]) {
+    if (fact.transfer || (fact.isIncome ?? null) !== null) continue;
+    if (fact.amount > 0) inflow += fact.amount;
+    else outflow += fact.amount;
+  }
+  return [inflow, outflow].filter(amount => amount !== 0);
+}
+
 /**
- * Entrada agendada sem categoria (valor positivo, não transferência, categoria ausente ou apagada:
- * `isIncome` nulo). Sem categoria ela abate a despesa — a regra de `classifyEntry` — e some da receita;
- * categorizar no Actual diz se é receita ou abatimento. UMA pendência com todas as entradas.
- * `null` é leitura dos agendamentos que falhou: "não conferida".
- * @param {Array<{name: string, amount: number, isIncome?: number|boolean|null, transfer?: boolean}>|null} schedules
- *   agendamentos pendentes do mês (`fetchPendingMonthSchedules`)
+ * Agendamento sem categoria: a entrada abate a despesa e não conta como receita (a regra de
+ * `classifyEntry`); a saída conta como despesa sem descontar do orçado. UMA pendência com todos;
+ * cada agendamento uma vez, com a próxima ocorrência, e o dividido com o valor das partes sem
+ * categoria (duas linhas quando há parte de entrada e de saída). `null` é leitura que falhou.
+ * @param {Array<CategoryFact & {id: string, name: string, date: string, parts?: CategoryFact[]}>|null} events
+ *   ocorrências dos próximos 12 meses (`fetchScheduleOccurrences`)
  * @returns {PendingItem[]|null}
  */
-function fromUncategorizedIncome(schedules) {
-  if (!schedules) return null;
-  const entries = schedules
-    .filter(schedule => schedule.amount > 0 && !schedule.transfer && (schedule.isIncome ?? null) === null)
-    .map(schedule => ({ name: schedule.name, amount: schedule.amount }));
-  return entries.length ? [{ id: 'entrada-sem-categoria', count: entries.length, entries }] : [];
+function fromUncategorizedSchedules(events) {
+  if (!events) return null;
+  const found = new Map();
+  for (const event of [...events].sort((a, b) => a.date.localeCompare(b.date))) {
+    for (const amount of _uncategorizedAmounts(event)) {
+      const key = `${event.id}:${Math.sign(amount)}`;
+      if (found.has(key)) continue;
+      found.set(key, { id: event.id, name: event.name || event.id.slice(0, 8), amount, date: event.date });
+    }
+  }
+  const entries = [...found.values()];
+  if (!entries.length) return [];
+  return [{ id: 'agendamento-sem-categoria', count: new Set(entries.map(entry => entry.id)).size, entries }];
 }
 
 /** @param {import('./debito-sem-captura.js').Debit[]|null} debits @returns {PendingItem[]|null} */
@@ -194,6 +217,6 @@ function fromUncapturedDebit(debits) {
 
 module.exports = {
   fromUncapturedDebit,
-  fromUncategorizedIncome, fromPurchaseProposals, collectPendencias, fromBalanceCheck, fromCardArtifacts, fromStaleDebts, fromCardBills, fromConsent, fromPluggySecret,
+  fromUncategorizedSchedules, fromPurchaseProposals, collectPendencias, fromBalanceCheck, fromCardArtifacts, fromStaleDebts, fromCardBills, fromConsent, fromPluggySecret,
   fromProjection, BALANCE_STREAK, BALANCE_MAX_AGE_DAYS,
 };

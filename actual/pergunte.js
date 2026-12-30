@@ -259,7 +259,9 @@ function exclusionReasons(row, plan) {
   if (transfer) reasons.push('transferencias');
   if (row.offBudget) reasons.push('fora-do-orcamento');
   if (currencyOf(row) !== 'BRL') reasons.push('usd');
-  if (!reasons.length && !['despesa', 'receita'].includes(row.flowKind)) reasons.push('outro');
+  // Saldo inicial não é receita, despesa nem transferência: `incluir` não o traz de volta.
+  if (row.flowKind === 'abertura'
+    || (!reasons.length && !['despesa', 'receita'].includes(row.flowKind))) reasons.push('outro');
   return reasons;
 }
 
@@ -307,7 +309,7 @@ function excludedMatches(transactions, plan) {
   for (const row of transactions) {
     if (row.date < plan.from || row.date > plan.to || !Number.isSafeInteger(row.amount) || !matchesFilters(row, plan)) continue;
     const pending = exclusionReasons(row, plan).filter(reason => !include.has(reason));
-    if (!pending.length || pending[0] === 'outro') continue;
+    if (!pending.length || pending.includes('outro')) continue;
     const key = `${pending[0]}|${currencyOf(row)}`;
     const entry = groups.get(key) || { reason: pending[0], currency: currencyOf(row), count: 0, total: 0 };
     entry.count++;

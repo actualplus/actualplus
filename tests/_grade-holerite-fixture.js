@@ -117,5 +117,5 @@ const comCompensacao = () => slip('mensal', '2026-08-30', [
   ...mensal().rubricas, rub('7', 'desconto', 200_000, 'compensacao'),
 ]);
 
-module.exports = { MONTH, rub, slip, doc, mensal, plr, bonus, comCompensacao, report, gradeOf,
+module.exports = { MONTH, PLAN, budget, rub, slip, doc, mensal, plr, bonus, comCompensacao, report, gradeOf,
   TABLE, comHolerite };

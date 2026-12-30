@@ -337,3 +337,80 @@ test('PROJEÇÃO: bucket recolhido ou aberto pelo usuário volta assim depois de
   assert.equal(await cabecalho('aportes').getAttribute('aria-expanded'), 'true', 'o que o usuário abriu segue aberto');
   assert.equal(await page.locator('.grade-grp[data-grp="fixos"]').evaluate(el => el.classList.contains('open')), false);
 });
+
+test('PROJEÇÃO: a visibilidade acompanha a base e a precisão das células', async t => {
+  const browser = await launchShared(chromium, chromiumLaunchOptions());
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await renderForecast(page, { partialBudget: true, mutate(data) {
+    const zeros = data.months.map(() => 0);
+    const missedMonths = data.months.slice(2).map(() => null);
+    const cat = (id, cat, proj, orc) => ({
+      id, cat, values: [proj, ...zeros.slice(1)],
+      valuesBgt: [orc, 0, 999, ...missedMonths.slice(1)],
+    });
+    data.incomeSources.push(cat('r-p', 'Receita só projetada', 500, 0),
+      cat('r-o', 'Receita só orçada', 0, 500), cat('r-z', 'Receita sem valor', 0, 0));
+    data.buckets.find(b => b.key === 'fixos').groups.push(
+      { grp: 'Grupo sem valor', cats: [cat('d-z', '<Despesa sem valor>', 0, 0)] },
+      { grp: 'Grupo com valores', cats: [
+        cat('d-p', 'Despesa só projetada', 500, 0),
+        cat('d-o', 'Despesa só orçada', 0, 500),
+        cat('d-b', 'Despesa nas duas bases', 500, 500),
+        cat('d-m', 'Despesa de centavos', 4, -49),
+        { ...cat('d-c', 'Despesa compensada', 0, 0), values: [500, -500, ...zeros.slice(2)],
+          valuesBgt: [50, -50, ...missedMonths] },
+      ] },
+    );
+    data.buckets.find(b => b.key === 'res').groups.forEach(g => {
+      g.cats.forEach(c => { c.valuesBgt = [0, 0, ...missedMonths]; });
+    });
+  } });
+
+  const table = page.locator('#fc-grade .grade');
+  const note = page.locator('#fc-grade .fc-grade-hidden');
+  const row = (name) => table.getByRole('rowheader', { name, exact: true, includeHidden: true });
+  const check = async (shown, hidden) => {
+    for (const name of shown) assert.equal(await row(name).count(), 1, name);
+    for (const name of hidden) assert.equal(await row(name).count(), 0, name);
+  };
+  const select = base => page.locator('#fc-base [data-base="' + base + '"]').click();
+
+  await check(['Receita só projetada', 'Despesa só projetada', 'Despesa nas duas bases', 'Despesa compensada', 'Reserva'],
+    ['Receita só orçada', 'Receita sem valor', 'Despesa só orçada', '<Despesa sem valor>', 'Despesa de centavos', 'Grupo sem valor']);
+  assert.equal(await note.locator('ul').isVisible(), false);
+  await note.locator('summary').press('Enter');
+  assert.equal(await note.locator('ul').isVisible(), true);
+  assert.ok((await note.locator('li').allTextContents()).includes('<Despesa sem valor>'));
+
+  await toggle(page, 'd-p');
+  await select('orc');
+  await check(['Receita só orçada', 'Despesa só orçada', 'Despesa nas duas bases', 'Despesa compensada', 'Despesa só projetada'],
+    ['Receita só projetada', 'Receita sem valor', 'Despesa de centavos', 'Grupo sem valor', 'Reserva']);
+  const off = table.locator('[data-cat-id="d-p"]');
+  assert.equal(await off.getAttribute('aria-pressed'), 'true');
+  const cells = await off.locator('xpath=ancestor::*[@role="row"][1]').locator('.grade-td').allTextContents();
+  assert.deepEqual(cells.slice(0, 2), ['0', '0']);
+  assert.ok(cells.length > 2 && cells.slice(2).every(value => value === '—'));
+  await toggle(page, 'd-p');
+  assert.equal(await off.count(), 0);
+  assert.ok((await note.locator('li').allTextContents()).includes('Despesa só projetada'));
+  await select('proj');
+  assert.equal(await row('Despesa só projetada').count(), 1);
+});
+
+
+test('PROJEÇÃO Envelope: categoria com capacidade aparece mesmo sem projeção', async t => {
+  const browser = await launchShared(chromium, chromiumLaunchOptions());
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await renderForecast(page, { envelope: true, mutate(data) {
+    const group = data.buckets.find(b => b.key === 'fixos').groups[0];
+    group.cats.push({
+      id: 'com-capacidade', cat: 'Categoria com capacidade', values: data.months.map(() => 0),
+      fundingValues: data.months.map((_, i) => i === 0 ? 12300 : null),
+    });
+  } });
+  const row = page.locator('#fc-grade .grade-cat-row').filter({ hasText: 'Categoria com capacidade' });
+  assert.match(await row.locator('.grade-td').first().getAttribute('data-tooltip'), /123,00/);
+});

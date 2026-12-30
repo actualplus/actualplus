@@ -31,7 +31,7 @@ function isTimestamp(value) {
 function isPoint(value) {
   return isRecord(value)
     && typeof value.refDate === 'string'
-    && typeof value.value === 'number' && Number.isFinite(value.value);
+    && typeof value.value === 'number' && Number.isFinite(value.value) && isOptionalDay(value.firstSeen);
 }
 
 /** Data YYYY-MM-DD opcional (documento anterior à validade não tem o campo).

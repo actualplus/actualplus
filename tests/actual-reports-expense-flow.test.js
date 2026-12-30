@@ -426,6 +426,33 @@ test('fetchWeeklyReportData: big4Config opcional inclui snapshot e mantém chama
   });
 });
 
+test('semanal de domingo a sábado usa só os lançamentos até sábado, inclusive no Plano', () => {
+  withExpenseFlowTest(({ fetchWeeklyReportData }, tmpDir) => {
+    const db = openTestDb(tmpDir);
+    db.exec(`INSERT INTO accounts (id,name) VALUES ('a','Conta');
+      INSERT INTO category_groups (id,name) VALUES ('g','Moradia');
+      INSERT INTO categories (id,name,cat_group) VALUES ('c','Aluguel','g');
+      INSERT INTO transactions (id,amount,date,category,acct) VALUES
+        ('anterior',-1000,20260621,'c','a'),
+        ('domingo',-2000,20260628,'c','a'),
+        ('sabado-importado-depois',-3000,20260704,'c','a'),
+        ('fora-do-periodo',-7000,20260705,'c','a');`);
+    db.close();
+    const report = fetchWeeklyReportData('2026-07-05', { fixedCategories: ['Moradia'] });
+    assert.equal(report.startDate, '2026-06-28');
+    assert.equal(report.endDate, '2026-07-05');
+    assert.equal(report.prevStartDate, '2026-06-21');
+    assert.equal(report.total, 5000);
+    assert.equal(report.prevTotal, 1000);
+    assert.equal(report.onBudgetBalances[0].balance, -6000);
+    assert.equal(report.big4Snapshot.currentMonth, '2026-07');
+    assert.equal(report.big4Snapshot.fixed.amount, 3000);
+    const monthEnd = fetchWeeklyReportData('2027-08-01', { fixedCategories: ['Moradia'] });
+    assert.equal(monthEnd.big4Snapshot.currentMonth, '2027-07');
+    assert.equal(monthEnd.big4Snapshot.partial, false);
+  });
+});
+
 // O Big-4 embutido nos e-mails diário e semanal lia o mês corrente SEM receber o
 // snapshot canônico. Em Tracking passava despercebido; em Envelope o relatório
 // mensal cai no caminho de snapshot ausente (alocações vazias) e os dois e-mails
@@ -487,5 +514,31 @@ test('_fetchPeriodSpending: payee cai para notes e depois para imported_descript
     // serve para decidir se agregar por categoria informa alguma coisa.
     assert.equal(data.txCount, 4);
     assert.equal(data.byCategory.length, 1, '4 transações numa categoria: a agregação informa');
+  });
+});
+
+test('e-mails de período: parte de divisão herda o favorecido do pai; variação por categoria', () => {
+  withExpenseFlowTest(({ fetchDailyReportData }, tmpDir) => {
+    const db = openTestDb(tmpDir);
+    db.exec('ALTER TABLE transactions ADD COLUMN parent_id TEXT');
+    db.prepare('INSERT INTO accounts (id,name,offbudget,closed,tombstone) VALUES (?,?,?,?,?)').run('a1', 'CC', 0, 0, 0);
+    db.prepare('INSERT INTO category_groups (id,name,is_income,hidden,tombstone) VALUES (?,?,?,?,?)').run('g1', 'Casa', 0, 0, 0);
+    const category = db.prepare('INSERT INTO categories (id,name,cat_group,tombstone,hidden) VALUES (?,?,?,?,?)');
+    category.run('c1', 'Limpeza', 'g1', 0, 0);
+    category.run('c2', 'Viagem', 'g1', 0, 0);
+    db.prepare('INSERT INTO payees (id,name,tombstone) VALUES (?,?,?)').run('p1', 'Mercado X', 0);
+    const ins = db.prepare(`INSERT INTO transactions
+      (id,amount,date,category,acct,tombstone,isParent,transferred_id,description,parent_id)
+      VALUES (?,?,?,?,'a1',0,?,NULL,?,?)`);
+    ins.run('pai', -3000, 20260610, null, 1, 'p1', null);
+    ins.run('filho', -3000, 20260610, 'c1', 0, null, 'pai');
+    ins.run('ontem', -9000, 20260609, 'c2', 0, null, null);
+    db.close();
+
+    const data = fetchDailyReportData('2026-06-10', null);
+    assert.deepEqual(data.topTransactions.map(t => t.payee), ['Mercado X']);
+    assert.deepEqual(data.categoryChanges, [
+      { categoria: 'Viagem', delta: -9000 }, { categoria: 'Limpeza', delta: 3000 },
+    ]);
   });
 });

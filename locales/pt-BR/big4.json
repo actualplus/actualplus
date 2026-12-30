@@ -82,7 +82,7 @@
     "unconfirmedLiquidity": "liquidez não confirmada",
     "liquidityPill": "Liquidez a confirmar",
     "gap": "falta {{amount}} ({{months}}) — prioridade antes de escalar investimentos",
-    "emergencyTitle": "Reserva de emergência (hierarquia Ramit)",
+    "emergencyTitle": "Reserva de emergência",
     "readyPill": "Pronta",
     "buildingPill": "Em construção",
     "detail": "{{balance}} de {{target}} · {{pct}}% do alvo ({{months}}× despesa média · {{window}}: {{average}}/mês) · {{name}}",

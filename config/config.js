@@ -38,6 +38,7 @@ const {
 } = require('../lib/parameters.js');
 
 const { readCredentials } = require('../lib/frontend-credentials.js');
+const { isReadOnlyDomain } = require('../lib/escopo-leitura.js');
 const { credenciaisFaltantes } = require('../lib/segredos-config.js');
 
 const { validateParameters, defaultFor, LLM_PROVIDERS, resolveLlmProvider, isMcpPublicUrl, effectiveMcpPublicUrl } = require('./config-schema.js');
@@ -645,7 +646,7 @@ function reloadParameters() {
   // Persiste a limpeza das credenciais legadas da Pluggy (GitHub/TOTP e
   // conexões do runner). Falha de escrita não impede a projeção: a leitura já
   // devolveu a cópia sem eles.
-  if (loaded.migrated && loaded.data) {
+  if (loaded.migrated && loaded.data && !isReadOnlyDomain()) {
     try { require('../lib/parameters.js').saveParameters(loaded.data); }
     catch { /* somente leitura ou disco cheio: a projeção segue sem os campos */ }
   }

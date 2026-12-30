@@ -43,13 +43,13 @@ function _liveIncomeNames(db) {
 }
 
 /**
- * @param {string|null} categoryId
+ * @param {string[]} categoryIds
  * @param {boolean} schedulePresent
  * @param {number|undefined} ratioMin  piso percentual do pilar (razão)
  * @returns {boolean}
  */
-function _aporteGap(categoryId, schedulePresent, ratioMin) {
-  if (!categoryId) return true;
+function _aporteGap(categoryIds, schedulePresent, ratioMin) {
+  if (!categoryIds.length) return true;
   // Piso percentual já dá alvo ao pilar; a agenda deixa de ser obrigatória.
   return !schedulePresent && !(ratioMin > 0);
 }
@@ -86,13 +86,13 @@ function _detect(db, ab) {
   if (_aporteGap(categoryIds.savings, present.savings, ab.savingsRatioMin)) {
     items.push({
       id: 'aporte-reserva',
-      facts: { categoryResolved: Boolean(categoryIds.savings), schedulePresent: present.savings },
+      facts: { categoryResolved: categoryIds.savings.length > 0, schedulePresent: present.savings },
     });
   }
   if (_aporteGap(categoryIds.investment, present.investment, ab.investmentRatioMin)) {
     items.push({
       id: 'aporte-investimentos',
-      facts: { categoryResolved: Boolean(categoryIds.investment), schedulePresent: present.investment },
+      facts: { categoryResolved: categoryIds.investment.length > 0, schedulePresent: present.investment },
     });
   }
 

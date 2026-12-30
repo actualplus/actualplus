@@ -67,7 +67,8 @@ function usedLimitOf(card) {
  */
 function buildCardNumbers({ profileCard, sourceState, collectedAt, bills, ledgerBalance, now }) {
   const used = usedLimitOf(profileCard);
-  const available = Number.isSafeInteger(profileCard?.availableLimit) ? profileCard.availableLimit : null;
+  const available = Number.isSafeInteger(profileCard?.availableLimit)
+    ? /** @type {number} */ (profileCard.availableLimit) : null;
   const ledgerUsed = Number.isSafeInteger(ledgerBalance) ? -(/** @type {number} */ (ledgerBalance)) : null;
   const diverges = used !== null && ledgerUsed !== null
     && Math.abs(used - ledgerUsed) > RECONCILIATION_TOLERANCE_CENTS;

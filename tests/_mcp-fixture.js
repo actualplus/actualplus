@@ -20,13 +20,13 @@ function transactionsFor(count) {
 /** @param {{transactions?: number, categories?: number}} [options] */
 const SCHEDULES = [
   { id: 's-salario', name: 'Empresa Exemplo', date: '2026-06-25', originalDueDate: '2026-06-25', amount: 500000, account: 'a1',
-    categoryId: 'c3', category: 'Salário', overdue: false, source: 'holerite', sourceMonth: '2026-05' },
+    categoryId: 'c3', category: 'Salário', isIncome: 1, transfer: false, overdue: false, source: 'holerite', sourceMonth: '2026-05' },
   { id: 's-aluguel', name: 'Imobiliária Sol', date: '2026-06-15', originalDueDate: '2026-06-15', amount: -150000, account: 'a1',
-    categoryId: 'c4', category: 'Moradia', overdue: false },
+    categoryId: 'c4', category: 'Moradia', isIncome: 0, transfer: false, overdue: false },
   { id: 's-internet', name: 'Provedor Net', date: '2026-06-12', originalDueDate: '2026-06-08', amount: -9990, account: 'a1',
-    categoryId: 'c5', category: 'Contas', overdue: true },
+    categoryId: 'c5', category: 'Contas', isIncome: 0, transfer: false, overdue: true },
   { id: 's-seguro', name: 'Seguradora Norte', date: '2027-06-05', originalDueDate: '2027-06-05', amount: -20000, account: 'a1',
-    categoryId: 'c6', category: 'Seguros', overdue: false },
+    categoryId: 'c6', category: 'Seguros', isIncome: 0, transfer: false, overdue: false },
 ];
 
 const HOLERITES = {
@@ -231,6 +231,13 @@ function fakeSources({ transactions = 120, categories = 450, schedules = SCHEDUL
   const rows = transactionsFor(transactions);
   return {
     today: () => TODAY,
+    annualSummary: (year, asOf) => ({ year, asOf, through: asOf, coverage: { days: 163 },
+      months: [{ month: '2026-06', income: 12345 }],
+      result: { income: 12345, expense: 123, result: 12222 },
+      expenses: {}, budget: { expense: { monthsWithin: null, reason: 'no_budget' } },
+      payroll: { realGain: { value: null, reason: 'no_payslip' } },
+      debt: { cost: { total: 123 } }, wealth: { change: null, reason: 'no_prior_history' },
+      transfers: {}, health: { debtService: { value: 0.5, numerator: 123, denominator: 246 } } }),
     categories: () => [{ id: 'c1', name: 'Mercado' }, { id: 'c2', name: 'Padaria' }],
     payeeDuplicates: () => ({ groups: [{ keepId: 'p1', keepReason: 'mais-lancamentos', reasons: ['mesmo-nome'],
       payees: [{ id: 'p1', name: 'Mercado Central', transactionCount: 3, ruleCount: 1 },

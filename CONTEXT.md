@@ -316,6 +316,13 @@ calendário. Não é resultado. Cada movimento segue sua data contábil: transfe
 na mesma data somam zero; em datas distintas cada ponta afeta seu dia, sem virar receita ou despesa.
 _Evitar_: resultado do dia (no Calendário), líquido do dia (no Calendário)
 
+**Saldo previsto do mês**:
+No Dashboard de um mês futuro: resultado dos agendamentos, mais transferências, menos o orçado
+sem agenda (o que o orçado de cada categoria passa do que já está agendado ou lançado), mais a
+receita só orçada. Não inclui o saldo das contas e, sem orçado do mês, não existe. Mistura o
+agendado com o que só está orçado, por isso não se chama Agendado.
+_Evitar_: sobra do mês
+
 **Saldo**:
 O saldo de uma conta. Preserva o sinal: negativo é cheque especial, fatura ou drawdown.
 No orçamento, todas as contas seguem o mesmo corte: até hoje no mês corrente e até o fim do

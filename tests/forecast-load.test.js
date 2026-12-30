@@ -3,14 +3,14 @@
 require('./_setup');
 
 /**
- * Carga da página de Projeção: a espera do Chart.js acontece ANTES do fetch,
- * e é ela que decide se a página chega a buscar dados.
+ * Carga da página de Projeção: dados e Chart.js são pedidos juntos, e o desenho
+ * espera os dois.
  *
  * Dois modos de falha que deixavam a tela num estado sem saída:
  * - Chart.js não carrega (CDN/rede): a rejeição subia para o router, que não
  *   tem catch, e a página ficava no skeleton — sem mensagem e sem retry;
- * - a página é desmontada durante a espera e a continuação iniciava o fetch
- *   de uma página que já saiu, criando uma geração posterior ao teardown.
+ * - a página é desmontada durante a espera e a continuação desenhava uma
+ *   página que já saiu.
  */
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -50,7 +50,7 @@ test('falha ao carregar o Chart.js mostra o erro com retry, sem rejeitar para o 
 
   await api.loadForecast();
 
-  assert.equal(fetches, 0, 'sem Chart.js não há o que desenhar: o fetch não começa');
+  assert.equal(fetches, 1, 'os dados são pedidos junto com o Chart.js');
   assert.equal(refs.loading.hidden, true, 'o skeleton sai de cena');
   assert.equal(refs.error.hidden, false, 'o erro aparece no lugar do skeleton');
   assert.match(refs.error.innerHTML, /Chart|gráfico/i, 'a mensagem diz o que falhou');
@@ -72,19 +72,43 @@ test('o retry do erro de gráficos tenta carregar o Chart.js outra vez', async (
   assert.equal(attempts, 2, 'o retry refaz a espera do Chart.js');
 });
 
-test('desmonte durante a espera do Chart.js não inicia o fetch da página que saiu', async () => {
-  const { ctx, api } = loadPage();
+test('desmonte durante a espera do Chart.js: a resposta tardia não desenha nem altera a página', async () => {
+  const { ctx, api, refs } = loadPage();
   const page = /** @type {any} */ (ctx);
-  /** @type {any} */ (ctx.window.Charts).ensureChartJs = () => new Promise(resolve => {
+  page.window.Charts.ensureChartJs = () => new Promise(resolve => {
     page.__resolveChart = resolve;
   });
-  let fetches = 0;
-  globalThis.cachedFetch = async () => { fetches++; return { data: null, fromCache: false }; };
+  let painted = 0;
+  page.window.ForecastAno.offer = () => { painted++; };
+  globalThis.cachedFetch = async () => ({ data: { ok: true }, fromCache: false });
 
   const pending = api.loadForecast();
   api.teardownForecast();
+  const left = () => [refs.loading.hidden, refs.error.hidden, refs.error.innerHTML, refs.content.hidden];
+  const before = left();
   page.__resolveChart();
-
   await pending;
-  assert.equal(fetches, 0, 'geração invalidada no teardown não busca dados');
+
+  assert.equal(painted, 0, 'geração invalidada no teardown não desenha');
+  assert.deepEqual(left(), before, 'a página que saiu fica como estava');
+});
+
+test('o desenho espera o Chart.js mesmo com os dados já na mão', async () => {
+  const { ctx, api, refs } = loadPage();
+  const page = /** @type {any} */ (ctx);
+  /** @type {any} */
+  let resolveChart;
+  page.window.Charts.ensureChartJs = () => new Promise(resolve => { resolveChart = resolve; });
+  let painted = 0;
+  page.window.ForecastAno = { offer: () => { painted++; throw new Error('parar no primeiro desenho'); } };
+  globalThis.cachedFetch = async () => ({ data: { ok: true }, fromCache: false });
+
+  const pending = api.loadForecast();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(painted, 0, 'sem Chart.js nada é desenhado');
+  resolveChart();
+  await pending;
+
+  assert.equal(painted, 1);
+  assert.equal(refs.loading.hidden, true);
 });

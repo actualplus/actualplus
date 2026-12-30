@@ -11,11 +11,12 @@ const { payload, CORTE_CINEMA } = require('./_forecast-totais-payload.js');
 /** Renderiza a grade na base pedida e devolve o cenário e as linhas por rótulo. */
 function grade({ base, off = [], ops = [], data = payload() }) {
   const context = pageContext();
-  let spec = null;
-  context.gradeTable = received => { spec = received; return ''; };
+  let rows = /** @type {Array<{label: string, cells: number[], children?: Array<{label: string}>}>} */ ([]);
+  context.gradeTable = received => { rows = received.rows; return ''; };
   context.gradeAllocHtml = () => '';
   const page = loadForecastFromContext(context);
-  page.setRenderRefs({ grade: {} });
+  const host = { innerHTML: '' };
+  page.setRenderRefs({ grade: host });
   page.setBase(base);
   page.disable(off);
   page.setOps(ops);
@@ -24,7 +25,7 @@ function grade({ base, off = [], ops = [], data = payload() }) {
   page._renderGrade(view, cen);
   const label = key => context.Locale.t(`forecast:grade.${key}`);
   const cells = key => {
-    const row = spec.rows.find(r => r.label === label(key));
+    const row = rows.find(r => r.label === label(key));
     return row ? Array.from(row.cells) : null;
   };
   return {
@@ -37,6 +38,9 @@ function grade({ base, off = [], ops = [], data = payload() }) {
       naoAlocado: cells('notAllocated'), caixa: cells('cashClosing'),
     },
     cells,
+    rows,
+    html: host.innerHTML,
+    monthTotals: [cen.grade.receita, cen.grade.despesa, cen.grade.saldo, cen.grade.acumulado],
   };
 }
 
@@ -106,4 +110,28 @@ test('grade da Projeção: no Envelope o gap é despesa projetada menos capacida
   const { cells } = grade({ base: 'proj', data });
   assert.deepEqual(cells('projected'), [500000, 500000, 520000]);
   assert.deepEqual(cells('gap'), [100000, null, 20000]);
+});
+
+test('grade da Projeção: centavos ocultos continuam na despesa, no resultado e no caixa mês a mês', () => {
+  const data = payload();
+  data.buckets[0].groups.push({ grp: 'Grupo de centavos', cats: [
+    { id: 'centavos', cat: 'Centavos', values: [4, -4, 49], valuesBgt: [-49, 4, 0] },
+  ] });
+  const cases = /** @type {Array<[string, number[]]>} */ ([['proj', [4, -4, 49]], ['orc', [-49, 4, 0]]]);
+  for (const [base, centavos] of cases) {
+    const anterior = grade({ base }).monthTotals;
+    const { monthTotals, rows, html } = grade({ base, data });
+    const [receita, despesa, resultado, caixa] = anterior;
+    let acumulado = 0;
+    assert.deepEqual(monthTotals, [
+      receita, despesa.map((v, i) => v + centavos[i]), resultado.map((v, i) => v - centavos[i]),
+      caixa.map((v, i) => { acumulado += centavos[i]; return v - acumulado; }),
+    ]);
+    assert.equal(rows.some(row => row.children?.some(group => group.label === 'Grupo de centavos')), false);
+    assert.match(html, /1 categoria sem valor no período<\/summary><ul><li>Centavos<\/li>/);
+  }
+});
+
+test('grade da Projeção: todos os detalhes visíveis dispensam a nota', () => {
+  assert.doesNotMatch(grade({ base: 'proj' }).html, /fc-grade-hidden/);
 });

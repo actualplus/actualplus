@@ -19,7 +19,7 @@ const DEFAULTS = {
   buscar_transacoes: {}, agregar: {}, comparar_periodos: {}, listar_categorias: {},
   listar_favorecidos: { busca: 'pa' }, listar_contas: {}, recorrentes: {}, livre_ate_salario: {},
   listar_tags: {}, favorecidos_duplicados: {},
-  resumo_mes: {}, previsao_saldo: {}, insights: {}, holerite: {}, agendamentos: {},
+  resumo_anual: { ano: '2026' }, resumo_mes: {}, previsao_saldo: {}, insights: {}, holerite: {}, agendamentos: {},
   diagnostico_agendamentos: {},
   recorrentes_evidencia: {},
   historico_saldo: {}, fluxo_caixa_diario: {}, pendencias: {},

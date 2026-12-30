@@ -291,6 +291,33 @@ test('dashboard com agenda incompleta não fica guardado; o completo sim', async
   assert.equal(calculos, antes, 'o payload completo continua guardado');
 });
 
+test('saldo previsto: falha ao ler o orçado não fica guardada; a consulta seguinte o mostra', async t => {
+  const originais = {
+    fetchMonthlyProjection: actual.fetchMonthlyProjection,
+    fetchMonthKnownEvents: actual.fetchMonthKnownEvents,
+    fetchContributionCategoryIds: actual.fetchContributionCategoryIds,
+    loadBudgetContext: actual.loadBudgetContext,
+    fetchForecastBalance: actual.fetchForecastBalance,
+  };
+  t.after(() => { Object.assign(actual, originais); });
+  const month = nextMonth(todayMonth());
+  let falha = true;
+  actual.fetchMonthlyProjection = () => ({ month, forecast: { income: 0, expense: 0, net: 0 } });
+  actual.fetchMonthKnownEvents = () => [];
+  actual.fetchContributionCategoryIds = () => new Set();
+  actual.loadBudgetContext = async () => /** @type {any} */ ({ mode: 'envelope', snapshots: new Map([
+    [month, { mode: 'envelope', month, available: !falha,
+      ...(falha ? { unavailableReason: 'snapshot_api_error' } : {}) }],
+  ]) });
+  actual.fetchForecastBalance = ({ snapshot }) => ({ available: snapshot.available });
+  const c = await cenario(t);
+  const get = async () => JSON.parse((await c.get(`/api/dashboard?month=${month}`)).body);
+
+  assert.deepEqual((await get()).forecastBalance, { available: false });
+  falha = false;
+  assert.deepEqual((await get()).forecastBalance, { available: true });
+});
+
 test('rota de dados não guarda resposta marcada como parcial (`incomplete`)', async t => {
   const pagedataPath = require.resolve('../daemon/pagedata.js');
   const httpPath = require.resolve('../daemon/http.js');

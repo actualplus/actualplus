@@ -241,7 +241,15 @@ async function _fetchInpcPair(today = todayISO()) {
 function _withFirstSeen(spec, serie, last, today) {
   if (spec.cadencia?.tipo !== 'mensal') return serie;
   if (!last?.refDate || !serie.refDate) return { ...serie, firstSeen: null };
-  return { ...serie, firstSeen: serie.refDate > last.refDate ? today : (last.firstSeen ?? null) };
+  const firstSeen = serie.refDate > last.refDate ? today : last.firstSeen ?? null;
+  if (spec !== SERIES.ipca12) return { ...serie, firstSeen };
+  const knownDates = new Map((last.history ?? []).map(point => [point.refDate, point.firstSeen]));
+  knownDates.set(last.refDate, last.firstSeen ?? knownDates.get(last.refDate));
+  const history = serie.history.map(point => {
+    const observedOn = point.refDate === serie.refDate ? firstSeen : knownDates.get(point.refDate);
+    return observedOn ? { ...point, firstSeen: observedOn } : point;
+  });
+  return { ...serie, firstSeen, history };
 }
 
 /**

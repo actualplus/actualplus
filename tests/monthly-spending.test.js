@@ -126,7 +126,7 @@ function makeDataWithGroups(overrides = {}) {
       budgeted: 500000, spent: 500000,
       groups: [
         { group: 'Moradia', spent: 300000, categories: [
-          { name: 'Aluguel', spent: 300000, budgeted: 300000 },
+          { name: 'Aluguel', spent: 310000, budgeted: 300000 },
         ] },
         { group: 'Transporte', spent: 200000, categories: [
           { name: 'Combustível', spent: 200000, budgeted: 180000 },

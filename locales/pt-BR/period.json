@@ -20,12 +20,14 @@
     "dailyUp": "Gastos aumentaram {{pct}}% em relação a ontem",
     "dailyDown": "Gastos diminuíram {{pct}}% em relação a ontem",
     "dailyStable": "Gastos ficaram estáveis em relação a ontem",
-    "weekly": "Tendência da semana, desvios e próximos ajustes."
+    "weekly": "Tendência da semana, desvios e próximos ajustes.",
+    "driverFall": ", queda maior em {{category}}"
   },
   "hero": {
     "comparison": "{{delta}} vs {{previous}}{{amount}}",
     "driver": "{{comparison}} · puxado por {{category}}",
-    "noComparison": "sem comparação"
+    "noComparison": "sem comparação",
+    "driverFall": "{{comparison}} · queda maior em {{category}}"
   },
   "daily": {
     "hero": "Gasto de hoje",
@@ -60,8 +62,8 @@
     "title": "Onde foi o dinheiro",
     "scope": "{{shown}} de {{total}}",
     "empty": "Sem despesas por categoria neste período.",
-    "new": "{{name}}: {{value}} (novo)",
-    "compare": "{{name}}: {{value}} ({{sign}}{{difference}} vs semana anterior)"
+    "compare": "{{name}}: {{value}} ({{sign}}{{difference}} vs semana anterior)",
+    "noPreviousSpending": "{{name}}: {{value}} (sem gasto na semana anterior)"
   },
   "balances": {
     "title": "Saldos",
@@ -100,7 +102,8 @@
     "outliers": "Compras fora do padrão",
     "dailyAllowance": "Folga diária",
     "agenda": "Agenda",
-    "overdraft": "Cheque especial (mudança na semana)"
+    "overdraft": "Cheque especial (mudança na semana)",
+    "topFall": "Maior queda vs semana anterior: {{category}} (−{{amount}})"
   },
   "text": {
     "result": "Resultado",

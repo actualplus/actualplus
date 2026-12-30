@@ -33,36 +33,52 @@ function _periodHelpers(context) {
 // (categoryBars); o semanal mostra Destino da despesa, Maiores categorias contra
 // a semana anterior e o grid Plano Consciente. Nenhum dos dois gera PNG.
 
-// Categoria com o maior delta positivo (atual - anterior) — usada no contexto
-// do hero "Gasto de hoje" ("puxado por X"). Empates: mantém a ordem de
-// entrada (byCategory já vem ordenado DESC por total pela query SQL).
-/**
- * @param {Array<{grupo:string, categoria:string, total:number}>} byCategory
- * @param {Record<string, number>} prevByName
- * @returns {{categoria:string, delta:number}|null}
- */
-function _topDriver(byCategory, prevByName) {
+// Categoria que explica a variação, usada no hero, no preheader e nos fatos da
+// Leitura: em alta, a que mais SUBIU; em queda, a que mais CAIU; estável, nenhuma.
+// `categoryChanges` vem completo de `actual/reports.js`; sem ele, sai da união
+// de `byCategory` com o período anterior. Empate: a primeira da lista.
+/** @param {any} data @returns {{categoria:string, delta:number, fall:boolean}|null} */
+function _topDriver(data) {
+  const fall = data.delta < 0;
+  if (data.delta === 0) return null;
   let best = null;
-  for (const row of byCategory || []) {
-    const delta = row.total - (prevByName[row.categoria] || 0);
-    if (delta > 0 && (!best || delta > best.delta)) best = { categoria: row.categoria, delta };
+  for (const change of data.categoryChanges || _categoryChangesFrom(data)) {
+    const size = fall ? -change.delta : change.delta;
+    if (size > 0 && (!best || size > Math.abs(best.delta))) best = { ...change, fall };
   }
   return best;
+}
+
+/** @param {any} data @returns {Array<{categoria:string, delta:number}>} */
+function _categoryChangesFrom(data) {
+  const previous = { ...data.prev?.byName };
+  const changes = (data.byCategory || []).map(row => {
+    const delta = row.total - (previous[row.categoria] || 0);
+    delete previous[row.categoria];
+    return { categoria: row.categoria, delta };
+  });
+  return changes.concat(Object.entries(previous)
+    .map(([categoria, total]) => ({ categoria, delta: -total })));
+}
+
+function _driverContext(comparison, driver, m) {
+  const values = { comparison, category: driver.categoria };
+  return esc(driver.fall
+    ? m.t('hero.driverFall', '{{comparison}} · queda maior em {{category}}', values)
+    : m.t('hero.driver', '{{comparison}} · puxado por {{category}}', values));
 }
 
 // Hero compartilhado por daily/weekly: eyebrow varia por variant, contexto usa
 // o mesmo _topDriver + convenção "vs <anterior em minúsculo>" do antigo KPI-row.
 function _periodHeroHtml(r, data, { eyebrow, deltaStr, labelPrev, m, note = '' }) {
-  const topDriver  = _topDriver(data.byCategory, data.prev?.byName || {});
+  const topDriver  = _topDriver(data);
   // O valor em reais mora aqui, ao lado do percentual: era uma Prioridade
   // ("Despesa R$ X acima de ontem") que repetia a mesma comparação logo abaixo.
   const amount = data.pct === null ? '' : ` (${m.context ? _plainAmountLocalized(data.delta, m) : _plainAmount(data.delta)})`;
   const comparison = m.t('hero.comparison', '{{delta}} vs {{previous}}{{amount}}', {
     delta: deltaStr, previous: labelPrev.toLowerCase(), amount,
   });
-  const contextHtml = topDriver
-    ? m.t('hero.driver', '{{comparison}} · puxado por {{category}}', { comparison, category: esc(topDriver.categoria) })
-    : comparison;
+  const contextHtml = topDriver ? _driverContext(comparison, topDriver, m) : comparison;
   // `fmtPlain`: semana ou dia só com reembolso tem gasto líquido NEGATIVO, e `fmt`
   // (absoluto) imprimia "R$ 40,00" onde a fonte única diz −R$ 40,00.
   return r.renderHero({ eyebrow, value: m.fmtPlain(data.total), contextHtml, note });
@@ -416,8 +432,15 @@ function _periodLabels(data, variant, m = _periodHelpers(null)) {
   throw new TypeError('variant must be "daily" or "weekly"');
 }
 
+function _preheaderDriver(data, m) {
+  const driver = _topDriver(data);
+  if (!driver) return '';
+  return driver.fall
+    ? m.t('preheader.driverFall', ', queda maior em {{category}}', { category: driver.categoria })
+    : m.t('preheader.driver', ', puxados por {{category}}', { category: driver.categoria });
+}
+
 function _dailyPreheader(data, m) {
-  const topDriver = _topDriver(data.byCategory, data.prev?.byName || {});
   let comparison;
   if (data.pct === null) {
     comparison = m.t('preheader.dailyNone', 'Sem comparação com ontem');
@@ -430,7 +453,7 @@ function _dailyPreheader(data, m) {
   }
   return m.t('preheader.daily', '{{comparison}}{{driver}}.', {
     comparison,
-    driver: topDriver ? m.t('preheader.driver', ', puxados por {{category}}', { category: topDriver.categoria }) : '',
+    driver: _preheaderDriver(data, m),
   });
 }
 
@@ -511,7 +534,7 @@ function _categoryTextLines(data, variant, m) {
     // Sem gasto na semana anterior, a diferença É o total, e o parêntese vira
     // um eco: "R$ X (+R$ X vs semana anterior)". Tem forma de
     // comparação e não carrega nenhuma.
-    if (row.prev === 0) return m.t('categories.new', '{{name}}: {{value}} (novo)', { name: row.name, value: m.fmt(row.curr) });
+    if (row.prev === 0) return m.t('categories.noPreviousSpending', '{{name}}: {{value}} (sem gasto na semana anterior)', { name: row.name, value: m.fmt(row.curr) });
     const difference = row.curr - row.prev;
     return m.t('categories.compare', '{{name}}: {{value}} ({{sign}}{{difference}} vs semana anterior)', {
       name: row.name, value: m.fmt(row.curr), sign: difference >= 0 ? '+' : '−',
@@ -696,6 +719,13 @@ function _agendaLines(data, m) {
   return lines;
 }
 
+function _driverFact(driver, m) {
+  const values = { category: driver.categoria, amount: m.fmt(Math.abs(driver.delta)) };
+  return driver.fall
+    ? m.t('reading.topFall', 'Maior queda vs semana anterior: {{category}} (−{{amount}})', values)
+    : m.t('reading.topRise', 'Maior alta vs semana anterior: {{category}} (+{{amount}})', values);
+}
+
 /**
  * Fatos da Leitura da semana: as seções que a versão texto do e-mail imprime,
  * mais Compras fora do padrão da semana, a folga diária, a agenda (atrasados e
@@ -712,16 +742,14 @@ function weeklyReadingFacts(data, context = null) {
   const agenda = _agendaLines(data, m);
   // Fora do e-mail (o estado é da Agenda do dia); a Leitura recebe só a mudança.
   const overdraft = overdraftChangeLines(data.overdraftInUse, data.overdraftAtStart, context);
-  // O "puxado por" do topo do e-mail só existe no HTML; sem ele nos fatos, o
+  // A categoria do topo do e-mail só existe no HTML; sem ele nos fatos, o
   // LLM elegia outra categoria e o texto contradizia a linha logo acima.
-  const driver = _topDriver(data.byCategory, data.prev?.byName || {});
+  const driver = _topDriver(data);
   const [result, ...rest] = _periodTextSections(data, 'weekly', labels, m);
   const sections = [
     { heading: m.t('reading.week', 'Semana'), lines: [labels.title] },
     driver
-      ? { ...result, lines: [...result.lines, m.t('reading.topRise', 'Maior alta vs semana anterior: {{category}} (+{{amount}})', {
-        category: driver.categoria, amount: m.fmt(driver.delta),
-      })] }
+      ? { ...result, lines: [...result.lines, _driverFact(driver, m)] }
       : result,
     ...rest,
     ...(outliers.length > 0 ? [{ heading: m.t('reading.outliers', 'Compras fora do padrão'), lines: outliers }] : []),

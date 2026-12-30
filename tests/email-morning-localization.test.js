@@ -72,7 +72,7 @@ test('morning text alternative follows the same language and keeps links', () =>
   assert.match(doc.text, /Due today: R\$\u00A02,000\.00/);
   assert.match(doc.text, /To receive today: R\$\u00A05,000\.00/);
   assert.match(doc.text, /Overdue — Internet: −R\$\u00A0100\.00 \(5 days late\)/);
-  assert.match(doc.text, /See full agenda: https:\/\/actual\.example\.com\/dashboard/);
+  assert.match(doc.text, /See full agenda: https:\/\/actual\.example\.com\/agendamentos/);
   assert.match(doc.text, /See balances and accounts: https:\/\/actual\.example\.com\/contas/);
   assert.doesNotMatch(doc.text, /Agenda|Atrasad|Saldos|Visão/);
 });

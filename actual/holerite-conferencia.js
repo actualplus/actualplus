@@ -214,15 +214,15 @@ function creditFromRow(row) {
 function checkRealizedPayslipCredits({ doc, db, from, to, today, openAccountsOnly }) {
   const { flowPerimeterSql } = require('./fluxo.js');
   const { joins, where } = flowPerimeterSql(db, { openAccountsOnly });
-  const { investment, savings } = require('./aportes.js').resolveAporteCategoryIds(db);
+  const { aporteCategoryIds, aporteSql } = require('./classificacao.js');
   const toInt = (/** @type {string} */ iso) => Number(iso.replaceAll('-', ''));
   const credits = db.prepare(`SELECT t.id, t.date, t.amount, t.acct AS accountId, c.id AS categoryId,
       NULLIF(t.parent_id, '') AS parentId
     FROM transactions t ${joins}
     WHERE ${where} AND t.date >= ? AND t.date < ?
       AND (CASE WHEN NULLIF(t.parent_id, '') IS NULL THEN t.amount > 0 ELSE g.is_income = 1 END)
-      AND COALESCE(t.starting_balance_flag, 0) = 0 AND c.id IS NOT ? AND c.id IS NOT ?`)
-    .all(toInt(from), toInt(to), investment ?? '', savings ?? '').map(row =>
+      AND COALESCE(t.starting_balance_flag, 0) = 0 AND NOT ${aporteSql(aporteCategoryIds(db))}`)
+    .all(toInt(from), toInt(to)).map(row =>
       ({ ...creditFromRow(row), parentId: row.parentId ?? undefined }));
   const salaryCategoryIds = require('./budget.js').resolveSalaryCategoryIds(db);
   return checkNetCredits({ payslips: Object.values(doc.holerites), credits, salaryCategoryIds, banks: doc.bancos, today });

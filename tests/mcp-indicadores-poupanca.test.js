@@ -154,7 +154,7 @@ test('FR02-G: histórico, e-mail, Plano e MCP publicam a mesma taxa no mês com 
   });
   // Histórico e e-mail leem o recorte de `report.payroll` quando ele existe; aqui, sem folha no
   // relatório, caem na leitura de `payrollSavingsFor` por competência.
-  const historicoRate = _summarizeMonth('2026-04', report, new Map(), doc).savingsRateWithPayroll;
+  const historicoRate = _summarizeMonth('2026-04', report, doc).savingsRateWithPayroll;
   const original = payslipStore.read;
   payslipStore.read = () => doc;
   let emailRate;
@@ -202,7 +202,7 @@ test('FR02-H: ajuste extraordinário segue o mês de crédito nas quatro superf�
       fgts: report.payroll.employerParts.fgts,
       extraordinaryInvestment: report.payroll.extraordinaryInvestment,
     });
-    const historicoRate = _summarizeMonth(month, report, new Map(), doc).savingsRateWithPayroll;
+    const historicoRate = _summarizeMonth(month, report, doc).savingsRateWithPayroll;
     const original = payslipStore.read;
     payslipStore.read = () => doc;
     let emailRate;

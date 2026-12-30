@@ -587,6 +587,9 @@
   "Schema MCP regras": {
     "": "inconclusivas total"
   },
+  "Schema MCP resumo_anual": {
+    "": "year"
+  },
   "Schema MCP simular_cenario": {
     "janela60Dias.": "diferencaMenorSaldo",
     "janela60Dias.antes.": "disponivel limiteConsiderado menorSaldo",

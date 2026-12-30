@@ -5,5 +5,5 @@
   "agenda.noneUntil": "Nada vence até {{date}}. Datas assim são raras.",
   "recent.empty": "Sem transações recentes. Movimento zero, por ora.",
   "alerts.empty": "Nada pendente. O sino descansa.",
-  "pending.entrada.tooltip": "Sem categoria, a entrada abate a despesa em vez de contar como receita. Dê um rótulo no Actual e o número se explica."
+  "pending.agendamento.tooltip.inflow": "Sem categoria, a entrada abate a despesa em vez de contar como receita. Dê um rótulo ao agendamento no Actual e o número se explica."
 }

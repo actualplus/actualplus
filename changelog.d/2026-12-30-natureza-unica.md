@@ -1,0 +1,6 @@
+- O saldo inicial de uma conta nova deixa de contar como receita, despesa ou transferência em Mês, Plano, Relatórios, Projeção, Transações e nas consultas por MCP; continua no saldo.
+- Aporte passa a contar como transferência, e não como despesa, mesmo sem conta vinculada e em qualquer grupo de categorias.
+- Só as categorias de aporte configuradas contam como aporte: outra categoria com o mesmo nome volta a aparecer como receita ou despesa.
+- No resumo do mês por MCP, o saldo inicial em categoria de aporte ou de transferência não é mais descontado duas vezes dos totais.
+- Na Projeção, o aporte sem conta vinculada é descontado uma vez só, mesmo com mais de uma categoria de aporte de mesmo nome ou com uma delas oculta.
+- No resumo do mês por MCP, o saldo de um mês fechado deixa de incluir o saldo inicial de conta, como já acontecia no mês em andamento.

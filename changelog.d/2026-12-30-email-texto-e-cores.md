@@ -1,0 +1,8 @@
+- E-mails: texto e saídas comuns usam as mesmas cores do site; vermelho forte fica para problema, e transferência e zero saem sem cor.
+- Resumo diário e semanal: quando o gasto cai, a frase nomeia a categoria que mais caiu.
+- Resumo semanal: "novo" virou "sem gasto na semana anterior", e parte de lançamento dividido sem favorecido mostra o do lançamento principal.
+- Executivo e Plano Consciente: singular e plural corretos na Reserva, textos sem nome de autor, e resgate pequeno da Reserva deixa de ser Prioridade.
+- Orçado vs Realizado: "Maiores desvios" lista só quem saiu do orçado, e receita sem orçamento aparece como "sem orçamento".
+- Orçamento e projeção: o que está abaixo do orçado sai em lista própria, a base da estimativa é explicada em palavras comuns e palavras e datas não partem.
+- Plano Consciente: o gráfico e o período começam no primeiro mês com dado.
+- Agenda do dia: "Ver agenda completa" abre Agendamentos.

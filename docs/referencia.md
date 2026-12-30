@@ -42,7 +42,7 @@ O `.env` guarda só **9 variáveis de bootstrap** — o caminho de recuperação
 conserta o resto.
 
 ```ini
-TZ=America/Sao_Paulo         # opcional; padrão já é o de Brasília
+TZ=America/Sao_Paulo         # opcional para comandos avulsos; o daemon usa Brasília
 ACTUALPLUS_CACHE_DIR=        # opcional; onde mora o parameters.json
 
 FRONTEND_ENABLE=1            # serve a interface (e a própria página de configuração)
@@ -63,8 +63,8 @@ Um canal por tipo, em **Comportamento › Notificações**: `pushover` · `email
 |---|---|---|
 | `notify.errors` | Falhas do Actual Budget | `pushover` |
 | `notify.morning` · `notify.daily` | 1×/dia (manhã · noite) | `email` |
-| `notify.weekly` | Domingo de manhã | `email` |
-| `notify.monthly` · `big4` · `spending` · `budget` | dia 1 do mês | `email` |
+| `notify.weekly` | Última janela do primeiro dia útil após a semana fechar (domingo a sábado) | `email` |
+| `notify.monthly` · `big4` · `spending` · `budget` | Última janela do primeiro dia útil do mês; sobre o mês fechado, exceto `budget`, que projeta a partir do envio | `email` |
 
 O **Web Push** (`webpush.enable`) é um canal à parte: transações novas e alertas que pedem
 ação vão por ele, com o Pushover como reserva quando nenhum aparelho recebe. Erros nunca
@@ -117,10 +117,15 @@ O daemon dorme até a próxima janela, com 1–9 min de variação aleatória:
 
 | Janela | Hora | O que roda |
 |---|---|---|
-| Manhã | 07h | Importa o extrato do Actual Budget → agenda do dia; resumo semanal aos domingos; no dia 1 do mês, os quatro relatórios mensais |
+| Manhã | 07h | Importa o extrato do Actual Budget → agenda do dia |
 | Tarde | 13h | Importa o extrato do Actual Budget → alertas se algo mudou |
 | Vespertina | 19h | Importa o extrato do Actual Budget → alertas se algo mudou |
-| Noite | 22h | Importa o extrato do Actual Budget → resumo diário |
+| Noite | 22h | Importa o extrato do Actual Budget → resumo diário e, quando devidos, resumo semanal e relatórios mensais |
+
+Edições pendentes do semanal e dos mensais são retomadas na próxima sincronização completa. Se a
+importação de alguma conta falhar, a edição espera até a última janela do dia seguinte ao vencimento e
+então sai com os dados que há. Na atualização do app, só a edição vencida mais recente de cada relatório
+fica pendente.
 
 - **Sincronização leve** — de hora em hora das 8h às 18h (`daemon.lightSyncWindows`): só bank
   sync, autotransferência e Web Push de transações novas. Sem e-mail, sem LLM.

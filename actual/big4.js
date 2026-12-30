@@ -336,18 +336,18 @@ function fetchCurrentMonthBig4Snapshot(rawCfg, {
   scheduledIncome = 0,
   referenceDate = new Date(),
   budgetSnapshot = null,
+  monthKey = dates.monthKey(referenceDate),
 } = {}) {
   const cfg = _normalizedCfg(rawCfg);
   return withDb(db => {
-    const monthKey = dates.monthKey(referenceDate);
     const report = fetchMonthlySpendingReport(monthKey, db, scheduledIncome, {
       includeAccounts: false,
       planConfig: cfg,
       referenceDate,
       budgetSnapshot,
     });
-    const reference = _incomeReference(db, cfg, referenceDate, report, month =>
-      fetchMonthlySpendingReport(month, db, 0, { includeAccounts: false, planConfig: cfg, referenceDate }));
+    const reference = report.income.partial ? _incomeReference(db, cfg, referenceDate, report, month =>
+      fetchMonthlySpendingReport(month, db, 0, { includeAccounts: false, planConfig: cfg, referenceDate })) : null;
     const month = _monthResultFromReport(report, cfg, reference);
     return {
       fixed: month.fixed,

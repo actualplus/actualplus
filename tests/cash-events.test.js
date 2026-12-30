@@ -8,7 +8,7 @@ const assert   = require('node:assert/strict');
 const config   = require('../config/config.js');
 const dates    = require('../lib/dates.js');
 const {
-  _contributionNames, _isCashBoundaryFlow, _externalOutflowCategoryIds,
+  fetchContributionCategoryIds, _isCashBoundaryFlow, _externalOutflowCategoryIds,
   _fetchKnownCashTimeline,
 } = require('../actual/cash-events.js');
 
@@ -25,7 +25,7 @@ function makeDb() {
   return db;
 }
 
-test('_contributionNames: referência por ID casa o nome vivo e acompanha renomeação', () => {
+test('fetchContributionCategoryIds: referência por ID acompanha renomeação', () => {
   const db = makeDb();
   const orig = {
     i: config.actualBudget.investmentCategoryName,
@@ -35,19 +35,18 @@ test('_contributionNames: referência por ID casa o nome vivo e acompanha renome
     config.actualBudget.investmentCategoryName = { id: 'c-inv', rotulo: '📈 Investimentos', tipo: 'categoria' };
     config.actualBudget.savingsCategoryName    = { id: 'c-res', rotulo: '🐷 Reserva', tipo: 'categoria' };
 
-    const nomes = _contributionNames(db);
-    assert.deepEqual([...nomes].sort(), ['🐷 Reserva', '📈 Investimentos'],
-      'a referência precisa resolver contra o orçamento, não comparar o objeto');
+    const ids = fetchContributionCategoryIds(db);
+    assert.deepEqual([...ids].sort(), ['c-inv', 'c-res']);
 
     // Aporte dentro do grupo de transferência cruza o perímetro de caixa.
-    assert.equal(_isCashBoundaryFlow({ group: '🔄 Xfers', category: '📈 Investimentos' }, nomes), true);
-    assert.equal(_isCashBoundaryFlow({ group: '🔄 Xfers', category: 'Outra' }, nomes), true);
+    assert.equal(_isCashBoundaryFlow({ group: '🔄 Xfers', catId: 'c-inv' }, ids, new Set()), true);
+    assert.equal(_isCashBoundaryFlow(
+      { group: '🔄 Xfers', catId: 'c-outra', category: '📈 Investimentos' }, ids, new Set()), false,
+      'homônima da categoria de aporte não é aporte');
 
     db.prepare("UPDATE categories SET name = 'Aporte 2.0' WHERE id = 'c-inv'").run();
-    const depois = _contributionNames(db);
-    assert.ok(depois.has('Aporte 2.0'),
+    assert.ok(fetchContributionCategoryIds(db).has('c-inv'),
       'renomear a categoria no orçamento não pode apagar o aporte do perímetro de caixa');
-    assert.equal(depois.has('📈 Investimentos'), false, 'o rótulo guardado não vale como nome');
   } finally {
     config.actualBudget.investmentCategoryName = orig.i;
     config.actualBudget.savingsCategoryName    = orig.s;
@@ -1838,3 +1837,70 @@ for (const [rotulo, now, deslocada] of /** @type {Array<[string, Date, string]>}
       'o crédito segue achável pela data deslocada');
   });
 }
+
+// ─── Agendamentos sem categoria: a timeline de 12 meses alimenta a pendência ──
+
+const { fetchScheduleOccurrences } = require('../actual/cash-events.js');
+const { fromUncategorizedSchedules } = require('../actual/pendencias.js');
+const { oneYearAfter } = require('../lib/dates.js');
+
+const semCategoria = db => fromUncategorizedSchedules(
+  fetchScheduleOccurrences(oneYearAfter('2026-09-16'), db, NOW));
+
+test('sem categoria: mês seguinte e 11 meses à frente entram; mensal uma vez; transferência não', () => {
+  const db = makePendingDb();
+  try {
+    db.exec("INSERT INTO categories (id,name,cat_group,tombstone) VALUES ('c_apagada','Velha','g_casa',1)");
+    const base = { category: '' };
+    schedule(db, { ...base, id: 'Aluguel', amount: -150000, next: 20261005, rule: monthlyRule('2026-10-05') });
+    schedule(db, { ...base, id: 'Anuidade', amount: -40000, next: 20270810 });
+    schedule(db, { id: 'Apagada', amount: 30000, next: 20261020, category: 'c_apagada' });
+    schedule(db, { ...base, id: 'Longe', amount: -100, next: 20271020 });
+    schedule(db, { ...base, id: 'Aporte', amount: -50000, next: 20261010, payee: 'p_to_credora' });
+    schedule(db, { ...base, id: 'Entre contas', amount: -50000, next: 20261010, payee: 'p_to_cartao' });
+    schedule(db, { id: 'Condomínio', amount: -88000, next: 20261010 });
+    const [item] = semCategoria(db);
+    assert.equal(item.count, 3);
+    assert.deepEqual(item.entries.map(entry => [entry.name, entry.amount, entry.date]), [
+      ['Aluguel', -150000, '2026-10-05'], ['Apagada', 30000, '2026-10-20'], ['Anuidade', -40000, '2027-08-10'],
+    ]);
+  } finally { db.close(); }
+});
+
+test('sem categoria: transferência e aporte sem conta vinculada ficam fora', () => {
+  const previous = config.actualBudget.investmentCategoryName;
+  config.actualBudget.investmentCategoryName = '📈 Investimentos';
+  const db = makePendingDb();
+  try {
+    db.exec("INSERT INTO categories (id,name,cat_group) VALUES ('c_entre','Entre contas','g_xfers')");
+    for (const [id, amount, category] of /** @type {Array<[string, number, string]>} */ ([
+      ['Aporte', -50000, 'c_invest'], ['Resgate', 50000, 'c_invest'],
+      ['Envio', -30000, 'c_entre'], ['Retorno', 30000, 'c_entre'],
+    ])) schedule(db, { id, amount, category, next: 20261010 });
+    const found = fetchScheduleOccurrences(oneYearAfter('2026-09-16'), db, NOW);
+    assert.deepEqual(found.map(event => [event.name, event.transfer]).sort(),
+      [['Aporte', true], ['Envio', true], ['Resgate', true], ['Retorno', true]]);
+    assert.deepEqual(fromUncategorizedSchedules(found), []);
+  } finally {
+    config.actualBudget.investmentCategoryName = previous;
+    db.close();
+  }
+});
+
+test('sem categoria: agendamento dividido leva só a parte sem categoria e fora de transferência', () => {
+  const db = makePendingDb();
+  try {
+    db.exec(`CREATE TABLE payee_mapping (id TEXT, targetId TEXT);
+      INSERT INTO payee_mapping VALUES ('p_to_credora', 'p_to_credora'), ('p_condominio', 'p_condominio');`);
+    schedule(db, { id: 'Dividido', amount: -100000, next: 20261005 });
+    db.prepare('UPDATE v_schedules SET _actions = ? WHERE id = ?').run(JSON.stringify([
+      { op: 'set-split-amount', value: -70000, options: { splitIndex: 1, method: 'fixed-amount' } },
+      { op: 'set', field: 'category', value: 'c_casa', options: { splitIndex: 1 } },
+      { op: 'set-split-amount', value: -20000, options: { splitIndex: 2, method: 'fixed-amount' } },
+      { op: 'set-split-amount', options: { splitIndex: 3, method: 'remainder' } },
+      { op: 'set', field: 'payee', value: 'p_to_credora', options: { splitIndex: 3 } },
+    ]), 'Dividido');
+    const [item] = semCategoria(db);
+    assert.deepEqual(item.entries.map(entry => [entry.name, entry.amount]), [['Dividido', -20000]]);
+  } finally { db.close(); }
+});

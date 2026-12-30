@@ -188,13 +188,18 @@ function readInstallmentRows(db) {
     .map(row => ({ ...row, date: dates.isoDate(dates.parseAbDate(row.date)) }));
 }
 
-/** @param {any} db @param {any[]} transactions @param {string|null} [stamp] marca de `installmentStamp`, tirada pelo chamador ANTES da leitura que alimenta o índice; sem ela, não usa o cache */
+/** @template {{id: string|null, editable?: boolean}} T
+ * @param {any} db @param {T[]} transactions
+ * @param {string|null} [stamp] marca de `installmentStamp`, tirada pelo chamador ANTES da leitura que alimenta o índice; sem ela, não usa o cache
+ * @returns {(T & {installment?: LinkedPurchaseInstallment})[]} */
 function withInstallments(db, transactions, stamp = null) {
   const index = _installmentIndex(db, stamp, stamp === null ? null : installmentStamp(db));
   return transactions.map(transaction => index.has(transaction.id)
     ? withInstallment(transaction, index.get(transaction.id)) : transaction);
 }
 
+/** @template {{editable?: boolean}} T
+ * @param {T} transaction @param {LinkedPurchaseInstallment} installment */
 function withInstallment(transaction, installment) {
   return { ...transaction, installment,
     ...(transaction.editable !== undefined ? { editable: transaction.editable && installment.linkState === 'complete' } : {}) };

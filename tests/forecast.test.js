@@ -392,6 +392,11 @@ test('shapeForecastForWeb: expõe fontes de receita que reconciliam com o total 
       values: [450000, 450000, 450000],
       valuesBgt: [430000, 430000, null],
     },
+    {
+      id: 'sem-movimento', cat: 'Sem movimento', grp: 'Receitas',
+      values: [0, 0, 0],
+      valuesBgt: [0, 0, null],
+    },
   ]);
   assert.deepEqual(result.months.map(month => month.receita), [500000, 550000, 530000]);
   assert.deepEqual(result.incomeSources.map(source => source.values)
@@ -788,7 +793,7 @@ test('shapeForecastForWeb: divTotals ausente em data vira null (compat)', () => 
   assert.equal(result.divTotals, null);
 });
 
-test('shapeForecastForWeb: zero-value groups are excluded from buckets[]', () => {
+test('shapeForecastForWeb: zero-value groups are included in buckets[]', () => {
   const data = makeData({
     fcMonths: [202601, 202602],
     expCats: [
@@ -803,7 +808,7 @@ test('shapeForecastForWeb: zero-value groups are excluded from buckets[]', () =>
   const result = shapeForecastForWeb(data);
 
   const grpNames = result.buckets.flatMap((b) => b.groups.map((g) => g.grp));
-  assert.ok(!grpNames.includes('GrpZero'), 'zero-value group must be excluded');
+  assert.ok(grpNames.includes('GrpZero'), 'zero-value group is sent for client-side filtering');
   assert.ok(grpNames.includes('GrpNonZero'), 'non-zero group must be included');
 });
 
@@ -1001,7 +1006,7 @@ test('shapeForecastForWeb: no investSavCats → no inv/res buckets (regression)'
   assert.ok(!result.buckets.some((b) => b.key === 'inv' || b.key === 'res'));
 });
 
-test('shapeForecastForWeb: all-zero categories are excluded from cats', () => {
+test('shapeForecastForWeb: all-zero categories are included in cats', () => {
   const data = makeData({
     fcMonths: [202601],
     expCats: [
@@ -1016,8 +1021,33 @@ test('shapeForecastForWeb: all-zero categories are excluded from cats', () => {
   const result = shapeForecastForWeb(data);
 
   const casa = result.buckets[0].groups[0];
-  assert.equal(casa.cats.length, 1);
-  assert.equal(casa.cats[0].cat, 'Aluguel');
+  assert.deepEqual(casa.cats.map(c => c.cat), ['Aluguel', 'Vazia']);
+  assert.deepEqual(casa.cats[1].values, [0]);
+});
+
+test('shapeForecastForWeb: bucket com soma zero conserva categorias de valores opostos', () => {
+  const shaped = shapeForecastForWeb(makeData({
+    fcMonths: [202601],
+    expCats: [
+      { id: 'compra', cat: 'Compra', grp: 'Casa' },
+      { id: 'estorno', cat: 'Estorno', grp: 'Casa' },
+    ],
+    catData: { compra: { fc: { 202601: 500 } }, estorno: { fc: { 202601: -500 } } },
+  }));
+  assert.deepEqual(shaped.buckets[0].values, [0]);
+  assert.deepEqual(shaped.buckets[0].groups[0].cats.map(cat => cat.values), [[500], [-500]]);
+});
+
+test('shapeForecastForWeb: Envelope envia categoria financiada mesmo sem projeção', () => {
+  const shaped = shapeForecastForWeb(makeData({
+    budgetMode: 'envelope',
+    fcMonths: [202601],
+    expCats: [{ id: 'material', cat: 'Material', grp: 'Casa' }],
+    fundingByCategory: { material: { 202601: 12300 } },
+  }));
+  const category = shaped.buckets[0].groups[0].cats[0];
+  assert.deepEqual(category.values, [0]);
+  assert.deepEqual(category.fundingValues, [12300]);
 });
 
 test('shapeForecastForWeb: categorias caem em fixos/guilt/outros por config', () => {
@@ -1506,6 +1536,23 @@ test('forecastWindowMonths: os meses da janela batem com o contrato do _compute'
   } finally {
     db.close();
   }
+});
+
+test('projeção vista depois da virada mantém o pago, o pós-datado e o agendamento pendente', t => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date(2027, 0, 4, 22) });
+  const db = makeForecastDb();
+  t.after(() => db.close());
+  // Aluguel pago no dia 2: o agendamento já avançou para fevereiro.
+  addSchedule(db, { id: 'aluguel', name: 'Aluguel', amount: -50000, nextDate: 20270202 });
+  addFutureTransaction(db, { id: 'pagamento', date: 20270102, amount: -50000, schedule: 'aluguel' });
+  addFutureTransaction(db, { id: 'parcela', date: 20270220, amount: -30000 });
+  addSchedule(db, { id: 'condominio', name: 'Condomínio', amount: -20000, nextDate: 20270120 });
+
+  const data = fetchBudgetForecastData(PAGE_WINDOW, db);
+  assert.equal(data.catData['c-alu'].curMoRealized, 50000);
+  assert.equal(data.catData['c-alu'].fc[202701], 70000);
+  assert.equal(data.knownAmt['c-alu'][202702], 30000);
+  assert.equal(data.schedAmt['c-alu'][202702], 70000);
 });
 
 test('fetchBudgetForecastData: só alocação Tracking real e reconhecida inicia cobertura', () => {
@@ -3239,13 +3286,14 @@ test('fetchBudgetForecastData: abertura sem categoria não altera o resultado e 
     assert.equal(resumo.receita, base.resumo.receita, 'abertura não vira receita');
     assert.equal(resumo.despesa, base.resumo.despesa, 'abertura não vira despesa');
     assert.equal(resumo.resultado, base.resumo.resultado, 'abertura não altera o resultado');
-    assert.equal(resumo.transferencias, base.resumo.transferencias + 10000,
-      'a abertura é ajuste patrimonial do caixa, não transferência do resultado');
+    assert.equal(resumo.transferencias, base.resumo.transferencias,
+      'abertura não é transferência');
+    assert.equal(data.aberturaNoMes, 10000, 'a abertura vai para a base de caixa');
     assert.equal(data.catData['__forecast_unallocated__'], undefined,
       'abertura sem categoria não cria despesa sintética');
     assert.equal(resumo.deltaCaixa - base.resumo.deltaCaixa,
-      caixaMedido(db, 20261201, 20261216) - base.caixa,
-      'Δcaixa acompanha o caixa medido, abertura incluída');
+      caixaMedido(db, 20261201, 20261216) - base.caixa - 10000,
+      'base mais Δcaixa acompanham o caixa medido');
   } finally {
     db.close();
   }
@@ -3582,8 +3630,8 @@ test('_realizedTransfers e _realizedUnallocatedAdjustment: abertura não é desp
     const transferencias = _realizedTransfers(db, {
       knownEvents: [], currentMo: 202610, histEndInt: 20261030, openAccountSql: '',
     });
-    assert.equal(transferencias, 27000,
-      'só o empréstimo (200) e a abertura patrimonial (70) movem o caixa fora do operacional');
+    assert.equal(transferencias, 20000,
+      'só o empréstimo (200) é transferência; a abertura (70) vai para a base de caixa');
 
     const adjustment = _realizedUnallocatedAdjustment(db, {
       histRows: [{ cat_id: 'c-vis', month: 202610, total: -5000 }],

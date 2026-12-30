@@ -6,7 +6,7 @@ const config = require('../config/config.js');
 const { warn, errMsg, todayStr, isUSDAccount, isTransferGroup } = require('../lib/utils.js');
 const { accountCash, salaryHorizon } = require('../web/liquidez-model.js');
 const dates  = require('../lib/dates.js');
-const { classifyEntry } = require('./classificacao.js');
+const { classifyEntry, aporteCategoryIds, aberturaSql } = require('./classificacao.js');
 const { fetchTransactions } = require('./sdk.js');
 const { withDb, _transferExclusionSql } = require('./db.js');
 const { fetchFlowRows, monthWindow } = require('./fluxo.js');
@@ -44,11 +44,33 @@ function fetchMonthActivity(month, now = new Date(), db = null) {
     let income = 0;
     let spent = 0;
     for (const row of fetchFlowRows(database, { from, to })) {
+      if (row.kind === 'abertura') continue;
       const net = row.credit - row.debit;
       if (row.categoryId) byCategory.set(row.categoryId, (byCategory.get(row.categoryId) || 0) + net);
-      if (row.kind === 'receita') income += net; else spent += net;
+      if (row.kind === 'receita') income += net;
+      else if (row.kind === 'despesa') spent += net;
     }
     return { partial, income, spent, byCategory };
+  };
+  return db ? run(db) : withDb(run);
+}
+
+/**
+ * O que o total do Actual soma e não é receita nem despesa: o saldo inicial, por
+ * categoria, e as categorias de aporte. Para quem parte do snapshot do Actual.
+ * @param {string} month  'YYYY-MM'
+ * @param {Date} [now]
+ * @param {import('better-sqlite3').Database} [db]
+ * @returns {{aporteCategoryIds: Set<string>, openings: Map<string, number>}}
+ */
+function fetchMonthExclusions(month, now = new Date(), db = null) {
+  const run = database => {
+    const openings = new Map();
+    for (const row of fetchFlowRows(database, monthWindow(month, now))) {
+      if (row.kind !== 'abertura' || !row.categoryId) continue;
+      openings.set(row.categoryId, (openings.get(row.categoryId) || 0) + row.credit - row.debit);
+    }
+    return { aporteCategoryIds: aporteCategoryIds(database), openings };
   };
   return db ? run(db) : withDb(run);
 }
@@ -68,14 +90,18 @@ function fetchIncomeBreakdown(month, snapshotOrOptions = null, schedules = []) {
       // marcado como renda por engano, o orçamento dele não pode alimentar a
       // receita prevista. Mesmo contrato de `actual/fluxo.js`.
       .filter(group => group.isIncome && !isTransferGroup(group.name))
-      .flatMap(group => group.categories.map(category => ({
-        name: category.name,
-        budgeted: snapshot.mode === 'tracking' ? (category.allocated ?? 0) : 0,
-        received: category.received,
-        remaining: snapshot.mode === 'tracking'
-          ? Math.max(0, (category.allocated ?? 0) - category.received)
-          : 0,
-      })))
+      .flatMap(group => group.categories.map(category => {
+        // O Actual soma o saldo inicial no recebido; ele não é receita.
+        const received = category.received - (options.openings?.get(category.id) ?? 0);
+        return {
+          name: category.name,
+          budgeted: snapshot.mode === 'tracking' ? (category.allocated ?? 0) : 0,
+          received,
+          remaining: snapshot.mode === 'tracking'
+            ? Math.max(0, (category.allocated ?? 0) - received)
+            : 0,
+        };
+      }))
       .filter(row => row.budgeted > 0 || row.received > 0);
     return rows;
   }
@@ -98,6 +124,7 @@ function fetchIncomeBreakdown(month, snapshotOrOptions = null, schedules = []) {
                               AND t.tombstone = 0
                               AND (t.isParent IS NULL OR t.isParent = 0)
                               AND (t.transferred_id IS NULL OR t.transferred_id = '')
+                              AND NOT ${aberturaSql(db)}
       WHERE c.tombstone = 0 AND g.is_income = 1 AND g.tombstone = 0
         AND ${_transferExclusionSql('g')}
       GROUP BY c.id
@@ -130,7 +157,7 @@ function incomeExpectation(input = {}) {
     // A mesma decisão de `classifyEntry`/`sumScheduledIncome`: transferência
     // identificada vence `isIncome`; crédito em categoria de despesa/sem
     // categoria é reembolso, não receita prevista.
-    if (amount <= 0 || classifyEntry(row) !== 'receita') return sum;
+    if (amount <= 0 || classifyEntry(/** @type {any} */ (row)) !== 'receita') return sum;
     return sum + amount;
   }, 0);
   return buildIncomeExpectation({ ...input, scheduled });
@@ -326,7 +353,7 @@ function computeDailyBudgetTracking({ cash, goals = {}, essentials = null, margi
   // sem FK para o agendamento) ou, com o salário pendente, como compromisso na
   // data dele. O do mês seguinte não tem meta que o cubra: compromisso comum.
   const aporteCats = new Set(
-    [aporteCategoryIds.investment, aporteCategoryIds.savings].filter(Boolean));
+    [aporteCategoryIds.investment, aporteCategoryIds.savings].flat().filter(Boolean));
   const thisMonth = cash.asOf.slice(0, 7);
   // O mês é o do dia EFETIVO: salário de 1º/01 antecipado para 31/12 financia dezembro.
   const salaryCredited = !horizon.untilSalary || payday.slice(0, 7) > thisMonth;
@@ -637,8 +664,8 @@ function computeZoneScheduledDebits(monthSchedules) {
     // então cairiam em `other` — o agendamento de aporte apareceria como despesa
     // operacional agendada, na zona errada.
     const { investment, savings } = resolveAporteCategoryIds(db);
-    if (investment) catZone.set(investment, 'investimento');
-    if (savings) catZone.set(savings, 'reserva');
+    for (const id of investment) catZone.set(id, 'investimento');
+    for (const id of savings) catZone.set(id, 'reserva');
     const acctZone = new Map();
     for (const r of db.prepare('SELECT id, name FROM accounts WHERE tombstone = 0').all()) {
       if (r.name === invName) acctZone.set(r.id, 'investimento');
@@ -726,6 +753,7 @@ function nextSalarySchedule(monthSchedules, salaryCategoryIds) {
 module.exports = {
   fetchBudgetMonth,
   fetchMonthActivity,
+  fetchMonthExclusions,
   fetchIncomeBreakdown,
   incomeExpectation,
   fetchMonthCategorizationRate,

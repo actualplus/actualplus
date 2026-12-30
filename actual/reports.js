@@ -14,6 +14,7 @@ const {
   fetchFlowRows, summarizeFlows, groupNet, flowPerimeterSql, monthWindow, fetchAporteFlow,
   fetchTransferRows,
 } = require('./fluxo.js');
+const { aberturaSql, aporteSql, aporteCategoryIds } = require('./classificacao.js');
 const { resolveAccounts, overdraftLimitsByName } = require('./accounts.js');
 const { resolveCurrentFinancialProfiles } = require('./position.js');
 const { checkBig4ForPrevMonth, fetchCurrentMonthBig4Snapshot } = require('./big4.js');
@@ -34,8 +35,8 @@ const { cardNumbersFor } = require('./card-numbers-live.js');
 // do mês **seguinte** ao reportado (ex: year=2025, month=8 → setembro 1, 2025).
 // Isso faz fetchAvgMonthlySpending/computeFixedRatio cobrirem
 // [refMonth-N .. refMonth-1] = [reportado-N+1 .. reportado], e checkBig4 calcular
-// "prevMonth = referenceDate-1" = mês reportado. goalProgress é omitido — saldo
-// "agora" da conta investimento não reflete o fim do mês reportado.
+// "prevMonth = referenceDate-1" = mês reportado. Em edição agendada, through
+// corta os saldos no fechamento; o retroativo manual omite os saldos auxiliares.
 /**
  * @param {object} cfg
  * @param {string} [cfg.investmentAccountName]
@@ -54,6 +55,7 @@ const { cardNumbersFor } = require('./card-numbers-live.js');
  * @param {Map<string, BudgetMonthSnapshot>|null} [cfg.budgetContextByMonth]
  * @param {number} [cfg.year]  Mês reportado retroativo (omitido = mês corrente).
  * @param {number} [cfg.month]
+ * @param {Date} [cfg.through] Corte dos saldos em uma edição agendada.
  */
 async function fetchMonthlyReportExtras({
   investmentAccountName, investmentCategoryName, investmentTarget,
@@ -62,7 +64,7 @@ async function fetchMonthlyReportExtras({
   guiltFreeRatioMax, guiltFreeCategories,
   reserveTargetMonths,
   budgetContextByMonth,
-  year, month,
+  year, month, through,
 }) {
   const retroactive = year != null && month != null;
   // JS Date interpreta `month` como 0-indexed; passando `month` (1-indexed do
@@ -79,25 +81,29 @@ async function fetchMonthlyReportExtras({
     budgetContextByMonth,
   });
   const fixedRatio   = computeFixedRatio(fixedCategoryRefs || fixedCategories, 3, referenceDate, fixedRatioMax);
-  const goalProgress = retroactive
+  const noBalance = retroactive && !through;
+  const goalProgress = noBalance
     ? null
-    : await computeGoalProgress({ investmentAccountName, investmentTarget });
-  const savingsGoalProgress = retroactive
+    : await computeGoalProgress({ investmentAccountName, investmentTarget, through });
+  const savingsGoalProgress = noBalance
     ? null
-    : await computeSavingsGoalProgress({ savingsAccountName, savingsTarget });
+    : await computeSavingsGoalProgress({ savingsAccountName, savingsTarget, through });
   // Reserva de emergência só faz sentido com saldo "agora" — em retroativo,
   // o saldo da Economias não reflete o fim do mês reportado, então omitimos.
-  const reserveHealth = retroactive
+  const reserveHealth = noBalance
     ? null
-    : await computeReserveHealth({ savingsAccountName, avgSpending, reserveTargetMonths });
+    : await computeReserveHealth({ savingsAccountName, avgSpending, reserveTargetMonths, through });
   // Cobranças recorrentes na mesma regra do card de Insights, com a janela
   // terminando no último dia do mês reportado (dia 0 do mês de referência).
   const recurring     = fetchRecurring(new Date(referenceDate.getFullYear(), referenceDate.getMonth(), 0, 12));
-  // Em retroativo fetchHistorico ancora em `new Date()`, não no referenceDate —
-  // a série não cobriria o mês reportado; omitimos como goalProgress/reserveHealth.
-  const aportes       = retroactive ? null : _aportesComparison(budgetContextByMonth);
+  // A série de aportes termina no mês RELATADO, mesmo em edição atrasada: o
+  // referenceDate é o mês seguinte ao relatado, e passá-lo à âncora inclusiva
+  // de _lastNMonths fazia uma edição enviada depois do previsto deslocar
+  // atual/anterior/máximo. Sem mês informado, segue o último fechado de hoje.
+  const anchorMonth = dates.monthKey(new Date(referenceDate.getFullYear(), referenceDate.getMonth() - 1, 1));
+  const aportes = noBalance ? null : _aportesComparison(anchorMonth, budgetContextByMonth);
   const achievements  = detectAchievements(big4, reserveHealth, aportes);
-  return { avgSpending, big4, fixedRatio, goalProgress, savingsGoalProgress, reserveHealth, recurring, achievements };
+  return { avgSpending, big4, fixedRatio, goalProgress, savingsGoalProgress, reserveHealth, recurring, aportes, achievements };
 }
 
 // Poupança mensal (investimento + reserva) do mês reportado vs histórico, para
@@ -106,9 +112,10 @@ async function fetchMonthlyReportExtras({
 // divergir do gráfico. O relatório mensal roda no mês seguinte ao reportado,
 // então o mês reportado é o último mês completo da série; 13 meses = reportado
 // + 12 de base de comparação do recorde.
-function _aportesComparison(budgetContextByMonth = null) {
+/** @param {Map<string, BudgetMonthSnapshot>|null} [budgetContextByMonth] */
+function _aportesComparison(anchorMonth, budgetContextByMonth = null) {
   const { fetchHistorico } = require('./historico.js');
-  const flows = fetchHistorico(13, undefined, { budgetContextByMonth }).map(m => (m.investSpent ?? 0) + (m.reservaSpent ?? 0));
+  const flows = fetchHistorico(13, anchorMonth, { budgetContextByMonth }).map(m => (m.investSpent ?? 0) + (m.reservaSpent ?? 0));
   if (flows.length === 0) return null;
   return {
     current: flows[flows.length - 1],
@@ -168,10 +175,13 @@ function _fetchPeriodSpending(db, startInt, endInt, { catLimit = 15, txLimit = 1
     .map(entry => ({ name: entry.rows[0].group, total: entry.net }))
     .sort((a, b) => b.total - a.total);
 
-  const allCategories = [...groupNet(rows, 'despesa', row => `${row.categoryId}|${row.groupId}`).values()]
+  const netByCategory = groupNet(rows, 'despesa', row => `${row.categoryId}|${row.groupId}`);
+  const allCategories = [...netByCategory.values()]
     .filter(entry => entry.net !== 0)
     .map(entry => ({ grupo: entry.rows[0].group, categoria: entry.rows[0].category, total: entry.net }))
     .sort((a, b) => b.total - a.total);
+  const allCategoryNet = new Map([...netByCategory].map(([key, entry]) =>
+    [key, { categoria: entry.rows[0].category, total: entry.net }]));
 
   // Cadeia de fallback do beneficiário. Há despesas sem payee vinculado cujas
   // `notes` trazem o nome do comerciante ("RESTAURANTE BETA"). Sem a cadeia, o texto do e-mail imprimia
@@ -181,15 +191,24 @@ function _fetchPeriodSpending(db, startInt, endInt, { catLimit = 15, txLimit = 1
   // Ordem: payee vinculado > nota > descrição importada. `t.description` é a FK
   // de payee, não texto — o texto importado mora em `imported_description`.
   const { joins, where } = flowPerimeterSql(db);
+  // Bancos antigos e fixtures parciais podem não ter `parent_id`.
+  const hasParent = db.prepare('PRAGMA table_info(transactions)').all()
+    .map((/** @type {any} */ column) => column.name).includes('parent_id');
+  const parentId = hasParent ? 't.parent_id' : 'NULL';
   const topTransactions = txLimit > 0 ? db.prepare(`
     SELECT t.date,
-           COALESCE(NULLIF(TRIM(p.name),''), NULLIF(TRIM(t.notes),''), NULLIF(TRIM(t.imported_description),'')) AS payee,
+           COALESCE(NULLIF(TRIM(p.name),''), NULLIF(TRIM(pp.name),''), NULLIF(TRIM(t.notes),''),
+                    NULLIF(TRIM(t.imported_description),'')) AS payee,
            t.notes AS notes, COALESCE(c.name, 'Sem categoria') AS categoria, -t.amount AS valor
     FROM transactions t
     ${joins}
     LEFT JOIN payees p ON t.description = p.id
+    -- Parte de divisão sem favorecido próprio herda o do lançamento pai.
+    LEFT JOIN transactions parent ON parent.id = ${parentId} AND parent.tombstone = 0
+    LEFT JOIN payees pp ON parent.description = pp.id
     WHERE ${where}
       AND (g.id IS NULL OR g.is_income = 0)
+      AND NOT ${aberturaSql(db)} AND NOT ${aporteSql(aporteCategoryIds(db))}
       AND t.amount < 0
       AND t.date >= ? AND t.date < ?
     ORDER BY valor DESC LIMIT ?
@@ -210,7 +229,19 @@ function _fetchPeriodSpending(db, startInt, endInt, { catLimit = 15, txLimit = 1
     byCategory: allCategories.slice(0, catLimit),
     topTransactions,
     buckets,
+    categoryNet: allCategoryNet,
   };
+}
+
+// Variação por categoria (id estável) sobre os dois períodos inteiros: a que
+// caiu a zero também entra, e o corte de `byCategory` não inventa queda.
+/** @param {Map<string, {categoria:string, total:number}>} current
+ * @param {Map<string, {categoria:string, total:number}>} previous */
+function _categoryChanges(current, previous) {
+  return [...new Set([...current.keys(), ...previous.keys()])].map(key => ({
+    categoria: /** @type {{categoria:string}} */ (current.get(key) || previous.get(key)).categoria,
+    delta: (current.get(key)?.total || 0) - (previous.get(key)?.total || 0),
+  })).sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
 }
 
 // Coleta todos os dados financeiros de um mês específico para o relatório executivo.
@@ -648,6 +679,7 @@ function fetchExpenseFlowForMonth(month, { neutral = false, slim = false } = {})
 // (= saldo atual). Com `asOfDate` (YYYYMMDD), soma apenas transações **antes
 // dessa data** — ou seja, saldo no instante asOfDate. Usado pelo relatório
 // retroativo para refletir saldo no fim do mês reportado.
+/** @param {number|null} [asOfDate] */
 function _fetchOnBudgetBalances(db, asOfDate = null) {
   const dateFilter = asOfDate != null ? 'AND t.date < ?' : '';
   const params     = asOfDate != null ? [asOfDate] : [];
@@ -675,6 +707,7 @@ function _fetchOnBudgetBalances(db, asOfDate = null) {
 // isUSDAccount), on ou off-budget — diferente de _fetchOnBudgetBalances, que
 // só olha on-budget. `asOfDate` (YYYYMMDD): se nulo, saldo atual; se setado,
 // saldo no instante (transações com t.date < asOfDate).
+/** @param {number|null} [asOfDate] */
 function _fetchForeignBalances(db, asOfDate = null) {
   const dateFilter = asOfDate != null ? 'AND t.date < ?' : '';
   const params     = asOfDate != null ? [asOfDate] : [];
@@ -723,6 +756,7 @@ function _favoriteBalances(accountsReport, favoriteIds) {
 // Saldos negativos das contas em uma lista de nomes — base compartilhada por
 // _overdraftInUseAndAtStart e _fetchCreditCardInUse. `asOfDate` (YYYYMMDD): se nulo,
 // saldo atual; se setado, saldo no instante (transações com t.date < asOfDate).
+/** @param {number|null} [asOfDate] */
 function _fetchNegativeBalancesByName(db, names, asOfDate = null) {
   if (!names || names.length === 0) return [];
   const placeholders = names.map(() => '?').join(',');
@@ -759,12 +793,14 @@ function _overdraftInUseAndAtStart(db, asOfDate, periodStart) {
   return { overdraftInUse: inUse(asOfDate), overdraftAtStart: inUse(periodStart) };
 }
 
+/** @param {number|null} [asOfDate] */
 function _fetchCreditCardInUse(db, asOfDate = null) {
   return _fetchNegativeBalancesByName(db, resolveAccounts(db).creditCardNames, asOfDate);
 }
 
 // Saldos de contas arbitrárias por nome (on ou off-budget). Inclui contas com
 // saldo zero. Usado para popular as seções de cartões e empréstimos nos emails.
+/** @param {number|null} [asOfDate] */
 function _fetchBalancesByNames(db, names, asOfDate = null) {
   if (!names || names.length === 0) return [];
   const placeholders = names.map(() => '?').join(',');
@@ -786,6 +822,7 @@ function _fetchBalancesByNames(db, names, asOfDate = null) {
 }
 
 // Saldos de todos os cartões de crédito configurados (on e off-budget).
+/** @param {number|null} [asOfDate] */
 function _fetchCreditCardBalances(db, asOfDate = null) {
   return _fetchBalancesByNames(db, resolveAccounts(db).creditCardNames, asOfDate);
 }
@@ -793,6 +830,7 @@ function _fetchCreditCardBalances(db, asOfDate = null) {
 // Saldos das contas de empréstimo configuradas. Omite contas encerradas
 // (closed=1) ou já quitadas (saldo zero) — não fazem mais sentido na
 // seção de empréstimos dos emails.
+/** @param {number|null} [asOfDate] */
 function _fetchLoanBalances(db, asOfDate = null) {
   return _fetchBalancesByNames(db, resolveAccounts(db).loanNames, asOfDate)
     .filter(r => !r.closed && r.balance !== 0);
@@ -841,7 +879,7 @@ function fetchMorningBriefingData(favoriteIds = []) {
 
 // Relatório diário: despesas do dia `date` (YYYY-MM-DD) vs. dia anterior.
 // Retorna totais, byGroup/byCategory do dia + comparação com prev day, top transações.
-// big4Config opcional: quando fornecido, inclui snapshot do Big 4 do mês corrente (MTD).
+// big4Config opcional: quando fornecido, inclui snapshot do Big 4 do mês do último dia da semana, até aquele dia.
 //
 // `budgetSnapshot` é o snapshot canônico do mês corrente, e não é opcional por
 // preguiça: sem ele, em Envelope o Big-4 embutido cai no caminho degradado de
@@ -875,6 +913,7 @@ function fetchDailyReportData(date, big4Config = null, { budgetSnapshot = null }
       buckets:         cur.buckets,
       topTransactions: cur.topTransactions,
       prev: { byCategory: prev.byCategory, byName: prevByName },
+      categoryChanges: _categoryChanges(cur.categoryNet, prev.categoryNet),
       creditCardInUse:    _fetchCreditCardInUse(db),
       onBudgetBalances:   _fetchOnBudgetBalances(db),
       creditCardBalances: _fetchCreditCardBalances(db),
@@ -889,10 +928,13 @@ function fetchDailyReportData(date, big4Config = null, { budgetSnapshot = null }
 
 // Relatório semanal: últimos 7 dias terminando em `endDate` (exclusivo) vs. 7 anteriores.
 // endDate omitido = hoje. Retorna estrutura análoga ao diário com janela de 7 dias.
-// big4Config opcional: quando fornecido, inclui snapshot do Big 4 do mês corrente (MTD).
+// big4Config opcional: quando fornecido, inclui snapshot do Big 4 do mês do último dia da semana, até aquele dia.
 // `budgetSnapshot`: mesma razão descrita em fetchDailyReportData.
 function fetchWeeklyReportData(endDate, big4Config = null, { budgetSnapshot = null } = {}) {
   const end = endDate || todayStr();
+  const saturday  = _addDays(end, -1);
+  const planMonth = saturday.slice(0, 7);
+  const referenceDate = dates.parseIso(end.startsWith(planMonth) ? saturday : end);
   const start     = _addDays(end, -7);
   const prevStart = _addDays(start, -7);
   const endInt       = _dateStrToInt(end);
@@ -921,13 +963,14 @@ function fetchWeeklyReportData(endDate, big4Config = null, { budgetSnapshot = nu
       buckets:         cur.buckets,
       topTransactions: cur.topTransactions,
       prev: { byCategory: prev.byCategory, byName: prevByName },
-      ..._overdraftInUseAndAtStart(db, null, startInt),
-      creditCardInUse:    _fetchCreditCardInUse(db),
-      onBudgetBalances:   _fetchOnBudgetBalances(db),
-      creditCardBalances: _fetchCreditCardBalances(db),
-      loanBalances:       _fetchLoanBalances(db),
-      foreignBalances:    _fetchForeignBalances(db),
-      big4Snapshot:       big4Config ? fetchCurrentMonthBig4Snapshot(big4Config, { budgetSnapshot }) : null,
+      categoryChanges: _categoryChanges(cur.categoryNet, prev.categoryNet),
+      ..._overdraftInUseAndAtStart(db, endInt, startInt),
+      creditCardInUse:    _fetchCreditCardInUse(db, endInt),
+      onBudgetBalances:   _fetchOnBudgetBalances(db, endInt),
+      creditCardBalances: _fetchCreditCardBalances(db, endInt),
+      loanBalances:       _fetchLoanBalances(db, endInt),
+      foreignBalances:    _fetchForeignBalances(db, endInt),
+      big4Snapshot:       big4Config ? fetchCurrentMonthBig4Snapshot(big4Config, { budgetSnapshot, referenceDate, monthKey: planMonth }) : null,
       raise:              _emailRaise(db, { from: start, to: end }),
     };
   });
@@ -1056,6 +1099,7 @@ function _buildDenseTimeline(rows, monthStr, forecastByDay = new Map(), now = ne
       refund: projectedActual.refund || 0,
       estorno: projectedActual.estorno || 0,
       technical: projectedActual.technical || 0,
+      ...(projectedActual.opening ? { opening: projectedActual.opening } : {}),
     };
     const legacyForecast = projected && !projected.actual && !projected.forecast
       ? projected
@@ -1074,7 +1118,8 @@ function _buildDenseTimeline(rows, monthStr, forecastByDay = new Map(), now = ne
     // `expense` é LÍQUIDA de reembolso e `technical` é o que move o saldo sem ser
     // receita nem despesa (actual/historico.js): dia só com um dos dois aconteceu.
     const hasActual = actual.income !== 0 || actual.expense !== 0
-      || actual.refund !== 0 || actual.estorno !== 0 || actual.technical !== 0;
+      || actual.refund !== 0 || actual.estorno !== 0 || actual.technical !== 0
+      || Boolean(actual.opening);
     const hasForecast = forecast.income !== 0 || forecast.expense !== 0
       || forecast.refund !== 0 || forecast.estorno !== 0 || forecast.technical !== 0;
     const isForecast = !hasActual && hasForecast;
@@ -1090,7 +1135,8 @@ function _buildDenseTimeline(rows, monthStr, forecastByDay = new Map(), now = ne
       income:    v.income,
       expense:   v.expense,
       // O único número que a linha do Fluxo acumula: o saldo medido do dia.
-      cash:      v.income - v.expense + actual.technical + forecast.technical,
+      cash:      v.income - v.expense + actual.technical + forecast.technical
+        + (actual.opening || 0),
       actual,
       forecast,
       isForecast,

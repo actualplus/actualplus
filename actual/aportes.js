@@ -20,35 +20,7 @@ const config = require('../config/config.js');
 const dates = require('../lib/dates.js');
 const { scheduleParts } = require('./schedule-split.js');
 const { expandSchedule } = require('./cash-events.js');
-
-/**
- * Ids das categorias que marcam um agendamento como aporte.
- * Resolve por NOME de categoria (não por conta): a mesma chave que
- * `INVESTMENT_CATEGORY_NAME`/`SAVINGS_CATEGORY_NAME` já declaram, e a única que
- * funciona para um agendamento — ele não tem conta de destino quando o aporte
- * não é uma transferência nativa do Actual.
- *
- * @param {any} db
- * @param {any} [planConfig]
- * @returns {{investment: string|null, savings: string|null}}
- */
-function resolveAporteCategoryIds(db, planConfig = config.actualBudget) {
-  // A configuração guarda `{id, rotulo, tipo}`; `byName` casa por nome. Resolver
-  // contra o orçamento vivo é o que mantém o alvo de pilar de pé depois de uma
-  // renomeação — e o que impede a referência de virar `null` calado, que zerava
-  // o compromisso do mês inteiro. String continua valendo como nome literal.
-  const { resolveCategories } = require('./categories.js');
-  const vivos = resolveCategories(db, planConfig);
-  const byName = name => {
-    if (!name) return null;
-    const row = db.prepare('SELECT id FROM categories WHERE name = ? AND tombstone = 0').get(name);
-    return row ? row.id : null;
-  };
-  return {
-    investment: byName(vivos.investmentName),
-    savings: byName(vivos.savingsName),
-  };
-}
+const { resolveAporteCategoryIds } = require('./classificacao.js');
 
 /**
  * Ocorrências deste agendamento dentro do mês pedido.
@@ -87,7 +59,7 @@ function _occurrencesInMonth(row, monthEnd, monthSet) {
  * a parte de cada zona.
  *
  * @param {{_amount: any, _actions: string|null}} row
- * @param {{investment: string|null, savings: string|null}} categoryIds
+ * @param {{investment: string[], savings: string[]}} categoryIds
  * @returns {{investment: number, savings: number}}
  */
 function _aporteByZone(row, categoryIds) {
@@ -95,8 +67,8 @@ function _aporteByZone(row, categoryIds) {
   if (!row._actions) return zones;
   for (const { amount, categoryId } of scheduleParts(row._actions, Number(row._amount) || 0)) {
     if (!categoryId || amount >= 0) continue;
-    if (categoryId === categoryIds.investment) zones.investment -= amount;
-    else if (categoryId === categoryIds.savings) zones.savings -= amount;
+    if (categoryIds.investment.includes(categoryId)) zones.investment -= amount;
+    else if (categoryIds.savings.includes(categoryId)) zones.savings -= amount;
   }
   return zones;
 }
@@ -112,12 +84,12 @@ function _aporteByZone(row, categoryIds) {
  * @param {string} monthStr  'YYYY-MM'
  * @param {any} [planConfig]
  * @returns {{investment: number, savings: number,
- *            categoryIds: {investment: string|null, savings: string|null}}}
+ *            categoryIds: {investment: string[], savings: string[]}}}
  */
 function scheduledAportesForMonth(db, monthStr, planConfig = config.actualBudget) {
   const categoryIds = resolveAporteCategoryIds(db, planConfig);
   const totals = { investment: 0, savings: 0, categoryIds };
-  if (!categoryIds.investment && !categoryIds.savings) return totals;
+  if (!categoryIds.investment.length && !categoryIds.savings.length) return totals;
 
   const [year, month] = monthStr.split('-').map(Number);
   const monthEnd = dates.endOfMonth(new Date(year, month - 1, 1));
@@ -188,7 +160,7 @@ function aporteTargets(scheduled, income, ratios) {
 function aporteSchedulesPresent(db, ab = config.actualBudget) {
   const categoryIds = resolveAporteCategoryIds(db, ab);
   const present = { investment: false, savings: false };
-  if (!categoryIds.investment && !categoryIds.savings) return present;
+  if (!categoryIds.investment.length && !categoryIds.savings.length) return present;
 
   const rows = db.prepare(
     'SELECT _amount, _actions FROM v_schedules WHERE tombstone = 0 AND completed = 0'

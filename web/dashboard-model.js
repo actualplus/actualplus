@@ -520,19 +520,57 @@
   }
 
   /**
-   * Tooltip do saldo agendado de um mês futuro: período, entradas e saídas em
-   * linhas próprias; resultado separado; gasto sem agendamento nas notas.
+   * Parcelas visíveis da manchete de um mês futuro, além de receita e despesa.
+   * Parcela zero não aparece. Sem orçado (`available: false`) não há saldo
+   * previsto e a tela avisa; bloco ausente (cache antigo) não afirma nada.
+   * @param {{net: number, technical?: number}} scheduled
+   * @param {{available: boolean, unscheduled?: number, budgetedIncome?: number,
+   *   balance?: number}|undefined} forecast
+   * @returns {{items: Array<{key: string, label: string, value: string}>, missing: boolean}}
+   */
+  function futureBalanceItems(scheduled, forecast) {
+    const item = (/** @type {string} */ key, /** @type {number} */ cents) => ({
+      key, label: t('future.' + key), value: Fmt.fmtSigned(cents, { plus: key !== 'balance' }),
+    });
+    const parts = [
+      ['transfers', scheduled.technical || 0],
+      ['unscheduled', forecast?.available ? -(forecast.unscheduled || 0) : 0],
+      ['budgetedIncome', forecast?.available ? forecast.budgetedIncome || 0 : 0],
+    ].filter(([, cents]) => cents !== 0);
+    const items = parts.map(([key, cents]) => item(String(key), Number(cents)));
+    if (forecast?.available && items.length) items.push(item('balance', forecast.balance || 0));
+    return { items, missing: forecast?.available === false };
+  }
+
+  /**
+   * Tooltip da manchete de um mês futuro. Com parcelas visíveis (ou sem orçado)
+   * explica o que entra em cada uma, sem repetir valores; sem elas, detalha o
+   * resultado agendado.
    * @param {{income: number, expense: number, net: number, technical?: number}} scheduled
    * @param {string} month YYYY-MM
+   * @param {Parameters<typeof futureBalanceItems>[1]} [forecast]
    * @returns {string}
    */
-  function futureTip(scheduled, month) {
+  function futureTip(scheduled, month, forecast) {
+    const period = t('future.period', { month: Fmt.monthLabel(month, 'long') });
+    const view = futureBalanceItems(scheduled, forecast);
+    if (view.items.length || view.missing) {
+      return TooltipBlocks.tooltipText({
+        composition: [period],
+        notes: [
+          t('future.note'),
+          t('future.noteCash'),
+          view.missing ? t('future.noteNoBudget') : t('future.noteBudget'),
+          ...(forecast?.budgetedIncome ? [t('future.noteBudgetedIncome')] : []),
+          t('future.noteOpening'),
+        ],
+      });
+    }
     return TooltipBlocks.tooltipText({
       composition: [
-        t('future.period', { month: Fmt.monthLabel(month, 'long') }),
+        period,
         t('future.incomeLine', { value: Fmt.fmtSigned(scheduled.income, { plus: true }) }),
         t('future.expenseLine', { value: Fmt.fmtSigned(scheduled.expense) }),
-        ...(scheduled.technical ? [t('future.technicalLine', { value: Fmt.fmtSigned(scheduled.technical, { plus: true }) })] : []),
       ],
       result: [t('future.resultLine', { value: Fmt.fmtSigned(scheduled.net, { plus: true }) })],
       notes: [t('future.note'), t('future.noteUnscheduled'), t('future.noteAportes')],
@@ -672,7 +710,7 @@
 
   // Ordem do bloco Pendências: o que distorce número antes do que só pede ação.
   const PENDING_ORDER = ['saldo', 'importacao', 'consentimento', 'pluggy-secret', 'divida', 'fatura', 'projecao', 'conciliacao-amazon', 'conciliacao-mercado-livre',
-    'entrada-sem-categoria', 'debito-sem-captura', 'categoria'];
+    'agendamento-sem-categoria', 'debito-sem-captura', 'categoria'];
   const PENDING_SOURCE_LABEL = {
     saldo: t('pending.source.saldo'), importacao: t('pending.source.importacao'), consentimento: t('pending.source.consentimento'),
     'pluggy-secret': t('pending.source.pluggy-secret'),
@@ -680,18 +718,28 @@
     'conciliacao-amazon': t('pending.source.conciliacao-amazon'),
     'conciliacao-mercado-livre': t('pending.source.conciliacao-mercado-livre'),
     'debito-sem-captura': t('pending.source.debito-sem-captura'),
-    'entrada-sem-categoria': t('pending.source.entrada-sem-categoria'),
+    'agendamento-sem-categoria': t('pending.source.agendamento-sem-categoria'),
   };
   const PENDING_ENTRIES_SHOWN = 3;
 
-  /** "Nome R$ 600,00, Outro R$ 250,00 e mais N": até 3 entradas e o resto contado.
-   * @param {{count: number, entries?: Array<{name: string, amount: number}>}} item */
-  function _uncategorizedEntriesList(item) {
-    const entries = item.entries ?? [];
+  /** "Nome +R$ 600,00, Outro −R$ 250,00 e mais N": até 3 linhas e o resto contado.
+   * @param {Array<{name: string, amount: number}>} entries */
+  function _scheduleList(entries) {
     const list = entries.slice(0, PENDING_ENTRIES_SHOWN)
-      .map(entry => `${entry.name} ${Fmt.fmtBRL(entry.amount)}`).join(', ');
-    const rest = item.count - Math.min(entries.length, PENDING_ENTRIES_SHOWN);
-    return rest > 0 ? t('pending.entrada.more', { list, count: rest }) : list;
+      .map(entry => `${entry.name} ${Fmt.fmtSigned(entry.amount, { plus: true })}`).join(', ');
+    const rest = entries.length - PENDING_ENTRIES_SHOWN;
+    return rest > 0 ? t('pending.agendamento.more', { list, count: rest }) : list;
+  }
+
+  /** Um título só; a direção vem do sinal de cada valor, e o tooltip explica só os casos presentes.
+   * @param {{count: number, entries?: Array<{name: string, amount: number}>}} item */
+  function _uncategorizedSchedulesRow(item) {
+    const entries = item.entries ?? [];
+    const inflow = entries.some(entry => entry.amount > 0);
+    const outflow = entries.some(entry => entry.amount < 0);
+    const kind = inflow && outflow ? 'both' : inflow ? 'inflow' : 'outflow';
+    return { text: t('pending.agendamento.text', { count: item.count }), detail: _scheduleList(entries),
+      tone: 'warn', href: '/agendamentos', tooltip: t(`pending.agendamento.tooltip.${kind}`) };
   }
 
   const EXPIRING_STATES = ['consent-expiring', 'authorization-expiring'];
@@ -753,8 +801,7 @@
         href: `/transacoes?conciliar=${item.source.slice(12)}`, tooltip: t('pending.conciliacao.tooltip') };
       case 'debito-sem-captura': return { text: t('pending.debito.text', { name }), detail: day,
         amount: item.amount, tone: 'warn', href: `/transacoes?mes=${item.date.slice(0, 7)}`, tooltip: t('pending.debito.tooltip') };
-      case 'entrada-sem-categoria': return { text: t('pending.entrada.text'),
-        detail: _uncategorizedEntriesList(item), tone: 'warn', href: '/agendamentos', tooltip: t('pending.entrada.tooltip') };
+      case 'agendamento-sem-categoria': return _uncategorizedSchedulesRow(item);
       default: return null;
     }
   }
@@ -1564,7 +1611,7 @@
     createForLocale: locale => factory(locale.fmt, locale, TooltipBlocks, PlanoModel, CreditTiers), responseError,
     pendenciasView, folgaView, folgaMonthPart, cashJudgment, reserveLiquidityText, reserveView, reserveCoverage,
     creditAttentionView, creditAttentionFacts, creditAttentionFromFacts, creditoCurtoPrazoView, alertasFacts, alertasView, alertBadgeCount, creditEndView, agendaHorizon, agendaMonthEnd, agendaTotals,
-    agendaTodayOrder, agendaUntilSalary, envelopeTip, futureTip, oneMonthAheadTip,
+    agendaTodayOrder, agendaUntilSalary, envelopeTip, futureBalanceItems, futureTip, oneMonthAheadTip,
     agendaTotalsTip, agendaSalaryTip, agendaDivergenceTip, monthResultLabel, monthResultShortLabel,
     monthResultView, monthResultTip,
     moneyFlowView, recentTransactions,

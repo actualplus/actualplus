@@ -26,7 +26,7 @@ const { fmtBRL, fmtSigned, fmtDayMonth, monthLabel, MONTH_PT, nextMonth, prevMon
 const { createLocaleContext } = require('../lib/i18n.js');
 const { esc, legendHtml, schedStatusBadge, lateSeverity,
         emptyState, infoIcon, chartSummary, chartCard, chartCardEmpty,
-        listMoreHtml, gradeTable, gradeVal, gradeAllocHtml, gradeShareTip,
+        listMoreHtml, gradeTable, gradeVal, gradeHasValue, gradeAllocHtml, gradeShareTip,
         gradeFreeTip, gradeReservaTip, payslipBadge,
       } = require('../web/components.js');
 
@@ -92,7 +92,7 @@ function loadRelatorios(options = {}) {
     fmtBRL,
     fmtDayMonth,
     gradeTable,
-    gradeVal,
+    gradeVal, gradeHasValue,
     gradeAllocHtml,
     gradeShareTip,
     gradeFreeTip,

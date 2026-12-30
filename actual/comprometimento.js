@@ -49,7 +49,7 @@ const { debtContractsStore } = require('./contratos-divida.js');
 const { payslipStore, payrollLoanInstallments, payslipsOfMonth } = require('./holerite.js');
 const { _recurrenceEndDateInt } = require('./cash-events.js');
 const { flowAccountSql, monthWindow, sumCashExpensesForTransactions } = require('./fluxo.js');
-const { resolveAporteCategoryIds } = require('./aportes.js');
+const { aporteCategoryIds } = require('./classificacao.js');
 
 /** Pagamento ligado mais velho que isto não descreve mais a parcela de hoje. */
 const LOOKBACK_DAYS = 62;
@@ -230,8 +230,7 @@ function _splitLoanItems(db, loans, scheduleIds, blockedSplitIds, sinceInt, toda
  * @param {import('better-sqlite3').Database} db
  * @param {number} todayInt @param {CashReconciliation} cash */
 function _cashDebtBreakdown(db, todayInt, { window, payments }) {
-  const { investment, savings } = resolveAporteCategoryIds(db);
-  const aporteCatIds = new Set([investment, savings].filter(Boolean));
+  const aporteCatIds = aporteCategoryIds(db);
   const interest = readPluggyCostRows(db, { startInt: window.from, endInt: todayInt })
     .filter(row => row.component === 'jurosConta' && !payments.has(row.id) && !payments.has(row.parentId));
   const ids = new Set([...payments.keys(), ...interest.map(row => row.id)]);
@@ -252,7 +251,7 @@ function _cashDebtBreakdown(db, todayInt, { window, payments }) {
  */
 function _payrollItems(db, loans, contractsDoc, since, today, payslipDoc) {
   const liveName = db.prepare('SELECT name FROM accounts WHERE id = ? AND tombstone = 0');
-  const fromPayslip = payrollLoanInstallments(payslipsOfMonth(payslipDoc, today.slice(0, 7)));
+  const fromPayslip = payrollLoanInstallments(payslipDoc ? payslipsOfMonth(payslipDoc, today.slice(0, 7)) : []);
   const items = [];
   for (const loan of loans) {
     const contract = contractsDoc.contas[loan.id];
@@ -375,16 +374,24 @@ function fetchDebtService() {
 /**
  * Serviço da dívida de um mês como se ele fosse o mês corrente: a mediana usa os três meses
  * fechados imediatamente anteriores e a folha é a do mês. Mês em andamento usa hoje.
- * `incomeOf` é a receita recebida do mês em centavos; sem ela, o leitor abre o relatório.
+ * @param {import('better-sqlite3').Database} db
+ * @param {string} month YYYY-MM
+ * @param {NonNullable<Parameters<typeof readDebtService>[1]> & {today?: Date}} [options]
+ */
+function readDebtServiceForMonth(db, month, { today = new Date(), ...options } = {}) {
+  const [year, number] = month.split('-').map(Number);
+  const now = month === dates.monthKey(today) ? today : new Date(year, number, 0);
+  return readDebtService(db, { ...options, now });
+}
+
+/**
  * @param {string} month YYYY-MM
  * @param {(month: string) => number} [incomeOf]
  * @param {{today?: Date}} [options]
- * @returns {ReturnType<typeof readDebtService>}
  */
-function fetchDebtServiceForMonth(month, incomeOf, { today = new Date() } = {}) {
-  const [year, number] = month.split('-').map(Number);
-  const now = month === dates.monthKey(today) ? today : new Date(year, number, 0);
-  return withDb(db => readDebtService(db, { now, reconcileCash: true, ...(incomeOf ? { incomeOf } : {}) }));
+function fetchDebtServiceForMonth(month, incomeOf, { today } = {}) {
+  return withDb(db => readDebtServiceForMonth(db, month, { today, incomeOf, reconcileCash: true }));
 }
 
-module.exports = { fetchDebtService, fetchDebtServiceForMonth, readDebtService, _receivedIncome, BCB_REFERENCE, LOOKBACK_DAYS };
+module.exports = { fetchDebtService, fetchDebtServiceForMonth, readDebtServiceForMonth, readDebtService,
+  _receivedIncome, BCB_REFERENCE, LOOKBACK_DAYS };

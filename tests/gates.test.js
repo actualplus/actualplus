@@ -8,18 +8,11 @@ const {
   isFirstBusinessDayOfMonth,
   isFirstCalendarDayOfMonth,
   wantsChannel,
+  dueReportPeriod, initPeriodicEmails, markReportPeriodSent,
   shouldSendMorningBriefing,
   markMorningBriefingSent,
-  shouldSendMonthlyEmail,
-  shouldSendMonthlySpendingReport,
-  markMonthlySpendingReportSent,
-  shouldSendBig4Email,
-  shouldSendBudgetForecastEmail,
-  markBudgetForecastEmailSent,
   markWeeklyReportSent,
-  markMonthlyEmailSent,
   markDailyEmailSent,
-  markBig4EmailSent,
   isBankQuietHours,
   isLlmBackingOff,
   isProviderBackingOff, markProviderFailure, markProviderSuccess,
@@ -59,8 +52,7 @@ test('isFirstBusinessDay: May 4 2026 (Mon, after holiday) is first business day'
 });
 
 // --- isFirstCalendarDayOfMonth ---
-// Os relatórios mensais seguem o dia 1 do calendário, não o 1º dia útil.
-// 01/11/2026 cai no domingo e é o caso que motivou a mudança.
+// Rotinas de calendário continuam reconhecendo o dia 1 mesmo no fim de semana.
 
 test('isFirstCalendarDay: domingo 01/11/2026 é dia 1', () => {
   assert.ok(isFirstCalendarDayOfMonth(new Date('2026-11-01T07:30:00')));
@@ -137,62 +129,9 @@ test('markWeeklyReportSent: grava timestamp ISO completo', () => {
   assert.match(state.loadState().lastWeeklyReport, ISO_DATETIME_RE);
 });
 
-test('markMonthlyEmailSent: grava timestamp ISO completo', () => {
-  markMonthlyEmailSent();
-  assert.match(state.loadState().lastMonthlyEmail, ISO_DATETIME_RE);
-});
-
 test('markDailyEmailSent: grava timestamp ISO completo', () => {
   markDailyEmailSent();
   assert.match(state.loadState().lastDailyEmail, ISO_DATETIME_RE);
-});
-
-test('markBig4EmailSent: grava timestamp ISO completo', () => {
-  markBig4EmailSent();
-  assert.match(state.loadState().lastBig4Email, ISO_DATETIME_RE);
-});
-
-test('markMonthlySpendingReportSent: grava timestamp ISO completo', () => {
-  markMonthlySpendingReportSent(new Date('2026-06-01T07:12:00'));
-  assert.equal(state.loadState().lastMonthlySpendingReport, new Date('2026-06-01T07:12:00').toISOString());
-  state.saveState({ lastMonthlySpendingReport: null });
-});
-
-test('markBudgetForecastEmailSent: grava timestamp ISO completo', () => {
-  markBudgetForecastEmailSent(new Date('2026-06-01T07:14:00'));
-  assert.equal(state.loadState().lastBudgetForecastEmail, new Date('2026-06-01T07:14:00').toISOString());
-  state.saveState({ lastBudgetForecastEmail: null });
-});
-
-test('markWeeklyEmailSent: grava timestamp ISO completo', () => {
-  const { markWeeklyEmailSent } = require('../lib/gates.js');
-  markWeeklyEmailSent(new Date('2026-06-07T07:20:00'));
-  assert.equal(state.loadState().lastWeeklyEmail, new Date('2026-06-07T07:20:00').toISOString());
-  state.saveState({ lastWeeklyEmail: null });
-});
-
-// O dia do carimbo é o dia em BRT, qualquer que seja o TZ do processo. 23:30 de
-// 31/05 em BRT é 02:30Z de 01/06: lido no fuso do processo (UTC), o envio da
-// véspera contaria como "já enviado hoje" e o dia 1 perderia o e-mail.
-test('gates de envio leem o dia do carimbo em BRT mesmo com TZ=UTC', () => {
-  const { shouldSendWeeklyEmailReport } = require('../lib/gates.js');
-  const prevTz = process.env.TZ;
-  process.env.TZ = 'UTC';
-  try {
-    const now = new Date('2026-06-01T12:00:00.000Z'); // 09:00 BRT, dia 1
-    state.saveState({ lastBudgetForecastEmail: '2026-06-01T02:30:00.000Z' });
-    assert.equal(shouldSendBudgetForecastEmail(now), true, 'envio de 31/05 23:30 BRT não é de hoje');
-    state.saveState({ lastBudgetForecastEmail: '2026-06-01T10:05:00.000Z' });
-    assert.equal(shouldSendBudgetForecastEmail(now), false, '07:05 BRT de hoje já conta');
-
-    // Domingo 07/06, 17:00 BRT. 02:30Z de 07/06 é sábado 23:30 em BRT.
-    state.saveState({ lastWeeklyEmail: '2026-06-07T02:30:00.000Z' });
-    assert.equal(shouldSendWeeklyEmailReport(new Date('2026-06-07T20:00:00.000Z')), true,
-      'o carimbo de sábado à noite em BRT não é o semanal de domingo');
-  } finally {
-    process.env.TZ = prevTz;
-    state.saveState({ lastBudgetForecastEmail: null, lastWeeklyEmail: null });
-  }
 });
 
 test('computeMissedReports: dia do último envio é o dia em BRT', () => {
@@ -223,115 +162,186 @@ test('shouldSendMorningBriefing: true no dia seguinte após envio no dia anterio
   state.saveState({ lastMorningBriefing: null });
 });
 
-// --- relatórios mensais: dia 1 do calendário ---
-// Cadência: dia 1, qualquer dia da semana ou feriado, com o mês anterior
-// fechado. O 1º dia útil dos outros fluxos (banco, fatura, sync) não muda.
+// --- e-mails de período fechado ---
 
-test('shouldSendMonthlySpendingReport: true no dia 1 quando não enviado', () => {
-  state.saveState({ lastMonthlySpendingReport: null });
-  // 2026-06-01 é segunda, não-feriado — dia 1 e também 1º dia útil.
-  assert.ok(shouldSendMonthlySpendingReport(new Date('2026-06-01T07:30:00')));
-});
+const MONTHLY_EMAILS = /** @type {const} */ (['monthly', 'big4', 'spending', 'budget']);
 
-test('shouldSendMonthlySpendingReport: false no último dia do mês', () => {
-  state.saveState({ lastMonthlySpendingReport: null });
-  assert.equal(shouldSendMonthlySpendingReport(new Date('2026-06-30T22:00:00')), false);
-});
+function brt(date, time = '22:00') {
+  return new Date(`${date}T${time}:00-03:00`);
+}
 
-test('shouldSendMonthlySpendingReport: false no dia 2', () => {
-  state.saveState({ lastMonthlySpendingReport: null });
-  assert.equal(shouldSendMonthlySpendingReport(new Date('2026-06-02T07:30:00')), false);
-});
+const PERIODIC_STATE = Object.fromEntries(['lastActualSync', 'date', 'periodicEmailsStart',
+  'periodicEmailOutages', ...['lastMonthlyEmail', 'lastBig4Email', 'lastMonthlySpendingReport',
+    'lastBudgetForecastEmail', 'lastWeeklyEmail'].flatMap(key => [key, key + 'Period'])]
+  .map(key => [key, null]));
 
-test('shouldSendMonthlySpendingReport: false após markMonthlySpendingReportSent', () => {
-  const now = new Date('2026-06-01T07:30:00');
-  markMonthlySpendingReportSent(now);
-  assert.equal(shouldSendMonthlySpendingReport(now), false);
-  state.saveState({ lastMonthlySpendingReport: null });
-});
-
-// --- shouldSendBig4Email ---
-
-test('shouldSendBig4Email: true no dia 1 quando não enviado', () => {
-  state.saveState({ lastBig4Email: null });
-  assert.ok(shouldSendBig4Email(new Date('2026-06-01T07:30:00')));
-});
-
-test('shouldSendBig4Email: false no último dia do mês', () => {
-  state.saveState({ lastBig4Email: null });
-  assert.equal(shouldSendBig4Email(new Date('2026-06-30T22:00:00')), false);
-});
-
-test('shouldSendBig4Email: false no dia 2', () => {
-  state.saveState({ lastBig4Email: null });
-  assert.equal(shouldSendBig4Email(new Date('2026-06-02T07:30:00')), false);
-});
-
-test('shouldSendBig4Email: false quando já enviado no mesmo dia', () => {
-  state.saveState({ lastBig4Email: new Date('2026-06-01T07:05:00').toISOString() });
-  assert.equal(shouldSendBig4Email(new Date('2026-06-01T09:00:00')), false);
-  state.saveState({ lastBig4Email: null });
-});
-
-// --- shouldSendBudgetForecastEmail ---
-
-test('shouldSendBudgetForecastEmail: false no dia 2', () => {
-  // 02/06/2026 é terça e não é dia 1.
-  assert.equal(shouldSendBudgetForecastEmail(new Date('2026-06-02T10:00:00')), false);
-});
-
-test('shouldSendBudgetForecastEmail: true no dia 1 quando não enviado', () => {
-  // Explicitly clear the key so prior runs don't leave stale state
-  require('../lib/state.js').saveState({ lastBudgetForecastEmail: null });
-  assert.ok(shouldSendBudgetForecastEmail(new Date('2026-06-01T10:00:00')));
-});
-
-test('shouldSendBudgetForecastEmail: false após markBudgetForecastEmailSent', () => {
-  const now = new Date('2026-06-01T10:00:00');
-  markBudgetForecastEmailSent(now);
-  assert.equal(shouldSendBudgetForecastEmail(now), false);
-});
-
-// --- os quatro gates mensais no dia 1 fora de dia útil ---
-
-/** @type {Array<[string, (now?: Date) => boolean, string]>} */
-const MONTHLY_GATES = [
-  ['Executivo mensal', shouldSendMonthlyEmail, 'lastMonthlyEmail'],
-  ['Plano Consciente', shouldSendBig4Email, 'lastBig4Email'],
-  ['Orçado vs Realizado', shouldSendMonthlySpendingReport, 'lastMonthlySpendingReport'],
-  ['Orçamento e projeção', shouldSendBudgetForecastEmail, 'lastBudgetForecastEmail'],
-];
-
-for (const [nome, gate, field] of MONTHLY_GATES) {
-  test(`${nome}: envia no dia 1 domingo (01/11/2026)`, () => {
-    state.saveState({ [field]: null });
-    assert.ok(gate(new Date('2026-11-01T07:30:00')));
+function configurePeriodicSmtp(t) {
+  const smtpHost = config.email.smtpHost;
+  config.email.smtpHost = 'smtp.test';
+  state.saveState(PERIODIC_STATE);
+  t.after(() => {
+    config.email.smtpHost = smtpHost;
+    state.saveState(PERIODIC_STATE);
   });
+}
 
-  test(`${nome}: envia no dia 1 sábado (01/08/2026)`, () => {
-    state.saveState({ [field]: null });
-    assert.ok(gate(new Date('2026-08-01T07:30:00')));
+for (const [period, first, due] of [
+  ['2026-05-31', '2026-06-01', '2026-06-01'],
+  ['2026-07-31', '2026-08-01', '2026-08-03'],
+  ['2026-10-31', '2026-11-01', '2026-11-03'],
+  ['2026-12-31', '2027-01-01', '2027-01-04'],
+]) {
+  test(`mensais de ${period} vencem em ${due} somente na última janela`, t => {
+    configurePeriodicSmtp(t);
+    state.saveState({ lastActualSync: null, date: null });
+    initPeriodicEmails(brt(period));
+    for (const report of MONTHLY_EMAILS) {
+      assert.equal(dueReportPeriod(report, brt(first, '07:00')), null);
+      if (first !== due) assert.equal(dueReportPeriod(report, brt(first)), null);
+      assert.equal(dueReportPeriod(report, brt(due, '21:59')), null);
+      assert.equal(dueReportPeriod(report, brt(due)), period);
+    }
   });
+}
 
-  test(`${nome}: envia no dia 1 feriado (01/01 e 01/05/2026)`, () => {
-    state.saveState({ [field]: null });
-    assert.ok(gate(new Date('2026-01-01T07:30:00')));
-    assert.ok(gate(new Date('2026-05-01T07:30:00')));
+test('semanal e mensais pendentes na mesma noite, mesmo com TZ diferente de Brasília', t => {
+  const oldTz = process.env.TZ;
+  process.env.TZ = 'Pacific/Auckland';
+  t.after(() => { process.env.TZ = oldTz; });
+  configurePeriodicSmtp(t);
+  initPeriodicEmails(brt('2026-10-31', '12:00'));
+  for (const report of /** @type {const} */ (['weekly', ...MONTHLY_EMAILS])) {
+    assert.equal(dueReportPeriod(report, brt('2026-11-02')), null);
+    assert.equal(dueReportPeriod(report, brt('2026-11-03', '21:59')), null);
+    assert.equal(dueReportPeriod(report, brt('2026-11-03')), '2026-10-31');
+  }
+});
+
+test('semanal que cruza o mês espera passar o Carnaval e respeita a janela configurada', t => {
+  const { feriadosStore } = require('../lib/feriados.js');
+  t.mock.method(feriadosStore, 'officialHolidays', () => new Set(['2027-02-08', '2027-02-09']));
+  const oldWindows = config.daemon.syncWindows;
+  config.daemon.syncWindows = [6, 14, 23];
+  t.after(() => { config.daemon.syncWindows = oldWindows; });
+
+  configurePeriodicSmtp(t);
+  initPeriodicEmails(brt('2027-01-31'));
+  assert.equal(dueReportPeriod('weekly', brt('2027-02-07')), null);
+  assert.equal(dueReportPeriod('weekly', brt('2027-02-09', '23:00')), null);
+  assert.equal(dueReportPeriod('weekly', brt('2027-02-10', '22:59')), null);
+  assert.equal(dueReportPeriod('weekly', brt('2027-02-10', '23:00')), '2027-02-06');
+});
+
+test('instalação nova começa a contar a partir do dia da instalação', t => {
+  configurePeriodicSmtp(t);
+  state.saveState({ lastActualSync: null, date: null });
+  initPeriodicEmails(brt('2026-11-01', '07:00'));
+  assert.equal(dueReportPeriod('weekly', brt('2026-11-03')), null);
+  assert.equal(dueReportPeriod('monthly', brt('2026-11-03')), null);
+  assert.equal(dueReportPeriod('weekly', brt('2026-11-09')), '2026-11-07');
+  assert.equal(dueReportPeriod('monthly', brt('2026-12-01')), '2026-11-30');
+});
+
+test('migração recupera edições pendentes e pula as que já saíram no domingo ou dia 1', t => {
+  configurePeriodicSmtp(t);
+  const legacy = {
+    lastActualSync: brt('2026-11-01', '07:00').toISOString(),
+    lastMonthlyEmail: brt('2026-11-01', '07:30').toISOString(),
+    lastBig4Email: brt('2026-10-01', '07:30').toISOString(),
+    lastWeeklyEmail: brt('2026-11-01', '23:30').toISOString(),
+  };
+  t.after(() => state.saveState(Object.fromEntries(Object.keys(legacy).map(key => [key, null]))));
+  state.saveState({ periodicEmailsStart: null, ...legacy });
+  initPeriodicEmails(brt('2026-11-03'));
+  assert.equal(dueReportPeriod('weekly', brt('2026-11-03')), null);
+  assert.equal(dueReportPeriod('monthly', brt('2026-11-03')), null);
+  assert.equal(dueReportPeriod('big4', brt('2026-11-03')), '2026-10-31');
+  assert.equal(dueReportPeriod('spending', brt('2026-11-03')), '2026-10-31');
+  assert.equal(dueReportPeriod('budget', brt('2026-11-04', '07:00')), '2026-10-31');
+});
+
+test('importação com falha segura a edição só até a última janela do dia seguinte', t => {
+  configurePeriodicSmtp(t);
+  initPeriodicEmails(brt('2026-10-31'));
+  const failed = { importFailed: true };
+  for (const report of /** @type {const} */ (['weekly', ...MONTHLY_EMAILS])) {
+    assert.equal(dueReportPeriod(report, brt('2026-11-03'), failed), null);
+    assert.equal(dueReportPeriod(report, brt('2026-11-04', '21:59'), failed), null);
+    assert.equal(dueReportPeriod(report, brt('2026-11-04'), failed), '2026-10-31');
+    assert.equal(dueReportPeriod(report, brt('2026-11-03')), '2026-10-31');
+  }
+});
+
+for (const [label, marks, monthly, weekly] of /** @type {const} */ ([
+  ['de cinco meses atrás', ['2026-06-01', '2026-06-07'], '2026-10-31', '2026-10-31'],
+  ['de ontem', ['2026-11-03', '2026-11-03'], null, null],
+  ['ausente', [null, null], '2026-10-31', '2026-10-31'],
+])) {
+  test(`atualização com marca ${label} deixa no máximo a última edição vencida`, t => {
+    configurePeriodicSmtp(t);
+    const [lastMonthlyEmail, lastWeeklyEmail] = marks.map(day => day && brt(day).toISOString());
+    state.saveState({
+      lastActualSync: brt('2026-06-01').toISOString(), lastMonthlyEmail, lastWeeklyEmail,
+    });
+    const now = brt('2026-11-04', '12:00');
+    initPeriodicEmails(now);
+    for (const [report, expected] of /** @type {const} */ ([
+      ['monthly', monthly], ['weekly', weekly],
+    ])) {
+      assert.equal(dueReportPeriod(report, now), expected);
+      if (!expected) continue;
+      markReportPeriodSent(report, expected, now);
+      assert.equal(dueReportPeriod(report, now), null);
+    }
   });
+}
 
-  test(`${nome}: não envia no dia 2 nem no dia 3, mesmo sendo 1º dia útil`, () => {
-    state.saveState({ [field]: null });
-    // Agosto/2026: dia 1 sábado; 03/08 é o 1º dia útil do mês.
-    assert.equal(gate(new Date('2026-08-02T07:30:00')), false);
-    assert.equal(gate(new Date('2026-08-03T07:30:00')), false);
-  });
+test('períodos do serviço parado retomam em ordem, sem duplicar edições', t => {
+  configurePeriodicSmtp(t);
+  initPeriodicEmails(brt('2026-10-31'));
+  const retry = brt('2026-11-23', '07:00');
+  initPeriodicEmails(retry);
+  t.after(() => state.saveState({ lastWeeklyEmail: null, lastWeeklyEmailPeriod: null }));
+  for (const period of ['2026-10-31', '2026-11-07', '2026-11-14']) {
+    assert.equal(dueReportPeriod('weekly', retry), period);
+    markReportPeriodSent('weekly', period, retry);
+    assert.equal(state.loadState().lastWeeklyEmail, retry.toISOString());
+    assert.equal(state.loadState().lastWeeklyEmailPeriod, period);
+  }
+  assert.equal(dueReportPeriod('weekly', retry), null);
+  assert.equal(dueReportPeriod('weekly', brt('2026-11-23')), '2026-11-21');
+});
 
-  test(`${nome}: idempotente depois da marca de envio no dia 1`, () => {
-    const now = new Date('2026-11-01T07:30:00');
-    state.saveState({ [field]: now.toISOString() });
-    assert.equal(gate(new Date('2026-11-01T09:00:00')), false);
-    assert.equal(gate(new Date('2026-11-02T07:30:00')), false);
-    state.saveState({ [field]: null });
+test('configurar SMTP meses depois da instalação descarta as edições mensais vencidas', t => {
+  configurePeriodicSmtp(t);
+  config.email.smtpHost = '';
+  initPeriodicEmails(brt('2026-07-31'));
+  assert.equal(dueReportPeriod('monthly', brt('2026-08-03')), null);
+
+  config.email.smtpHost = 'smtp.test';
+  const enabled = brt('2026-10-15');
+  initPeriodicEmails(enabled);
+  for (const report of MONTHLY_EMAILS) {
+    assert.equal(dueReportPeriod(report, enabled), null);
+    assert.equal(dueReportPeriod(report, brt('2026-11-03')), '2026-10-31');
+  }
+  assert.equal(state.loadState().lastMonthlyEmail ?? null, null);
+});
+
+for (const [time, expected] of [
+  ['21:59', '2026-11-21'], ['22:00', '2026-11-21'], ['22:01', null],
+]) {
+  test(`semanal religado no dia do envio às ${time} respeita a última janela`, t => {
+    configurePeriodicSmtp(t);
+    const channel = config.notify.weekly;
+    t.after(() => { config.notify.weekly = channel; });
+    config.notify.weekly = 'off';
+    initPeriodicEmails(brt('2026-10-31'));
+    config.notify.weekly = 'email';
+    initPeriodicEmails(brt('2026-11-23', time));
+    assert.equal(dueReportPeriod('weekly', brt('2026-11-23', time)), time === '22:00' ? expected : null);
+    assert.equal(dueReportPeriod('weekly', brt('2026-11-23', '22:02')), expected);
+    assert.equal(dueReportPeriod('weekly', brt('2026-11-30')), expected ?? '2026-11-28');
   });
 }
 
@@ -570,17 +580,6 @@ test('parseMonthlyOf: invalid format returns null', () => {
 });
 
 // --- recuperação de janela e lacunas de envio (apagão de 03–04/08) ---
-
-test('shouldSendWeeklyEmailReport: domingo à tarde ainda envia se não saiu', () => {
-  const { shouldSendWeeklyEmailReport } = require('../lib/gates.js');
-  // 2026-06-07 é domingo.
-  assert.ok(shouldSendWeeklyEmailReport(new Date('2026-06-07T19:00:00')));
-});
-
-test('shouldSendWeeklyEmailReport: segunda-feira não envia, mesmo atrasado', () => {
-  const { shouldSendWeeklyEmailReport } = require('../lib/gates.js');
-  assert.equal(shouldSendWeeklyEmailReport(new Date('2026-06-08T09:00:00')), false);
-});
 
 test('isLateSend: verdadeiro só depois da hora pretendida', () => {
   const { isLateSend } = require('../lib/gates.js');

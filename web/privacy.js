@@ -60,6 +60,11 @@
   var MANAGED_ATTRS = VISUAL_ATTRS.concat(A11Y_ATTRS);
   var SKIP_TAGS = { INPUT: 1, TEXTAREA: 1, SELECT: 1, SCRIPT: 1, STYLE: 1 };
 
+  /** Campo que o app preenche com dinheiro. */
+  var SECRET_FIELD = 'input[data-privacy-value]';
+  var SECRET_TYPE = 'data-prv-type';
+  var SECRET_AUTOCOMPLETE = 'data-prv-autocomplete';
+
   /** @type {WeakMap<Text, string>} */ var textOriginal = new WeakMap();
   /** @type {WeakMap<Element, Record<string, {original: string, masked: string}>>} */
   var attrState = new WeakMap();
@@ -150,6 +155,27 @@
     if (attrState.has(el)) el.setAttribute(ATTRS_MASKED, '');
   }
 
+  /** Com o modo ligado o campo vira senha: o valor não aparece e segue o mesmo
+   * no envio. `new-password` impede o navegador de preencher o campo vazio com a
+   * senha salva. @param {Element} el */
+  function _maskField(el) {
+    if (!el.hasAttribute('data-privacy-value') || el.hasAttribute(SECRET_TYPE)) return;
+    el.setAttribute(SECRET_TYPE, el.getAttribute('type') || 'text');
+    el.setAttribute(SECRET_AUTOCOMPLETE, el.getAttribute('autocomplete') || 'off');
+    el.setAttribute('type', 'password');
+    el.setAttribute('autocomplete', 'new-password');
+  }
+
+  /** @param {Element} el */
+  function _restoreField(el) {
+    var type = el.getAttribute(SECRET_TYPE);
+    if (type == null) return;
+    el.setAttribute('type', type);
+    el.setAttribute('autocomplete', el.getAttribute(SECRET_AUTOCOMPLETE) || 'off');
+    el.removeAttribute(SECRET_TYPE);
+    el.removeAttribute(SECRET_AUTOCOMPLETE);
+  }
+
   /** @param {Node} root @returns {Element} */
   function _scopeOf(root) {
     return root.nodeType === 1
@@ -171,9 +197,13 @@
   function apply(root) {
     if (!root) return;
     _eachTextNode(root, _maskTextNode);
-    if (root.nodeType === 1) _maskElementAttrs(/** @type {Element} */ (root));
+    if (root.nodeType === 1) {
+      _maskElementAttrs(/** @type {Element} */ (root));
+      _maskField(/** @type {Element} */ (root));
+    }
     var selector = MANAGED_ATTRS.map(function (a) { return '[' + a + ']'; }).join(',');
     _scopeOf(root).querySelectorAll(selector).forEach(_maskElementAttrs);
+    _scopeOf(root).querySelectorAll(SECRET_FIELD).forEach(_maskField);
   }
 
   /** Restaura os atributos de UM elemento e remove a marca de máscara.
@@ -200,8 +230,12 @@
       node.nodeValue = /** @type {string} */ (textOriginal.get(node));
       textOriginal.delete(node);
     });
-    if (root.nodeType === 1) _restoreElement(/** @type {Element} */ (root));
+    if (root.nodeType === 1) {
+      _restoreElement(/** @type {Element} */ (root));
+      _restoreField(/** @type {Element} */ (root));
+    }
     _scopeOf(root).querySelectorAll('[' + ATTRS_MASKED + ']').forEach(_restoreElement);
+    _scopeOf(root).querySelectorAll('[' + SECRET_TYPE + ']').forEach(_restoreField);
   }
 
   /** Chart.js pinta ticks/tooltips no <canvas> — fora da máscara de texto. Os

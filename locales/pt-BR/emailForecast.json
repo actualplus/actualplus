@@ -11,8 +11,8 @@
   "hero": {
     "tracking": "Margem projetada",
     "envelope": "Margem projetada · Envelope",
-    "trackingContext": "cenário híbrido",
-    "envelopeContext": "projeção comportamental; capacidade separada",
+    "trackingContext": "agendamentos e histórico",
+    "envelopeContext": "estimativa pelo histórico; capacidade mostrada à parte",
     "currentOut": "{{period}} · sem o mês em curso"
   },
   "priority": {
@@ -44,7 +44,7 @@
     "expense": "Despesa",
     "balance": "Saldo",
     "envelopeNote": "Só o mês em andamento usa a capacidade registrada no Envelope. Nos meses futuros, a capacidade é definida mês a mês e não reutiliza carry-over.",
-    "note": "Cenário híbrido: agendamento quando existe, mediana histórica no restante.",
+    "note": "Estimativa: vale o que está agendado; onde não há agendamento, o valor do meio dos meses anteriores (mediana). Receita fora das categorias recorrentes só entra pela mediana com 9 meses de histórico e valor em 80% deles.",
     "result": "Resultado",
     "cashVariation": "Variação de caixa",
     "current": "{{month}} · em curso"
@@ -83,7 +83,9 @@
     "empty": "Sem divergências nesta janela.",
     "fundingEmpty": "Sem gaps de cobertura disponíveis no mês em andamento.",
     "text": "{{category}} ({{group}}): projeção {{forecast}}; orçado {{budgeted}}; Δ {{delta}}.",
-    "fundingText": "{{category}} ({{group}}): projetado {{forecast}}; capacidade {{capacity}}; gap {{gap}}."
+    "fundingText": "{{category}} ({{group}}): projetado {{forecast}}; capacidade {{capacity}}; gap {{gap}}.",
+    "belowBudget": "Abaixo do orçado",
+    "belowCapacity": "Abaixo da capacidade"
   },
   "funding": {
     "monthly": "definida mês a mês",
@@ -99,10 +101,10 @@
   },
   "transition": {
     "title": "Transição para Envelope",
-    "body_zero": "{{title}} Há {{months}} meses entre {{first}} e {{last}}. Esses valores não financiam o Envelope e permanecem disponíveis para rollback.",
-    "body_one": "{{title}} Há {{months}} mês entre {{first}} e {{last}}. Esses valores não financiam o Envelope e permanecem disponíveis para rollback.",
-    "body_many": "{{title}} Há {{months}} meses entre {{first}} e {{last}}. Esses valores não financiam o Envelope e permanecem disponíveis para rollback.",
-    "body_other": "{{title}} Há {{months}} meses entre {{first}} e {{last}}. Esses valores não financiam o Envelope e permanecem disponíveis para rollback.",
+    "body_zero": "{{title}} Há {{months}} meses entre {{first}} e {{last}}. Esses valores não financiam o Envelope e continuam guardados caso você volte ao modo anterior.",
+    "body_one": "{{title}} Há {{months}} mês entre {{first}} e {{last}}. Esses valores não financiam o Envelope e continuam guardados caso você volte ao modo anterior.",
+    "body_many": "{{title}} Há {{months}} meses entre {{first}} e {{last}}. Esses valores não financiam o Envelope e continuam guardados caso você volte ao modo anterior.",
+    "body_other": "{{title}} Há {{months}} meses entre {{first}} e {{last}}. Esses valores não financiam o Envelope e continuam guardados caso você volte ao modo anterior.",
     "text": "Plano Tracking preservado, mas inativo: {{first}} a {{last}} ({{months}} meses). Esses valores não financiam o Envelope.",
     "preserved": "Plano Tracking preservado, mas inativo."
   },
@@ -122,7 +124,7 @@
     "margin": "Margem",
     "projectedMargin": "Margem projetada: {{amount}} no {{scenario}} ({{period}}).",
     "envelope": "Envelope",
-    "hybrid": "cenário híbrido",
+    "hybrid": "cenário com agendamentos e histórico",
     "historicalMargin": "Margem média histórica: {{amount}}.",
     "priorities": "Prioridades",
     "recommendations": "Recomendações",

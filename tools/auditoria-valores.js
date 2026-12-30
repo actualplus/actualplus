@@ -457,7 +457,7 @@ function auditCashHorizon({ now = new Date() } = {}) {
   // A folga corta na véspera do salário; a comparação com a Projeção usa o
   // mesmo último dia incluído.
   const view = accountCash({ ...cash, end: folga.horizonEnd });
-  const aporteIds = new Set([goals.aporteCategoryIds.investment, goals.aporteCategoryIds.savings].filter(Boolean));
+  const aporteIds = new Set([goals.aporteCategoryIds.investment, goals.aporteCategoryIds.savings].flat().filter(Boolean));
   const saidas = view.bank.own.points.filter(row => row.amount < 0 && !row.off && !row.late);
   const aportesDoMes = saidas.filter(row => aporteIds.has(row.categoryId) && row.date.slice(0, 7) === month);
   return {

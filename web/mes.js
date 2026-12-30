@@ -92,6 +92,7 @@ function _grossPart(part) {
     refund: refund,
     overdue: (part && part.overdue) || 0,
     technical: (part && part.technical) || 0,
+    opening: (part && part.opening) || 0,
   };
 }
 
@@ -108,7 +109,7 @@ function _dayResult(d) {
  * o fallback mantém os renderers vivos sem timeline completa (fixtures). */
 function _dayCash(d) {
   if (typeof d.cash === 'number') return d.cash;
-  var actual = (d.actual && d.actual.technical) || 0;
+  var actual = (d.actual && d.actual.technical + (d.actual.opening || 0)) || 0;
   var forecast = (d.forecast && d.forecast.technical) || 0;
   return _dayResult(d) + actual + forecast;
 }
@@ -119,12 +120,12 @@ function _dayCash(d) {
 function _realizedCash(d) {
   if (!d.actual && !d.forecast) return _dayCash(d);
   var a = d.actual || {};
-  return (a.income || 0) - (a.expense || 0) + (a.technical || 0);
+  return (a.income || 0) - (a.expense || 0) + (a.technical || 0) + (a.opening || 0);
 }
 
 function _hasFlow(part) {
   return part.income !== 0 || part.expense !== 0 || part.refund !== 0
-    || part.estorno !== 0 || part.technical !== 0;
+    || part.estorno !== 0 || part.technical !== 0 || part.opening !== 0;
 }
 
 function _timelineDayOrigin(day) {
@@ -139,7 +140,8 @@ function _timelineDayOrigin(day) {
 function _refundSummary(part) {
   return (part.refund ? tr('flow.summaryCredit', { value: fmtBRL(part.refund) }) : '')
     + (part.estorno ? tr('flow.summaryReversal', { value: fmtBRL(part.estorno) }) : '')
-    + (part.technical ? tr('flow.summaryTransfers', { value: fmtSigned(part.technical, { plus: true }) }) : '');
+    + (part.technical ? tr('flow.summaryTransfers', { value: fmtSigned(part.technical, { plus: true }) }) : '')
+    + (part.opening ? tr('flow.summaryOpening', { value: fmtSigned(part.opening, { plus: true }) }) : '');
 }
 
 function _timelineDaySummary(day, cumulative) {
@@ -173,6 +175,7 @@ function _timelineTooltip(days, cumCents, todayIdx, projectedToday) {
     if (parts.actual.expense > 0) lines.push(tr('flow.expense', { value: fmtBRL(parts.actual.expense) }));
     if (parts.actual.refund > 0)  lines.push(tr('flow.credit', { value: fmtBRL(parts.actual.refund) }));
     if (parts.actual.technical)   lines.push(tr('flow.transfers', { value: fmtSigned(parts.actual.technical, { plus: true }) }));
+    if (parts.actual.opening)     lines.push(tr('flow.opening', { value: fmtSigned(parts.actual.opening, { plus: true }) }));
     if (parts.forecast.income > 0)  lines.push(tr('flow.incomeScheduled', { value: fmtBRL(parts.forecast.income) }));
     if (parts.forecast.estorno > 0) lines.push(tr('flow.reversalScheduled', { value: fmtBRL(parts.forecast.estorno) }));
     if (parts.forecast.expense > 0) lines.push(tr('flow.expenseScheduled', { value: fmtBRL(parts.forecast.expense) }));
@@ -508,6 +511,9 @@ function _calendarDayTip(day, cash) {
       tr('calendar.actualLine', { value: _calTipPart(parts.actual) }),
       parts.actual.technical
         ? tr('calendar.transfers', { value: fmtSigned(parts.actual.technical, { plus: true }) })
+        : null,
+      parts.actual.opening
+        ? tr('calendar.opening', { value: fmtSigned(parts.actual.opening, { plus: true }) })
         : null,
       tr('calendar.scheduledLine', { value: _calTipPart(parts.forecast) }),
       parts.forecast.technical

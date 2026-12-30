@@ -213,20 +213,30 @@ function _monthRegime(month) { return monthRegime(month, _currentMonth()); }
 
 // ─── CABEÇALHO DE PÁGINA ─────────────────────────────────────────────────────
 
+/** Segunda linha da manchete futura: transferências, o orçado que ainda não tem
+ * data e o saldo previsto; sem orçado, o aviso de que ele falta.
+ * @param {ReturnType<typeof DM.futureBalanceItems>} view */
+function _futureBalanceHtml(view) {
+  const html = view.items.map(item => '<span class="phead-item">' + esc(item.label)
+    + ' <b class="prv">' + esc(item.value) + '</b></span>');
+  if (view.missing) html.push('<span>' + tx('future.noBudget') + '</span>');
+  return html.length ? '<div class="phead-sum">' + html.join(' · ') + '</div>' : '';
+}
+
 /** Manchete de mês futuro: o resultado do que já está agendado ou lançado nele
- * (receita − despesa, sem transferências). Não é projeção (gasto sem
- * agendamento fica fora), e por isso não recebe cor de juízo.
- * @param {{income: number, expense: number, net: number, technical?: number}|null|undefined} scheduled */
-function renderFutureHead(scheduled) {
+ * (receita − despesa, sem transferências). O saldo previsto vem na linha de
+ * baixo, e a manchete não recebe cor de juízo.
+ * @param {{income: number, expense: number, net: number, technical?: number}|null|undefined} scheduled
+ * @param {Parameters<typeof DM.futureBalanceItems>[1]} forecast */
+function renderFutureHead(scheduled, forecast) {
   if (!dashHead || !scheduled) return;
   mountPageHead(dashHead, {
     label: tr('future.label'),
     value: fmtSigned(scheduled.net, { plus: true }),
-    tooltip: DM.futureTip(scheduled, viewMonth),
+    tooltip: DM.futureTip(scheduled, viewMonth, forecast),
     ctxHtml: tx('future.income') + ' <span class="prv">' + esc(fmtBRL(scheduled.income)) + '</span>'
-      + ' · ' + tx('future.expense') + ' <span class="prv">' + esc(fmtBRL(scheduled.expense)) + '</span>',
-    // Aportes, empréstimos e transferências ficam no tooltip; só receita −
-    // despesa forma o resultado agendado.
+      + ' · ' + tx('future.expense') + ' <span class="prv">' + esc(fmtBRL(scheduled.expense)) + '</span>'
+      + _futureBalanceHtml(DM.futureBalanceItems(scheduled, forecast)),
     judgment: null,
   });
   prepareTooltipTargets(dashHead);
@@ -1518,7 +1528,7 @@ function _renderFutureDashboard(json, month) {
   if (_safetyState === 'loading') _safetyState = 'idle';
   if (dashContent) dashContent.dataset.scope = 'future';
   _dashNav.render(month);
-  renderFutureHead(json.scheduled);
+  renderFutureHead(json.scheduled, json.forecastBalance);
   _hideSection(dashHorizonteEl);
   _safetyPane = null;
   _syncResumoSafety();

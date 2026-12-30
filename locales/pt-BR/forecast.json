@@ -92,6 +92,9 @@
     "gap": "Gap de cobertura",
     "gapCell": "{{amount}} em {{month}}",
     "gapTip": "Projetado sem capacidade correspondente.",
+    "hiddenCategories_many": "{{count}} categorias sem valor no período",
+    "hiddenCategories_one": "{{count}} categoria sem valor no período",
+    "hiddenCategories_other": "{{count}} categorias sem valor no período",
     "include": "incluir",
     "income": "Receita",
     "incomeBudgeted": "Receita orçada",
@@ -162,7 +165,7 @@
     "balanceTooltip": "o caixa das contas no orçamento em BRL (inclui fatura de cartão e cheque especial) somado a {{base}}",
     "balanceUnavailable": "saldo das contas indisponível",
     "baseOrc": "receita e despesa orçadas no Actual Budget ao longo da janela disponível",
-    "baseProj": "receita e despesa projetadas na janela da projeção — agendado quando existe, senão mediana histórica por categoria",
+    "baseProj": "receita e despesa projetadas na janela da projeção — agendado quando existe, senão mediana histórica por categoria; receita fora das categorias recorrentes precisa de 9 meses de histórico com valor em 80% deles (senão, só agendada, orçada ou com cadência ligada)",
     "budgetIncomplete": "orçamento incompleto",
     "cashToday": "caixa hoje {{amount}}",
     "creditEndsMonth": "crédito acaba em {{month}}",
@@ -257,7 +260,7 @@
     "rdOrc": "Receita × Despesa orçadas",
     "rdOrcTip": "receita e despesa operacional orçadas no Actual Budget, por mês; aportes e transferências ficam fora",
     "rdProj": "Receita × Despesa projetadas",
-    "rdProjTip": "receita e despesa operacional projetadas por mês: agendamentos + mediana histórica das categorias sem agendamento. Aportes e transferências ficam fora. No mês em andamento, difere do Dashboard, que soma só o realizado e o agendado",
+    "rdProjTip": "receita e despesa operacional projetadas por mês: agendamentos + mediana histórica das categorias sem agendamento; receita fora das categorias recorrentes precisa de 9 meses de histórico com valor em 80% deles (senão, só agendada, orçada ou com cadência ligada). Aportes e transferências ficam fora. No mês em andamento, difere do Dashboard, que soma só o realizado e o agendado",
     "tip": {
       "period": "janela: {{period}}",
       "opening": "fechamento inicial: {{amount}}",
@@ -275,7 +278,7 @@
       "bandProj": "a faixa cresce com o horizonte; o fim da janela é conjectura",
       "incomplete": "meses sem orçamento definido ficam sem resultado",
       "cashAnchorUnavailable": "saldo de abertura indisponível: o resultado é só a soma do período, não o caixa no fim da janela",
-      "rdCompositionProj": "receita e despesa operacional projetadas: agendamentos + mediana histórica das categorias sem agendamento",
+      "rdCompositionProj": "receita e despesa operacional projetadas: agendamentos + mediana histórica das categorias sem agendamento; receita fora das categorias recorrentes precisa de 9 meses de histórico com valor em 80% deles (senão, só agendada, orçada ou com cadência ligada)",
       "rdCompositionOrc": "receita e despesa operacional orçadas no Actual Budget",
       "rdIncome": "receita: {{amount}}",
       "rdExpense": "despesa: {{amount}}",
@@ -543,6 +546,17 @@
         "annual": "Informe a progressão anual em reais, ou deixe em branco."
       },
       "end": "No término do contrato"
+    },
+    "draft": {
+      "other": "Rascunho da {{name}}: salvar grava nela.",
+      "removed": "A alternativa deste rascunho foi removida. Salvar grava na {{name}}.",
+      "removedNew": "A alternativa deste rascunho foi removida. Salvar cria uma nova.",
+      "current": "Salvar grava na {{name}}."
+    },
+    "undo": {
+      "removed": "{{name}} removida.",
+      "cleared": "Mudanças limpas.",
+      "action": "Desfazer"
     }
   },
   "cash": {

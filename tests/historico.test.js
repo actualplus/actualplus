@@ -224,38 +224,6 @@ const SEM_DESPESA = {
   reserva:      { spent: 0 },
 };
 
-test('_summarizeMonth tira o saldo inicial de recorrente e de variável, seja qual for o nome da categoria', () => {
-  const report = {
-    ...SEM_DESPESA,
-    income: {
-      effective: 100000, received: 150000, budgeted: 100000,
-      categories: [
-        { name: '💼 Salário Líquido', budgeted: 100000, received: 100000 },
-        { name: '🏁 Abertura de contas', budgeted: 0, received: 50000 },
-      ],
-    },
-  };
-  const result = _summarizeMonth('2026-01', report, new Map([['🏁 Abertura de contas', 50000]]));
-  assert.equal(result.incomeRecurring, 100000);
-  assert.equal(result.incomeVariable, 0);
-});
-
-test('_summarizeMonth mantém a receita da categoria que também recebeu saldo inicial', () => {
-  const report = {
-    ...SEM_DESPESA,
-    income: {
-      effective: 185000, received: 185000, budgeted: 80000,
-      categories: [
-        { name: '💼 Salário Líquido', budgeted: 80000, received: 180000 },
-        { name: '↩️ Reembolsos', budgeted: 0, received: 5000 },
-      ],
-    },
-  };
-  const result = _summarizeMonth('2026-01', report, new Map([['💼 Salário Líquido', 100000]]));
-  assert.equal(result.incomeRecurring, 80000);
-  assert.equal(result.incomeVariable, 5000);
-});
-
 test('_summarizeMonth não decide pelo nome: "Saldos Iniciais" sem lançamento marcado é receita variável', () => {
   const report = {
     ...SEM_DESPESA,
@@ -449,12 +417,12 @@ test('_buildScheduleCategoryMap: resolves category/group from _actions via catBy
     { id: 'sched1', _actions: JSON.stringify([{ field: 'category', op: 'set', value: 'cat1' }]) },
   ];
   const result = _buildScheduleCategoryMap(rows, catById);
-  assert.deepEqual(result.sched1, { category: 'Mercado', group: 'Fixos' });
+  assert.deepEqual(result.sched1, { category: 'Mercado', group: 'Fixos', catId: 'cat1' });
 });
 
 test('_buildScheduleCategoryMap: schedule without _actions yields null category/group', () => {
   const result = _buildScheduleCategoryMap([{ id: 'sched1' }], {});
-  assert.deepEqual(result.sched1, { category: null, group: null });
+  assert.deepEqual(result.sched1, { category: null, group: null, catId: null });
 });
 
 test('_buildScheduleCategoryMap: category id not found in catById yields null category/group', () => {
@@ -462,7 +430,7 @@ test('_buildScheduleCategoryMap: category id not found in catById yields null ca
     { id: 'sched1', _actions: JSON.stringify([{ field: 'category', op: 'set', value: 'ghost' }]) },
   ];
   const result = _buildScheduleCategoryMap(rows, {});
-  assert.deepEqual(result.sched1, { category: null, group: null });
+  assert.deepEqual(result.sched1, { category: null, group: null, catId: null });
 });
 
 test('_buildScheduleCategoryMap: empty input returns empty map', () => {
@@ -2819,12 +2787,12 @@ test('_summarizeMonth: taxa com a folha só com holerite do mês; a taxa atual e
   };
   const doc = /** @type {any} */ ({ schemaVersion: 2, naturezas: {}, holerites: { '2026-01:mensal': { competencia: '2026-01', tipo: 'mensal', fgtsRecolher: 72000,
     rubricas: [{ natureza: 'previdencia', valor: 50000 }, { natureza: 'imposto', valor: 999 }] } } });
-  const withPayslip = _summarizeMonth('2026-01', report, new Map(), doc);
+  const withPayslip = _summarizeMonth('2026-01', report, doc);
   assert.equal(withPayslip.savingsRate, 15);
   assert.equal(withPayslip.savingsRateTarget, 15);
   assert.deepEqual(withPayslip.savingsRateWithPayroll,
     { rate: 21, aportes: 150000, patrocinadora: 0, fgts: 72000, employer: 72000, extraordinaria: 0, base: 1000000 });
-  assert.equal(_summarizeMonth('2026-02', report, new Map(), doc).savingsRateWithPayroll, null);
+  assert.equal(_summarizeMonth('2026-02', report, doc).savingsRateWithPayroll, null);
   assert.equal(_summarizeMonth('2026-01', report).savingsRateWithPayroll, null);
 });
 

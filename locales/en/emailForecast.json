@@ -11,8 +11,8 @@
   "hero": {
     "tracking": "Projected margin",
     "envelope": "Projected margin · Envelope",
-    "trackingContext": "hybrid scenario",
-    "envelopeContext": "behavioral projection; capacity separate",
+    "trackingContext": "schedules and history",
+    "envelopeContext": "estimate from history; capacity shown separately",
     "currentOut": "{{period}} · excluding the month in progress"
   },
   "priority": {
@@ -44,7 +44,7 @@
     "expense": "Expense",
     "balance": "Balance",
     "envelopeNote": "Only the month in progress uses the capacity recorded in the Envelope. For future months, capacity is set month by month and does not reuse carry-over.",
-    "note": "Hybrid scenario: scheduled when available, historical median otherwise.",
+    "note": "Estimate: scheduled amounts where they exist; otherwise the middle value of previous months (median). Income outside the recurring categories uses the median only with 9 months of history and a value in 80% of them.",
     "result": "Result",
     "cashVariation": "Cash variation",
     "current": "{{month}} · in progress"
@@ -81,7 +81,9 @@
     "empty": "No divergences in this window.",
     "fundingEmpty": "No coverage gaps available for the month in progress.",
     "text": "{{category}} ({{group}}): projection {{forecast}}; budgeted {{budgeted}}; Δ {{delta}}.",
-    "fundingText": "{{category}} ({{group}}): projected {{forecast}}; capacity {{capacity}}; gap {{gap}}."
+    "fundingText": "{{category}} ({{group}}): projected {{forecast}}; capacity {{capacity}}; gap {{gap}}.",
+    "belowBudget": "Below budget",
+    "belowCapacity": "Below capacity"
   },
   "funding": {
     "monthly": "set month by month",
@@ -97,9 +99,9 @@
   },
   "transition": {
     "title": "Transition to Envelope",
-    "body_zero": "{{title}} There are {{months}} months between {{first}} and {{last}}. Those values do not fund the Envelope and remain available for rollback.",
-    "body_one": "{{title}} There are {{months}} month between {{first}} and {{last}}. Those values do not fund the Envelope and remain available for rollback.",
-    "body_other": "{{title}} There are {{months}} months between {{first}} and {{last}}. Those values do not fund the Envelope and remain available for rollback.",
+    "body_zero": "{{title}} There are {{months}} months between {{first}} and {{last}}. Those values do not fund the Envelope and are kept in case you switch back.",
+    "body_one": "{{title}} There are {{months}} month between {{first}} and {{last}}. Those values do not fund the Envelope and are kept in case you switch back.",
+    "body_other": "{{title}} There are {{months}} months between {{first}} and {{last}}. Those values do not fund the Envelope and are kept in case you switch back.",
     "text": "Tracking plan preserved but inactive: {{first}} to {{last}} ({{months}} months). Those values do not fund the Envelope.",
     "preserved": "Tracking plan preserved but inactive."
   },
@@ -119,7 +121,7 @@
     "margin": "Margin",
     "projectedMargin": "Projected margin: {{amount}} in the {{scenario}} ({{period}}).",
     "envelope": "Envelope",
-    "hybrid": "hybrid scenario",
+    "hybrid": "scenario from schedules and history",
     "historicalMargin": "Historical average margin: {{amount}}.",
     "priorities": "Priorities",
     "recommendations": "Recommendations",

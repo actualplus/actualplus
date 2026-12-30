@@ -242,9 +242,11 @@ function pendencias(result) {
   const sem = result.semCategoria?.rows || [];
   const transfer = result.transferenciasPendentes?.rows || [];
   const conexoes = result.openFinance || [];
+  const agendamentos = result.agendamentosSemCategoria?.rows || [];
   const rows = [
     ...sem.map(row => linha(`${row.date || ''} · ${row.payee || '—'}`, [valor(row.amount)], undefined, undefined, 'semCategoria')),
     ...transfer.map(row => linha(`${row.date || ''} · ${row.description || '—'}`, [valor(row.amount)], row.reason || 'transferencia')),
+    ...agendamentos.map(row => linha(`${row.nextDate || ''} · ${row.name || '—'}`, [valor(row.amount)], undefined, undefined, 'semCategoria')),
     // Só conexão com problema ou atrasada: o bloco não pode dizer "sem dados" quando é essa a pendência.
     ...conexoes.map(item => linha(item.institution || 'Open Finance', [],
       [item.state, item.stale ? 'sincronização atrasada' : null].filter(Boolean).join(' · ') || undefined)),

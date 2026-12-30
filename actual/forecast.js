@@ -22,14 +22,13 @@ const {
 
 const UNALLOCATED_INCOME_CATEGORY_ID = '__forecast_unallocated_income__';
 const { scheduledAportesForMonth, aporteTargets } = require('./aportes.js');
+const { classifyEntry, aberturaSql, resolveAporteCategoryIds } = require('./classificacao.js');
 const { resolveCategories } = require('./categories.js');
-const { classifyEntry } = require('./classificacao.js');
 const { resolveAccounts } = require('./accounts.js');
 const {
   fetchAporteFlow, fetchFlowRows, fetchTransferItems, summarizeFlows,
 } = require('./fluxo.js');
 const dates  = require('../lib/dates.js');
-const { isTransferGroup } = require('../lib/utils.js');
 const { pillarLabel } = require('../lib/format-shared.js');
 const { sortByLabel } = require('../web/transacoes-model.js');
 const { defaultFor } = require('../config/config-schema.js');
@@ -89,6 +88,38 @@ const FC_BUCKET_ORDER = ['fixos', 'guilt', 'res', 'inv', 'outros'];
 // Actual e nem chega aqui (`isDriven` tem precedência).
 const MIN_JANELA_REGULAR = 4;
 const MIN_DENSIDADE_REGULAR = 0.5;
+// Receita fora de `categorias.receitaRecorrente` exige muito mais: projetar uma
+// entrada que não volta superestima o caixa, e 3 de 5 meses não é salário.
+const MIN_JANELA_RECEITA_AVULSA = 9;
+const MIN_DENSIDADE_RECEITA_AVULSA = 0.8;
+
+/**
+ * IDs das categorias de `categorias.receitaRecorrente`: por ID (categoria ou
+ * grupo) quando a configuração tem um, por nome quando é só texto.
+ * @param {any} db @returns {Set<string>}
+ */
+function _recurringIncomeIds(db) {
+  const porRef = db.prepare(`SELECT id FROM categories WHERE tombstone = 0
+    AND (id = @id OR cat_group = @grupo OR name = @nome)`);
+  const { recurringIncomeRefs } = resolveCategories(db, config.actualBudget);
+  return new Set(recurringIncomeRefs.flatMap(ref => porRef.all({
+    id: ref.id && ref.tipo !== 'grupo' ? ref.id : null,
+    grupo: ref.id && ref.tipo === 'grupo' ? ref.id : null,
+    nome: ref.id ? null : ref.name,
+  }).map((/** @type {{id: string}} */ row) => row.id)));
+}
+
+/**
+ * Se a categoria tem histórico suficiente para a mediana valer como valor mensal.
+ * @param {{janela: number[], avulsa: boolean, minJanela: number, minDensidade: number}} args
+ * @returns {boolean}
+ */
+function _isRegular({ janela, avulsa, minJanela, minDensidade }) {
+  const meses = avulsa ? MIN_JANELA_RECEITA_AVULSA : minJanela;
+  const densidade = avulsa ? MIN_DENSIDADE_RECEITA_AVULSA : minDensidade;
+  return janela.length >= meses
+    && janela.filter(v => v !== 0).length / janela.length >= densidade;
+}
 
 /**
  * Median of an array of numbers.
@@ -151,10 +182,10 @@ function _scenarioFields(cd, fcMonths) {
  * e de cadência ligada): o mesmo mês do ano anterior quando a sazonalidade existe,
  * senão a mediana (regular) ou o run rate (esporádica).
  *
- * Receita esporádica não tem estimativa histórica. Para despesa, distribuir o
- * total realizado pelo ano é conservador (o gasto pode voltar); para receita é
- * otimista — projeta todo mês, como certa, uma entrada que depende de um evento
- * (diária de viagem, depósito avulso). Ela só entra agendada ou orçada.
+ * Receita esporádica (ver `_isRegular`) não tem estimativa histórica. Para despesa,
+ * distribuir o total realizado pelo ano é conservador (o gasto pode voltar); para
+ * receita é otimista — projeta todo mês, como certa, uma entrada que depende de um
+ * evento (diária de viagem, depósito avulso). Ela só entra agendada ou orçada.
  * @param {{isInc: boolean, regular: boolean, med: number, sazonalValue: number|undefined}} args
  * @returns {{v: number, fonte: string}}
  */
@@ -165,23 +196,23 @@ function _historicalEstimate({ isInc, regular, med, sazonalValue }) {
 }
 
 /**
- * Categorias de Investimentos e Reserva presentes no universo da Projeção, com a
- * conta de cada pilar (nome vivo; '' quando a conta sumiu).
+ * A categoria de cada pilar que recebe o razão da CONTA (nome vivo; '' quando a
+ * conta sumiu). Uma só: o fluxo da conta é o do pilar inteiro, e repeti-lo por
+ * categoria contaria o aporte duas vezes. Serve só ao razão: classificação,
+ * realizado e exclusões usam todos os IDs resolvidos.
  * @param {any} db
- * @param {Record<string, {cat: string}>} catById
- * @param {{investmentName?: string, savingsName?: string}} catsVivas
+ * @param {Record<string, unknown>} catById
+ * @param {{investment: string[], savings: string[]}} aportes
  * @returns {Array<[string, string]>} [id da categoria, nome da conta]
  */
-function _aporteCategoryIds(db, catById, catsVivas) {
+function _aporteCategoryAccounts(db, catById, aportes) {
   const contas = resolveAccounts(db, config.actualBudget);
   return [
-    [catsVivas.investmentName, contas.investmentName],
-    [catsVivas.savingsName, contas.savingsName],
-  ].flatMap(([catName, acctName]) => {
-    if (!catName) return [];
-    const found = Object.entries(catById)
-      .find(([, c]) => String(c.cat).toLowerCase() === catName.toLowerCase());
-    return found ? [/** @type {[string, string]} */ ([found[0], acctName || ''])] : [];
+    { ids: aportes.investment, conta: contas.investmentName },
+    { ids: aportes.savings, conta: contas.savingsName },
+  ].flatMap(({ ids, conta }) => {
+    const id = ids.find(candidate => catById[candidate]);
+    return id ? [/** @type {[string, string]} */ ([id, conta || ''])] : [];
   });
 }
 
@@ -194,7 +225,7 @@ function _aporteCategoryIds(db, catById, catsVivas) {
  * Pilar sem conta fica de fora (a série por categoria continua valendo), nunca
  * vira zero.
  * @param {any} db
- * @param {Array<[string, string]>} aporteCats  de `_aporteCategoryIds`
+ * @param {Array<[string, string]>} aporteCats  de `_aporteCategoryAccounts`
  * @param {Date} histStart  1º dia do histórico
  * @param {Date} histEnd    corte exclusivo
  * @returns {Map<string, Record<number, number>>} id da categoria → YYYYMM → centavos
@@ -263,25 +294,21 @@ function _histActualByCategory(histRows, catById, aporteLedger) {
  * Aporte/resgate realizado no mês em curso para o pilar.
  *
  * O ledger da conta só vê transferência vinculada. O débito sem vínculo numa
- * categoria de aporte que mora no grupo técnico não entra no fluxo operacional
- * (o grupo é excluído) nem no ledger: sem o fallback do histórico, o resíduo de
- * caixa o contava de novo como Transferências e o aporte baixava o caixa duas
- * vezes. Categoria de aporte em grupo comum já está no operacional, então somá-la
- * aqui a descontaria em dobro; só o grupo de transferência precisa do fallback.
+ * categoria de aporte, em qualquer grupo, é aporte e não entra no fluxo
+ * operacional: sem o histórico, o resíduo de caixa o contava de novo como
+ * Transferências e o aporte baixava o caixa duas vezes.
  * @param {Array<{cat_id: string, month: number, total: number}>} histRows
  * @param {Map<string, Record<number, number>>} aporteLedger
- * @param {Set<string>} aporteCatIds
- * @param {Record<string, {grp: string}>} catById
+ * @param {Set<string>} pillarCatIds  categorias de aporte que a grade mostra; a
+ *   oculta não está no pilar e segue em Transferências
  * @param {number} currentMo
  * @returns {number} centavos, sinal do razão (aporte negativo)
  */
-function _aporteRealized(histRows, aporteLedger, aporteCatIds, catById, currentMo) {
+function _aporteRealized(histRows, aporteLedger, pillarCatIds, currentMo) {
   let realizado = 0;
   for (const byMonth of aporteLedger.values()) realizado += byMonth[currentMo] || 0;
   for (const row of histRows) {
-    if (row.month !== currentMo || !aporteCatIds.has(row.cat_id)) continue;
-    const cat = catById[row.cat_id];
-    if (cat && isTransferGroup(cat.grp)) realizado += row.total;
+    if (row.month === currentMo && pillarCatIds.has(row.cat_id)) realizado += row.total;
   }
   return realizado;
 }
@@ -476,6 +503,26 @@ function _adjustmentCategories({ income, expense }) {
 }
 
 /**
+ * Saldo inicial das contas abertas no mês em andamento, até hoje, no perímetro do
+ * caixa: soma à base da Projeção para o caixa projetado fechar.
+ * @param {any} db
+ * @param {{currentMo: number|null, histEndInt: number, openAccountSql: string}} args
+ * @returns {number} centavos, com sinal
+ */
+function _openingOfMonth(db, { currentMo, histEndInt, openAccountSql }) {
+  if (currentMo === null) return 0;
+  return db.prepare(`
+    SELECT COALESCE(SUM(t.amount), 0) AS total
+    FROM transactions t
+    JOIN accounts a ON a.id = t.acct
+    WHERE t.tombstone = 0 AND (t.isParent IS NULL OR t.isParent = 0)
+      AND a.tombstone = 0 ${openAccountSql} AND a.offbudget = 0
+      AND ${_brlAccountSql('a')} AND ${aberturaSql(db)}
+      AND t.date >= ? AND t.date <= ?
+  `).get(currentMo * 100 + 1, histEndInt).total;
+}
+
+/**
  * Transferência REALIZADA no mês em andamento, até hoje: a variação medida do
  * caixa (perímetro de `fetchCashOpeningBalance`) menos o realizado operacional
  * classificado — inclusive despesa de categoria oculta e lançamento sem
@@ -501,11 +548,11 @@ function _realizedTransfers(db, { knownEvents, currentMo, histEndInt, openAccoun
       AND ${_brlAccountSql('a')}
       AND t.date >= ? AND t.date <= ?
   `).get(currentMo * 100 + 1, histEndInt);
-  // Abertura fica fora do operacional pelo `classe`: ela continua no resíduo,
-  // como ajuste patrimonial do caixa, sem passar pelo resultado.
   const totals = summarizeFlows(fetchFlowRows(db, {
     from: currentMo * 100 + 1, to: histEndInt, openAccountsOnly: openAccountSql !== '',
-  }).filter(r => r.classe === 'receita' || r.classe === 'despesa'));
+  }));
+  // A abertura não é transferência: entra na base de caixa (`data.aberturaNoMes`).
+  const opening = _openingOfMonth(db, { currentMo, histEndInt, openAccountSql });
   const categorized = totals.receita - totals.despesa;
   const todayIso = dates.isoDate(dates.parseAbDate(histEndInt));
   const todayEvents = knownEvents
@@ -514,7 +561,7 @@ function _realizedTransfers(db, { knownEvents, currentMo, histEndInt, openAccoun
   // Aporte vinculado não está em `fetchFlowRows` (`_budgetTxnSql` descarta a
   // transferência) e já é contado no pilar: deixá-lo no resíduo o descontaria
   // duas vezes da variação de caixa.
-  return (row ? row.cash : 0) - categorized - todayEvents - aporteRealized;
+  return (row ? row.cash : 0) - opening - categorized - todayEvents - aporteRealized;
 }
 
 /**
@@ -524,10 +571,11 @@ function _realizedTransfers(db, { knownEvents, currentMo, histEndInt, openAccoun
  * @param {{transferencias: Record<number, number>,
  *   transferenciasItens: Record<number, TransferItem[]>, knownEvents: any[],
  *   currentMo: number, histEndInt: number, openAccountSql: string,
- *   aporteCats: Array<[string, string]>, aporteRealized: number}} args
+ *   aporteCats: Array<[string, string]>, pillarCatIds: Set<string>,
+ *   aporteRealized: number}} args
  */
 function _addRealizedTransfers(db, { transferencias, transferenciasItens, knownEvents,
-  currentMo, histEndInt, openAccountSql, aporteCats, aporteRealized }) {
+  currentMo, histEndInt, openAccountSql, aporteCats, pillarCatIds, aporteRealized }) {
   transferencias[currentMo] = (transferencias[currentMo] || 0) + _realizedTransfers(db, {
     knownEvents, currentMo, histEndInt, openAccountSql, aporteRealized,
   });
@@ -537,7 +585,7 @@ function _addRealizedTransfers(db, { transferencias, transferenciasItens, knownE
   const rows = openAccountSql === '' ? [] : fetchTransferItems(db, {
     from: currentMo * 100 + 1, to: histEndInt,
     aporteAccounts: new Set(aporteCats.map(([, account]) => account).filter(Boolean)),
-    aporteCatIds: new Set(aporteCats.map(([catId]) => catId)),
+    pillarCatIds,
   });
   const realized = rows.filter(row => !eventIds.has(row.id)).map(row => ({
     date: dates.isoDate(dates.parseAbDate(row.date)), label: row.label, amount: row.amount,
@@ -1005,7 +1053,7 @@ function _compute(opts, db) {
   `).all();
   const catById = Object.fromEntries(allCats.map(c => [c.id, c]));
 
-  // ── Investimentos/Reserva: buscadas por nome em QUALQUER grupo ────────────────
+  // ── Investimentos/Reserva: buscadas por ID em QUALQUER grupo ──────────────────
   // Xfers é excluído do universo acima de propósito (tabelas de despesa
   // operacional não devem contar transferência) — mas neste app as categorias de
   // investimento/reserva costumam viver dentro desse grupo (tracking budget: o
@@ -1014,25 +1062,16 @@ function _compute(opts, db) {
   // categoria sai de expCats/expGrps e entra em `investSavCats`. Sem isso, a
   // mesma contribuição aparecia na grade de aportes e no Resultado (despesa
   // operacional), ou o pilar nem era enxergado.
-  // Nome VIVO: a configuração guarda `{id, rotulo, tipo}`, e a query abaixo casa
-  // por `LOWER(c.name)` (ver actual/categories.js).
-  const catsVivas = resolveCategories(db, config.actualBudget);
-  const extraCats = [];
-  const extraCatIds = new Set();
-  for (const name of [catsVivas.investmentName, catsVivas.savingsName]) {
-    if (!name) continue;
-    const row = db.prepare(`
+  const aportes = resolveAporteCategoryIds(db);
+  const extraCatIds = new Set([...aportes.investment, ...aportes.savings]);
+  const extraCats = [...extraCatIds].flatMap(id => db.prepare(`
       SELECT c.id, c.name AS cat, g.name AS grp, g.is_income, g.sort_order AS gsort, c.sort_order AS csort
       FROM categories c
       JOIN category_groups g ON c.cat_group = g.id
       WHERE c.tombstone = 0 AND g.tombstone = 0 AND c.hidden = 0 AND g.hidden = 0
-        AND LOWER(c.name) = LOWER(?)
-    `).get(name);
-    if (!row || extraCatIds.has(row.id)) continue;
-    extraCatIds.add(row.id);
-    catById[row.id] = catById[row.id] || row;
-    extraCats.push(row);
-  }
+        AND c.id = ?
+    `).all(id));
+  for (const row of extraCats) catById[row.id] = catById[row.id] || row;
   const expCats = allCats.filter(c => !c.is_income && !extraCatIds.has(c.id));
   const incCats = allCats.filter(c =>  c.is_income && !extraCatIds.has(c.id));
   const expGrps = [...new Map(expCats.map(c => [c.grp, { grp: c.grp, gsort: c.gsort }])).values()]
@@ -1057,8 +1096,8 @@ function _compute(opts, db) {
       AND t.date >= ? AND t.date < ?
     GROUP BY cat_id, month
   `).all(histStartInt, histEndInt);
-  const aporteCats = _aporteCategoryIds(db, catById, catsVivas);
-  const aporteCatIdSet = new Set(aporteCats.map(([catId]) => catId));
+  const aporteCats = _aporteCategoryAccounts(db, catById, aportes);
+  const pillarCatIds = new Set([...extraCatIds].filter(id => catById[id]));
   // Ledger de aporte/resgate por categoria: alimenta `histActual` (e portanto
   // `aportesFc`) e o realizado que sai do resíduo de caixa.
   const aporteLedger = _aporteLedgerByCategory(db, aporteCats, histStart, histEnd);
@@ -1068,7 +1107,7 @@ function _compute(opts, db) {
   // resíduo de caixa a apresentava como Transferências.
   if (currentMo !== null) {
     const adjustment = _realizedUnallocatedAdjustment(db, {
-      histRows, catById, aporteCatIds: aporteCatIdSet, currentMo, histEndInt, openAccountSql,
+      histRows, catById, aporteCatIds: extraCatIds, currentMo, histEndInt, openAccountSql,
     });
     for (const { category, total } of _adjustmentCategories(adjustment)) {
       catById[category.id] = category;
@@ -1152,7 +1191,7 @@ function _compute(opts, db) {
   // (saída positiva; entrada/reembolso negativo) sem inventar uma categoria do
   // Actual nem expor uma categoria oculta. Transferência não entra aqui: tem
   // linha própria (`_routeKnownEvents`).
-  const aporteCatIds = aporteCatIdSet;
+  const aporteCatIds = extraCatIds;
   if (isLiveWindow) {
     // Evento de hoje em categoria oculta/sem categoria: o balde sintético
     // segue a natureza do lançamento, não a velha suposição de que todo caixa
@@ -1183,8 +1222,8 @@ function _compute(opts, db) {
   if (currentMo !== null) {
     _addRealizedTransfers(db, {
       transferencias, transferenciasItens, knownEvents, currentMo, histEndInt,
-      openAccountSql, aporteCats,
-      aporteRealized: _aporteRealized(histRows, aporteLedger, aporteCatIdSet, catById, currentMo),
+      openAccountSql, aporteCats, pillarCatIds,
+      aporteRealized: _aporteRealized(histRows, aporteLedger, pillarCatIds, currentMo),
     });
   }
 
@@ -1227,6 +1266,7 @@ function _compute(opts, db) {
   }
 
   // ── 5. Per-category derived values ───────────────────────────────────────────
+  const salarioIds = _recurringIncomeIds(db);
   function _buildCatData(c) {
     const isInc = !!c.is_income;
     // O "Sem categoria" sintético não é recorrente: preserva o realizado do mês
@@ -1260,9 +1300,8 @@ function _compute(opts, db) {
     // distribuído pelos meses de histórico, que reconcilia com o ano por
     // construção. `avg` abaixo é exatamente isso, mas fica separado porque outros
     // consumidores já o leem com outra semântica.
-    const ativos = janela.filter(v => v !== 0).length;
-    const regular = !sintetica && janela.length >= minJanela
-      && ativos / janela.length >= minDensidade;
+    const regular = !sintetica && _isRegular(
+      { janela, avulsa: isInc && !salarioIds.has(c.id), minJanela, minDensidade });
     const med = sintetica
       ? 0
       : regular
@@ -1590,13 +1629,18 @@ function _compute(opts, db) {
     // forecast decisions above use the explicitly Tracking-only plan map.
     budgeted: planByCategory, planByCategory, budgetedMoSet, schedAmt, knownAmt,
     budgetMode, budgetContextByMonth,
-    // Investimentos/Reserva resolvidas por nome em qualquer grupo (ver
+    // Investimentos/Reserva resolvidas por ID em qualquer grupo (ver
     // comentário acima) — não entram em expCats/expGrps de propósito.
     investSavCats: extraCats,
+    // `null` = pilar sem categoria configurada (o balde cai no nome da conta).
+    aporteCategoryIds: {
+      investment: config.actualBudget.investmentCategoryName ? aportes.investment : null,
+      savings: config.actualBudget.savingsCategoryName ? aportes.savings : null,
+    },
     // Transferências por mês (centavos, com sinal de caixa): o que move o Caixa no
     // fechamento sem ser receita, despesa nem aporte.
-    transferencias,
-    transferenciasItens,
+    transferencias, transferenciasItens,
+    aberturaNoMes: _openingOfMonth(db, { currentMo, histEndInt, openAccountSql }),
     // Compromisso de aporte por mês projetado (centavos). Mesma fonte que o
     // Plano usa para o alvo dos pilares — sem isso, a mesma pergunta ("aportei o
     // que me comprometi?") teria uma meta na Projeção e outra no Plano.
@@ -1657,7 +1701,8 @@ function _monthShare(mo, asOf, until, isCurrent) {
  * @returns {{amount: number, categories: number}} centavos e quantas categorias contribuem
  */
 function essentialResidual(data, big4Cfg, { asOf, until }) {
-  const sets = _bucketSetsForecast(data.expCats, data.investSavCats, big4Cfg);
+  const sets = _bucketSetsForecast(
+    data.expCats, data.investSavCats, big4Cfg, data.aporteCategoryIds);
   let amount = 0, categories = 0;
   for (const id of sets.fixed) {
     const cat = data.catData[id];
@@ -1767,9 +1812,11 @@ function _accountCatIds(expCats, accountNameLower) {
  * @param {Array<{id:string,cat:string,grp:string}>} expCats
  * @param {Array<{id:string,cat:string,grp:string}>} investSavCats
  * @param {object} [big4Cfg]
+ * @param {{investment?: string[]|null, savings?: string[]|null}} [aportes] IDs de aporte da
+ *   projeção: pilar configurado casa só por eles, nunca por nome
  * @returns {{fixed:Set<string>,guilt:Set<string>,inv:Set<string>,res:Set<string>}}
  */
-function _bucketSetsForecast(expCats, investSavCats, big4Cfg) {
+function _bucketSetsForecast(expCats, investSavCats, big4Cfg, aportes = {}) {
   const cfg = big4Cfg || {};
   const invName = String(cfg.investmentCategoryName || cfg.investmentAccountName || 'Investimentos').trim().toLowerCase();
   const savName = String(cfg.savingsCategoryName || cfg.savingsAccountName || 'Economias').trim().toLowerCase();
@@ -1777,8 +1824,8 @@ function _bucketSetsForecast(expCats, investSavCats, big4Cfg) {
   return {
     fixed: _matchedCatIds(expCats, cfg.fixedCategories || []),
     guilt: _matchedCatIds(expCats, cfg.guiltFreeCategories || []),
-    inv:   _accountCatIds(pool, invName),
-    res:   _accountCatIds(pool, savName),
+    inv:   aportes.investment ? new Set(aportes.investment) : _accountCatIds(pool, invName),
+    res:   aportes.savings ? new Set(aportes.savings) : _accountCatIds(pool, savName),
   };
 }
 
@@ -1817,7 +1864,8 @@ function _computeBig4Forecast(data, big4Cfg, moLabel) {
   // usada pela grade mês a mês (shapeForecastForWeb) — sem isso, despesa que a
   // grade já mostra no bucket "outros" virava "Livre" aqui: o gráfico e a
   // tabela logo abaixo discordavam sobre quanto sobra de verdade.
-  const bucketSets = _bucketSetsForecast(expCats, investSavCats, big4Cfg);
+  const bucketSets = _bucketSetsForecast(
+    expCats, investSavCats, big4Cfg, data.aporteCategoryIds);
   const pool = expCats.concat(investSavCats);
 
   // Era `?? 0.5` — o único default de teto de Fixos do projeto que discordava
@@ -2000,9 +2048,8 @@ function computeNetWorthProjection(shaped, data, offBudget) {
  * @param {Map<string, Map<string, {grp: string, cats: any[]}>>} byBucket
  * @param {(arrs: number[][]) => number[]} sumVals
  * @param {(arrs: Array<Array<number|null>>) => Array<number|null>} sumNullableVals
- * @param {(a: Array<number|null>) => boolean} algum
  */
-function _gradeBuckets(byBucket, sumVals, sumNullableVals, algum) {
+function _gradeBuckets(byBucket, sumVals, sumNullableVals) {
   const buckets = [];
   for (const key of FC_BUCKET_ORDER) {
     const gm = byBucket.get(key);
@@ -2023,7 +2070,6 @@ function _gradeBuckets(byBucket, sumVals, sumNullableVals, algum) {
     }
     const values = sumVals(bgroups.map((g) => g.values));
     const valuesBgt = sumNullableVals(bgroups.map((g) => g.valuesBgt));
-    if (!algum(values) && !algum(valuesBgt)) continue;
     buckets.push({ key, values, valuesBgt, groups: bgroups });
   }
   return buckets;
@@ -2283,7 +2329,8 @@ function shapeForecastForWeb(data, big4Cfg, saldoBase = 0, saldoHoje = saldoBase
   // bucket → grupo do Actual → categoria. Valores só de catData.fc, então
   // Σ buckets = totExpFcHybrid + aportes = despesa (reconcilia). Cada cat
   // carrega `id` estável para o toggle what-if no cliente.
-  const bucketSets = _bucketSetsForecast(expCats, investSavCats, big4Cfg);
+  const bucketSets = _bucketSetsForecast(
+    expCats, investSavCats, big4Cfg, data.aporteCategoryIds);
   const catVals = (/** @type {{id:string}} */ c) =>
     fcMonths.map((ym) => (((catData[c.id] || {}).fc || {})[ym] || 0));
   // Série paralela do orçado, para o cliente poder trocar de base sem outro
@@ -2307,8 +2354,6 @@ function shapeForecastForWeb(data, big4Cfg, saldoBase = 0, saldoHoje = saldoBase
     fcMonths.map((_, i) => planCoverage[i]
       ? arrs.reduce((s, a) => s + (a[i] ?? 0), 0)
       : null);
-  const algum = (/** @type {Array<number|null>} */ a) =>
-    a.some((v) => v != null && v !== 0);
 
   // A grade é lista de consulta: fontes, grupos e categorias em ordem
   // alfabética (como em Relatórios), não na ordem do Actual. "Sem categoria"
@@ -2325,15 +2370,12 @@ function shapeForecastForWeb(data, big4Cfg, saldoBase = 0, saldoHoje = saldoBase
       fundingCarriedInValues: fundingCarriedInVals(c),
       fundingAllocatedValues: fundingAllocatedVals(c),
     } : {}),
-  })).filter((source) => algum(source.values) || algum(source.valuesBgt));
+  }));
 
   const byBucket = new Map();
   for (const c of expCats.concat(investSavCats)) {
     const values = catVals(c);
     const valuesBgt = catValsBgt(c);
-    // Basta uma das séries ter valor: categoria orçada e sem projeção (ou o
-    // contrário) precisa aparecer, senão ela some no modo em que existe.
-    if (!algum(values) && !algum(valuesBgt)) continue;
     const key = _bucketOf(c.id, bucketSets);
     if (!byBucket.has(key)) byBucket.set(key, new Map());
     const gm = byBucket.get(key);
@@ -2349,7 +2391,7 @@ function shapeForecastForWeb(data, big4Cfg, saldoBase = 0, saldoHoje = saldoBase
     });
   }
 
-  const buckets = _gradeBuckets(byBucket, sumVals, sumNullableVals, algum);
+  const buckets = _gradeBuckets(byBucket, sumVals, sumNullableVals);
 
   const shapedOneoffs = (oneoffs || []).map((o) => ({
     name: o.name,
@@ -2453,4 +2495,5 @@ module.exports = {
   computeNetWorthProjection,
   essentialResidual,
   fetchEssentialResidual,
+  _bucketSetsForecast,
 };

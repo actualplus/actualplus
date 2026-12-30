@@ -16,7 +16,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { loadForecast } = require('./_forecast-page.js');
+const { loadForecast, loadForecastFromContext, pageContext } = require('./_forecast-page.js');
 
 const sourcePath = path.join(__dirname, '..', 'web', 'forecast.js');
 
@@ -1785,4 +1785,18 @@ test('operação cujo alvo mudou fica para rever e a página volta a ser a do se
   assert.deepEqual(arr(cen.months.map(m => m.despesa)), [3000, 3000, 3000]);
   assert.match(api._opNotes(api.results()[0], cen)[0], /^rever: /);
   assert.equal(cen.ativo, false, 'nada aplicado: a página não se diz em cenário');
+});
+
+test('a comparação reaproveita o que o render já calculou para a alternativa ativa', t => {
+  const context = pageContext();
+  const api = loadForecastFromContext(context);
+  const model = context.window.CenarioModel;
+  api.setAlternatives([[], []]);
+  const apply = t.mock.method(model, 'compare');
+  const data = makeData();
+  const computed = { view: data, results: [], cen: { marca: 'do render' } };
+  const columns = api._comparisonColumns(data, computed);
+  assert.equal(columns.length, 3, 'situação atual, A e B');
+  assert.equal(columns[2].cen, computed.cen, 'a ativa é a do render');
+  assert.equal(apply.mock.calls[0].arguments[1].length, 1, 'só as outras são recalculadas');
 });

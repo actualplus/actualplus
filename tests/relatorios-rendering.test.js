@@ -850,7 +850,11 @@ test('RELATÓRIOS/GRADE: pilar de aporte sem categoria não tem chevron; com cat
 
 test('RELATÓRIOS/GRADE: gasto sobre o Total de despesas, aporte sobre a receita', () => {
   const { api, host } = loadRelatorios();
-  api.renderGrade(gradeCincoPartes(), [], []);
+  const grade = gradeCincoPartes();
+  grade.buckets.find(b => b.key === 'fixos').groups = [
+    { grp: 'Moradia', values: [400000], cats: [{ cat: 'Aluguel', values: [400000] }] },
+  ];
+  api.renderGrade(grade, [], []);
   const html = semNbsp(host.innerHTML);
   assert.match(html, /data-tooltip="[^"]*R\$ 4\.000,00[^"]*50% da despesa de jul\/26"/, 'Fixos: 4000/8000');
   assert.match(html, /data-tooltip="[^"]*R\$ 400,00[^"]*4% da receita de jul\/26 · /, 'Reserva: 400/10000');
@@ -1011,4 +1015,24 @@ test('renderOrcadoRealizado: orçado indisponível mostra "—" em orçado e Δ 
   assert.ok(!/val-neg|val-pos/.test(html), 'Δ indisponível não pode virar estouro');
   assert.match(html, /<span class="num prv">—<\/span>/, 'orçado e Δ em travessão');
   assert.match(html, /data-tooltip="R\$ 3\.000,00">3\.000<\/span>/, 'realizado preservado');
+});
+
+test('RELATÓRIOS/GRADE: categorias seguem os reais exibidos mês a mês', () => {
+  const { api, host } = loadRelatorios();
+  const base = gradeCincoPartes();
+  base.incomeSources = [
+    { cat: 'Receita de centavos', values: [4, -49] },
+    { cat: 'Receita compensada', values: [50, -50] },
+  ];
+  Object.assign(base.buckets.find(b => b.key === 'outros'), { values: [49, null], groups: [
+    { grp: 'Grupo sem valor exibido', values: [49, null], cats: [{ cat: 'Despesa de centavos', values: [49, null] }] },
+  ] });
+  base.buckets.find(b => b.key === 'fixos').groups = [
+    { grp: 'Grupo com valor', values: [100, -100], cats: [{ cat: 'Despesa compensada', values: [100, -100] }] },
+  ];
+  base.months.push({ ...base.months[0], month: '2026-08', label: 'ago/26' });
+  api.renderGrade(base, [], []);
+  assert.match(host.innerHTML, /Receita compensada/);
+  assert.match(host.innerHTML, /Despesa compensada/);
+  assert.doesNotMatch(host.innerHTML, /Receita de centavos|Despesa de centavos|Grupo sem valor exibido/);
 });

@@ -5,7 +5,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const {
   creditAttentionView, agendaHorizon, agendaTotals, agendaTodayOrder,
-  agendaUntilSalary, creditEndView, envelopeTip, futureTip, oneMonthAheadTip,
+  agendaUntilSalary, creditEndView, envelopeTip, futureTip, futureBalanceItems, oneMonthAheadTip,
   agendaTotalsTip, agendaSalaryTip, reserveView, reserveLiquidityText, cashJudgment,
   monthResultView, monthResultLabel, monthResultTip, recentTransactions, folgaView,
 } = require('../web/dashboard-model.js');
@@ -447,23 +447,32 @@ test('pendências: ordem por impacto, texto concreto, valor com sinal e destino 
   assert.ok(view.rows.every(row => row.tooltip.length > 20));
 });
 
-test('pendências: entrada agendada sem categoria lista até 3 com valor e conta o resto', () => {
+test('pendências: agendamentos sem categoria têm um título só, sinal no valor e o efeito presente', () => {
   const { pendenciasView } = require('../web/dashboard-model');
-  const entry = (name, amount) => ({ name, amount });
-  const row = entries => pendenciasView({ unchecked: [], items: [
-    { source: 'entrada-sem-categoria', id: 'entrada-sem-categoria', count: entries.length, entries }] }).rows[0];
+  const entry = (name, amount, id = name) => ({ id, name, amount, date: '2026-10-20' });
+  const row = entries => pendenciasView({ unchecked: [], items: [{ source: 'agendamento-sem-categoria',
+    id: 'agendamento-sem-categoria', count: new Set(entries.map(item => item.id)).size, entries }] }).rows[0];
   const plain = text => text.replace(/\u00a0/g, ' ');
-  const one = row([entry('Reembolso', 60000)]);
-  assert.equal(one.text, 'Entrada agendada sem categoria');
-  assert.equal(plain(one.detail), 'Reembolso R$ 600,00');
-  assert.equal(one.href, '/agendamentos');
-  assert.equal(one.tone, 'warn');
-  assert.ok(one.tooltip.length > 20);
-  assert.equal(plain(row([entry('A', 100), entry('B', 200), entry('C', 300)]).detail),
-    'A R$ 1,00, B R$ 2,00, C R$ 3,00');
-  assert.equal(plain(row([entry('A', 100), entry('B', 200), entry('C', 300), entry('D', 400), entry('E', 500)]).detail),
-    'A R$ 1,00, B R$ 2,00, C R$ 3,00 e mais 2');
-  const failed = pendenciasView({ items: [], unchecked: ['entrada-sem-categoria'] });
+  const inflow = row([entry('Reembolso', 60000)]);
+  assert.equal(inflow.text, 'Agendamento sem categoria');
+  assert.equal(plain(inflow.detail), 'Reembolso +R$ 600,00');
+  assert.equal(inflow.href, '/agendamentos');
+  assert.equal(inflow.tone, 'warn');
+  assert.match(inflow.tooltip, /a entrada abate.*não conta como receita.*categorize o agendamento no Actual/);
+  assert.doesNotMatch(inflow.tooltip, /orçado/);
+  const outflow = row([entry('Aluguel', -150000), entry('Luz', -20000)]);
+  assert.equal(outflow.text, '2 agendamentos sem categoria');
+  assert.equal(plain(outflow.detail), 'Aluguel −R$ 1.500,00, Luz −R$ 200,00');
+  assert.match(outflow.tooltip, /a saída conta como despesa.*não desconta do valor orçado.*no Actual/);
+  assert.doesNotMatch(outflow.tooltip, /receita/);
+  const both = row([entry('A', 100), entry('B', -200), entry('C', -300), entry('D', -400), entry('E', -500)]);
+  assert.equal(both.text, '5 agendamentos sem categoria');
+  assert.equal(plain(both.detail), 'A +R$ 1,00, B −R$ 2,00, C −R$ 3,00 e mais 2');
+  assert.match(both.tooltip, /não conta como receita.*não desconta do valor orçado.*no Actual/);
+  const split = row([entry('Dividido', 5000, 'd'), entry('Dividido', -5000, 'd')]);
+  assert.equal(split.text, 'Agendamento sem categoria', 'um agendamento, duas linhas');
+  assert.equal(plain(split.detail), 'Dividido +R$ 50,00, Dividido −R$ 50,00');
+  const failed = pendenciasView({ items: [], unchecked: ['agendamento-sem-categoria'] });
   assert.equal(failed.unchecked, 'Não conferido agora: agendamentos sem categoria');
 });
 
@@ -1037,17 +1046,18 @@ test('juízo da borda: mês corrente segue a manchete de caixa; mês fechado, o 
 });
 
 
-test('mês futuro: empréstimo e aporte aparecem nas transferências, fora do resultado', () => {
-  const tip = futureTip(
-    { income: 900000, expense: 100000, technical: -500000, net: 800000 }, '2026-11');
-  const [composition, result] = tipBlocks(tip);
+test('mês futuro: empréstimo e aporte ficam visíveis nas transferências, fora do resultado', () => {
+  const scheduled = { income: 900000, expense: 100000, technical: -500000, net: 800000 };
+  const { items } = futureBalanceItems(scheduled, undefined);
+  assert.deepEqual(items.map(item => [item.key, item.label, semNbsp(item.value)]),
+    [['transfers', 'transferências', '−R$ 5.000,00']]);
+  assert.doesNotMatch(futureTip(scheduled, '2026-11'), /R\$/);
+
+  const [composition, result] = tipBlocks(
+    futureTip({ ...scheduled, technical: 0 }, '2026-11'));
   assert.match(composition, /Receita agendada \+R\$ 9.000,00/);
   assert.match(composition, /Despesa agendada R\$ 1.000,00/);
-  assert.match(composition, /Transferências e aportes −R\$ 5.000,00/);
-  assert.doesNotMatch(composition, /Empréstimos e dívidas/);
   assert.match(result, /Resultado dos agendamentos \+R\$ 8.000,00/);
-  assert.doesNotMatch(result, /R\$ 3.000,00/,
-    'o empréstimo não desconta do resultado agendado');
 });
 
 test('regra de sinal: resultado negativo sai com "−" e a Reserva sem dia de cobertura vira texto legível', () => {

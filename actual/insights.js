@@ -15,6 +15,7 @@ const { projectScheduleDates } = require('./schedule-dates.js');
 const { withDb, SAFE_TXN, _transferExclusionSql, _operationalSpendSql, _brlAccountSql, _budgetTxnSql,
   isCardPaymentNotes } = require('./db.js');
 const { fetchFlowRows, classifyTransaction, fetchAporteFlow, fetchAporteContributions, flowPerimeterSql, monthWindow } = require('./fluxo.js');
+const { aporteCategoryIds, aberturaSql } = require('./classificacao.js');
 const {
   resolveIncomeBasis, resolveClassification, evaluatePillar, buildPayrollMonth, payrollRubrics,
   allocateExtraordinary,
@@ -24,6 +25,7 @@ const { salaryBasisGap } = require('./holerite-previsao.js');
 const { defaultFor } = require('../config/config-schema.js');
 const { scheduledAportesForMonth, aporteTargets } = require('./aportes.js');
 const { resolveAccounts } = require('./accounts.js');
+const { readLedgerAccountBalances } = require('./account-balances.js');
 const { resolveCategories } = require('./categories.js');
 const { readBudgetMode, readRawAllocations, buildIncomeExpectation, isLegacyTrackingDatabase } = require('./budget-semantics.js');
 const { referenceIncomeFor } = require('./income-reference.js');
@@ -503,16 +505,18 @@ function computeFixedRatio(fixedCategories, monthsBack = config.limits.avgSpendi
   });
 }
 
-async function _computeAccountGoal(accountName, target) {
+/** @param {Date} [through] */
+async function _computeAccountGoal(accountName, target, through) {
   if (!accountName || !target || target <= 0) return null;
   if (config.actualBudget.directDbPath) {
     const acct = withDb(db => db.prepare(
       "SELECT id FROM accounts WHERE name = ? AND tombstone = 0"
     ).get(accountName));
     if (!acct) return null;
+    const cutoff = through ? dates.abDateInt(through) : null;
     const balance = withDb(db => db.prepare(
-      'SELECT COALESCE(SUM(amount), 0) AS balance FROM transactions WHERE acct = ? AND tombstone = 0 AND (isParent IS NULL OR isParent = 0)'
-    ).get(acct.id))?.balance ?? 0;
+      'SELECT COALESCE(SUM(amount), 0) AS balance FROM transactions WHERE acct = ? AND tombstone = 0 AND (isParent IS NULL OR isParent = 0) AND (? IS NULL OR date <= ?)'
+    ).get(acct.id, cutoff, cutoff))?.balance ?? 0;
     return {
       current: balance,
       target,
@@ -525,7 +529,7 @@ async function _computeAccountGoal(accountName, target) {
   const acct = accounts.find(a => a.name === accountName);
   if (!acct) return null;
   let balance;
-  try { balance = await ab.getAccountBalance(acct.id); }
+  try { balance = await ab.getAccountBalance(acct.id, through); }
   catch { return null; }
   return {
     current: balance,
@@ -536,14 +540,14 @@ async function _computeAccountGoal(accountName, target) {
 }
 
 // P5: Progresso da meta de investimento (saldo conta / target).
-async function computeGoalProgress({ investmentAccountName, investmentTarget }) {
-  return _computeAccountGoal(investmentAccountName, investmentTarget);
+async function computeGoalProgress({ investmentAccountName, investmentTarget, through = /** @type {Date|undefined} */ (undefined) }) {
+  return _computeAccountGoal(investmentAccountName, investmentTarget, through);
 }
 
 // Progresso da meta de poupança (saldo da conta Economias / SAVINGS_TARGET).
 // Mesma semântica de computeGoalProgress, mas para a conta de Tesouro Direto.
-async function computeSavingsGoalProgress({ savingsAccountName, savingsTarget }) {
-  return _computeAccountGoal(savingsAccountName, savingsTarget);
+async function computeSavingsGoalProgress({ savingsAccountName, savingsTarget, through = /** @type {Date|undefined} */ (undefined) }) {
+  return _computeAccountGoal(savingsAccountName, savingsTarget, through);
 }
 
 /**
@@ -596,7 +600,7 @@ function _reserveLiquidity() {
 // construção) + gap em R$ e meses. Diferente de computeSavingsGoalProgress —
 // que mede contra SAVINGS_TARGET absoluto — este alvo é dinâmico: se a despesa
 // médio mudar, o alvo recalibra sozinho.
-async function computeReserveHealth({ savingsAccountName, avgSpending, reserveTargetMonths }) {
+async function computeReserveHealth({ savingsAccountName, avgSpending, reserveTargetMonths, through = /** @type {Date|undefined} */ (undefined) }) {
   if (!savingsAccountName || !avgSpending || avgSpending <= 0 || !reserveTargetMonths) return null;
   let balance;
   if (config.actualBudget.directDbPath) {
@@ -607,9 +611,10 @@ async function computeReserveHealth({ savingsAccountName, avgSpending, reserveTa
       warn(`⚠️  computeReserveHealth: conta "${savingsAccountName}" não encontrada — confira o papel "reserva" em /configuracao → Contas`);
       return null;
     }
+    const cutoff = through ? dates.abDateInt(through) : null;
     balance = withDb(db => db.prepare(
-      'SELECT COALESCE(SUM(amount), 0) AS balance FROM transactions WHERE acct = ? AND tombstone = 0 AND (isParent IS NULL OR isParent = 0)'
-    ).get(acct.id))?.balance ?? 0;
+      'SELECT COALESCE(SUM(amount), 0) AS balance FROM transactions WHERE acct = ? AND tombstone = 0 AND (isParent IS NULL OR isParent = 0) AND (? IS NULL OR date <= ?)'
+    ).get(acct.id, cutoff, cutoff))?.balance ?? 0;
   } else {
     const ab = await loadActualAPI();
     const accounts = await ab.getAccounts();
@@ -618,7 +623,7 @@ async function computeReserveHealth({ savingsAccountName, avgSpending, reserveTa
       warn(`⚠️  computeReserveHealth: conta "${savingsAccountName}" não encontrada — confira o papel "reserva" em /configuracao → Contas`);
       return null;
     }
-    try { balance = await ab.getAccountBalance(acct.id); }
+    try { balance = await ab.getAccountBalance(acct.id, through); }
     catch (e) {
       warn(`⚠️  computeReserveHealth: saldo de "${savingsAccountName}" indisponível: ${errMsg(e)}`);
       return null;
@@ -1289,8 +1294,22 @@ function _mergeAccountTransactions(accounts, txnRows, budgetedRows) {
   });
 }
 
-/** Projeta uma linha SQLite no contrato canônico de movimentação do frontend. */
-function _projectAccountTransaction(row) {
+function _accountProjector(db) {
+  const aporteCatIds = aporteCategoryIds(db);
+  return (/** @type {StatementRow} */ row) => _projectAccountTransaction(row, aporteCatIds);
+}
+
+/**
+ * @typedef {{id: string, account: string, amount: number, date: number, sort_order: number|null,
+ *   notes: string|null, payee: string|null, imported: string|null, category_name: string|null,
+ *   account_name: string, offbudget: number, group_name: string|null, is_income: number|null,
+ *   transfer_account: string|null, transfer_account_id: string|null, transfer_offbudget: number|null,
+ *   transfer_closed: number|null, category_id: string|null, starting_balance: number}} StatementRow
+ */
+
+/** Projeta uma linha SQLite no contrato canônico de movimentação do frontend.
+ * @param {StatementRow} row @param {Set<string>} aporteCatIds */
+function _projectAccountTransaction(row, aporteCatIds) {
   return {
     id: row.id,
     date: dates.isoDate(dates.parseAbDate(row.date)),
@@ -1312,6 +1331,9 @@ function _projectAccountTransaction(row) {
         : null,
       groupName: row.group_name || null,
       isIncome: row.is_income ?? null,
+      categoryId: row.category_id ?? null,
+      startingBalance: Boolean(row.starting_balance),
+      aporteCatIds,
     }),
   };
 }
@@ -1342,14 +1364,15 @@ function _statementFromWhere() {
         AND t.date < @end`;
 }
 
-const _STATEMENT_COLUMNS = `
+const _statementColumns = db => `
       t.id, t.amount, t.date, t.notes, t.sort_order, t.acct AS account,
       p.name AS payee, t.imported_description AS imported,
       c.name AS category_name, a.name AS account_name,
       a.offbudget,
       g.name AS group_name, g.is_income AS is_income,
       a2.name AS transfer_account, a2.id AS transfer_account_id,
-      a2.offbudget AS transfer_offbudget, a2.closed AS transfer_closed`;
+      a2.offbudget AS transfer_offbudget, a2.closed AS transfer_closed,
+      c.id AS category_id, ${aberturaSql(db)} AS starting_balance`;
 
 /** Menor `sort_order` possível: o SQLite ordena NULL depois de tudo em `DESC`, e o
  * cursor compara `COALESCE(sort_order, piso)` para seguir a mesma ordem. */
@@ -1427,33 +1450,6 @@ function isOpenOnBudgetAccount(id) {
   } catch { return false; }
 }
 
-/** Contas abertas com o saldo no corte (`balance`) e o do razão completo,
- * parcelas futuras inclusive (`ledgerBalance`). Conta off-budget usa o fim do mês.
- * @param {any} db @param {number} balanceCut AAAAMMDD exclusivo @param {number} endDate AAAAMMDD exclusivo */
-function _openAccountBalances(db, balanceCut, endDate) {
-  return db.prepare(`
-      SELECT a.id, a.name, a.offbudget,
-             COALESCE((
-               SELECT SUM(t.amount)
-               FROM transactions t
-               WHERE t.acct = a.id
-                 AND t.tombstone = 0
-                 AND (t.isParent IS NULL OR t.isParent = 0)
-                 AND t.date < CASE WHEN a.offbudget = 0 THEN ? ELSE ? END
-             ), 0) AS balance,
-             COALESCE((
-               SELECT SUM(t.amount)
-               FROM transactions t
-               WHERE t.acct = a.id
-                 AND t.tombstone = 0
-                 AND (t.isParent IS NULL OR t.isParent = 0)
-             ), 0) AS ledgerBalance
-      FROM accounts a
-      WHERE a.tombstone = 0 AND a.closed = 0
-      ORDER BY a.sort_order
-    `).all(balanceCut, endDate);
-}
-
 /** Relatório dedicado da página CONTAS. Mantém o saldo acumulado até o fim do
  * mês, mas restringe o drill-down às movimentações do próprio mês. Cartão de
  * crédito segue o mesmo corte contábil; dívida contratada tem painel próprio. */
@@ -1482,23 +1478,29 @@ function _buildAccountsReport(db, year, month, monthStr, referenceDate = new Dat
   // dela, um sync do Actual/Pluggy comitado entre as duas leituras devolveria
   // linhas do snapshot antigo com metadados de parcela do novo.
   return _readSnapshot(db, () => {
-    const openAccounts = _openAccountBalances(db, balanceCut, endDate);
+    const openAccounts = readLedgerAccountBalances(db, balanceCut, endDate)
+      .map(account => ({ ...account, balance: account.balance ?? 0 }));
 
     // Só a primeira página de cada conta viaja (com `nextCursor` e a `revision` do extrato
     // inteiro); o resto vem de `fetchAccountStatementPage`, na mesma ordem e no mesmo snapshot.
     const window = { start: startDate, end: endDate };
+    /** @type {StatementRow[]} */
     const allRows = db.prepare(`
-      SELECT ${_STATEMENT_COLUMNS} ${_statementFromWhere()}
+      SELECT ${_statementColumns(db)} ${_statementFromWhere()}
       ORDER BY t.acct, t.date DESC, t.sort_order DESC, t.id DESC
     `).all(window);
+    /** @type {Map<string, StatementRow[]>} */
     const grouped = new Map();
     for (const row of allRows) {
-      if (!grouped.has(row.account)) grouped.set(row.account, []);
-      grouped.get(row.account).push(row);
+      const rows = grouped.get(row.account);
+      if (rows) rows.push(row);
+      else grouped.set(row.account, [row]);
     }
     const stableStamp = installmentsStamp === installmentStamp(db) ? installmentsStamp : null;
-    const enriched = withInstallments(db, allRows.map(_projectAccountTransaction), stableStamp);
+    const enriched = withInstallments(db, allRows.map(_accountProjector(db)), stableStamp);
+    /** @type {Map<string, string>} */
     const revisions = new Map();
+    /** @type {Map<string, typeof enriched>} */
     const byAccount = new Map();
     let offset = 0;
     for (const [id, rows] of grouped) {
@@ -1513,17 +1515,20 @@ function _buildAccountsReport(db, year, month, monthStr, referenceDate = new Dat
 
     const configured = openAccounts
       .filter(account => !account.offbudget || configuredIds.has(account.id))
-      .map(account => ({
-        ...account,
-        ...closingBalanceOf(account, closing),
-        ...(!account.offbudget ? { balanceAsOf: dates.isoDate(balanceDate) } : {}),
-        isCreditCard: cardIdSet.has(account.id),
-        transactionCount: grouped.get(account.id)?.length || 0,
-        transactions: byAccount.get(account.id) || [],
-        ...(revisions.has(account.id) ? { revision: revisions.get(account.id) } : {}),
-        ...((grouped.get(account.id)?.length || 0) > STATEMENT_PAGE_SIZE
-          ? { nextCursor: _encodeStatementCursor(grouped.get(account.id)[STATEMENT_PAGE_SIZE - 1]) } : {}),
-      }));
+      .map(account => {
+        const rows = grouped.get(account.id) ?? [];
+        return {
+          ...account,
+          ...closingBalanceOf(account, closing),
+          ...(!account.offbudget ? { balanceAsOf: dates.isoDate(balanceDate) } : {}),
+          isCreditCard: cardIdSet.has(account.id),
+          transactionCount: rows.length,
+          transactions: byAccount.get(account.id) || [],
+          ...(revisions.has(account.id) ? { revision: revisions.get(account.id) } : {}),
+          ...(rows.length > STATEMENT_PAGE_SIZE
+            ? { nextCursor: _encodeStatementCursor(rows[STATEMENT_PAGE_SIZE - 1]) } : {}),
+        };
+      });
 
     return {
       month: monthStr,
@@ -1565,7 +1570,7 @@ function fetchAccountStatementPage(monthStr, accountId, cursor, limit = STATEMEN
     const before = handle.inTransaction ? null : installmentStamp(handle);
     return _readSnapshot(handle, () => {
       const rows = handle.prepare(`
-        SELECT ${_STATEMENT_COLUMNS} ${_statementFromWhere()} AND t.acct = @account
+        SELECT ${_statementColumns(handle)} ${_statementFromWhere()} AND t.acct = @account
         ${after ? _STATEMENT_AFTER_CURSOR : ''}
         ORDER BY t.date DESC, t.sort_order DESC, t.id DESC
         LIMIT @take
@@ -1575,13 +1580,13 @@ function fetchAccountStatementPage(monthStr, accountId, cursor, limit = STATEMEN
       const key = JSON.stringify([monthStr, window.account]);
       const page = rows.slice(0, size);
       let revision = stamp && stamp === _statementStamp ? _statementRevisions.get(key) : undefined;
-      let transactions = revision ? withInstallments(handle, page.map(_projectAccountTransaction), stamp) : [];
+      let transactions = revision ? withInstallments(handle, page.map(_accountProjector(handle)), stamp) : [];
       if (!revision || stamp !== installmentStamp(handle)) {
         const all = handle.prepare(`
-          SELECT ${_STATEMENT_COLUMNS} ${_statementFromWhere()} AND t.acct = @account
+          SELECT ${_statementColumns(handle)} ${_statementFromWhere()} AND t.acct = @account
           ORDER BY t.date DESC, t.sort_order DESC, t.id DESC
         `).all(window);
-        const enriched = withInstallments(handle, all.map(_projectAccountTransaction), stamp);
+        const enriched = withInstallments(handle, all.map(_accountProjector(handle)), stamp);
         revision = _statementRevision(all, enriched);
         const byId = new Map(enriched.map(row => [row.id, row]));
         transactions = page.map(row => byId.get(row.id));
@@ -1990,7 +1995,7 @@ function _forecastPayrollInvestment({ payslips, month, planConfig, recorded, acc
 /** Categorias de cada pilar e da receita, no mesmo perímetro dos totais do relatório. */
 function _pillarCategoryIds(rows, bucketById, aporteIds) {
   const bucket = name => [...bucketById].filter(([, value]) => value === name).map(([id]) => id);
-  return { fixed: bucket('fixed'), guiltFree: bucket('guiltFree'), investment: [aporteIds.investment], savings: [aporteIds.savings],
+  return { fixed: bucket('fixed'), guiltFree: bucket('guiltFree'), investment: aporteIds.investment, savings: aporteIds.savings,
     income: rows.filter(row => row.is_income && !isTransferGroup(row.grp)).map(row => row.id) };
 }
 
@@ -2039,6 +2044,7 @@ function _buildMonthlySpendingReport(db, year, month, monthStr, scheduledIncome 
   // Leitor dos meses fechados da mediana, para quem já os monta (Evolução do Big4):
   // sem ele o mês parcial relê até seis relatórios.
   readClosedReport = undefined,
+  annualFacts = false,
 } = {}) {
   // Categoria também tem DOIS espaços de nome — o rótulo configurado e o nome
   // dentro do orçamento —, e até aqui só conta tinha o conserto. Renomear
@@ -2136,9 +2142,9 @@ function _buildMonthlySpendingReport(db, year, month, monthStr, scheduledIncome 
     };
   });
 
-  const visibleExpenseRows = budgetedRows.filter(row =>
-    !row.is_income && !row.cHidden && !row.gHidden && !isTransferGroup(row.grp)
-  );
+  const aporteCatIds = aporteCategoryIds(db);
+  const visibleExpenseRows = budgetedRows.filter(row => !row.is_income && !row.cHidden
+    && !row.gHidden && !isTransferGroup(row.grp) && !aporteCatIds.has(row.id));
   const classification = resolveClassification(
     visibleExpenseRows,
     planConfig.fixedRefs ?? planConfig.fixedCategories,
@@ -2166,8 +2172,11 @@ function _buildMonthlySpendingReport(db, year, month, monthStr, scheduledIncome 
       : lerFluxo();
     /** @type {Map<string|null, number>} */
     const spentMap = new Map();
+    /** @type {Map<string|null, number>} */
+    const openingMap = new Map();
     for (const row of flowRows) {
-      spentMap.set(row.categoryId, (spentMap.get(row.categoryId) || 0) + row.credit - row.debit);
+      const target = row.kind === 'abertura' ? openingMap : spentMap;
+      target.set(row.categoryId, (target.get(row.categoryId) || 0) + row.credit - row.debit);
     }
 
     // Transações on-budget do mês, agrupadas por categoria (para drill-down no frontend).
@@ -2185,6 +2194,7 @@ function _buildMonthlySpendingReport(db, year, month, monthStr, scheduledIncome 
         AND a.tombstone = 0
         AND a.offbudget = 0
         AND ${_brlAccountSql('a')}
+        AND NOT ${aberturaSql(db)}
         AND t.date >= ? AND t.date < ?
       ORDER BY t.date DESC, t.sort_order DESC, t.id DESC
     `).all(startDate, activityEndDate);
@@ -2283,11 +2293,12 @@ function _buildMonthlySpendingReport(db, year, month, monthStr, scheduledIncome 
       const bgt   = row.budgeted;
       const transferGroup = isTransferGroup(row.grp);
 
+      // Aporte é transferência em qualquer grupo: fora de receita, despesa e orçado.
       // Grupo técnico (Xfers) é transferência, não receita: mesmo que o grupo
       // esteja marcado `is_income=1` por engano, o orçado dele não pode entrar
       // em `income.budgeted`. A transferência identificada tem precedência
       // sobre a flag de receita, como em `actual/fluxo.js`.
-      if (transferGroup) continue;
+      if (transferGroup || aporteCatIds.has(row.id)) continue;
 
       // Reconcile every category the report can expose from the Actual
       // snapshot, including hidden categories and income. Transfer groups are
@@ -2300,7 +2311,9 @@ function _buildMonthlySpendingReport(db, year, month, monthStr, scheduledIncome 
       // instalment would raise a warning on every tick until its date arrives —
       // a difference the cut creates on purpose.
       if (snapshotAvailable && row.netActivity != null && !partial) {
-        const sqlNetActivity = row.is_income ? rawActivity : -rawActivity;
+        // O Actual soma o saldo inicial na atividade da categoria; o relatório, não.
+        const ledger = rawActivity + (openingMap.get(row.id) || 0);
+        const sqlNetActivity = row.is_income ? ledger : -ledger;
         if (Math.abs(row.netActivity - sqlNetActivity) > 1) {
           reconciliationWarnings.push({
             categoryId: row.id,
@@ -2422,6 +2435,7 @@ function _buildMonthlySpendingReport(db, year, month, monthStr, scheduledIncome 
             AND ${_brlAccountSql('a')}
             AND (t.isParent IS NULL OR t.isParent = 0)
             AND (t.transferred_id IS NULL OR t.transferred_id = '')
+            AND NOT ${aberturaSql(db)}
             AND (t.category IS NULL OR t.category = ''
                  OR t.category NOT IN (SELECT id FROM categories WHERE tombstone = 0))
             AND t.date >= ? AND t.date < ?
@@ -2725,6 +2739,9 @@ function _buildMonthlySpendingReport(db, year, month, monthStr, scheduledIncome 
       });
     }
     return { ...report, ...(categoriaEvidencias ? { lancamentosDoRealizado } : {}),
+      ...(annualFacts ? require('./resumo-anual-categorias.js').monthlyFacts({
+        db, budgetedRows, spentMap, aporteCatIds, budgetSemantics, rbMonth, payroll,
+      }) : {}),
       ...(incluirZerosOmitidos && budgetMode === 'envelope' && budgetAvailable
         && (!budgetSemantics.beforeEnvelopeStart || !partial)
         ? { zerosOmitidosEnvelope: _zerosOmitidosEnvelope(budgetedRows, bucketById, spentMap) } : {}) };
@@ -3271,6 +3288,7 @@ function _monthTxnSelect(db) {
   return `
     SELECT t.id, t.date, t.amount, t.notes, t.sort_order, t.transfer_id AS transferId,
            p.name AS payee, t.payee AS payeeId, t.imported_payee AS imported,
+           ${opt('starting_balance_flag', 'startingBalance')},
            ${opt('imported_id', 'importedId')}, ${opt('schedule', 'scheduleId')}, ${opt('cleared', 'cleared')}, ${opt('reconciled', 'reconciled')},
            a.name AS accountName, a.id AS accountId, a.offbudget AS offBudget, a.closed AS accountClosed,
            c.id AS categoryId, c.name AS categoryName,
@@ -3290,8 +3308,13 @@ function _monthTxnSelect(db) {
     WHERE t.tombstone = 0 AND t.is_parent = 0 AND a.tombstone = 0`;
 }
 
+function _shapeMonthRows(db, rows) {
+  const aporteCatIds = aporteCategoryIds(db);
+  return rows.map(row => _shapeMonthTransaction(row, aporteCatIds));
+}
+
 /** Converte a linha SQL na forma pública, com os mesmos campos da listagem. */
-function _shapeMonthTransaction(r) {
+function _shapeMonthTransaction(r, aporteCatIds) {
   return {
     id: r.id,
     sortOrder: r.sort_order ?? 0,
@@ -3338,6 +3361,9 @@ function _shapeMonthTransaction(r) {
         : null,
       groupName: r.groupName || null,
       isIncome: r.isIncome ?? null,
+      categoryId: r.categoryId || null,
+      startingBalance: Boolean(r.startingBalance),
+      aporteCatIds,
     }),
   };
 }
@@ -3350,7 +3376,7 @@ function _buildMonthTransactions(db, year, month) {
       AND t.date >= ? AND t.date < ?
     ORDER BY t.date DESC, t.sort_order DESC, t.id DESC
   `).all(startDate, endDate);
-  return withInstallments(db, rows.map(_shapeMonthTransaction), installmentsStamp);
+  return withInstallments(db, _shapeMonthRows(db, rows), installmentsStamp);
 }
 
 /** Recorte do card "Últimas transações": o SQL só lê as de hoje e o
@@ -3375,7 +3401,7 @@ function _buildRecentMonthTransactions(db, year, month, monthStr, today, minimum
       .all(startDate, todayInt, remaining)
     : [];
   const rows = todayRows.concat(olderRows);
-  return withInstallments(db, rows.map(_shapeMonthTransaction), installmentsStamp);
+  return withInstallments(db, _shapeMonthRows(db, rows), installmentsStamp);
 }
 
 module.exports = {

@@ -640,7 +640,7 @@ test('buildMorningBriefingHtml: sem publicUrl, sem links de dashboard', () => {
 test('buildMorningBriefingHtml: com publicUrl, agendamentos e saldos ganham CTAs contextuais', () => {
   const theme = getTheme();
   const html = buildMorningBriefingHtml(baseData(), theme, { publicUrl: 'https://x.ts.net:8765' });
-  assert.ok(html.includes('href="https://x.ts.net:8765/dashboard"'), 'link de agendamentos');
+  assert.ok(html.includes('href="https://x.ts.net:8765/agendamentos"'), 'link de agendamentos');
   assert.ok(html.includes('Ver agenda completa'), 'CTA de agendamentos descreve o destino');
   assert.ok(!html.includes('Ver agenda completa →'), 'CTA label stays explicit without decorative arrow');
   assert.ok(html.includes('href="https://x.ts.net:8765/contas"'), 'link de saldos');
@@ -671,7 +671,7 @@ test('buildMorningBriefingDocument: returns the complete document contract', () 
   assert.match(document.text, /Agendamentos/);
   assert.match(document.text, /Saldos/);
   assert.match(document.text, /Links/);
-  assert.match(document.text, /Ver agenda completa: https:\/\/actual\.example\.com\/dashboard/);
+  assert.match(document.text, /Ver agenda completa: https:\/\/actual\.example\.com\/agendamentos/);
 });
 
 test('buildMorningBriefingDocument: text warns which account is using overdraft and preserves its negative balance', () => {

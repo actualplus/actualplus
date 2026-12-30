@@ -651,6 +651,14 @@ test('bankSync: falha real de importação marca o extrato como falha', async ()
   assert.ok(records.some(r => r[0] === 'extrato' && r[1] === false));
 });
 
+test('bankSync: todas as contas falhando também contam como importação com falha', async () => {
+  const failing = async () => ({ failed: [{ name: 'Conta' }], newTransactions: [], attempted: ['Conta'] });
+  const { ctx } = await runBankSyncIsolationCase({
+    actual: { runPluggyBankSync: failing, runNonPluggyBankSync: failing },
+  });
+  assert.equal(ctx.bankSync.importCompleted, false);
+});
+
 test('bankSync: falha no refresh do orçamento marca orçamento e extrato', async () => {
   const records = [];
   await assert.rejects(() => runBankSyncIsolationCase({
@@ -876,19 +884,11 @@ async function runForcedEmailIsolationCase(forceFlag, captureForecast = false, c
   require.cache[utilsPath] = /** @type {any} */ (cacheEntry(utilsPath, {
     ...utils,
     shouldSendMorningBriefing: dueGate('morning'),
-    shouldSendMonthlyEmail: dueGate('monthly'),
-    shouldSendBig4Email: dueGate('big4'),
-    shouldSendMonthlySpendingReport: dueGate('spending'),
-    shouldSendBudgetForecastEmail: dueGate('budget'),
     shouldSendDailyEmail: dueGate('daily'),
-    shouldSendWeeklyEmailReport: dueGate('weekly'),
+    dueReportPeriod: name => { evaluated.push(name); return '2026-07-31'; },
+    markReportPeriodSent: name => { marked.push(name); },
     markMorningBriefingSent: markGate('morning'),
-    markMonthlyEmailSent: markGate('monthly'),
-    markBig4EmailSent: markGate('big4'),
-    markMonthlySpendingReportSent: markGate('spending'),
-    markBudgetForecastEmailSent: markGate('budget'),
     markDailyEmailSent: markGate('daily'),
-    markWeeklyEmailSent: markGate('weekly'),
     loadPreferences: () => ({ favoriteAccounts: ['fav-1'] }),
     wantsChannel: () => true,
     todayStr: () => '2026-07-28',
@@ -1045,6 +1045,7 @@ test('doWeeklyReview: entrega big4Cfg e o snapshot do ctx ao produtor do relató
 
   require.cache[actualPath] = /** @type {any} */ (cacheEntry(actualPath, {
     ...actual,
+    loadBudgetContext: async () => ({ snapshots: new Map() }),
     fetchWeeklyReportData: (...args) => {
       fetchArgs = args;
       return weeklyPayload;
@@ -1053,10 +1054,9 @@ test('doWeeklyReview: entrega big4Cfg e o snapshot do ctx ao produtor do relató
   require.cache[utilsPath] = /** @type {any} */ (cacheEntry(utilsPath, {
     ...utils,
     shouldSendDailyEmail: () => false,
-    shouldSendWeeklyEmailReport: () => true,
-    markWeeklyEmailSent: () => {},
+    dueReportPeriod: () => '2026-07-25',
+    markReportPeriodSent: () => {},
     wantsChannel: () => true,
-    todayStr: () => '2026-07-27',
   }));
   require.cache[big4Path] = /** @type {any} */ (cacheEntry(big4Path, {
     big4Cfg: () => big4Config,
@@ -1072,18 +1072,17 @@ test('doWeeklyReview: entrega big4Cfg e o snapshot do ctx ao produtor do relató
     const { PHASES: freshPhases } = require('../orchestration/pipeline.js');
     const weeklyReview = freshPhases.find(phase => phase.name === 'weeklyReview');
     assert.ok(weeklyReview);
-    await weeklyReview.fn({});
+    const ctx = { bankSync: { importCompleted: true } };
+    await weeklyReview.fn(ctx);
 
-    assert.deepEqual(fetchArgs, ['2026-07-27', big4Config, { budgetSnapshot: null }],
+    assert.deepEqual(fetchArgs, ['2026-07-26', big4Config, { budgetSnapshot: null }],
       'sem contexto de orçamento o snapshot é null explícito, não ausente');
     assert.equal(sentPayload, weeklyPayload);
 
-    // Com contexto, o snapshot canônico do mês corrente TEM que chegar: sem ele
-    // o Big-4 do e-mail cai no caminho degradado em Envelope e diverge da web.
-    // A chave é `dates.monthKey()` real — `todayStr` está mockado, o relógio não.
-    const monthKey = require('../lib/dates.js').monthKey();
+    // O mês do último dia da semana seleciona o snapshot Envelope.
+    const monthKey = '2026-07';
     const snapshot = { mode: 'envelope', available: true, month: monthKey };
-    await weeklyReview.fn({ budgetContext: { snapshots: new Map([[monthKey, snapshot]]) } });
+    await weeklyReview.fn({ ...ctx, budgetContext: { snapshots: new Map([[monthKey, snapshot]]) } });
     assert.equal(/** @type {any} */ (fetchArgs[2]).budgetSnapshot, snapshot);
   } finally {
     config.email.smtpHost = originalSmtpHost;
@@ -1268,13 +1267,13 @@ test('alertas preditivos: a fase entrega o dado que o e-mail matinal lê', async
 
 // ─── DRY_RUN não carimba gates de e-mail de 1×/mês ───────────────────────────
 // sendBig4ReportEmail/sendMonthlySpendingReportEmail suprimem o ENVIO sob
-// DRY_RUN, mas as marcações (markBig4EmailSent/markMonthlySpendingReportSent)
+// DRY_RUN, mas as marcações dos dois relatórios
 // rodavam sem guarda — diferente dos blocos monthly/budget, que têm
 // `if (!DRY_RUN)`. Um `--dry-run` no último dia do mês ≥20h carimbava os dois
 // gates e o tick das 22h os encontrava fechados: os dois e-mails que só
 // existem 1×/mês nunca saíam, sem erro nem alerta.
 
-async function runExecutiveReportEmailCase({ dryRun }) {
+async function runExecutiveReportEmailCase({ dryRun, run = null }) {
   const pipelinePath = require.resolve('../orchestration/pipeline.js');
   const actualPath   = require.resolve('../actual');
   const emailPath    = require.resolve('../email');
@@ -1295,32 +1294,52 @@ async function runExecutiveReportEmailCase({ dryRun }) {
 
   const marks = { big4: 0, spending: 0 };
   const sends = { big4: 0, spending: 0 };
+  const deliveries = [];
+  let smtpFailure = false;
 
   require.cache[actualPath] = /** @type {any} */ (cacheEntry(actualPath, {
     ...actual,
-    fetchBig4History: async () => ({ months: [] }),
+    loadBudgetContext: async () => ({ snapshots: new Map() }),
+    fetchBig4History: async (_months, _cfg, { referenceDate }) => ({ referenceDate }),
+    fetchMonthlyReportExtras: async ({ through }) => ({ goalProgress: { cutoff: through.getDate() } }),
+    fetchBalances: async through => ({ a1: { name: 'Conta', balance: through.getDate() * 100 } }),
+    fetchExecutiveReportData: (year, month, { asOfDate }) => ({ year, month, asOfDate }),
+    fetchWeeklyReportData: endDate => ({ startDate: '2026-10-25', endDate }),
+    fetchBudgetForecastData: ({ referenceDate }) => ({ referenceDate }),
     fetchAvgMonthlySpending: () => 0,
     computeReserveHealth: async () => null,
     fetchPendingMonthSchedules: () => [],
     sumScheduledIncome: () => 0,
-    fetchMonthlySpendingReport: () => ({}),
+    fetchMonthlySpendingReport: month => ({ month }),
   }));
   require.cache[emailPath] = /** @type {any} */ (cacheEntry(emailPath, {
     ...email,
-    sendBig4Report: async () => { sends.big4++; },
-    sendMonthlySpendingReport: async () => { sends.spending++; },
+    sendBig4Report: async (_cfg, { referenceDate }) => {
+      sends.big4++;
+      deliveries.push(['big4', referenceDate.getMonth() + 1]);
+    },
+    sendMonthlySpendingReport: async (_cfg, { month }) => {
+      sends.spending++;
+      if (smtpFailure) throw new Error('SMTP indisponível');
+      deliveries.push(['spending', month]);
+    },
+    sendExecutiveReport: async (_cfg, { year, month, asOfDate, goalProgress, netWorth }) => {
+      deliveries.push(['monthly', year, month, asOfDate, goalProgress.cutoff, netWorth.current]);
+    },
+    sendWeeklyReport: async (_cfg, { endDate, dataNotice }) => {
+      deliveries.push(['weekly', endDate, ...(dataNotice?.pluggyStale ? ['desatualizado'] : [])]);
+    },
+    // Sem data de referência: a mesma leitura da página Projeção.
+    sendBudgetForecastReport: async (_cfg, { referenceDate }) => {
+      deliveries.push(['budget', referenceDate]);
+    },
   }));
   require.cache[utilsPath] = /** @type {any} */ (cacheEntry(utilsPath, {
     ...utils,
-    shouldSendBig4Email: () => true,
-    shouldSendMonthlySpendingReport: () => true,
-    // Blocos que não exercitamos aqui: fechados para o caso focar em Big 4 e
-    // Orçado vs Realizado.
-    shouldSendMonthlyEmail: () => false,
-    shouldSendBudgetForecastEmail: () => false,
+    dueReportPeriod: run ? utils.dueReportPeriod : name => ['big4', 'spending'].includes(name) ? '2026-07-31' : null,
     wantsChannel: () => true,
-    markBig4EmailSent: () => { marks.big4++; },
-    markMonthlySpendingReportSent: () => { marks.spending++; },
+    shouldSendDailyEmail: () => false,
+    markReportPeriodSent: run ? utils.markReportPeriodSent : name => { marks[name]++; },
   }));
   writeParameters({
     email: { smtpHost: 'smtp.test', smtpPort: 587, smtpUser: 'u', smtpPass: 'p', from: 'a@b.c', to: 'd@e.f' },
@@ -1335,7 +1354,19 @@ async function runExecutiveReportEmailCase({ dryRun }) {
     });
     const phase = pipeline.PHASES.find(candidate => candidate.name === 'executiveReport');
     assert.ok(phase, 'missing phase executiveReport');
-    await phase.fn({ warnings: [] });
+    if (run) {
+      const weekly = pipeline.PHASES.find(candidate => candidate.name === 'weeklyReview');
+      assert.ok(weekly);
+      await run(deliveries, async (iso, { imported = true, failSmtp = false } = {}) => {
+        smtpFailure = failSmtp;
+        const ctx = { warnings: [], bankSync: { importCompleted: imported }, periodicEmailTickAt: new Date(iso) };
+        if (!dryRun) utils.initPeriodicEmails(ctx.periodicEmailTickAt);
+        await phase.fn(ctx);
+        await weekly.fn(ctx);
+      });
+    } else {
+      await phase.fn({ warnings: [], bankSync: { importCompleted: true } });
+    }
     return { marks, sends };
   } finally {
     writeParameters();
@@ -1350,16 +1381,91 @@ test('executiveReport: dry-run não carimba os gates de Big 4 e Orçado vs Reali
   const { marks, sends } = await runExecutiveReportEmailCase({ dryRun: true });
   assert.equal(sends.big4, 0, 'dry-run não envia Big 4');
   assert.equal(sends.spending, 0, 'dry-run não envia Orçado vs Realizado');
-  assert.equal(marks.big4, 0, 'dry-run não carimba markBig4EmailSent');
-  assert.equal(marks.spending, 0, 'dry-run não carimba markMonthlySpendingReportSent');
+  assert.equal(marks.big4, 0, 'dry-run não carimba a edição do Plano Consciente');
+  assert.equal(marks.spending, 0, 'dry-run não carimba a edição de Orçado vs Realizado');
 });
 
 test('executiveReport: envio real carimba os gates de Big 4 e Orçado vs Realizado', async () => {
   const { marks, sends } = await runExecutiveReportEmailCase({ dryRun: false });
   assert.equal(sends.big4, 1, 'envio real envia Big 4');
   assert.equal(sends.spending, 1, 'envio real envia Orçado vs Realizado');
-  assert.equal(marks.big4, 1, 'envio real carimba markBig4EmailSent');
-  assert.equal(marks.spending, 1, 'envio real carimba markMonthlySpendingReportSent');
+  assert.equal(marks.big4, 1, 'envio real carimba a edição do Plano Consciente');
+  assert.equal(marks.spending, 1, 'envio real carimba a edição de Orçado vs Realizado');
+});
+
+function isolatePeriodicState(t) {
+  const { saveState, loadState } = require('../lib/state.js');
+  const keys = ['lastActualSync', 'date', 'lastMonthlyEmail', 'lastWeeklyEmail', 'lastBig4Email',
+    'lastMonthlySpendingReport', 'lastBudgetForecastEmail', 'periodicEmailsStart', 'periodicEmailOutages'];
+  const saved = loadState();
+  const fields = keys.flatMap(key => [key, key + 'Period']);
+  saveState(Object.fromEntries(fields.map(key => [key, null])));
+  t.after(() => saveState(Object.fromEntries(fields.map(key => [key, saved[key] ?? null]))));
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-11-03T22:05:00-03:00') });
+}
+
+test('banco com falha segura um dia; depois semanal e mensais saem uma vez só', async t => {
+  const { initPeriodicEmails } = require('../lib/gates.js');
+  isolatePeriodicState(t);
+
+  await runExecutiveReportEmailCase({
+    dryRun: false,
+    run: async (deliveries, tick) => {
+      const failingTick = iso => {
+        t.mock.timers.setTime(Date.parse(iso));
+        return tick(iso, { imported: false });
+      };
+      initPeriodicEmails(new Date('2026-10-31T22:00:00-03:00'));
+      await failingTick('2026-11-03T22:05:00-03:00');
+      await failingTick('2026-11-04T19:05:00-03:00');
+      assert.deepEqual(deliveries, []);
+
+      await failingTick('2026-11-04T22:05:00-03:00');
+      assert.deepEqual(deliveries.map(item => item[0]),
+        ['monthly', 'big4', 'spending', 'budget', 'weekly']);
+      assert.deepEqual(deliveries.at(-1), ['weekly', '2026-11-01', 'desatualizado']);
+
+      await failingTick('2026-11-05T22:05:00-03:00');
+      await failingTick('2026-11-09T22:05:00-03:00');
+      assert.equal(deliveries.length, 5);
+      await failingTick('2026-11-10T22:05:00-03:00');
+      await failingTick('2026-11-11T22:05:00-03:00');
+      assert.equal(deliveries.length, 6);
+      assert.deepEqual(deliveries.at(-1), ['weekly', '2026-11-08', 'desatualizado']);
+    },
+  });
+});
+
+test('relatórios da mesma noite retomam só a edição pendente após falha de importação ou SMTP', async t => {
+  const { loadState } = require('../lib/state.js');
+  const { initPeriodicEmails } = require('../lib/gates.js');
+  isolatePeriodicState(t);
+
+  await runExecutiveReportEmailCase({
+    dryRun: false,
+    run: async (deliveries, tick) => {
+      initPeriodicEmails(new Date('2026-10-31T22:00:00-03:00'));
+      await tick('2026-11-03T21:59:00-03:00');
+      await tick('2026-11-03T22:05:00-03:00', { imported: false });
+      assert.deepEqual(deliveries, []);
+
+      // O serviço perdeu a janela. Pela manhã o SMTP aceita todos menos um.
+      t.mock.timers.setTime(Date.parse('2026-11-04T07:10:00-03:00'));
+      await tick('2026-11-04T07:10:00-03:00', { failSmtp: true });
+      assert.deepEqual(deliveries, [
+        ['monthly', 2026, 10, 20261101, 31, 3100], ['big4', 11], ['budget', undefined], ['weekly', '2026-11-01'],
+      ]);
+      assert.equal(loadState().lastMonthlySpendingReportPeriod, null);
+      assert.equal(loadState().lastWeeklyEmailPeriod, '2026-10-31');
+
+      t.mock.timers.setTime(Date.parse('2026-11-05T07:10:00-03:00'));
+      await tick('2026-11-05T07:10:00-03:00');
+      await tick('2026-11-05T13:10:00-03:00');
+      assert.equal(deliveries.length, 5);
+      assert.deepEqual(deliveries.at(-1), ['spending', '2026-10']);
+      assert.equal(loadState().lastMonthlySpendingReportPeriod, '2026-10-31');
+    },
+  });
 });
 
 // ─── syncFingerprint: sem LLM ────────────────────────────────────────────────
