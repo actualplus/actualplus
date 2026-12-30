@@ -62,7 +62,7 @@
     "upcoming[].": "amount cumulative isIncome"
   },
   "GET /api/forecast": {
-    "": "cumulative[] currentMo divMonths[] fundingDivMonths[] fundingReferenceMonth inicioTotais mesesOrcados",
+    "": "anoCivil cumulative[] currentMo divMonths[] fundingDivMonths[] fundingReferenceMonth inicioTotais mesesOrcados",
     "accountCash.accounts[].": "balance limite",
     "accountCash.events[].": "amount",
     "big4Forecast.months[].": "inc livre ym",
@@ -104,6 +104,18 @@
     "projecao[].": "amount cumulative",
     "projectedExpenses.": "{data}",
     "toBudget.": "{data}"
+  },
+  "GET /api/forecast/ano": {
+    "": "ano mesesRestantes",
+    "caixa.fimDezembro.": "orcado projetado",
+    "caixa.menorProjetado.": "valor ym",
+    "categorias[].": "diferenca disponivelPorMes excedente gastoFechado orcado projetado",
+    "meses[].": "ym",
+    "meses[].orcado.": "despesa receita resultado resultadoAcumulado",
+    "meses[].projetado.": "despesa receita resultado resultadoAcumulado",
+    "totais.diferenca.": "despesa receita resultado",
+    "totais.orcado.": "despesa receita resultado",
+    "totais.projetado.": "despesa receita resultado"
   },
   "GET /api/holerite": {
     "conference.items[].": "difference expected parcela",

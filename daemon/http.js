@@ -30,7 +30,7 @@ const {
   _buildMesData, _buildUncategorizedReview, _buildPayeeReview,
   _eligibleUncategorizedReviewIds, _eligiblePayeeReviewIds,
   _buildHorizonteData, _buildEvolucaoData, _buildSegurancaData, _buildAlertasData, _buildHistoricoData, _canonicalHistoricoMonth,
-  _buildForecastData, _buildTransacoesData,
+  _buildForecastData, _buildForecastAnoData, _buildTransacoesData,
   _buildWeekendSpendingData, _buildMoneyCostData, _buildRecurringData, _buildOutliersData,
   _buildSpendFreeDaysData, _buildDebtOrReserveData,
   _buildMonthRangeData,
@@ -180,6 +180,8 @@ const _STATIC_MAP = {
   'forecast-model.js': ['text/javascript', path.join(WEB_DIR, 'forecast-model.js')],
   'forecast-totais-model.js': ['text/javascript', path.join(WEB_DIR, 'forecast-totais-model.js')],
   'forecast.js':       ['text/javascript', path.join(WEB_DIR, 'forecast.js')],
+  'forecast-ano-model.js': ['text/javascript', path.join(WEB_DIR, 'forecast-ano-model.js')],
+  'forecast-ano.js':   ['text/javascript', path.join(WEB_DIR, 'forecast-ano.js')],
   'liquidez-model.js': ['text/javascript', path.join(WEB_DIR, 'liquidez-model.js')],
   'cenario-model.js': ['text/javascript', path.join(WEB_DIR, 'cenario-model.js')],
   'cenario-alternativas.js': ['text/javascript', path.join(WEB_DIR, 'cenario-alternativas.js')],
@@ -1896,6 +1898,10 @@ const ROUTES = {
   }),
 
   'GET /api/forecast': _dataRoute(_buildForecastData, { cache: true, errorKey: 'forecast:http.forecastFailed' }),
+
+  'GET /api/forecast/ano': _dataRoute(_buildForecastAnoData, {
+    cache: true, errorKey: 'forecast:http.forecastFailed',
+  }),
 
   'GET /configuracao': _pageRoute('configuracao'),
 

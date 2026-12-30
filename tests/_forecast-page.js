@@ -121,6 +121,12 @@ function pageContext() {
       Locale: locale,
       ForecastModel: require('../web/forecast-model.js'),
       ForecastTotaisModel: require('../web/forecast-totais-model.js'),
+      // O seletor de visão (web/forecast-ano.js) aqui só repassa a janela de 12 meses.
+      ForecastAno: (() => {
+        let loadWindow = () => Promise.resolve();
+        return { init: (_root, view) => { loadWindow = view.load; }, load: () => loadWindow(),
+          offer: () => {}, teardown: () => {} };
+      })(),
       Pages: {},
     },
     document: {},

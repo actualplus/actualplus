@@ -700,5 +700,93 @@
     "month": "Month",
     "monthsCaption": "Cash at the end of each month, for the current situation and each alternative, with the difference from the current situation",
     "footer": "Each alternative starts from the current situation; they are not added together. Nothing is saved: reloading the page clears the comparison."
+  },
+  "year": {
+    "selector": {
+      "aria": "Forecast period",
+      "window": "Next 12 months",
+      "year": "Year {{year}}"
+    },
+    "title": "Year {{year}}",
+    "situation": {
+      "projected": "12 months projected · the year has not started",
+      "closed_one": "{{count}} month closed",
+      "closed_other": "{{count}} months closed",
+      "current": "{{month}} in progress",
+      "rest_one": "{{count}} projected",
+      "rest_other": "{{count}} projected"
+    },
+    "head": {
+      "label": "Projected result for {{year}}",
+      "tip": "Income minus expenses from January to December, counting money that goes through your accounts. Closed months use what happened; the others use the Forecast. Contributions, transfers and loans are left out."
+    },
+    "phrase": {
+      "unavailable": "Result unavailable: {{reason}}.",
+      "even": "Income and expenses for the year are even.",
+      "positive": "The year ends in the black.",
+      "negative": "The year ends in the red.",
+      "positiveBelow": "The year ends in the black, but the result is below budget.",
+      "positiveAbove": "The year ends in the black and above budget.",
+      "positiveSame": "The year ends in the black, as budgeted.",
+      "negativeBelow": "The year ends in the red and below budget.",
+      "negativeAbove": "The year ends in the red, but above budget.",
+      "negativeSame": "The year ends in the red, as budgeted.",
+      "evenBelow": "Income and expenses are even, below budget.",
+      "evenAbove": "Income and expenses are even, above budget.",
+      "evenSame": "Income and expenses are even, as budgeted."
+    },
+    "card": {
+      "income": "Projected income",
+      "expense": "Projected expenses",
+      "cash": "Cash at the end of {{month}}",
+      "budget": "Budgeted: {{amount}}",
+      "budgetUnavailable": "Budget unavailable: {{reason}}.",
+      "projectedUnavailable": "Projection unavailable: {{reason}}.",
+      "above": "{{amount}} above budget",
+      "below": "{{amount}} below budget",
+      "same": "Same as budget",
+      "lowest": "lowest in {{month}}: {{amount}}",
+      "holeriteTip": "Counts the money that reached your account. If you import payslips, Reports shows larger figures because it also adds payroll deductions.",
+      "incomeTip": "Money coming into your accounts as income over the year. Transfers and loans are left out.",
+      "cashTip": "Sum of the balances of your budget accounts on the last day of the year: what is in the bank minus what is owed on cards. Income, expenses, contributions, loans and transfers count; off-budget accounts do not. It is an estimate, not a guaranteed balance."
+    },
+    "reason": {
+      "mes_fechado_sem_dado": "data for a closed month is missing",
+      "caixa_indisponivel": "the cash balance could not be read",
+      "mes_sem_orcamento": "some month has no budget in Actual",
+      "envelope_sem_orcado": "Envelope mode has no budget for the year"
+    },
+    "chart": {
+      "title": "Cumulative result for the year",
+      "aria": "Cumulative result for the year, month by month",
+      "closed": "Actual",
+      "projected": "Projected",
+      "budget": "Budgeted",
+      "point": "{{label}}: projected {{projected}}, budgeted {{budget}}",
+      "pointProjected": "{{label}}: projected {{projected}}",
+      "unavailable": "unavailable",
+      "empty": "No data to draw the result for the year."
+    },
+    "table": {
+      "title": "Where the year leaves the plan",
+      "category": "Category",
+      "budget": "Budgeted for year",
+      "spent": "Spent through {{month}}",
+      "projected": "Projected for year",
+      "over": "Over budget",
+      "budgetMonth": "Budget per month",
+      "projectedMonth": "Projected per month",
+      "canMonth": "Can spend monthly",
+      "canMonthTip": "How much you can spend in each month still open, including the current one, for the category to end the year within plan. Only spending in closed months is deducted. At zero, the plan for the year is used up.",
+      "uncategorized": "Uncategorized",
+      "none": "No category goes over budget this year.",
+      "noBudget": "No budget to compare: {{reason}}.",
+      "noProjection": "No projection by category: {{reason}}."
+    },
+    "links": {
+      "closed": "See closed months",
+      "window": "See the coming months"
+    },
+    "incomplete": "Some data could not be read right now; totals may be incomplete."
   }
 }

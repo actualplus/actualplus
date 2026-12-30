@@ -81,6 +81,17 @@ o visual, no [DESIGN.md](DESIGN.md); a segurança, no [THREAT-MODEL.md](THREAT-M
 - **A janela da Projeção é o mês em curso mais os 12 meses completos seguintes** (`PAGE_WINDOW`).
   Grade, gráficos e caixa acumulado mostram os 13; totais, médias e comparações somam só os 12
   completos e dizem o período.
+- **Ano civil** (`GET /api/forecast/ano`, `actual/ano-civil.js`): o ano do primeiro mês somado pela
+  Projeção, de janeiro a dezembro, na base de caixa: receita e despesa que passam pela conta. Mês
+  fechado é o realizado de caixa (o mesmo de `comparar_orcado_previsto_realizado`); o mês em curso e
+  os seguintes são os da Projeção. A grade "Realizado mês a mês" mostra mais nos meses com holerite:
+  ela soma os descontos em folha. Aporte não é despesa, mesmo lançado em categoria de um grupo de
+  despesa (a grade o soma à despesa). Envelope não tem orçado; o que falta fica indisponível com o
+  motivo, nunca zero.
+- **Visão do ano na Projeção** (`?visao=ano`): o seletor "Próximos 12 meses | Ano AAAA" abre o ano
+  civil; a janela de 12 meses é a padrão. Mostra resultado, receita, despesa e caixa no fim de
+  dezembro contra o orçado, o resultado acumulado e até seis categorias que passam do orçado.
+  "Pode por mês" divide o orçado menos o gasto dos meses fechados pelos meses ainda abertos.
 
 ## Plano
 

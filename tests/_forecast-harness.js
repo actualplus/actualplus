@@ -111,7 +111,8 @@ function _aplicarNomesReais(data) {
  *   envelope?: boolean, longNames?: boolean, sidebar?: number, reservaHoje?: number,
  *   piso?: number, semLiquidez?: boolean, projecaoRows?: number,
  *   parcelas?: {months: number, perMonth: number}, mutate?: (data: any) => void,
- *   banco?: {balance: number, limite: number|null}, localize?: boolean}} [opts] com `realCss`, injeta
+ *   banco?: {balance: number, limite: number|null}, localize?: boolean, ano?: any}} [opts]
+ *   `ano`: o payload de /api/forecast/ano. Com `realCss`, injeta
  *   web/app.css e OMITE o <style> que finge os colapsáveis — os dois juntos
  *   brigam (`display:flex` de mentira contra o `display:contents` real da
  *   grade) e o teste de layout precisa medir o CSS de produção, não o do teste.
@@ -251,21 +252,27 @@ async function renderForecast(page, opts = {}) {
       month.fundingReason = i === 0 ? null : 'future_funding_not_defined';
     });
   }
+  if (opts.ano) data.anoCivil = opts.ano.ano;
   if (opts.mutate) opts.mutate(data);
-  await page.evaluate(data => {
+  await page.evaluate(([data, ano]) => {
     const w = /** @type {any} */ (window);
     w.__fcPayload = data;
-    w.cachedFetch = async () => ({ data: w.__fcPayload, ok: true });
-  }, data);
+    w.__fcUrls = [];
+    w.cachedFetch = async url => {
+      w.__fcUrls.push(url);
+      return { data: url === '/api/forecast/ano' ? ano : w.__fcPayload, ok: true };
+    };
+  }, [data, opts.ano ?? null]);
   // Chart.js real: o teste lê as séries publicadas nos charts, e um stub de
   // Chart deixaria de provar que o renderer foi chamado com o dado do cenário.
   await page.addScriptTag({ path: path.join(ROOT, 'lib', 'irpf-monthly.js') });
   await loadWebScripts(page, ['plano-model.js', 'charts.js', 'liquidez-model.js', 'cenario-model.js', 'cenario-alternativas.js', 'cenario-comparacao-model.js', 'cenario-exemplos.js', 'forecast-model.js', 'forecast-totais-model.js']);
   await page.addScriptTag({ path: path.join(ROOT, 'lib', 'installments-text.js') });
   await page.addScriptTag({ path: path.join(ROOT, 'vendor', 'chart.umd.min.js') });
-  await loadWebScripts(page, ['cenario-comparacao.js', 'forecast.js']);
+  await loadWebScripts(page, ['cenario-comparacao.js', 'forecast-ano-model.js', 'forecast-ano.js', 'forecast.js']);
   await page.evaluate(() => /** @type {any} */ (window).Pages.forecast.init(document.getElementById('root')));
-  await page.locator('#fc-content').waitFor({ state: 'visible', timeout: 15000 });
+  const view = new URL(page.url()).searchParams.get('visao') === 'ano' ? '#fc-ano' : '#fc-content';
+  await page.locator(view).waitFor({ state: 'visible', timeout: 15000 });
 }
 
 /** Estado observável da página inteira, um campo por bloco. */

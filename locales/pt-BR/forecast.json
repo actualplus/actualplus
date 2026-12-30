@@ -714,5 +714,95 @@
     "month": "Mês",
     "monthsCaption": "Caixa no fim de cada mês, na situação atual e em cada alternativa, com a diferença para a situação atual",
     "footer": "Cada alternativa parte da situação atual, sem somar uma à outra. Nada é gravado: ao recarregar a página, a comparação some."
+  },
+  "year": {
+    "selector": {
+      "aria": "Período da Projeção",
+      "window": "Próximos 12 meses",
+      "year": "Ano {{year}}"
+    },
+    "title": "Ano {{year}}",
+    "situation": {
+      "projected": "12 meses projetados · o ano ainda não começou",
+      "closed_one": "{{count}} mês fechado",
+      "closed_many": "{{count}} meses fechados",
+      "closed_other": "{{count}} meses fechados",
+      "current": "{{month}} em curso",
+      "rest_one": "{{count}} projetado",
+      "rest_many": "{{count}} projetados",
+      "rest_other": "{{count}} projetados"
+    },
+    "head": {
+      "label": "Resultado projetado para {{year}}",
+      "tip": "Receita menos despesa de janeiro a dezembro, pelo dinheiro que passa pelas contas. Mês fechado entra pelo que aconteceu; os demais, pela Projeção. Ficam fora os empréstimos, os aportes e as transferências."
+    },
+    "phrase": {
+      "unavailable": "Resultado indisponível: {{reason}}.",
+      "even": "Receita e despesa do ano se igualam.",
+      "positive": "O ano fecha no azul.",
+      "negative": "O ano fecha no vermelho.",
+      "positiveBelow": "O ano fecha no azul, mas o resultado fica abaixo do orçado.",
+      "positiveAbove": "O ano fecha no azul e acima do orçado.",
+      "positiveSame": "O ano fecha no azul, como no orçado.",
+      "negativeBelow": "O ano fecha no vermelho e abaixo do orçado.",
+      "negativeAbove": "O ano fecha no vermelho, mas acima do orçado.",
+      "negativeSame": "O ano fecha no vermelho, como no orçado.",
+      "evenBelow": "Receita e despesa se igualam, abaixo do orçado.",
+      "evenAbove": "Receita e despesa se igualam, acima do orçado.",
+      "evenSame": "Receita e despesa se igualam, como no orçado."
+    },
+    "card": {
+      "income": "Receita projetada",
+      "expense": "Despesa projetada",
+      "cash": "Caixa no fim de {{month}}",
+      "budget": "Orçado: {{amount}}",
+      "budgetUnavailable": "Orçado indisponível: {{reason}}.",
+      "projectedUnavailable": "Projetado indisponível: {{reason}}.",
+      "above": "{{amount}} acima do orçado",
+      "below": "{{amount}} abaixo do orçado",
+      "same": "Igual ao orçado",
+      "lowest": "menor em {{month}}: {{amount}}",
+      "holeriteTip": "Conta o dinheiro que entrou na conta. Quem importa holerite vê valores maiores em Relatórios, que também soma os descontos do holerite.",
+      "incomeTip": "Dinheiro que entra nas contas como receita no ano. Empréstimo recebido e transferência entre contas ficam fora.",
+      "cashTip": "Soma dos saldos das contas do orçamento no último dia do ano: o que está nos bancos menos o que se deve no cartão. Contam receitas, despesas, aportes, empréstimos e transferências; contas fora do orçamento não entram. É uma estimativa, não um saldo garantido."
+    },
+    "reason": {
+      "mes_fechado_sem_dado": "falta o dado de um mês fechado",
+      "caixa_indisponivel": "o saldo de caixa não pôde ser lido",
+      "mes_sem_orcamento": "há mês sem orçamento no Actual",
+      "envelope_sem_orcado": "o modo Envelope não tem orçado para o ano"
+    },
+    "chart": {
+      "title": "Resultado acumulado no ano",
+      "aria": "Resultado acumulado no ano, mês a mês",
+      "closed": "Realizado",
+      "projected": "Projetado",
+      "budget": "Orçado",
+      "point": "{{label}}: projetado {{projected}}, orçado {{budget}}",
+      "pointProjected": "{{label}}: projetado {{projected}}",
+      "unavailable": "indisponível",
+      "empty": "Sem dado para desenhar o resultado do ano."
+    },
+    "table": {
+      "title": "Onde o ano sai do plano",
+      "category": "Categoria",
+      "budget": "Orçado no ano",
+      "spent": "Gasto até {{month}}",
+      "projected": "Projetado no ano",
+      "over": "Acima do orçado",
+      "budgetMonth": "Orçado por mês",
+      "projectedMonth": "Projetado por mês",
+      "canMonth": "Pode por mês",
+      "canMonthTip": "Quanto dá para gastar em cada mês ainda aberto, o em curso incluído, para a categoria terminar o ano dentro do plano. Desconta só o gasto dos meses fechados. Zerado, o plano do ano já foi usado.",
+      "uncategorized": "Sem categoria",
+      "none": "Nenhuma categoria passa do orçado no ano.",
+      "noBudget": "Sem orçado para comparar: {{reason}}.",
+      "noProjection": "Sem projeção por categoria: {{reason}}."
+    },
+    "links": {
+      "closed": "Ver os meses fechados",
+      "window": "Ver os próximos meses"
+    },
+    "incomplete": "Alguns dados não puderam ser lidos agora; os totais podem estar incompletos."
   }
 }

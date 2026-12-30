@@ -2,6 +2,11 @@
   <div class="db-scroll" id="fc-scroll">
     <div class="db-inner">
 
+      <div id="fc-view" class="fc-view" role="group" aria-label="{{forecast:year.selector.aria}}" hidden>
+        <button type="button" class="viewtab" data-view="janela" aria-pressed="true">{{forecast:year.selector.window}}</button>
+        <button type="button" class="viewtab" data-view="ano" aria-pressed="false">…</button>
+      </div>
+
       <!-- skeleton (shown while loading) -->
       <div id="fc-loading">
         <div class="card skel-card skel-head"><div class="skel" style="height:100%;border-radius:6px"></div></div>
@@ -12,6 +17,20 @@
       </div>
 
       <div id="fc-error" class="alert alert--bad db-error" hidden></div>
+
+      <!-- Visão do ano civil: preenchida por web/forecast-ano.js -->
+      <div id="fc-ano" hidden>
+        <header id="fc-ano-head" class="phead fc-ano-head">
+          <div class="phead-top">
+            <div>
+              <h2 id="fc-ano-title" class="phead-month"></h2>
+              <div id="fc-ano-situation" class="fc-ano-note"></div>
+            </div>
+            <div class="phead-r"></div>
+          </div>
+        </header>
+        <div id="fc-ano-body"></div>
+      </div>
 
       <div id="fc-content" hidden>
         <header id="fc-head" class="phead">

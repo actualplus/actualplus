@@ -36,7 +36,7 @@
   "actual/fgts-extrato.js": {"catch-mudo":1,"por-nome":1},
   "actual/fluxo.js": {"por-nome":1},
   "actual/forecast.js": {"catch-mudo":1,"dia-utc":1,"mapa-objeto":1,"por-nome":14,"relogio":1},
-  "actual/historico.js": {"catch-mudo":2,"por-nome":1,"relogio":3},
+  "actual/historico.js": {"catch-mudo":1,"por-nome":1,"relogio":3},
   "actual/holerite-efeitos.js": {"catch-mudo":2,"relogio":1},
   "actual/holerite.js": {"dia-utc":1},
   "actual/identity-store.js": {"relogio":1},

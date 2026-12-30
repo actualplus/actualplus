@@ -41,6 +41,14 @@ interface Window {
   ConfiguracaoModel: typeof import('./configuracao-model.js');
   MercadoModel: typeof import('./mercado-model.js');
   ForecastModel: typeof import('./forecast-model.js');
+  ForecastAnoModel: typeof import('./forecast-ano-model.js');
+  ForecastAno: {
+    init(root: HTMLElement,
+      view: { load: () => Promise<unknown>; cancel: () => void }): void;
+    load(): Promise<unknown>;
+    offer(year: number | null | undefined): void;
+    teardown(): void;
+  };
   RelatoriosModel: typeof import('./relatorios-model.js');
   TagsModel: typeof import('./tags-model.js');
   ContasModel: typeof import('./contas-model.js');

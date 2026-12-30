@@ -2713,6 +2713,12 @@ async function withFrozenDate(date, fn) {
   finally { global.Date = RealDate; }
 }
 
+test('_buildForecastData: sem a lista de meses, o ano civil fica ausente', async () => {
+  await withMockActual(baseMockActualForecast({}), async ({ _buildForecastData }) => {
+    assert.equal((await _buildForecastData()).anoCivil, null);
+  });
+});
+
 test('_buildForecastData: inclui projecao (60 dias)', async () => {
   await withMockActual(baseMockActualForecast(), async ({ _buildForecastData }) => {
     const result = await _buildForecastData();

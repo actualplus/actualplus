@@ -87,7 +87,7 @@ async function renderForecast(page, locale, mutate) {
     const w = /** @type {any} */ (window);
     w.cachedFetch = async () => ({ data: value, ok: true });
   }, data);
-  await loadWebScripts(page, ['cenario-comparacao.js', 'forecast.js']);
+  await loadWebScripts(page, ['cenario-comparacao.js', 'forecast-ano-model.js', 'forecast-ano.js', 'forecast.js']);
   await page.evaluate(() => /** @type {any} */ (window).Pages.forecast.init(document.getElementById('root')));
   await page.locator('#fc-content').waitFor({ state: 'visible', timeout: 15000 });
 }

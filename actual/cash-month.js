@@ -8,7 +8,9 @@
 
 const dates = require('../lib/dates.js');
 const { withDb } = require('./db.js');
-const { fetchAporteFlow, fetchFlowRows, monthWindow, summarizeFlows } = require('./fluxo.js');
+const {
+  fetchAporteFlow, fetchFlowRows, groupNet, monthWindow, summarizeFlows,
+} = require('./fluxo.js');
 const { resolveAccounts } = require('./accounts.js');
 const { resolveAporteCategoryIds } = require('./aportes.js');
 
@@ -46,15 +48,38 @@ function aportesDoMes(db, janela) {
  * @returns {{receita: number, despesa: number}}
  */
 function atividadeOperacional(db, month, now) {
+  const totals = summarizeFlows(linhasOperacionais(db, month, now));
+  return { receita: totals.receita, despesa: totals.despesa };
+}
+
+/** Os fluxos do mês que são receita ou despesa.
+ * @param {any} db @param {string} month YYYY-MM @param {Date} now */
+function linhasOperacionais(db, month, now) {
   const { from, to } = monthWindow(month, now);
   const { investment, savings } = resolveAporteCategoryIds(db);
   const aporteCatIds = new Set();
   if (investment) aporteCatIds.add(investment);
   if (savings) aporteCatIds.add(savings);
-  const rows = fetchFlowRows(db, { from, to, aporteCatIds })
+  return fetchFlowRows(db, { from, to, aporteCatIds })
     .filter(row => row.classe === 'receita' || row.classe === 'despesa');
-  const totals = summarizeFlows(rows);
-  return { receita: totals.receita, despesa: totals.despesa };
+}
+
+/**
+ * A mesma receita e despesa de `fetchCashMonth`, com a despesa aberta por categoria. Oculto e
+ * sem categoria saem juntos, com `categoryId` nulo; a soma das categorias é a despesa.
+ * @param {any} db @param {string} month YYYY-MM @param {Date} now
+ */
+function fetchCashMonthByCategory(db, month, now) {
+  const rows = linhasOperacionais(db, month, now);
+  const { receita, despesa } = summarizeFlows(rows);
+  const visivel = row => (row.hidden || row.uncategorized ? null : row.categoryId);
+  const categorias = [...groupNet(rows, 'despesa', visivel)].map(([categoryId, grupo]) => ({
+    categoryId,
+    category: categoryId === null ? null : grupo.rows[0].category,
+    group: categoryId === null ? null : grupo.rows[0].group,
+    despesa: grupo.net,
+  }));
+  return { receita, despesa, categorias };
 }
 
 /** @param {string} month YYYY-MM @param {Date} [now] @param {any} [db] banco já aberto (testes) */
@@ -74,4 +99,4 @@ function fetchCashMonth(month, now = new Date(), db = null) {
   return db ? run(db) : withDb(run);
 }
 
-module.exports = { fetchCashMonth, janelaDoMes, aportesDoMes };
+module.exports = { fetchCashMonth, fetchCashMonthByCategory, janelaDoMes, aportesDoMes };

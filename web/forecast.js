@@ -3239,6 +3239,7 @@ function loadForecast() {
     return _loader.load('/api/forecast', {
       onData: function (json) {
         _lastData = json;
+        window.ForecastAno.offer(json.anoCivil);
         _renderAll(json);   // revela o conteúdo ao fim
         _takeCenHandoff(json);
         // Os charts nascem com o container ainda `hidden`: o Chart.js mede
@@ -3344,14 +3345,18 @@ function initForecast(root) {
   if (fcInstallments) fcInstallments.addEventListener('click', _onInstallmentClick);
 
   initTooltip();
-  var readyPromise = loadForecast();
-  initPullToRefresh(root.querySelector('#fc-scroll'), loadForecast);
+  window.ForecastAno.init(root, {
+    load: loadForecast, cancel: function () { _loader.invalidate(); },
+  });
+  var readyPromise = window.ForecastAno.load();
+  initPullToRefresh(root.querySelector('#fc-scroll'), window.ForecastAno.load);
 
   return readyPromise;
 }
 
 function teardownForecast() {
   _loader.invalidate();
+  window.ForecastAno.teardown();
   Charts.destroyChart(_chartAcum); _chartAcum = null;
   Charts.destroyChart(_chartRd);   _chartRd   = null;
   Charts.destroyChart(_chartB4);   _chartB4   = null;

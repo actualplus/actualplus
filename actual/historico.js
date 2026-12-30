@@ -313,7 +313,9 @@ function _onlyStartingBalances(db, month) {
  * @param {number} [n]
  * @param {string} [anchorMonth] 'YYYY-MM'
  * @param {object} [db] handle SQLite pré-aberto — testes injetam `:memory:`
- * @returns {{meses: object[], grade: object, cashClosings: Map<number, any>}}
+ * @returns {{meses: object[], grade: object, cashClosings: Map<number, any>,
+ *   leituraFalhou: boolean}}
+ *   `leituraFalhou`: algum relatório mensal ou corte de caixa não foi lido (não é mês sem dado).
  *   `cashClosings`: caixa lido em cada corte da janela, reaproveitável por
  *   `fetchCashBalanceHistory` (opção `closings`) sem reler.
  */
@@ -323,6 +325,7 @@ function fetchHistoricoCompleto(n = 6, anchorMonth = _monthKey(new Date()), db, 
   const compute = (_db) => {
     const windowMonths = _lastNMonths(n, anchorMonth);
     const cashClosings = _readCashClosings(_db, windowMonths);
+    let leituraFalhou = [...cashClosings.values()].some(entry => 'error' in entry);
     const monthReports = windowMonths.map(month => {
       let report = null;
       try { report = insights.fetchMonthlySpendingReport(month, _db, 0, {
@@ -336,7 +339,10 @@ function fetchHistoricoCompleto(n = 6, anchorMonth = _monthKey(new Date()), db, 
         includeTransactions: false,
         budgetSnapshot: budgetContextByMonth?.get?.(month) || budgetContextByMonth?.[month] || null,
       }); }
-      catch { report = null; }
+      catch (error) {
+        leituraFalhou = true;
+        warn(`⚠️  grade: relatório de ${month} ilegível: ${errMsg(error)}`);
+      }
       return {
         month,
         label: _monthLabel(month),
@@ -365,6 +371,7 @@ function fetchHistoricoCompleto(n = 6, anchorMonth = _monthKey(new Date()), db, 
       grade: buildHistoricalGrade(availableMonthReports),
       // Só viaja entre módulos Node (daemon → `fetchCashBalanceHistory`).
       cashClosings,
+      leituraFalhou,
     };
   };
   return db ? compute(db) : withDb(compute);

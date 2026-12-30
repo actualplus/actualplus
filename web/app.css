@@ -7831,6 +7831,42 @@ button.trx-rev-hdr:focus-visible { outline: 2px solid var(--focus-ring); outline
   .fc-charts-grid { grid-template-columns: repeat(2, 1fr); }
 }
 
+/* Visão do ano civil (web/forecast-ano.js) e o seletor entre ela e os 12 meses. */
+.fc-view { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3-5);
+  margin-bottom: var(--space-2); }
+.fc-view[hidden] { display: none; }
+.fc-ano-note { font-size: var(--type-secondary); color: var(--muted); margin-top: var(--space-1); }
+.fc-ano-head .phead-r > .fc-ano-note { flex: 0 0 100%; }
+@media (max-width: 768px) {
+  .fc-ano-head .phead-top { flex-direction: column; align-items: stretch; }
+  .fc-ano-head .phead-r { flex: none; justify-content: flex-start; text-align: left; }
+}
+.fc-ano-note.val-pos { color: var(--green-txt); }
+.fc-ano-note.val-neg,
+.fc-ano-table .dtable-row .fc-ano-over { color: var(--red-txt); }
+.fc-ano-cards { display: grid; gap: var(--space-2); margin-bottom: var(--space-2); }
+.fc-ano-cards > .card { margin-bottom: 0; min-width: 0; }
+.fc-ano-label { font-size: var(--type-secondary); font-weight: var(--eyebrow-fw);
+  text-transform: uppercase; letter-spacing: var(--eyebrow-ls); color: var(--eyebrow-color); }
+.fc-ano-value { font-size: var(--type-value-kpi); font-weight: var(--fw-semibold);
+  margin-top: var(--space-0-5); }
+@media (min-width: 768px) { .fc-ano-cards { grid-template-columns: repeat(3, 1fr); } }
+.fc-ano-key { display: inline-block; width: 18px; border-top: 2px solid var(--accent);
+  margin-right: var(--space-1); vertical-align: middle; }
+.fc-ano-key--projected { border-top-style: dashed; }
+.fc-ano-key--budget { border-top-color: var(--muted); }
+.fc-ano-table { --cols: minmax(95px, 1fr) repeat(5, minmax(68px, 104px));
+  --cols-sm: minmax(95px, 1fr) repeat(3, minmax(58px, 66px)); }
+.fc-ano-table .dtable-hd, .fc-ano-table .dtable-row { column-gap: var(--space-2); }
+.fc-ano-table .num { text-align: right; }
+.fc-ano-table .dtable-hd > * { letter-spacing: 0; }
+.fc-ano-table .dtable-hd > .num { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 480px) {
+  .fc-ano-table .dtable-row { font-size: var(--type-secondary); }
+}
+.fc-ano-links { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3-5); }
+.fc-ano-links > button { background: none; border: 0; padding: 0; cursor: pointer; }
+
 /* Avulsos e Divergências ficam em linhas próprias: as duas tabelas precisam da
    largura inteira para preservar descrição e colunas numéricas. */
 .fc-tables-grid {

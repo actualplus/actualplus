@@ -1889,8 +1889,12 @@ async function _buildForecastData() {
     netWorthProjection = computeNetWorthProjection(shaped, data, offBudget);
   } catch (e) { warn(`⚠️  forecast projeção patrimônio erro: ${errMsg(e)}`); }
 
+  const primeiroMesTotais = data.fcMonths?.[data.inicioTotais];
+
   return {
     ...shaped,
+    // O ano da visão anual, o mesmo que actual/ano-civil.js escolhe.
+    anoCivil: primeiroMesTotais == null ? null : Math.floor(primeiroMesTotais / 100),
     futureInstallments: _futureInstallments(),
     debts: _scenarioDebts(),
     payroll: _scenarioPayroll(live, shaped),
@@ -1911,6 +1915,26 @@ async function _buildForecastData() {
       referenceKind: budgetContext.mode === 'envelope' ? 'funding' : 'target',
     } : null,
   };
+}
+
+/** O ano civil da Projeção: realizado dos meses fechados, projetado dos demais e orçado. */
+async function _buildForecastAnoData() {
+  const year = await require('../actual/ano-civil.js').fetchAnoCivil({
+    big4Cfg: big4Cfg(),
+    onContextError: e => warn(`⚠️  contexto de orçamento indisponível: ${errMsg(e)}`),
+  });
+  return { ...year, temHolerite: _hasPayslip() };
+}
+
+/** Há holerite importado. Leitura falha conta como não: só muda a explicação de um tooltip. */
+function _hasPayslip() {
+  try {
+    const doc = require('../actual/holerite.js').payslipStore.read();
+    return !!doc && Object.keys(doc.holerites).length > 0;
+  } catch (error) {
+    warn(`⚠️  holerite indisponível: ${errMsg(error)}`);
+    return false;
+  }
 }
 
 /** Janela semanal independente do mês navegado: oito finais de semana
@@ -2066,7 +2090,7 @@ module.exports = {
   _buildMesData, _buildAgenda, _dashboardAgenda, _buildUncategorizedReview, _buildPayeeReview,
   _eligibleUncategorizedReviewIds, _eligiblePayeeReviewIds,
   _buildHorizonteData, _buildEvolucaoData, _buildSegurancaData, _buildAlertasData, _recordActiveAlerts, _buildHistoricoData,
-  _canonicalHistoricoMonth, _buildForecastData, _buildTransacoesData,
+  _canonicalHistoricoMonth, _buildForecastData, _buildForecastAnoData, _buildTransacoesData,
   _liveLiquidity, _payrollSalary, _liveConsentStatuses, _pluggySecretForEditor, _pendencias,
   _buildMonthRangeData,
   _buildMercadoData,

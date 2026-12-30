@@ -1,0 +1,1 @@
+- A Projeção ganhou a visão do ano: resultado, receita, despesa e caixa no fim de dezembro contra o orçado, gráfico do resultado acumulado e as categorias que passam do orçado, com quanto ainda dá para gastar por mês.
