@@ -175,7 +175,7 @@
   "payslip.withheldTip": "What is deducted from salary before it reaches the account, such as payroll loan and pension. It counts as income because that money already had a destination. Social security and income tax are not included.",
   "payslip.advanceOffsetTip": "Amount received earlier and deducted now, per the credited monthly payslip, with sign.",
   "payslip.unexplained": "Unexplained difference",
-  "payslip.loanRecordedTip": "Payroll loan already recorded by category in the budget, up to each account's instalment: it stays out of the payslip deductions.",
+  "payslip.loanRecordedTip": "Part of the payroll loan instalment recognized in the month's transactions and already included under the correct transaction type.",
   "payslip.loanRecorded": "Payroll loan already recorded by category",
   "payslip.pensionRecordedTip": "Salary pension already in the budget as a contribution: in Investments it shows as contributed from the account.",
   "payslip.pensionRecorded": "Pension already recorded as a contribution",

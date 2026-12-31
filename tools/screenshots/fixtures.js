@@ -208,6 +208,7 @@ const weekly = {
 
 const executive = {
   month: 5, year: 2026, retroactive: false,
+  workTrips: { allowance: 300000, reimbursement: 40000, grossExpense: 120000, balance: 220000, yearToDate: 243050 },
   // Aportes (1.300 + 400 líquidos) sobre a receita de R$ 11.850,00.
   savingsRate: 14, savingsRateTarget: 15,
   receita: {
@@ -247,7 +248,7 @@ const executive = {
       'Restaurantes': 50000, 'Plano dental': 35000, 'iFood': 30000, 'Roupas': 0,
     },
   },
-  netWorth: { current: 9322070, prev: 9010000, delta: 312070, pct: 3, prevMonth: 'Abril' },
+  netWorth: { current: 9322070, delta: 312070, pct: null, prevMonth: '2026-04', entrants: true },
   big4: {
     prevMonth: '2026-05',
     // `amount` faltava aqui e o card do Big 4 do executivo saiu "R$ NaN" no

@@ -341,7 +341,9 @@ test('Fixos: a comparação por categoria espelha o desvio orçamentário no mes
 test('Fixos: consignado já reconhecido pelo relatório fica apenas nas categorias', async () => {
   const db = fixedBudget();
   db.prepare("INSERT INTO payees VALUES ('loan-payee', 'Empréstimo', 'loan')").run();
-  db.prepare("UPDATE transactions SET description = 'loan-payee' WHERE id = 'rent'").run();
+  db.prepare("UPDATE transactions SET amount = -90000 WHERE id = 'rent'").run();
+  db.prepare(`INSERT INTO transactions (id, amount, date, category, isParent, acct, description)
+    VALUES ('installment', -35000, 20260505, 'c-fix', 0, 'a1', 'loan-payee')`).run();
   const result = await plano(db, { payslipDoc: fixedPayroll(), contractsDoc: fixedContracts });
   const { ponteRealizado: bridge } = result.memoria.pilares.fixos;
   assert.equal(bridge.realizadoEconomico.valor, 1050);

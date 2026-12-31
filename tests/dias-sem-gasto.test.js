@@ -1,10 +1,13 @@
 'use strict';
 require('./_setup');
-const { test } = require('node:test');
+const { mock, test } = require('node:test');
 const assert = require('node:assert/strict');
 const Database = require('better-sqlite3');
 const { readSpendFreeDays, summarizeSpendDays } = require('../actual/dias-sem-gasto.js');
 const dates = require('../lib/dates.js');
+
+// Data de referência fixa: o texto mostra o ano quando ele difere do corrente.
+mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 30, 12) });
 
 const LAST = '2026-09-13';
 /** @param {string[]} days */

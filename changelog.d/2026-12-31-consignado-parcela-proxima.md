@@ -1,0 +1,1 @@
+- A parcela do consignado debitada com valor diferente do holerite é reconhecida na própria categoria de despesa: vale o débito de valor mais próximo, e a descrição e a data do holerite desempatam.

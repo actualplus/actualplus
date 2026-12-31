@@ -1,7 +1,7 @@
 // @ts-check
 'use strict';
 require('./_setup');
-const { test } = require('node:test');
+const { mock, test } = require('node:test');
 const assert = require('node:assert/strict');
 const { getTheme } = require('../email/theme.js');
 const { createLocaleContext } = require('../lib/i18n.js');
@@ -11,6 +11,9 @@ const big4 = require('../email/big4.js');
 const spending = require('../email/monthly-spending.js');
 const forecast = require('../email/budget-forecast.js');
 const charts = require('../email/charts.js');
+
+// Data de referência fixa: o texto mostra o ano quando ele difere do corrente.
+mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 30, 12) });
 
 const theme = () => getTheme();
 const en = () => createLocaleContext('en');
@@ -128,6 +131,7 @@ const forecastData = () => ({
   totExpFcHybrid: { 202607: 400000, 202608: 450000 },
   budgeted: {}, schedAmt: {}, investSavCats: [], catById: { c1: { cat: 'Aluguel', grp: 'Moradia' } },
   divergences: [{ cat: 'Aluguel', grp: 'Moradia', fcTotal: 400000, bgtTotal: 420000, delta: -20000, isDriven: false }],
+  divMonths: [202607, 202608],
   divergLabel: 'Jul–Ago/26', divTotals: { fcExp: 800000, bgtExp: 840000, fcInc: 1000000, bgtInc: 960000 },
   fcCrossesYear: false, oneoffs: [],
 });
@@ -336,4 +340,74 @@ test('fatos do semanal localizam o motivo de pilar indisponível', () => {
   const facts = period.weeklyReadingFacts(data, en());
   assert.match(facts, /Fixed costs: Categories not found/);
   assert.doesNotMatch(facts, /Fixos indisponíveis|Categorias/);
+});
+
+test('Maiores transações em inglês mostram a data inteira no HTML e no texto', () => {
+  const cases = [
+    { variant: 'daily', date: 20260606, en: 'Jun 6', pt: '06/06' },
+    { variant: 'weekly', date: 20260605, en: 'Jun 5', pt: '05/06' },
+  ];
+  for (const { variant, date, en: enDate, pt: ptDate } of cases) {
+    const base = variant === 'daily' ? dailyData() : weeklyData();
+    const data = { ...base, topTransactions: [{ ...base.topTransactions[0], date }] };
+    const english = period.buildPeriodEmailDocument({ data, theme: theme(), variant, context: en() });
+    assert.match(english.html, new RegExp(`>${enDate}<`), `${variant}: data no HTML inglês`);
+    assert.match(english.text, new RegExp(`^${enDate} — `, 'm'), `${variant}: data no texto inglês`);
+    assert.doesNotMatch(english.html, />--</, `${variant}: HTML inglês sem data vazia`);
+    const portuguese = period.buildPeriodEmailDocument({ data, theme: theme(), variant, context: pt() });
+    assert.match(portuguese.html, new RegExp(`>${ptDate}<`), `${variant}: saída pt-BR preservada no HTML`);
+    assert.match(portuguese.text, new RegExp(`^${ptDate} — `, 'm'), `${variant}: saída pt-BR preservada no texto`);
+  }
+});
+
+test('período das divergências é localizado no inglês sem mudar o português', () => {
+  const tracking = {
+    ...forecastData(),
+    divMonths: [202607, 202608, 202609, 202610, 202611, 202612],
+    divergLabel: 'Jul/26–Dez/26',
+  };
+  const english = forecast.buildBudgetForecastDocument(tracking, theme(), { context: en() });
+  assert.match(english.html, /Jul\/26–Dec\/26/);
+  assert.doesNotMatch(english.html, /Dez\/26/);
+  const portuguese = forecast.buildBudgetForecastDocument(tracking, theme(), { context: pt() });
+  assert.match(portuguese.html, /Jul\/26–Dez\/26/);
+
+  const envelope = {
+    ...forecastData(),
+    budgetMode: 'envelope',
+    fundingReferenceMonth: 202608,
+    fundingDivergences: [{ cat: 'Aluguel', grp: 'Moradia', forecastTotal: 400000, fundingTotal: 300000, gap: 100000, isDriven: false }],
+    fundingDivMonths: [202608],
+    fundingDivergLabel: 'Ago/26',
+    fundedExpenses: { 202607: 300000, 202608: 300000 },
+    fundingGap: { 202607: 100000, 202608: 100000 },
+    fundingReason: { 202607: null, 202608: null },
+    toBudget: { 202607: 50000, 202608: 50000 },
+    fundingAvailable: { 202607: true, 202608: true },
+  };
+  const envelopeEn = forecast.buildBudgetForecastDocument(envelope, theme(), { context: en() });
+  assert.match(envelopeEn.html, /Aug\/26/);
+  assert.doesNotMatch(envelopeEn.html, /Ago\/26/);
+  const envelopePt = forecast.buildBudgetForecastDocument(envelope, theme(), { context: pt() });
+  assert.match(envelopePt.html, /Ago\/26/);
+});
+
+test('linha de orçado dos pilares sai em inglês e preserva o português', () => {
+  const plain = html => html.replace(/&nbsp;/g, ' ').replace(/\u00a0/g, ' ');
+  const english = spending.buildMonthlySpendingDocument(spendingData(), theme(), { context: en() });
+  const englishHtml = plain(english.html);
+  assert.match(englishHtml, /R\$ 5,000\.00 of R\$ 5,000\.00 budgeted/);
+  assert.match(englishHtml, /R\$ 2,000\.00 of R\$ 2,000\.00 budgeted/);
+  assert.doesNotMatch(englishHtml, /R\$ [\d,.]+ de R\$ /);
+
+  const portuguese = spending.buildMonthlySpendingDocument(spendingData(), theme(), { context: pt() });
+  const portugueseHtml = plain(portuguese.html);
+  assert.match(portugueseHtml, /R\$ 5\.000,00 de R\$ 5\.000,00 orçado/);
+  assert.match(portugueseHtml, /R\$ 2\.000,00 de R\$ 2\.000,00 orçado/);
+});
+
+test('título da Reserva no Executivo em inglês não presume títulos públicos', () => {
+  const english = docs().executive;
+  assert.match(english.html, />Emergency fund</);
+  assert.doesNotMatch(english.html, /government bonds/i);
 });

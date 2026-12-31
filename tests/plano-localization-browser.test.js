@@ -9,10 +9,17 @@ const AxeBuilder = require('@axe-core/playwright').default;
 const { chromiumLaunchOptions, assertNoOverflow } = require('./_web-harness');
 const { createPlanoLocalizationServer, externalName } = require('./_plano-localization-server');
 const { DESKTOP_VIEWPORT, IPHONE_VIEWPORT } = require('../tools/screenshots/viewports');
-const { todayMonth, prevMonth } = require('../lib/format-shared');
+const { prevMonth } = require('../lib/format-shared');
+
+// Meio do mês: em janeiro o mês anterior cai em outro ano no seletor, e no último dia do mês o
+// corrente já mostra 100%. Só o relógio do navegador é fixado; o servidor recebe a data pelo
+// fixture, sem mexer em `Date.now` do processo (o clock do Playwright usa esse valor como origem).
+const HOJE = new Date(2026, 11, 15, 12);
+const HOJE_ISO = '2026-12-15';
+const MES = '2026-12';
 
 test('Plano localizes composition, rules, alerts, categories and history in both languages on desktop/iPhone', async t => {
-  const fixture = createPlanoLocalizationServer();
+  const fixture = createPlanoLocalizationServer({ now: HOJE_ISO });
   const initialPayload = structuredClone(fixture.planoState.payload);
   const initialHistory = structuredClone(fixture.state.horizonte.big4);
   await new Promise(resolve => fixture.server.listen(0, '127.0.0.1', () => resolve(undefined)));
@@ -31,7 +38,8 @@ test('Plano localizes composition, rules, alerts, categories and history in both
           fixture.state.locale = locale; fixture.planoState.fail = false; fixture.planoState.empty = false; fixture.planoState.envelope = false; fixture.planoState.legacy = false;
           fixture.planoState.payload = structuredClone(initialPayload); fixture.state.horizonte.big4 = structuredClone(initialHistory);
           const context = await browser.newContext({ viewport, locale: locale === 'en' ? 'pt-BR' : 'en-US',
-            isMobile: name === 'mobile', hasTouch: name === 'mobile', serviceWorkers: 'block' });
+            isMobile: name === 'mobile', hasTouch: name === 'mobile', serviceWorkers: 'block', reducedMotion: 'reduce' });
+          await context.clock.setFixedTime(HOJE);
           try {
             const page = await context.newPage(); page.setDefaultTimeout(10000);
             const errors = [];
@@ -93,7 +101,7 @@ test('Plano localizes composition, rules, alerts, categories and history in both
             assert.equal(await page.locator('.pl-base-toggle').getAttribute('aria-expanded'), 'true');
             // Civil-month navigation changes judgement, rather than financial data.
             await page.locator('#pl-nav-mount .month-label').click();
-            await page.locator('.mp-cell[data-month="' + prevMonth(todayMonth()) + '"]').click();
+            await page.locator('.mp-cell[data-month="' + prevMonth(MES) + '"]').click();
             await page.waitForFunction(() => /100%/.test(document.querySelector('.pl-month-progress')?.textContent || ''));
             assert.equal(await page.locator('.pl-base-toggle').getAttribute('aria-expanded'), 'true',
               'trocar de mês mantém a escolha do aparelho para o cálculo da base');
@@ -101,7 +109,7 @@ test('Plano localizes composition, rules, alerts, categories and history in both
             assert.ok((await page.locator('#pl-head').textContent()).includes(locale === 'en' ? 'spent in the month' : 'gasto no mês'));
             assert.ok(!(await page.locator('#pl-head').textContent()).includes(locale === 'en' ? 'through today' : 'até hoje'));
             await page.locator('#pl-nav-mount .month-label').click();
-            await page.locator('.mp-cell[data-month="' + todayMonth() + '"]').click();
+            await page.locator('.mp-cell[data-month="' + MES + '"]').click();
             await page.waitForFunction(() => !/100%/.test(document.querySelector('.pl-month-progress')?.textContent || '100%'));
             await context.setOffline(true);
             const cache = await page.evaluate(async () => (await cachedFetch(`/api/plano?month=${todayMonth()}`)).data);

@@ -7,7 +7,7 @@ require('./_setup');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { test } = require('node:test');
+const { mock, test } = require('node:test');
 const assert = require('node:assert/strict');
 const Database = require('better-sqlite3');
 const config = require('../config/config.js');
@@ -20,6 +20,9 @@ const { businessDueDate } = require('../actual/schedule-calendar.js');
 const { fetchSchedulesPage, fetchSchedulesPageProjected } = require('../actual/agendamentos.js');
 const { ruleDates } = require('../actual/schedule-calendar.js');
 const { feriadosStore } = require('../lib/feriados.js');
+
+// Data de referência fixa: o texto mostra o ano quando ele difere do corrente.
+mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 30, 12) });
 const { fetchPendingMonthSchedules, fetchOverdueSchedules, fetchTodaySchedules,
   fetchScheduleOccurrences } = require('../actual/cash-events.js');
 

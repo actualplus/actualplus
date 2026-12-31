@@ -3,10 +3,13 @@
 // poupança na folha do holerite escolhido e histórico com a seleção destacada.
 require('./_setup');
 
-const { test } = require('node:test');
+const { mock, test } = require('node:test');
 const assert = require('node:assert/strict');
 const { createLocaleContext } = require('../lib/i18n');
 const { createForLocale: holeriteModelFor } = require('../web/holerite-model.js');
+
+// Data de referência fixa: o texto mostra o ano quando ele difere do corrente.
+mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 30, 12) });
 
 const section = (tipo, net, parcela = null) => ({
   tipo, parcela, gross: net + 500000, net,

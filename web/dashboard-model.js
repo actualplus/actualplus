@@ -1279,6 +1279,17 @@
     return row.group || context.t('mes:destination.other');
   }
 
+  /** Linhas do banco mais o abatimento, por grupo, da despesa que a folha já conta: rosca e
+   * fluxo somam as mesmas linhas. Grupo que o fluxo juntou em "Outros" abate de lá.
+   * @param {{groupId?: string|null, group?: string|null, groupKind?: string, value: number}[]} spending
+   * @param {{groupId: string, amount: number}[]|undefined} offsets */
+  function payrollNetSpending(spending, offsets) {
+    return spending.concat((offsets ?? []).map(({ groupId, amount }) => {
+      const row = spending.find(item => item.groupId === groupId);
+      return row ? { ...row, value: -amount } : { group: null, groupKind: 'other', value: -amount };
+    }));
+  }
+
   /**
    * Fontes de receita por categoria, a partir de `expenseFlow.income`
    * (`[{source, account, value, salary?}]`, uma linha por categoria|conta).
@@ -1413,7 +1424,7 @@
     const otherLabel = context.t('mes:destination.other');
     /** @type {Map<string, {key: string, label: string, value: number}>} */
     const byGroup = new Map();
-    for (const row of flow.spending || []) {
+    for (const row of payrollNetSpending(flow.spending || [], monthResult?.expenseOffsets)) {
       if (row?.groupKind === 'transfer') continue;
       if (!Number.isFinite(row?.value)) continue;
       const label = _moneyGroupLabel(row);
@@ -1614,6 +1625,6 @@
     agendaTodayOrder, agendaUntilSalary, envelopeTip, futureBalanceItems, futureTip, oneMonthAheadTip,
     agendaTotalsTip, agendaSalaryTip, agendaDivergenceTip, monthResultLabel, monthResultShortLabel,
     monthResultView, monthResultTip,
-    moneyFlowView, recentTransactions,
+    moneyFlowView, payrollNetSpending, recentTransactions,
   };
 }));

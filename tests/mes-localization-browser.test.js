@@ -9,10 +9,17 @@ const AxeBuilder = require('@axe-core/playwright').default;
 const { chromiumLaunchOptions } = require('./_web-harness');
 const { createMesLocalizationServer, externalGroup } = require('./_mes-localization-server');
 const { DESKTOP_VIEWPORT, IPHONE_VIEWPORT } = require('../tools/screenshots/viewports');
-const { todayMonth, prevMonth } = require('../lib/format-shared');
+const { prevMonth } = require('../lib/format-shared');
+
+// O seletor de mês só mostra o ano corrente: servidor e página usam a mesma data fixa.
+// Só o relógio do navegador é fixado; o servidor recebe a data pelo fixture, sem
+// mexer em `Date.now` do processo (o clock do Playwright usa esse valor como origem).
+const HOJE = new Date(2026, 11, 30, 12);
+const HOJE_ISO = '2026-12-30';
+const MES = '2026-12';
 
 test('Mês localizes destination, chart callbacks and calendar on desktop/iPhone, including closed month and offline facts', async t => {
-  const fixture = createMesLocalizationServer();
+  const fixture = createMesLocalizationServer({ now: HOJE_ISO });
   await new Promise(resolve => fixture.server.listen(0, '127.0.0.1', () => resolve(undefined)));
   const base = 'http://127.0.0.1:' + /** @type {import('node:net').AddressInfo} */ (fixture.server.address()).port;
   try {
@@ -29,6 +36,7 @@ test('Mês localizes destination, chart callbacks and calendar on desktop/iPhone
           fixture.state.locale = locale; fixture.mesState.empty = false; fixture.mesState.fail = false;
           const context = await browser.newContext({ viewport, locale: locale === 'en' ? 'pt-BR' : 'en-US',
             isMobile: name === 'mobile', hasTouch: name === 'mobile', serviceWorkers: 'block' });
+          await context.clock.setFixedTime(HOJE);
           try {
             const page = await context.newPage(); page.setDefaultTimeout(10000);
             const errors = []; let offline = false;
@@ -87,12 +95,12 @@ test('Mês localizes destination, chart callbacks and calendar on desktop/iPhone
               await (name === 'mobile' ? page.locator('#dash-hub-tabs [data-hub-view="flow"]') : calendar.locator('.flow-tab').first()).click();
             }
             await page.locator('#dash-nav-mount .month-label').click();
-            await page.locator('.mp-cell[data-month="' + prevMonth(todayMonth()) + '"]').click();
+            await page.locator('.mp-cell[data-month="' + prevMonth(MES) + '"]').click();
             await page.waitForFunction(() => document.querySelector('#dash-content')?.getAttribute('data-scope') === 'past');
             await page.locator('#dash-mes-resumo .destino-hd').waitFor();
             assert.ok((await page.locator('#dash-mes-resumo').textContent()).includes(locale === 'en' ? 'Surplus with payslip' : 'Superávit com o holerite'));
             await page.locator('#dash-nav-mount .month-label').click();
-            await page.locator('.mp-cell[data-month="' + todayMonth() + '"]').click();
+            await page.locator('.mp-cell[data-month="' + MES + '"]').click();
             await flow.locator('.tl-title').waitFor({ state: 'attached' });
             // O mesmo payload alimenta Fluxo e rosca; esperar a legenda evita
             // ler o card entre a revelação e o desenho do destino.

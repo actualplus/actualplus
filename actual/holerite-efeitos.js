@@ -2,31 +2,35 @@
 // @ts-check
 //
 // Efeito de cada rubrica da folha em três visões: caixa (o líquido), econômica (receita, despesa,
-// poupança, serviço de dívida) e patrimonial (o que vira patrimônio). Só classifica: o consignado
-// descartado e o destino da previdência saem de `buildPayrollMonth`, o casamento com o aporte é o
-// do Plano e a contrapartida é a de `payrollSavings`. Valores em centavos.
+// poupança, serviço de dívida) e patrimonial (o que vira patrimônio). Usa a conciliação
+// de consignado e aportes do Plano e a contrapartida de `payrollSavings`. Valores em centavos.
 
-const { buildPayrollMonth, unrecordedPayrollInvestment, payslipCreditMonth } = require('./plano.js');
+const { buildPayrollMonth, unrecordedPayrollInvestment, payslipCreditMonth,
+  loanChargesFor, REGULAR_PAYSLIP_TYPES: REGULAR } = require('./plano.js');
+const { loanPaymentCandidates, matchLoanPayments } = require('./consignado-lancado.js');
 const { payrollSavings } = require('./holerite.js');
 const { INSS_RE, IRRF_RE, IRRF_REFUND_RE, externalCompensations } = require('./holerite-figures.js');
-const { accountInstallments, installmentCharges } = require('./contratos-divida.js');
 const { statementDepositCompetence } = require('./holerite-depositos.js');
 
 /** @typedef {import('./holerite.js').Payslip} Payslip */
 /** @typedef {import('./holerite.js').Rubric} Rubric */
 /**
- * @typedef {{budgetedLoanAccounts: Iterable<string>, aportes: number[], investmentAccountId: string|null,
- *   cashLoanPayments?: Map<string, number>|null}} MonthEvidence
+ * @typedef {{loanPayments?: import('./consignado-lancado.js').LoanPayment[]|null, aportes: number[]|null, investmentAccountId: string|null,
+ *   correctionCharges?: Map<string, number>}} MonthEvidence
  * @typedef {{month: string, to: string, openAccountsOnly: boolean}} CashCutoff
  * @typedef {{contas: any[], contractsDoc: any, months: Record<string, MonthEvidence>|null,
  *   fgtsStatement: Record<string, number>|null}} Evidence  `null` = leitura indisponível
  */
 
-const REGULAR = ['mensal', 'adiantamento'];
 const PAYSLIP_FGTS_RE = /^holerite:(\d{4}-\d{2}):\w+:fgts/;
 
 const total = (/** @type {any[]} */ list, /** @type {(item: any) => number} */ pick) =>
   list.reduce((sum, item) => sum + pick(item), 0);
+
+/** @template T @param {() => T} read @returns {T|null} */
+function orNull(read) {
+  try { return read(); } catch { return null; }
+}
 
 /** Total depositado de FGTS por competência, só nas competências que têm linha do extrato.
  * @param {Array<{importedId?: string|null, amount: number}>} ledger @returns {Record<string, number>} */
@@ -43,31 +47,22 @@ function fgtsProven(ledger) {
   return Object.fromEntries(Object.entries(sums).filter(([competence]) => proven.has(competence)));
 }
 
-/** A mesma prestação que o Plano usa no mês: a que vence nele; sem ela, a paga nele.
- * @param {any} contractsDoc @param {string|undefined} accountId @param {string} month */
-function installmentOf(contractsDoc, accountId, month) {
-  const record = accountId ? contractsDoc?.contas?.[accountId] : null;
-  if (!record) return null;
-  const inMonth = (/** @type {unknown} */ date) => String(date || '').slice(0, 7) === month;
-  const rows = accountInstallments(record).map(item => item.installment)
-    .filter(p => inMonth(p.vencimento) || inMonth(p.pagamento))
-    .sort((a, b) => String(b.vencimento).localeCompare(String(a.vencimento)));
-  return rows.find(p => inMonth(p.vencimento)) ?? rows[0] ?? null;
-}
-
 /** Principal e encargos de cada rubrica de consignado. Os encargos da parcela valem UMA vez por
  * conta no mês, a começar pelas folhas regulares (o número do Plano).
- * @param {Payslip[]} ordered @param {any} contractsDoc @param {string} month */
-function loanCompositions(ordered, contractsDoc, month) {
+ * @param {Payslip[]} ordered @param {any} contractsDoc @param {string} month
+ * @param {Map<string, number>} correctionCharges */
+function loanCompositions(ordered, contractsDoc, month, correctionCharges) {
   /** @type {Map<Rubric, any>} */ const out = new Map();
-  /** @type {Map<string, {charges: number, interest: number}|null>} */ const left = new Map();
+  /** @type {Map<string, {charges: number, interest: number, source: string}|null>} */ const left = new Map();
   for (const rubric of ordered.flatMap(slip => slip.rubricas)) {
     if (rubric.tipo !== 'desconto' || rubric.natureza !== 'consignado') continue;
     const key = rubric.conta ?? '';
     if (!left.has(key)) {
-      const row = installmentOf(contractsDoc, rubric.conta, month);
-      const charges = row ? installmentCharges(row) : null;
-      left.set(key, charges === null ? null : { charges: Math.max(0, charges), interest: row?.juros ?? 0 });
+      const statement = loanChargesFor(contractsDoc, key, month);
+      const correction = correctionCharges.get(key);
+      left.set(key, statement
+        ? { ...statement, charges: Math.max(0, statement.charges), source: 'extrato_do_contrato' }
+        : correction == null ? null : { charges: correction, interest: correction, source: 'correcao_automatica' });
     }
     const remaining = left.get(key);
     if (!remaining) { out.set(rubric, 'desconhecida'); continue; }
@@ -76,7 +71,7 @@ function loanCompositions(ordered, contractsDoc, month) {
     remaining.charges -= charges;
     remaining.interest -= interest;
     out.set(rubric, { principal: rubric.valor - charges, juros: interest, outrosEncargos: charges - interest,
-      fonte: 'extrato_do_contrato' });
+      fonte: remaining.source });
   }
   return out;
 }
@@ -106,19 +101,44 @@ function matchAportes(items, pool, account) {
 function recognitions(slips, month, naturezas, evidence) {
   /** @type {Map<Rubric, string>} */ const out = new Map();
   const facts = evidence.months?.[month];
-  if (!facts) return out;
+  if (!facts?.aportes) return out;
   const pool = facts.aportes.filter(value => value > 0);
   for (const group of [slips.filter(p => REGULAR.includes(p.tipo)), slips.filter(p => !REGULAR.includes(p.tipo))]) {
     const view = buildPayrollMonth({ payslips: group.map(p => ({ ...p, tipo: 'mensal' })), month,
-      budgetedLoanAccounts: new Set(facts.budgetedLoanAccounts), pensionLinks: naturezas,
+      pensionLinks: naturezas,
       pensionAccounts: evidence.contas });
     const rubrics = group.flatMap(p => p.rubricas).filter(r => r.tipo === 'desconto');
     const matched = matchAportes(view.investmentItems, pool, facts.investmentAccountId);
     rubrics.filter(r => r.natureza === 'previdencia')
       .forEach((rubric, i) => { if (matched[i]) out.set(rubric, 'aporteLancado'); });
-    for (const rubric of rubrics) {
-      if (rubric.natureza === 'consignado' && view.skippedLoanAccounts.includes(rubric.conta ?? '')) {
-        out.set(rubric, 'consignadoOrcado');
+  }
+  return out;
+}
+
+/**
+ * @param {ReturnType<typeof matchLoanPayments>} matches @param {Map<Rubric, any>} compositions
+ */
+function loanRecognitions(matches, compositions) {
+  const out = new Map();
+  for (const { payments, rubrics } of matches) {
+    const expensed = total(payments.filter(p => p.expenseCategory), p => p.amount);
+    // Em despesa, os encargos têm prioridade. Em transferência, o principal tem prioridade.
+    for (const expense of [true, false]) {
+      let left = expense ? expensed : total(payments, p => p.amount) - expensed;
+      for (const usePrincipal of [!expense, expense]) {
+        for (const rubric of rubrics) {
+          const principal = compositions.get(rubric)?.principal ?? 0;
+          const previous = out.get(rubric) ?? { amount: 0, principal: 0, expense: 0 };
+          const available = usePrincipal ? principal - previous.principal
+            : rubric.valor - principal - (previous.amount - previous.principal);
+          const amount = Math.min(left, available);
+          if (!amount) continue;
+          previous.amount += amount;
+          previous.principal += usePrincipal ? amount : 0;
+          previous.expense += expense ? amount : 0;
+          out.set(rubric, previous);
+          left -= amount;
+        }
       }
     }
   }
@@ -149,12 +169,15 @@ function viewsOf(r, composition) {
   return { economic: 'economicExpense', wealth: 0 };
 }
 
-/** @param {Rubric} r @param {Map<Rubric, any>} compositions @param {Map<Rubric, string>} recognized */
-function printedRow(r, compositions, recognized) {
+/** @param {Rubric} r @param {Map<Rubric, any>} compositions @param {Map<Rubric, string>} recognized
+ * @param {{amount: number, principal: number, expense: number}|undefined} loan */
+function printedRow(r, compositions, recognized, loan) {
   const where = recognized.get(r);
   return { rubrica: r.codigo, descricao: r.descricao, tipo: r.tipo, classe: r.natureza, valor: r.valor,
     natureza: 'observed', cash: r.tipo === 'desconto' ? 'retido' : 'noLiquido', ...viewsOf(r, compositions.get(r)),
-    ...(where ? { reconhecidoEm: where } : {}) };
+    ...(where ? { reconhecidoEm: where } : {}),
+    ...(loan ? { reconhecidoEm: 'consignadoOrcado', valorReconhecido: loan.amount,
+      principalReconhecido: loan.principal, consignadoDespesaCaixa: loan.expense } : {}) };
 }
 
 /** FGTS e contrapartida: o empregador paga fora do bruto, nada passa pela conta.
@@ -205,7 +228,8 @@ function wealthOf(rows, known) {
     patronal: sum(r => r.classe === 'patronal'), fgts: sum(r => r.classe === 'fgts'),
     principalConsignado: sum(r => r.composicao !== undefined) };
   const all = parts.previdencia + parts.patronal + parts.fgts + parts.principalConsignado;
-  const recognized = sum(r => r.reconhecidoEm !== undefined);
+  const recognized = sum(r => r.reconhecidoEm === 'aporteLancado')
+    + total(rows, r => r.principalReconhecido ?? 0);
   return { ...parts, total: all, jaReconhecido: known ? recognized : null, aReconhecer: known ? all - recognized : null,
     composicaoDesconhecida: total(rows.filter(r => r.composicao === 'desconhecida'), r => r.valor),
     natureza: rows.some(r => r.natureza === 'estimated') ? 'estimated' : 'observed' };
@@ -229,57 +253,44 @@ function effectsOf(slip, rows, known) {
 function effectsOfMonth({ payslips, month, naturezas, evidence }) {
   const slips = payslips.filter(p => payslipCreditMonth(p) === month);
   const ordered = [...slips].sort((a, b) => Number(!REGULAR.includes(a.tipo)) - Number(!REGULAR.includes(b.tipo)));
-  const compositions = loanCompositions(ordered, evidence.contractsDoc, month);
+  const facts = evidence.months?.[month];
+  const compositions = loanCompositions(ordered, evidence.contractsDoc, month, facts?.correctionCharges ?? new Map());
+  const matches = matchLoanPayments(ordered.filter(p => REGULAR.includes(p.tipo)), month,
+    facts?.loanPayments ?? []);
+  const recognizedLoans = loanRecognitions(matches, compositions);
   const recognized = recognitions(slips, month, naturezas, evidence);
-  const known = Boolean(evidence.months?.[month]);
+  const known = facts?.aportes != null;
   const fgtsObserved = (/** @type {string} */ competence) => evidence.fgtsStatement?.[competence]
     === total(payslips.filter(p => p.competencia === competence), p => p.fgtsRecolher ?? 0);
   return new Map(slips.map(slip => {
     const savings = payrollSavings(slip, { contas: evidence.contas.filter(c => c.papel === 'previdencia'), naturezas });
-    const rows = [...slip.rubricas.map(r => printedRow(r, compositions, recognized)),
+    const rows = [...slip.rubricas.map(r => printedRow(r, compositions, recognized, recognizedLoans.get(r))),
       ...employerRows(slip, /** @type {any} */ (savings), fgtsObserved(slip.competencia))];
     return [slip, effectsOf(slip, rows, known)];
   }));
 }
 
-/** Pagamentos vinculados a dívida que entraram como despesa operacional no corte do caixa.
- * @param {any} db @param {{from: number, to: number, openAccountsOnly: boolean}} window */
-function cashLoanPayments(db, { from, to, openAccountsOnly }) {
-  const { flowPerimeterSql } = require('./fluxo.js');
-  const { joins, where } = flowPerimeterSql(db, { openAccountsOnly });
-  const { aporteCategoryIds, aporteSql } = require('./classificacao.js');
-  return new Map(db.prepare(`
-    SELECT peer.acct AS accountId, -SUM(t.amount) AS amount FROM transactions t
-    ${joins}
-    JOIN transactions peer ON peer.id = t.transferred_id
-    WHERE ${where} AND g.is_income = 0
-      AND COALESCE(t.starting_balance_flag, 0) = 0 AND NOT ${aporteSql(aporteCategoryIds(db))}
-      AND t.date >= ? AND t.date < ?
-    GROUP BY peer.acct
-  `).all(from, to).map(row => [row.accountId, row.amount]));
-}
-
-/** Aportes e consignado orçado como o Plano os lê, com o corte operacional quando solicitado.
+/** Aportes e parcelas com o mesmo corte usado para o realizado.
  * @param {any} db @param {string[]} months @param {any} planConfig
- * @param {CashCutoff|null} cashCutoff @returns {Record<string, MonthEvidence>} */
-function monthEvidence(db, months, planConfig, cashCutoff) {
+ * @param {CashCutoff|null} cashCutoff @param {any} contractsDoc
+ * @returns {Record<string, MonthEvidence>} */
+function monthEvidence(db, months, planConfig, cashCutoff, contractsDoc) {
   const { resolveAccounts } = require('./accounts.js');
   const { fetchAporteContributions, monthWindow } = require('./fluxo.js');
-  const { _budgetedLoanAccounts } = require('./insights.js');
-  const name = resolveAccounts(db, planConfig).investmentName || planConfig.investmentAccountName || 'Investimentos';
-  const account = db.prepare('SELECT id, name, offbudget FROM accounts WHERE name=? AND tombstone=0').get(name);
+  const { _loanCorrectionCharges } = require('./insights.js');
+  const investment = orNull(() => {
+    const name = resolveAccounts(db, planConfig).investmentName || planConfig.investmentAccountName || 'Investimentos';
+    return { account: db.prepare('SELECT id, name, offbudget FROM accounts WHERE name=? AND tombstone=0').get(name) };
+  });
   return Object.fromEntries(months.map(month => {
     const window = monthWindow(month, new Date());
-    const facts = { budgetedLoanAccounts: _budgetedLoanAccounts(db, window.from, window.to),
-      aportes: fetchAporteContributions(db, account, window), investmentAccountId: account?.id ?? null };
-    if (!cashCutoff) return [month, facts];
-    const current = month === cashCutoff.month;
-    const to = current ? Number(cashCutoff.to.replaceAll('-', '')) : window.to;
-    let payments = null;
-    try {
-      payments = cashLoanPayments(db, { from: window.from, to, openAccountsOnly: current && cashCutoff.openAccountsOnly });
-    } catch { /* A leitura dos aportes e do reconhecimento continua disponível. */ }
-    return [month, { ...facts, cashLoanPayments: payments }];
+    const cutoff = cashCutoff?.month === month ? cashCutoff : null;
+    const cut = cutoff ? { ...window, to: Number(cutoff.to.replaceAll('-', '')),
+      openAccountsOnly: cutoff.openAccountsOnly } : window;
+    return [month, { loanPayments: orNull(() => loanPaymentCandidates(db, cut)),
+      correctionCharges: _loanCorrectionCharges(db, cut, undefined, contractsDoc),
+      aportes: investment && orNull(() => fetchAporteContributions(db, investment.account, window)),
+      investmentAccountId: investment?.account?.id ?? null }];
   }));
 }
 
@@ -296,14 +307,12 @@ function fgtsLedger(db, contas) {
 function readPayrollEvidence(months, cashCutoff = null) {
   const planConfig = require('../config/config.js').actualBudget;
   const contas = planConfig.contas || [];
-  const orNull = (/** @type {() => any} */ read) => {
-    try { return read(); } catch { return null; }
-  };
   const { withDb } = require('./db.js');
-  return { contas,
-    contractsDoc: orNull(() => require('./contratos-divida.js').debtContractsStore.read()),
-    months: orNull(() => withDb((/** @type {any} */ db) => monthEvidence(db, months, planConfig, cashCutoff))),
+  const contractsDoc = orNull(() => require('./contratos-divida.js').debtContractsStore.read());
+  const facts = orNull(() => withDb(db => monthEvidence(db, months, planConfig, cashCutoff, contractsDoc)));
+  return { contas, contractsDoc, months: facts ?? Object.fromEntries(months.map(month =>
+    [month, { loanPayments: null, aportes: null, investmentAccountId: null }])),
     fgtsStatement: orNull(() => withDb((/** @type {any} */ db) => fgtsProven(fgtsLedger(db, contas)))) };
 }
 
-module.exports = { effectsOfMonth, fgtsProven, readPayrollEvidence, cashLoanPayments };
+module.exports = { effectsOfMonth, fgtsProven, readPayrollEvidence };

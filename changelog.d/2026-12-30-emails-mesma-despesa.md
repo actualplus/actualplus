@@ -1,0 +1,5 @@
+- Com holerite importado, o e-mail Executivo mostra a mesma receita, despesa e resultado do Dashboard, diz quanto veio do holerite e põe os descontos em linha própria no Destino da despesa.
+- O Orçado vs Realizado compara com o orçado só o que tem orçamento: os descontos do holerite ficam em linha própria, e as linhas de Outros, sem categoria e categorias ocultas fecham a conta.
+- A Taxa de aporte deixa de contar a previdência do 13º, férias ou PLR, que passa a aparecer à parte.
+- O bloco Investimentos do e-mail Executivo soma o aporte descontado no holerite.
+- No Orçado vs Realizado, a receita por fonte mostra primeiro as maiores diferenças contra o orçado e soma as demais.

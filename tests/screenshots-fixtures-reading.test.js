@@ -40,3 +40,9 @@ test('as leituras das prévias públicas passam no validador contra os fatos do 
       { ok: true, text: executiveReading }, `executive ${locale}`);
   }
 });
+
+test('a leitura editorial do Executivo diz que Gasto livre e Fixos fecharam dentro do teto', () => {
+  const { READINGS } = require('../tools/screenshots/public-fixtures.js');
+  assert.match(READINGS['pt-BR'].executive, /Gasto livre e os Fixos fecharam dentro do teto/);
+  assert.match(READINGS.en.executive, /Guilt-free spending and Fixed costs closed within the cap/);
+});

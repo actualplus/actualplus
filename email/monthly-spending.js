@@ -117,9 +117,19 @@ function _envelopeFunding(data) {
 //
 // O erro não dependia da config vazia: `other` ficaria de fora em qualquer
 // configuração. A config só levou o erro a 100% da despesa.
-/** Receita recebida que o e-mail mostra: o que caiu na conta, não a base ajustada pela folha. */
+/** O que caiu na conta, não a base ajustada pela folha: é o que se compara com o orçado. */
 function _bankReceived(income) {
   return income.receivedRaw ?? income.received ?? 0;
+}
+
+/** Receita do mês, a mesma do Dashboard e do Executivo: com os descontos do holerite. */
+function _monthIncome(income) {
+  return income.resultReceived ?? _bankReceived(income);
+}
+
+/** Descontos do holerite somados à despesa de Fixos. O orçado das categorias não os tem. */
+function _payslipExpense(data) {
+  return data.fixos?.payroll?.total ?? 0;
 }
 
 function _computeSpendingSummary(data) {
@@ -128,22 +138,22 @@ function _computeSpendingSummary(data) {
     return {
       effective: income.received ?? 0,
       totalSpent: data.expenses.total,
+      monthExpense: data.expenses.total,
       fundingAvailable: _envelopeFunding(data).available ?? null,
       toBudget: data.budgetSemantics.toBudget ?? null,
     };
   }
   const effective  = income.effective ?? Math.max(income.budgeted, income.received);
-  const totalSpent = data.expenses.total;
   const budgeted   = (data.fixos?.budgeted ?? 0) + (data.guiltFree?.budgeted ?? 0) + (data.other?.budgeted ?? 0);
-  return { effective, totalSpent, budgeted };
+  // Sem orçado não há o que comparar: a manchete é a despesa inteira do mês.
+  const totalSpent = data.expenses.total - (budgeted > 0 ? _payslipExpense(data) : 0);
+  return { effective, totalSpent, budgeted, monthExpense: data.expenses.total };
 }
 
-// Manchete do Tracking: a despesa do mês contra o orçado do mês. Receita,
-// despesa, resultado e poupança são do Executivo, que sai na mesma manhã com os
-// MESMOS números (a auditoria de valores exige); repeti-los aqui era o topo dos
-// dois e-mails dizendo a mesma coisa. A despesa é `expenses.total` — a mesma do
-// Executivo —, então o que não tem orçamento (sem categoria, oculta) conta
-// contra o orçado, como deve.
+// Manchete do Tracking: a despesa do mês contra o orçado do mês. Os descontos do
+// holerite não têm orçamento: ficam fora da comparação, em linha própria, e a
+// despesa do mês que ela declara é `expenses.total`, a mesma do Executivo. Gasto
+// sem categoria e oculto passou pelas contas e conta contra o orçado.
 function _budgetGap(summary, partial, m) {
   const { totalSpent, budgeted } = summary;
   const gap = budgeted - totalSpent;
@@ -168,6 +178,26 @@ function _budgetGap(summary, partial, m) {
       spent: m.fmtPlain(totalSpent), budgeted: m.fmt(budgeted), pct,
     }),
   };
+}
+
+/** Linha própria dos descontos do holerite, fora da comparação; vazia sem eles.
+ * @param {any} data @param {any} m @returns {string} */
+function _payslipOutsideLine(data, m) {
+  const payslip = _payslipExpense(data);
+  const { budgeted, monthExpense } = _computeSpendingSummary(data);
+  if (!payslip || data.budgetSemantics?.mode === 'envelope' || !(budgeted > 0)) return '';
+  return m.t('gap.payslip', 'Descontos do holerite, fora da comparação: {{amount}}. Despesa do mês: {{total}}.', {
+    amount: m.fmtPlain(payslip), total: m.fmtPlain(monthExpense),
+  });
+}
+
+/** Receita do mês quando o holerite a muda: o orçado acima compara o que caiu na conta.
+ * @param {any} income @param {any} m @returns {string} */
+function _payslipIncomeLine(income, m) {
+  if (_monthIncome(income) === _bankReceived(income)) return '';
+  return m.t('income.withPayslip', 'Receita do mês com o holerite: {{amount}}.', {
+    amount: m.fmtPlain(_monthIncome(income)),
+  });
 }
 
 // Só o Envelope tem linha de indicadores: no Tracking, receita e despesa são
@@ -207,7 +237,9 @@ function _buildIncomeSection(t, r, income, m) {
       <tr><td style="font-size:${FS.body}px;color:${t.text.secondary}">${m.t('income.received', 'Recebida')}</td><td style="text-align:right;font-size:${FS.small}px;color:${t.text.primary}">${m.fmtPlain(_bankReceived(income))}</td></tr>
       <tr><td style="padding-top:8px;font-size:${FS.body}px;color:${t.text.secondary}">${m.t('income.pending', 'Agendada pendente')}</td><td style="padding-top:8px;text-align:right;font-size:${FS.small}px;color:${t.text.muted}">${m.fmt(pending)}</td></tr>
     </table>`;
-    return r.sectionCard({ title: m.t('income.envelopeTitle', 'Receita recebida e agendada'), content });
+    const note = _payslipIncomeLine(income, m);
+    return r.sectionCard({ title: m.t('income.envelopeTitle', 'Receita recebida e agendada'),
+      content: content + (note ? `<p style="margin:8px 0 0;font-size:${FS.caption}px;color:${t.text.muted}">${esc(note)}</p>` : '') });
   }
   if (income.categories.length === 0) {
     return r.sectionCard({
@@ -215,8 +247,8 @@ function _buildIncomeSection(t, r, income, m) {
       content: r.emptyState(m.t('income.empty', 'Sem detalhamento de receita neste período.')),
     });
   }
-  const visibleCategories = income.categories.slice(0, 3);
-  const rows = visibleCategories.map(c => {
+  const sources = _incomeSources(income.categories);
+  const rows = sources.visible.map(c => {
     if (!(c.budgeted > 0)) return _unbudgetedIncomeRow(t, c, m);
     const pct      = _pct(c.received, c.budgeted || c.received);
     const barColor = pct >= 95 ? t.valPos : t.warning.accent;
@@ -240,11 +272,28 @@ function _buildIncomeSection(t, r, income, m) {
       </tr></table>
     </div>`;
   }).join('');
-  const overflow = income.categories.length - visibleCategories.length;
-  const overflowHtml = overflow > 0
-    ? `<p style="margin:8px 0 0;font-size:${FS.caption}px;color:${t.text.muted}">${m.t('income.moreSources', overflow === 1 ? '+{{count}} outra fonte' : '+{{count}} outras fontes', { count: overflow })}</p>`
-    : '';
-  return r.sectionCard({ title: m.t('income.title', 'Receita — orçado vs recebido'), content: rows + overflowHtml });
+  const notes = [sources.count > 0 ? _restIncomeLine(sources, m) : '', _payslipIncomeLine(income, m)]
+    .filter(Boolean)
+    .map(note => `<p style="margin:8px 0 0;font-size:${FS.caption}px;color:${t.text.muted}">${esc(note)}</p>`)
+    .join('');
+  return r.sectionCard({ title: m.t('income.title', 'Receita — orçado vs recebido'), content: rows + notes });
+}
+
+/** Fontes na ordem do que importa (maior diferença contra o orçado, depois maior valor): três
+ * em detalhe e o resto somado. A ordem do cadastro escondia o salário.
+ * @param {any[]} categories */
+function _incomeSources(categories) {
+  const gap = c => Math.abs(c.received - (c.budgeted ?? 0));
+  const ordered = [...categories].sort((a, b) => gap(b) - gap(a) || b.received - a.received);
+  const rest = ordered.slice(3);
+  return { visible: ordered.slice(0, 3), count: rest.length,
+    restTotal: rest.reduce((sum, c) => sum + c.received, 0) };
+}
+
+function _restIncomeLine(sources, m) {
+  return m.t('income.moreSources', sources.count === 1
+    ? '+{{count}} outra fonte: {{amount}}' : '+{{count}} outras fontes: {{amount}}',
+  { count: sources.count, amount: m.fmtPlain(sources.restTotal) });
 }
 
 /** Fonte sem orçado: não há percentual nem barra a calcular. */
@@ -319,8 +368,29 @@ function _big4Entries(data, m = _spendingHelpers(null)) {
   });
 }
 
+/** Linhas do quadro dos pilares. No Tracking a manchete compara Fixos, Gasto livre e Outros:
+ * Fixos sai sem os descontos do holerite (linha própria, sem orçado) e Outros entra, para a soma
+ * das diferenças fechar com ela. */
+function _planRows(data, m) {
+  const entries = _big4Entries(data, m);
+  if (data.budgetSemantics?.mode === 'envelope') return entries.filter(entry => entry.active);
+  const payslip = _payslipExpense(data);
+  const [fixed, guiltFree, ...floors] = entries;
+  const spent = fixed.spent - payslip;
+  const other = { label: m.t('category.other', 'Outros'), seg: 'free',
+    spent: data.expenses?.other ?? data.other?.spent ?? 0, budgeted: data.other?.budgeted ?? 0 };
+  return [
+    { ...fixed, spent, active: spent !== 0 || fixed.budgeted !== 0 },
+    guiltFree,
+    { ...other, active: other.spent !== 0 || other.budgeted !== 0 },
+    ...floors,
+    { label: m.t('plan.payslip', 'Descontos do holerite'), seg: 'fixos', spent: payslip,
+      budgeted: null, active: payslip !== 0 },
+  ].filter(entry => entry.active);
+}
+
 function _buildBig4Section(t, r, data, m) {
-  const entries = _big4Entries(data, m).filter(entry => entry.active);
+  const entries = _planRows(data, m);
   if (entries.length === 0) {
     return r.sectionCard({
       title: m.t('plan.title', 'Plano Consciente'),
@@ -336,10 +406,13 @@ function _buildBig4Section(t, r, data, m) {
       <td style="padding:10px 0 10px 12px;vertical-align:middle">
         <table width="100%" cellpadding="0" cellspacing="0" role="presentation"><tr>
           <td style="${WRAP}font-size:${FS.small}px;color:${t.text.secondary};vertical-align:top">${esc(entry.label)}</td>
-          <td style="padding-left:8px;text-align:right;vertical-align:top;font-size:${FS.small}px;font-weight:${FW.bold};color:${t.text.primary};font-variant-numeric:tabular-nums;white-space:nowrap">${_signedAmount(entry.spent - entry.budgeted, m)}</td>
+          <td style="padding-left:8px;text-align:right;vertical-align:top;font-size:${FS.small}px;font-weight:${FW.bold};color:${t.text.primary};font-variant-numeric:tabular-nums;white-space:nowrap">${entry.budgeted == null ? m.fmtPlain(entry.spent) : _signedAmount(entry.spent - entry.budgeted, m)}</td>
         </tr><tr>
           <td></td>
-          <td style="padding:2px 0 0 8px;text-align:right;vertical-align:top;font-size:${FS.caption}px;color:${t.text.muted};font-variant-numeric:tabular-nums;white-space:nowrap">${m.fmtPlain(entry.spent)} de ${m.fmt(entry.budgeted)} ${envelope ? m.t('plan.ofTarget', 'de alvo') : m.t('plan.budgeted', 'orçado')}</td>
+          <td style="padding:2px 0 0 8px;text-align:right;vertical-align:top;font-size:${FS.caption}px;color:${t.text.muted};font-variant-numeric:tabular-nums;white-space:nowrap">${entry.budgeted == null ? esc(m.t('plan.outside', 'fora da comparação'))
+    : m.t(envelope ? 'plan.spentOfTarget' : 'plan.spentOfBudgeted',
+      envelope ? '{{spent}} de {{budgeted}} de alvo' : '{{spent}} de {{budgeted}} orçado',
+      { spent: m.fmtPlain(entry.spent), budgeted: m.fmt(entry.budgeted) })}</td>
         </tr></table>
       </td>
     </tr></table>`).join('');
@@ -424,6 +497,20 @@ function _categoryDeviationRows(t, categories, entityColor, mode = 'tracking', p
   }).join('');
 }
 
+/** Outros com o que o orçado não separa por categoria (sem categoria e categorias ocultas):
+ * sem isso a soma dos desvios não fecha com a manchete. */
+function _otherBucket(data, mode, m) {
+  const other = data.other || {};
+  if (mode === 'envelope') return other;
+  const loose = [
+    { name: m.t('category.uncategorized', 'Sem categoria'), spent: data.expenses?.uncategorized ?? 0, budgeted: 0 },
+    { name: m.t('category.hidden', 'Categorias ocultas'), spent: data.expenses?.hidden ?? 0, budgeted: 0 },
+  ].filter(category => category.spent !== 0);
+  if (loose.length === 0) return other;
+  const group = m.t('category.other', 'Outros');
+  return { ...other, groups: [...(other.groups || []), { group, categories: loose }] };
+}
+
 /** Categorias que "Maiores desvios" mostra, por pilar — fonte única do HTML, do
  * texto e do filtro dos alertas. @param {any} data */
 function _deviationBuckets(data, m = _spendingHelpers(null)) {
@@ -431,7 +518,7 @@ function _deviationBuckets(data, m = _spendingHelpers(null)) {
   return [
     { label: m.pillar('fixed'), bucket: data.fixos, seg: 'fixos' },
     { label: m.pillar('guiltFree'), bucket: data.guiltFree, seg: 'guilt' },
-    { label: m.t('category.other', 'Outros'), bucket: data.other, seg: 'free' },
+    { label: m.t('category.other', 'Outros'), bucket: _otherBucket(data, mode, m), seg: 'free' },
   ]
     .map(definition => ({ ...definition, categories: _topCategoryDeviations(definition.bucket || {}, mode) }))
     .filter(definition => definition.categories.length > 0);
@@ -568,7 +655,8 @@ function buildMonthlySpendingHtml(data, themeOrOptions = {}, maybeOptions = {}) 
   const preEnvelope = _isPreEnvelope(data);
   const gap     = isEnvelope ? null : _budgetGap(summary, data.income?.partial === true, m);
   const hero    = gap
-    ? r.renderHero({ eyebrow: gap.eyebrow, value: gap.value, contextHtml: esc(gap.context) })
+    ? r.renderHero({ eyebrow: gap.eyebrow, value: gap.value,
+      contextHtml: [gap.context, _payslipOutsideLine(data, m)].filter(Boolean).map(esc).join('<br>') })
     : preEnvelope
       ? r.renderHero({ eyebrow: m.t('gap.expense', 'Despesa do mês'), value: m.fmtPlain(summary.totalSpent), contextHtml: esc(m.t('preEnvelope.note', PRE_ENVELOPE_NOTE)) })
       : r.renderHero({
@@ -603,6 +691,7 @@ function _resultTextLines(data, m) {
     return [
       m.t('preEnvelope.note', PRE_ENVELOPE_NOTE),
       m.t('text.incomeReceived', 'Receita recebida: {{amount}}.', { amount: m.fmtPlain(_bankReceived(data.income)) }),
+      ...[_payslipIncomeLine(data.income, m)].filter(Boolean),
       m.t('text.totalExpense', 'Despesa total: {{amount}}.', { amount: m.fmtPlain(summary.totalSpent) }),
     ];
   }
@@ -611,6 +700,7 @@ function _resultTextLines(data, m) {
     return [
       m.t('text.envelopeBalance', 'Saldo nos envelopes: {{amount}}.', { amount: funding.available == null ? unavailable : m.fmtPlain(funding.available) }),
       m.t('text.incomeReceived', 'Receita recebida: {{amount}}.', { amount: m.fmtPlain(_bankReceived(data.income)) }),
+      ...[_payslipIncomeLine(data.income, m)].filter(Boolean),
       m.t('text.totalExpense', 'Despesa total: {{amount}}.', { amount: m.fmtPlain(summary.totalSpent) }),
       m.t('text.capacity', 'Capacidade: {{amount}}.', { amount: funding.capacity == null ? unavailable : m.fmt(funding.capacity) }),
       m.t('text.toBudget', 'A orçar: {{amount}}.', { amount: data.budgetSemantics.toBudget == null ? unavailable : _signedAmount(data.budgetSemantics.toBudget, m) }),
@@ -620,14 +710,19 @@ function _resultTextLines(data, m) {
   return [
     `${gap.eyebrow}: ${gap.value}.`,
     gap.realized,
-  ];
+    _payslipOutsideLine(data, m),
+  ].filter(Boolean);
 }
 
 function _big4TextLines(data, m) {
-  const entries = _big4Entries(data, m).filter(entry => entry.active);
+  const entries = _planRows(data, m);
   if (entries.length === 0) return [m.t('plan.empty', 'Sem dados de orçamento para os pilares.')];
   const reference = data.budgetSemantics?.mode === 'envelope' ? m.t('plan.target', 'alvo') : m.t('plan.budgeted', 'orçado');
-  return entries.map(entry => m.t('plan.textLine', '{{label}}: {{reference}} {{budgeted}}; realizado {{spent}}; diferença {{difference}}.', {
+  return entries.map(entry => entry.budgeted == null
+    ? m.t('plan.textOutside', '{{label}}: {{spent}}, fora da comparação.', {
+      label: entry.label, spent: m.fmtPlain(entry.spent),
+    })
+    : m.t('plan.textLine', '{{label}}: {{reference}} {{budgeted}}; realizado {{spent}}; diferença {{difference}}.', {
     label: entry.label, reference, budgeted: m.fmt(entry.budgeted),
     spent: m.fmtPlain(entry.spent), difference: _signedAmount(entry.spent - entry.budgeted, m),
   }));
@@ -641,7 +736,8 @@ function _incomeTextLines(income, m) {
       received, budgeted: m.fmt(income.budgeted),
     })
     : m.t('income.textReceivedNoBudget', 'Receita recebida: {{received}}; sem orçamento.', { received })];
-  for (const category of (income.categories || []).slice(0, 3)) {
+  const sources = _incomeSources(income.categories || []);
+  for (const category of sources.visible) {
     lines.push(category.budgeted > 0
       ? m.t('income.textSource', '{{name}}: {{received}} de {{budgeted}} orçado.', {
         name: category.name, received: m.fmt(category.received), budgeted: m.fmt(category.budgeted),
@@ -650,6 +746,8 @@ function _incomeTextLines(income, m) {
         name: category.name, received: m.fmtPlain(category.received),
       }));
   }
+  if (sources.count > 0) lines.push(_restIncomeLine(sources, m));
+  if (_payslipIncomeLine(income, m)) lines.push(_payslipIncomeLine(income, m));
   return lines;
 }
 

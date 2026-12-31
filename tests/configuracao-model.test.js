@@ -1116,12 +1116,12 @@ test('busca: coluna de conta leva à tabela de contas; menu entra no índice', (
   assert.doesNotMatch(ix.find(entry => entry.path === 'plano.safetyMargin').where, /Avançado/);
   assert.equal(M.searchSettings(ix, 'reiniciar')[0].id, 'restart');
   // Todos os campos estão no índice.
-  assert.equal(ix.filter(e => e.kind === 'field' && e.path === e.target).length, 93);
+  assert.equal(ix.filter(e => e.kind === 'field' && e.path === e.target).length, 95);
 });
 
 const PURPOSE_CARDS = {
   plano: ['plano', 'reserva', 'folga', 'projecao'],
-  contas: ['contas', 'pilares', 'receita', 'aporte', 'categorias-tecnicas', 'envelope'],
+  contas: ['contas', 'pilares', 'receita', 'aporte', 'viagens-trabalho', 'categorias-tecnicas', 'envelope'],
   automacao: ['daemon', 'automacao', 'captura'],
   avisos: ['canais', 'email', 'pushover', 'webpush'],
   conexoes: ['actual', 'pluggy', 'llm', 'coingecko'],
@@ -1531,4 +1531,46 @@ test('secret da Pluggy: linha "vence em" com tom, data e explicação da regra',
   assert.equal(M.pluggySecretLine(info({ state: 'pluggy-client-disabled' })).text, 'aplicação desativada na Pluggy');
   assert.equal(M.pluggySecretLine(info({ state: 'pluggy-keys-unauthorized' })).tone, 'bad');
   assert.equal(M.pluggySecretLine(null), null, 'sem credenciais não há vencimento');
+});
+
+// ─── Categoria única de viagens: nome gravado ↔ referência ────────────────────
+
+const { categoryKindMatch } = M;
+const CATS_VIAGEM = {
+  available: true,
+  groups: [
+    { id: 'g-rec', name: '💰 Receitas', isIncome: true },
+    { id: 'g-casa', name: '🏠 Casa', isIncome: false },
+    { id: 'g-outro', name: 'Outro', isIncome: false },
+  ],
+  categories: [
+    { id: 'c-sal', name: 'Salário', group: '💰 Receitas' },
+    { id: 'c-diaria-a', name: 'Diária', group: '💰 Receitas' },
+    { id: 'c-diaria-b', name: 'Diária', group: '💰 Receitas' },
+    { id: 'c-viagem', name: 'Hospedagem', group: '🏠 Casa' },
+    { id: 'c-homonima', name: 'Aluguel', group: 'Outro' },
+    { id: 'c-aluguel', name: 'Aluguel', group: '🏠 Casa' },
+  ],
+};
+
+test('categoryKindMatch promove o nome único da natureza do campo', () => {
+  assert.deepEqual(categoryKindMatch({ categoryKind: 'income' }, CATS_VIAGEM, 'Salário'),
+    { id: 'c-sal', name: 'Salário' });
+  assert.deepEqual(categoryKindMatch({ categoryKind: 'expense' }, CATS_VIAGEM, 'Hospedagem'),
+    { id: 'c-viagem', name: 'Hospedagem' });
+  assert.deepEqual(categoryKindMatch({ categoryKind: 'income' }, CATS_VIAGEM, { id: '', rotulo: 'Salário' }),
+    { id: 'c-sal', name: 'Salário' });
+});
+
+test('categoryKindMatch não promove nome desconhecido, ambíguo ou de natureza trocada', () => {
+  assert.equal(categoryKindMatch({ categoryKind: 'income' }, CATS_VIAGEM, 'Futura'), null);
+  assert.equal(categoryKindMatch({ categoryKind: 'income' }, CATS_VIAGEM, 'Diária'), null);
+  assert.equal(categoryKindMatch({ categoryKind: 'expense' }, CATS_VIAGEM, 'Aluguel'), null);
+  assert.equal(categoryKindMatch({ categoryKind: 'expense' }, CATS_VIAGEM, 'Salário'), null);
+  assert.equal(categoryKindMatch({ categoryKind: 'income' }, CATS_VIAGEM, { id: 'c-sal', rotulo: 'Salário' }), null);
+});
+
+test('categoryKindMatch sem catálogo não promove nada', () => {
+  assert.equal(categoryKindMatch({ categoryKind: 'income' }, { available: false, groups: [], categories: [] }, 'Salário'), null);
+  assert.equal(categoryKindMatch({ categoryKind: 'income' }, {}, 'Salário'), null);
 });

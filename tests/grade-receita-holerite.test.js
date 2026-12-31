@@ -163,32 +163,32 @@ function comConsignado(parcelas, loans) {
 const PILARES = [['fixed', 200_000], ['investment', 190_000]];
 
 const LANCADOS = [
-  { nome: 'menor que a prestação', lancados: [-5_000],
-    resto: [['loanRecorded', 5_000], ['unexplained', 115_000]] },
+  { nome: 'menor que a prestação', lancados: [[-5_000, 20260830, 'c-xfer', 'Parte da parcela']],
+    resto: [['unknownLoan', 115_000], ['loanRecorded', 5_000]] },
   { nome: 'igual à prestação', lancados: [-120_000], resto: [['loanRecorded', 120_000]] },
-  { nome: 'maior que a prestação', lancados: [-150_000], resto: [['loanRecorded', 120_000]] },
-  { nome: 'com estorno', lancados: [-120_000, 50_000],
-    resto: [['loanRecorded', 70_000], ['unexplained', 50_000]] },
-  { nome: 'com estorno maior que o pago', lancados: [-10_000, 30_000],
-    resto: [['unexplained', 120_000]] },
+  { nome: 'maior que a prestação', lancados: [-150_000], resto: [['unknownLoan', 120_000]] },
+  { nome: 'com crédito de renovação', lancados: [-120_000, 50_000],
+    resto: [['loanRecorded', 120_000]] },
+  { nome: 'com crédito maior que o pago', lancados: [[-10_000, 20260830, 'c-xfer', 'Parte da parcela'], 30_000],
+    resto: [['unknownLoan', 110_000], ['loanRecorded', 10_000]] },
 ];
 for (const { nome, lancados, resto } of LANCADOS) {
   test(`fecho: consignado lançado ${nome}`, () => {
     const r = comConsignado([['loan', 120_000]], { loan: lancados });
     assert.deepEqual(termos(r), [...PILARES, ...resto]);
-    assert.equal(r.fixos.payrollCoverage.skippedCount, 1);
+    assert.equal(r.fixos.payrollCoverage.skippedCount, Number(resto.some(([name]) => name === 'loanRecorded')));
   });
 }
 
 test('fecho: a prestação em duas rubricas conta uma vez contra o lançado', () => {
   const r = comConsignado([['loan', 60_000], ['loan', 60_000]], { loan: [-60_000] });
-  assert.deepEqual(termos(r), [...PILARES, ['loanRecorded', 60_000], ['unexplained', 60_000]]);
+  assert.deepEqual(termos(r), [...PILARES, ['unknownLoan', 60_000], ['loanRecorded', 60_000]]);
 });
 
 test('fecho: sobra de uma conta de consignado não cobre a falta de outra', () => {
   const r = comConsignado([['loan', 100_000], ['loan2', 80_000]],
-    { loan: [-150_000], loan2: [-30_000] });
-  assert.deepEqual(termos(r), [...PILARES, ['loanRecorded', 130_000], ['unexplained', 50_000]]);
+    { loan: [-150_000], loan2: [[-30_000, 20260830, 'c-xfer', 'Parte da parcela']] });
+  assert.deepEqual(termos(r), [...PILARES, ['unknownLoan', 150_000], ['loanRecorded', 30_000]]);
 });
 
 test('fecho: uma conta de consignado lançada e outra não', () => {

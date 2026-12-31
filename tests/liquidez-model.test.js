@@ -4,9 +4,12 @@
 // Agendamentos no Dashboard (web/liquidez-model.js).
 require('./_setup');
 
-const { test } = require('node:test');
+const { mock, test } = require('node:test');
 const assert = require('node:assert/strict');
 const { creditEnd } = require('../web/liquidez-model.js');
+
+// Data de referência fixa: o texto mostra o ano quando ele difere do corrente.
+mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 30, 12) });
 
 /** Soma das contas bancárias de um cenário de uma conta só.
  * @param {number} balance @param {number} limite @param {any[]} events @param {any[]} [cardBills] */

@@ -8,6 +8,7 @@ const fs   = require('node:fs');
 const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..');
+const { baseParameters } = require('./_setup');
 
 // ─── C1: --force-monthly-spending enfileira trigger com daemon vivo ─────────
 // _anyForceFlag() omitia FORCE_MONTHLY_SPENDING: com o daemon vivo, o comando
@@ -37,6 +38,109 @@ test('--force-monthly-spending enfileira trigger com daemon vivo (não roda inli
     for (const f of [lockFile, triggerFile]) {
       try { fs.unlinkSync(f); } catch {}
     }
+  }
+});
+
+// ─── dry-run com daemon vivo nunca enfileira pedido ─────────────────────────
+// `--dry-run` promete não escrever nem enviar nada. Com o daemon no ar, o
+// dispatcher antigo enfileirava o trigger ignorando DRY_RUN, e o daemon fazia
+// a sincronização ou o envio de verdade. Cada opção de força/importação precisa
+// cair no main() em dry-run, não no trigger do daemon.
+test('--dry-run com cada opção de força/importação e daemon vivo não enfileira trigger', () => {
+  const options = [
+    '--force',
+    '--import-pluggy',
+    '--import-account=abc123',
+    '--force-actual-sync',
+    '--force-openfinance-extract',
+    '--force-morning-email',
+    '--force-monthly-email',
+    '--force-budget-email',
+    '--force-daily-email',
+    '--force-weekly-email',
+    '--force-big4-email',
+    '--force-monthly-spending',
+    '--monthly-email-of=2026-01',
+  ];
+  const cacheDir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'actualplus-dry-run-'));
+  const lockFile = path.join(cacheDir, 'daemon.lock');
+  const triggerFile = path.join(cacheDir, 'trigger.json');
+  fs.writeFileSync(lockFile, String(process.pid));
+  try {
+    for (const option of options) {
+      const child = spawnSync(process.execPath, ['sync.js', '--dry-run', option], {
+        cwd: ROOT,
+        encoding: 'utf8',
+        timeout: 30_000,
+        env: { ...process.env, ACTUALPLUS_CACHE_DIR: cacheDir },
+      });
+      assert.doesNotMatch(child.stdout, /STATUS:QUEUED/, `${option} não pode enfileirar pedido em dry-run`);
+      assert.equal(fs.existsSync(triggerFile), false, `${option} não pode criar trigger.json em dry-run`);
+    }
+  } finally {
+    fs.rmSync(cacheDir, { recursive: true, force: true });
+  }
+});
+
+// ─── erro fatal em dry-run não envia nem grava o circuito ────────────────────
+// _handleFatalError é o último caminho que ainda tocava em Pushover e no estado
+// durante --dry-run: enviava o alerta de crash e gravava lastFatalErrorAlertAt.
+// A falha vem de assertConfigured (config inválida), antes de qualquer rede;
+// o Pushover é substituído por um stub para nenhum teste falar com o serviço.
+test('erro fatal em dry-run não envia alerta nem grava o circuit breaker; fora dele envia', () => {
+  const Database = require('better-sqlite3');
+  const cacheDir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'actualplus-fatal-'));
+  const alertLog = path.join(cacheDir, 'alertas.log');
+  const stub = path.join(cacheDir, 'notify-stub.js');
+  fs.writeFileSync(stub, `
+    'use strict';
+    const fs = require('node:fs');
+    const Module = require('node:module');
+    const original = Module._load;
+    Module._load = function (request, parent, isMain) {
+      const loaded = original.apply(this, arguments);
+      if (request === './integrations/notify.js' && parent && parent.filename.endsWith('sync.js')) {
+        return { ...loaded, sendErrorAlert: async (title, body) => {
+          fs.appendFileSync(process.env.AP_TEST_ALERT_LOG, JSON.stringify({ title, body }) + '\\n');
+          return true;
+        } };
+      }
+      return loaded;
+    };
+  `);
+  /** @type {Record<string, any>} */
+  const params = { ...baseParameters(), pushover: { user: 'u-teste', token: 't-teste' } };
+  delete params.actual.serverUrl;
+  fs.writeFileSync(path.join(cacheDir, 'parameters.json'), JSON.stringify(params));
+  const lastAlert = () => {
+    const db = new Database(path.join(cacheDir, 'actualplus.sqlite'), { readonly: true });
+    try {
+      const row = db.prepare("SELECT conteudo FROM documentos WHERE nome = 'state'").get();
+      return row ? JSON.parse(row.conteudo).lastFatalErrorAlertAt ?? null : null;
+    } finally { db.close(); }
+  };
+  const run = (args) => spawnSync(process.execPath, ['--require', stub, ...args], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    timeout: 30_000,
+    env: { ...process.env, ACTUALPLUS_CACHE_DIR: cacheDir, AP_TEST_ALERT_LOG: alertLog },
+  });
+  try {
+    const dry = run(['sync.js', '--dry-run']);
+    assert.equal(dry.status, 1);
+    assert.match(dry.stdout, /STATUS:FAIL:Error/);
+    assert.match(dry.stderr, /Aviso de erro fatal omitido em dry-run/);
+    assert.equal(fs.existsSync(alertLog), false, 'dry-run não pode chamar sendErrorAlert');
+    assert.equal(lastAlert(), null, 'dry-run não pode gravar lastFatalErrorAlertAt');
+
+    const real = run(['sync.js']);
+    assert.equal(real.status, 1);
+    assert.match(real.stdout, /STATUS:FAIL:Error/);
+    assert.ok(lastAlert(), 'fora do dry-run grava o circuit breaker');
+    const alerts = fs.readFileSync(alertLog, 'utf8').trim().split('\n').map(l => JSON.parse(l));
+    assert.equal(alerts.length, 1, 'fora do dry-run envia um alerta de erro fatal');
+  } finally {
+    fs.rmSync(cacheDir, { recursive: true, force: true });
   }
 });
 

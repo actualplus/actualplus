@@ -175,7 +175,7 @@
   "payslip.withheldTip": "O que é descontado do salário antes de ele cair na conta, como consignado e previdência. Conta como receita porque esse dinheiro já teve um destino. INSS e imposto de renda não entram.",
   "payslip.advanceOffsetTip": "Parcela já recebida antes e abatida agora, pelo holerite mensal creditado, com sinal.",
   "payslip.unexplained": "Diferença não explicada",
-  "payslip.loanRecordedTip": "Consignado já lançado por categoria no orçamento, até a prestação de cada conta: fica fora dos descontos do holerite.",
+  "payslip.loanRecordedTip": "Parte da parcela do consignado reconhecida nos lançamentos do mês e já incluída com a natureza correta no orçamento.",
   "payslip.loanRecorded": "Consignado já lançado por categoria",
   "payslip.pensionRecordedTip": "Previdência do salário que já está no orçamento como aporte: em Investimentos ela aparece como aportada pela conta.",
   "payslip.pensionRecorded": "Previdência já lançada como aporte",

@@ -9,6 +9,8 @@ const { buildMonthlySpendingDocument } = require('../email/monthly-spending.js')
 const { buildExecutiveEmailDocument } = require('../email/executive.js');
 const { buildBig4ReportDocument } = require('../email/big4.js');
 const { buildBudgetForecastDocument } = require('../email/budget-forecast.js');
+const { buildAnnualReviewDocument } = require('../email/annual-review.js');
+const { annualReviewFixture } = require('./_annual-review-fixture.js');
 const fixtures = require('../tools/screenshots/fixtures.js');
 
 const PUBLIC_URL = 'https://actual.example.com';
@@ -31,4 +33,12 @@ function responsiveReportDocuments() {
   ];
 }
 
-module.exports = { PUBLIC_URL, responsiveReportDocuments };
+/** A Revisão anual fica fora da lista acima: tem fixture e teto de tamanho próprios.
+ * @param {<T>(value: T) => T} [transform] altera o resumo antes da montagem
+ * @returns {[string, { html: string }]} */
+function annualReviewReportDocument(transform = value => value) {
+  const summary = transform(annualReviewFixture({ unquoted: true }));
+  return ['annual-review', buildAnnualReviewDocument(summary, getTheme())];
+}
+
+module.exports = { PUBLIC_URL, responsiveReportDocuments, annualReviewReportDocument };

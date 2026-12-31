@@ -585,6 +585,7 @@ describe('TRANSAÇÕES — conciliação da Amazon', { concurrency: false }, () 
         { status: 500, body: { ok: false, error: 'MELI_INTERNAL_ERROR' } }],
     });
     await waitMeli(page, 'proposals', 1);
+    await page.waitForFunction(() => document.querySelector('#trx-meli .trx-rev-count')?.textContent === '15');
     await page.evaluate(() => /** @type {any} */ (window).__trxRefresh());
     await waitMeli(page, 'proposals', 2);
     const banner = await page.locator('#trx-meli').innerText();

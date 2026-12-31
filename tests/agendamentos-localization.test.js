@@ -1,10 +1,13 @@
 // @ts-check
 'use strict';
 require('./_setup');
-const { test } = require('node:test');
+const { mock, test } = require('node:test');
 const assert = require('node:assert/strict');
 const { createLocaleContext } = require('../lib/i18n');
 const model = require('../web/agendamentos-model');
+
+// Data de referência fixa: o texto mostra o ano quando ele difere do corrente.
+mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 30, 12) });
 const recurrence = (kind, extra = {}) => ({ kind, interval: 1, perYear: 12, day: 15, weekday: 5, month: 4, weekend: null, lastDate: null, ...extra });
 const item = (id, extra = {}) => ({ id, name: 'Outros <nome> & {{keep}}', direction: 'out', pillar: 'fixed', amount: 123456,
   perMonth: 123456, inCost: true, countsMonthly: true, endsThisMonth: false, approx: false, recurrence: recurrence('monthly'),

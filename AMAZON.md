@@ -22,10 +22,11 @@ Abra **Configuração → Conexões → De onde vêm os detalhes das compras?** 
    sessão anterior. Com eles, a Amazon é consultada na hora; só uma resposta que reconhece como lista de pedidos
    conecta. Login, desafio (CAPTCHA/verificação) ou página desconhecida não salvam nada e não substituem a sessão
    anterior.
-4. **Consultar pedidos** lista até 3 páginas e lê o detalhe de até 3 pedidos.
-5. **Renovar**: quando a Amazon pedir login de novo a coleta é pausada e a sessão guardada é descartada; cole uma
-   sessão nova (passos 1–3). Colar outra sessão por cima também substitui a atual e o navegador associado a ela.
-6. **Desconectar** apaga o banco e a chave da integração, incluindo as propostas da Amazon. Os resultados da
+4. **Consultar compras** lista até 3 páginas e lê o detalhe de até 3 pedidos.
+5. **Renovar**: na consulta manual a sessão é descartada quando a Amazon pede login de novo; na consulta
+   automática ela é mantida e a coleta pausa até o dia seguinte ou até uma sessão nova. Cole uma sessão nova
+   (passos 1–3). Colar outra sessão por cima também substitui a atual e o navegador associado a ela.
+6. **Desconectar** apaga os registros da Amazon no banco e a chave; o resto permanece. Os resultados da
    consulta só existem na tela; só as propostas de conciliação são guardadas.
 
 A página envia automaticamente o identificador do navegador (`navigator.userAgent`) junto com o cookie, para
@@ -62,11 +63,13 @@ sincronização completa, só com a sessão ativa, para gerar propostas (veja ab
 - `<ACTUALPLUS_CACHE_DIR>/actualplus.sqlite`, tabelas `amazon_secrets`, `amazon_proposals` e
   `amazon_coverage`: o cookie e o identificador do navegador ficam cifrados com AES-256-GCM antes de entrar no
   banco (mesma solução da integração Mercado Livre, com contexto de autenticação próprio da Amazon); as propostas
-  de conciliação guardam só ids, descrição curta e centavos, sem segredo.
+  de conciliação guardam ids, título, descrição curta, texto do lançamento (até 80 caracteres), nome da conta,
+  datas, valores em centavos e meio de pagamento com o final do cartão, sem segredo.
 - `<ACTUALPLUS_CACHE_DIR>/amazon.key`: chave aleatória de 32 bytes, fora do banco, permissão 0600
   (diretório 0700). Não é enviada ao navegador nem exportada.
 
-Faça backup do banco e da chave. **Sem a chave não há recuperação do segredo antigo**: a aplicação não gera outra
+Faça backup do banco e da chave. O backup automático não preserva a conexão: copie o banco e a chave à parte, ou
+reconecte depois de restaurar. **Sem a chave não há recuperação do segredo antigo**: a aplicação não gera outra
 chave sobre payload cifrado existente. Use **Desconectar** (apaga os registros da Amazon e a chave) e conecte de
 novo. Dado corrompido recebe o mesmo tratamento.
 
@@ -134,8 +137,9 @@ ou testes. Erros devolvem apenas um código; corpos remotos, cabeçalhos e HTML 
 O motor é o do Mercado Livre (`integrations/mercado-livre-{match,reconcile,proposals}.js`), parametrizado pela
 fonte (`mercado-livre` ou `amazon`): casamento por valor e janela, vagas por pagamento ou parcela, propostas
 obsoletas, lançamentos divididos e a aplicação só com confirmação são os mesmos. As propostas da Amazon ficam no
-SQLite da conexão Amazon (cada fonte guarda as suas; apagar a conexão apaga as propostas dela) e a tela de
-revisão de Transações mostra as duas fontes, com o rótulo "Amazon" ou "Mercado Livre" em cada compra.
+SQLite da conexão Amazon (cada fonte guarda as suas; desconectar a Amazon apaga os registros dela no banco e a
+chave) e a tela de revisão de Transações mostra as duas fontes, com o rótulo "Amazon" ou "Mercado Livre" em cada
+compra.
 
 - **Só dado `confirmed` vira proposta**: data e valor da página de pagamentos ou, no caminho antigo, data do cartão,
   escopo do pedido provado (bloco do pedido) e total confirmados. Dado `candidate` nunca gera proposta. Promoção e
@@ -195,7 +199,8 @@ revisão de Transações mostra as duas fontes, com o rótulo "Amazon" ou "Merca
   limites da consulta (3 páginas, 3 detalhes, timeouts). Cada consulta bem-sucedida renova os cookies por
   `Set-Cookie`, então consultas mais frequentes mantêm a sessão viva. Sessão inválida, verificação ou 429
   bloqueiam novas tentativas **até o dia seguinte ou até salvarem uma sessão nova** (sem apagar o cookie); o
-  código aparece em **Configuração → Amazon Brasil** ("Coleta automática") e some na próxima coleta bem-sucedida.
+  código aparece em **Configuração → Conexões → Amazon (experimental)**, na frase "Coleta automática de {data}:
+  {motivo}", e some na próxima coleta bem-sucedida.
   Falha de rede ou timeout tenta de novo na próxima sincronização. O Actual+ não contorna login, CAPTCHA nem MFA.
 - Pedido cujo detalhe não foi lido na rodada (limite de 3) mantém a proposta anterior; pedido lido e não
   confirmado perde a proposta pendente.
@@ -206,22 +211,25 @@ O limite de 3 detalhes por consulta não muda; o que muda é **quais** pedidos r
 sincronização completa guarda no SQLite da conexão Amazon (tabela `amazon_coverage`) os pedidos já analisados: ID,
 data do pedido, instante da análise, a compra normalizada mínima (ID, data, total, parcelas, meio de pagamento e
 títulos curtos; nunca HTML nem cookie) e as chaves das cobranças já vistas (`pedido + data + valor + reembolso`).
-Em cada rodada o detalhe vai, nesta ordem, para:
+No fluxo principal (quando "Seus pagamentos" é reconhecida), só abre pedido com cobrança nova sem título ou
+parcelado, na ordem da lista de pedidos, sem aplicar a janela nem a ordenação. Quando "Seus pagamentos" não é
+reconhecida, vale o fluxo alternativo, que aplica os 60 dias e a ordem do mais recente ao mais antigo: o detalhe vai,
+nesta ordem, para:
 
-1. pedidos da lista ainda não detalhados, do mais recente ao mais antigo, dentro de 60 dias, quando falta título ou o
-   cartão indica parcelamento;
+1. pedidos da lista ainda não detalhados, do mais recente ao mais antigo, dentro de 60 dias;
 2. se sobrar vaga, pedidos já detalhados há mais de 7 dias (o estado pode mudar: cancelamento, parcelas).
 
-Cobrança já registrada não relê o detalhe só para recuperar o título. Pedido já analisado e confirmado continua
-valendo como compra a partir do registro, sem novo GET. Pedido com mais de 60 dias é ignorado e sai do registro.
-Sessão inválida, verificação ou 429 encerram a etapa sem marcar como analisado o pedido que não foi lido; falha
-transitória o mantém pendente. A consulta manual da Configuração continua lendo os 3 primeiros e não altera o
-registro.
+Em ambos os casos o limite de 3 detalhes por consulta continua valendo. Cobrança já registrada não relê o detalhe só
+para recuperar o título. Pedido já analisado e confirmado continua valendo como compra a partir do registro, sem novo
+GET. Pedido com mais de 60 dias é ignorado e sai do registro. Sessão inválida, verificação ou 429 encerram a etapa sem
+marcar como analisado o pedido que não foi lido; falha transitória o mantém pendente. A consulta manual da
+Configuração continua lendo os 3 primeiros e não altera o registro.
 
-**Quanto leva:** com 3 detalhes por sincronização completa, N pedidos ainda não analisados levam ⌈N/3⌉ rodadas (10
-pedidos: 4 rodadas; uma janela de 60 dias com 30 pedidos: 10 rodadas). Depois disso, as vagas sobrantes revisitam os
-pedidos analisados há mais de 7 dias. O log da etapa traz só contagens: `[amazon] cobertura: analisados=13
-pendentes=4`. Desconectar a Amazon apaga o registro junto com o banco da conexão.
+**Quanto leva:** com 3 detalhes por sincronização completa, os pedidos que precisam de detalhe levam ⌈N/3⌉ rodadas
+(10 pedidos: 4 rodadas; uma janela de 60 dias com 30 pedidos: 10 rodadas). No fluxo alternativo, depois disso as
+vagas sobrantes revisitam os pedidos analisados há mais de 7 dias. O log da etapa traz só contagens:
+`[amazon] cobertura: analisados=13 pendentes=4`. Desconectar a Amazon apaga os registros da Amazon no banco
+(inclusive o de cobertura) e a chave; o resto permanece.
 
 ## Limites conhecidos
 
@@ -237,19 +245,20 @@ Prefixo `/api/integrations/amazon`.
 
 | Método | Sufixo | Finalidade |
 | --- | --- | --- |
-| GET | `/status` | `connected`, `state` (`none`, `active`, `invalid`), `validatedAt` e `userAgentSaved` (booleano) |
+| GET | `/status` | `connected`, `state` (`none`, `active`, `invalid`), `validatedAt`, `userAgentSaved` (booleano) e, quando houver, `renewedAt` e `lastSync` (`code` e `at`) |
 | PUT | `/session` | Valida e salva o cookie e, opcionalmente, o `userAgent` do navegador; corpo `{ "cookie": "...", "userAgent": "..." }` |
 | POST | `/query` | Consulta pedidos; corpo vazio |
-| POST | `/disconnect` | Apaga banco e chave; corpo vazio |
+| POST | `/disconnect` | Apaga os registros da Amazon no banco e a chave; corpo vazio |
 | GET | `/proposals` | Propostas pendentes, uma por pedido e, dentro dela, uma vaga por pagamento ou parcela |
 | POST | `/proposals/apply` | Aplica; corpo `{ "orderId": "...", "transactionIds": ["..."] }` (um lançamento por vaga) |
+| POST | `/proposals/apply-batch` | Aplica em lote revalidando a proposta; mesmo corpo de `/proposals/apply` |
 | POST | `/proposals/dismiss` | Descarta; corpo `{ "orderId": "..." }` |
 
 `/status` também devolve `lastSync` (`code` e `at`) quando a última coleta automática foi bloqueada.
 
 Códigos de erro: `AMAZON_SESSION_REQUIRED`, `AMAZON_SESSION_INVALID`, `AMAZON_VERIFICATION_REQUIRED`,
-`AMAZON_CONFIG_INVALID`, `AMAZON_SESSION_INCOMPLETE` (400, colagem sem `*-acbbr`), `AMAZON_RATE_LIMITED`,
-`AMAZON_NETWORK_ERROR`, `AMAZON_TIMEOUT`, `AMAZON_TOO_LARGE`,
+`AMAZON_CONFIG_INVALID`, `AMAZON_SESSION_INCOMPLETE` (400, colagem sem `at-acbbr`, `x-acbbr` ou `sess-at-acbbr`),
+`AMAZON_RATE_LIMITED`, `AMAZON_NETWORK_ERROR`, `AMAZON_TIMEOUT`, `AMAZON_TOO_LARGE`,
 `AMAZON_UNEXPECTED_PAGE`, `AMAZON_REDIRECT_UNKNOWN`, `AMAZON_UPSTREAM_ERROR`, `AMAZON_STORAGE_ERROR`; nas propostas,
-`AMAZON_REQUEST_INVALID` (400), `AMAZON_PROPOSAL_NOT_FOUND` (404), `AMAZON_TRANSACTION_ALREADY_APPLIED` e
-`AMAZON_SPLIT_UNSUPPORTED` (409).
+`AMAZON_REQUEST_INVALID` (400), `AMAZON_PROPOSAL_NOT_FOUND` (404), `AMAZON_TRANSACTION_ALREADY_APPLIED`,
+`AMAZON_SPLIT_UNSUPPORTED` e `AMAZON_PROPOSAL_CONFLICT` (409).

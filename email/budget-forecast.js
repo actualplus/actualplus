@@ -30,7 +30,7 @@ function _forecastArgs(themeOrOptions, maybeOptions) {
   return { theme: getTheme(), options: themeOrOptions || {} };
 }
 
-const FORECAST_PREHEADER = 'Margem esperada, riscos e ajustes recomendados.';
+const FORECAST_PREHEADER = 'Margem esperada, riscos e comparação com o gasto habitual.';
 
 const _isEnvelope = data => data?.budgetMode === 'envelope';
 
@@ -80,10 +80,20 @@ function _forecastContribution(data, /** @type {number} */ forecastMonth) {
   );
 }
 
+const PT_MONTH_ABBR = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+
+/** Rótulos de período vêm do servidor com MONTH_ABR em pt-BR; no inglês troca só
+ * as abreviações, preservando formato e ano. No pt-BR devolve o texto original. */
+function _localizedPeriodLabel(label, m) {
+  if (m.context?.locale !== 'en') return label;
+  return String(label || '').replace(/\b(Jan|Fev|Mar|Abr|Mai|Jun|Jul|Ago|Set|Out|Nov|Dez)\b/g,
+    abbr => monthName(m.context, PT_MONTH_ABBR.indexOf(abbr) + 1, 'short'));
+}
+
 /** A margem soma os meses dos totais (sem o mês em curso), com o período deles. */
 function _margin(data, months, m) {
   const start = data.inicioTotais || 0;
-  const period = data.totalLabel || data.fcLabel;
+  const period = _localizedPeriodLabel(data.totalLabel || data.fcLabel, m);
   return {
     value: months.slice(start).reduce((sum, month) => sum + month.balance, 0),
     period,
@@ -144,26 +154,29 @@ function _toBudgetStatus(toBudget, m = _forecastHelpers(null)) {
   return m.t('toBudget.noEnvelope', 'ainda sem envelope');
 }
 
-function _groupRecommendations(data, m = _forecastHelpers(null)) {
+/** Mês corrente da projeção: o do orçamento comparado por grupo. */
+function _budgetMonth(data) {
+  return data.currentMo ?? data.fcMonths[0];
+}
+
+function _groupSpendingGaps(data, m) {
+  const budgetMonth = _budgetMonth(data);
+  if (data.histMonths.length === 0 || !budgetMonth) return [];
+  const scheduledByGroup = new Map(Object.entries(data.grpFcSched || {}));
   return data.expGrps.map(({ grp }) => {
     const historical = data.histMonths.map(
       month => data.grpHistActual[grp]?.[month] || 0,
     );
-    const historicalBudgets = data.histMonths.map(
-      month => data.grpHistBgt[grp]?.[month] || 0,
-    );
-    const currentBudget = Math.round(
-      historicalBudgets.reduce((sum, value) => sum + value, 0) / data.nMonths,
-    );
-    const suggestion = Math.ceil(_median(historical) / 5000) * 5000;
+    const currentBudget = data.grpFcBgt[grp]?.[budgetMonth] || 0;
+    const scheduled = _median(data.fcMonths.map(month => scheduledByGroup.get(grp)?.[month] || 0));
+    const reference = Math.max(scheduled, Math.ceil(_median(historical) / 5000) * 5000);
     return {
       group: grp,
-      currentBudget,
-      suggestion,
-      adjustment: suggestion - currentBudget,
+      reference,
+      gap: reference - currentBudget,
     };
   }).sort((left, right) =>
-    Math.abs(right.adjustment) - Math.abs(left.adjustment)
+    Math.abs(right.gap) - Math.abs(left.gap)
     || (m.context?.compare ?? ((a, b) => a.localeCompare(b, 'pt-BR')))(left.group, right.group),
   ).slice(0, 3);
 }
@@ -225,34 +238,47 @@ function _priorityItems(data, projectedMargin, m = _forecastHelpers(null)) {
   return items;
 }
 
-function _recommendationsHtml(t, r, recommendations, m) {
-  if (recommendations.length === 0) {
-    return r.sectionCard({
-      title: m.t('recommendations.title', 'Recomendações por grupo'),
-      content: r.emptyState(m.t('recommendations.empty', 'Sem histórico suficiente para recomendar ajustes.')),
-    });
+function _groupGapText(gap, amount, m) {
+  if (gap > 0) return m.t('groupGap.below', 'Orçado {{amount}} abaixo da referência', { amount });
+  if (gap < 0) return m.t('groupGap.above', 'Orçado {{amount}} acima da referência', { amount });
+  return m.t('groupGap.aligned', 'Orçado em linha com a referência');
+}
+
+function _groupGapMonthLabel(data, m) {
+  const month = _budgetMonth(data);
+  return month ? _monthLabel(data, month, m, true) : '';
+}
+
+function _groupGapTitle(groups, month, m) {
+  return groups.length === 0
+    ? m.t('groupGap.title', 'Orçamento e gasto habitual por grupo')
+    : m.t('groupGap.titleMonth', 'Orçamento de {{month}} e gasto habitual por grupo', { month });
+}
+
+function _groupGapsHtml(t, r, groups, projectedMargin, { month, m }) {
+  const title = _groupGapTitle(groups, month, m);
+  if (groups.length === 0) {
+    return r.sectionCard({ title, content: r.emptyState(m.t('groupGap.empty', 'Sem histórico para comparar.')) });
   }
-  const rows = recommendations.map((recommendation, index) => {
-    const adjustment = recommendation.adjustment;
-    // Ajuste é ação sugerida: badge com seta (a direção) e palavra, não texto
-    // âmbar solto — cor sozinha não pode ser o canal.
-    const status = adjustment > 0
-      ? r.pill(m.t('recommendations.raise', 'Elevar {{amount}}', { amount: m.fmt(adjustment) }), 'warn', { glyph: '↑' })
-      : adjustment < 0
-        ? r.pill(m.t('recommendations.reduce', 'Reduzir {{amount}}', { amount: m.fmt(Math.abs(adjustment)) }), 'ok', { glyph: '↓' })
-        : r.pill(m.t('recommendations.keep', 'Manter referência atual'), 'mute');
-    return `<div data-recommendation="${index + 1}" style="padding:${index === 0 ? '0' : '12px 0 0'}">
+  const rows = groups.map(({ group, reference, gap }, index) => {
+    const status = _groupGapText(gap, m.fmt(gap), m);
+    const tone = gap > 0 && projectedMargin < 0 ? 'warn' : 'mute';
+    return `<div data-group-gap="${index + 1}" style="padding:${index === 0 ? '0' : '12px 0 0'}">
       <table width="100%" cellpadding="0" cellspacing="0" role="presentation"><tr>
-        <td style="${WRAP}font-size:${FS.small}px;color:${t.text.secondary};font-weight:${FW.bold}">${esc(recommendation.group)}</td>
-        <td style="font-size:${FS.small}px;color:${t.text.primary};font-weight:${FW.bold};text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap">${m.fmt(recommendation.suggestion)}</td>
+        <td style="${WRAP}font-size:${FS.small}px;color:${t.text.secondary};font-weight:${FW.bold}">${esc(group)}</td>
+        <td style="font-size:${FS.small}px;color:${t.text.primary};font-weight:${FW.bold};text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap">${m.fmt(reference)}</td>
       </tr></table>
-      <p style="margin:6px 0 10px">${status}</p>
+      <p style="margin:6px 0 10px">${r.pill(status, tone)}</p>
     </div>`;
   }).join('');
   return r.sectionCard({
-    title: m.t('recommendations.title', 'Recomendações por grupo'),
-    content: `${rows}<p style="margin:4px 0 0;font-size:${FS.caption}px;color:${t.text.muted}">${m.t('recommendations.note', 'Referência baseada na mediana histórica, arredondada em R$ 50.')}</p>`,
+    title,
+    content: `${rows}<p style="margin:4px 0 0;font-size:${FS.caption}px;color:${t.text.muted}">${_groupGapNote(month, m)}</p>`,
   });
+}
+
+function _groupGapNote(month, m) {
+  return m.t('groupGap.note', 'O orçado é o de {{month}}. A referência usa o maior entre o gasto típico dos meses anteriores, arredondado para cima em múltiplos de R$ 50, e o valor típico agendado por mês. O valor típico fica no meio quando os valores são colocados em ordem.', { month });
 }
 
 function _projectionHtml(t, r, months, envelope = false, m = _forecastHelpers(null)) {
@@ -436,7 +462,7 @@ function _divergencesHtml(t, r, data, divergences, m) {
     title: envelope
       ? m.t('divergence.fundingTitle', 'Maiores gaps de cobertura do mês')
       : m.t('divergence.title', 'Maiores divergências'),
-    scope: envelope ? data.fundingDivergLabel : data.divergLabel,
+    scope: _localizedPeriodLabel(envelope ? data.fundingDivergLabel : data.divergLabel, m),
     content: _divergenceSummaryHtml(t, data, m) + _divergenceTables(t, r, data, divergences, m),
   });
 }
@@ -477,13 +503,13 @@ function buildBudgetForecastHtml(data, themeOrOptions = {}, maybeOptions = {}) {
   const r = createRenderers(t, { publicUrl, context });
   const envelope = _isEnvelope(data);
   const subject = envelope
-    ? m.t('subject.envelope', 'Envelope e projeção — {{period}}', { period: data.fcLabel.toLowerCase() })
-    : m.t('subject.tracking', 'Orçamento e projeção — {{period}}', { period: data.fcLabel.toLowerCase() });
+    ? m.t('subject.envelope', 'Envelope e projeção — {{period}}', { period: _localizedPeriodLabel(data.fcLabel, m).toLowerCase() })
+    : m.t('subject.tracking', 'Orçamento e projeção — {{period}}', { period: _localizedPeriodLabel(data.fcLabel, m).toLowerCase() });
   const forecastMonths = _forecastMonths(data, m);
   const margin = _margin(data, forecastMonths, m);
   const projectedMargin = margin.value;
   const historicalMargin = data.avgInc - data.totalAvgExp;
-  const recommendations = envelope ? [] : _groupRecommendations(data, m);
+  const groups = envelope ? [] : _groupSpendingGaps(data, m);
   const priorities = _priorityItems(data, projectedMargin, m);
   const divergences = envelope ? _topFundingDivergences(data) : _topDivergences(data);
   const fundingMonth = forecastMonths.find(month => month.forecastMonth === data.fundingReferenceMonth) || null;
@@ -492,7 +518,7 @@ function buildBudgetForecastHtml(data, themeOrOptions = {}, maybeOptions = {}) {
     : null;
 
   const blocks = [
-    r.renderCompactHeader({ reportName: envelope ? m.t('header.envelope', 'Envelope e projeção') : m.t('header.tracking', 'Orçamento e projeção'), period: data.fcLabel }),
+    r.renderCompactHeader({ reportName: envelope ? m.t('header.envelope', 'Envelope e projeção') : m.t('header.tracking', 'Orçamento e projeção'), period: _localizedPeriodLabel(data.fcLabel, m) }),
     r.renderHero({
       eyebrow: envelope ? m.t('hero.envelope', 'Margem projetada · Envelope') : m.t('hero.tracking', 'Margem projetada'),
       value: _signedHtml(projectedMargin, m),
@@ -540,7 +566,8 @@ function buildBudgetForecastHtml(data, themeOrOptions = {}, maybeOptions = {}) {
       },
     ]),
     ...(envelope && data.inactiveTrackingPlan ? [_envelopeTransitionHtml(t, r, data, m)] : []),
-    ...(envelope ? [] : [_recommendationsHtml(t, r, recommendations, m)]),
+    ...(envelope ? [] : [_groupGapsHtml(t, r, groups, projectedMargin,
+      { month: esc(_groupGapMonthLabel(data, m)), m })]),
     _projectionHtml(t, r, forecastMonths, envelope, m),
     _oneoffsHtml(t, r, data, m),
     _divergencesHtml(t, r, data, divergences, m),
@@ -559,20 +586,11 @@ function buildBudgetForecastHtml(data, themeOrOptions = {}, maybeOptions = {}) {
   };
 }
 
-function _recommendationTextLines(recommendations, m) {
-  if (recommendations.length === 0) {
-    return [m.t('recommendations.empty', 'Sem histórico suficiente para recomendar ajustes.')];
-  }
-  return recommendations.map(recommendation => {
-    const action = recommendation.adjustment > 0
-      ? m.t('recommendations.raiseText', 'elevar em {{amount}}', { amount: _plainAmount(recommendation.adjustment, m) })
-      : recommendation.adjustment < 0
-        ? m.t('recommendations.reduceText', 'reduzir em {{amount}}', { amount: _plainAmount(Math.abs(recommendation.adjustment), m) })
-        : m.t('recommendations.keepText', 'manter a referência atual');
-    return m.t('recommendations.text', '{{group}}: sugestão {{suggestion}}; {{action}}.', {
-      group: recommendation.group, suggestion: _plainAmount(recommendation.suggestion, m), action,
-    });
-  });
+function _groupGapTextLines(groups, month, m) {
+  if (groups.length === 0) return [m.t('groupGap.empty', 'Sem histórico para comparar.')];
+  return [...groups.map(({ group, reference, gap }) => m.t('groupGap.text', '{{group}} · referência {{reference}}. {{status}}.', {
+    group, reference: _plainAmount(reference, m), status: _groupGapText(gap, _plainAmount(gap, m), m),
+  })), _groupGapNote(month, m)];
 }
 
 function _oneoffTextLines(data, m) {
@@ -631,7 +649,7 @@ function buildBudgetForecastDocument(data, themeOrOptions = {}, maybeOptions = {
   const envelope = _isEnvelope(data);
   const margin = _margin(data, forecastMonths, m);
   const projectedMargin = margin.value;
-  const recommendations = envelope ? [] : _groupRecommendations(data, m);
+  const groups = envelope ? [] : _groupSpendingGaps(data, m);
   const priorities = _priorityItems(data, projectedMargin, m);
   const divergences = envelope ? _topFundingDivergences(data) : _topDivergences(data);
   const preheader = m.t('preheader', FORECAST_PREHEADER);
@@ -656,7 +674,10 @@ function buildBudgetForecastDocument(data, themeOrOptions = {}, maybeOptions = {
       ],
     },
     ...(priorities.length > 0 ? [{ heading: m.t('text.priorities', 'Prioridades'), lines: priorities.map(priority => priority.text) }] : []),
-    ...(envelope ? [] : [{ heading: m.t('text.recommendations', 'Recomendações'), lines: _recommendationTextLines(recommendations, m) }]),
+    ...(envelope ? [] : [{
+      heading: _groupGapTitle(groups, _groupGapMonthLabel(data, m), m),
+      lines: _groupGapTextLines(groups, _groupGapMonthLabel(data, m), m),
+    }]),
     ...(envelope ? [{
       heading: m.t('text.currentCoverage', 'Cobertura do mês em andamento'),
       lines: (() => {

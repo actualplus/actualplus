@@ -1,0 +1,4 @@
+- Os e-mails em inglês mostram a data das transações no Resumo diário e no Resumo semanal, o período das divergências do Orçamento e projeção e a linha de orçado dos pilares sem texto em português.
+- O Executivo mensal em inglês chama a reserva de emergência só de "Emergency fund", sem presumir títulos públicos.
+- A leitura de exemplo do Executivo nas capturas diz que Gasto livre e Fixos fecharam dentro do teto, nos dois idiomas.
+- O README descreve o Orçamento e projeção com a margem dos próximos 12 meses e a comparação do orçamento do mês com o gasto habitual por grupo.

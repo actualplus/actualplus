@@ -111,5 +111,5 @@ body:
     id: log
     attributes:
       label: Log relevante
-      description: "`journalctl -u actualplus` ou `docker compose logs actualplus`. Revise antes de colar."
+      description: "`journalctl -u actualplus` ou `docker compose -f <seu arquivo> logs actualplus`. Revise antes de colar."
       render: text

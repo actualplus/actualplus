@@ -8443,7 +8443,7 @@ button.trx-rev-hdr:focus-visible { outline: 2px solid var(--focus-ring); outline
 .cfg-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); align-items: stretch; }
 @media (min-width: 1024px) {
   .cfg-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .cfg-cards .cfg-q:is([data-q="canais"], [data-q="contas"], [data-q="pilares"], [data-q="frontend"],
+  .cfg-cards .cfg-q:is([data-q="canais"], [data-q="contas"], [data-q="pilares"], [data-q="viagens-trabalho"], [data-q="frontend"],
     [data-q="plano"], [data-q="reserva"], [data-q="captura"], [data-q="webpush"], [data-q="aparencia"],
     [data-q="mcp"], [data-q="maintenance"]) { grid-column: 1 / -1; }
   .cfg-cards > .cfg-q:only-child { grid-column: 1 / -1; }

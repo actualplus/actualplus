@@ -10,7 +10,9 @@ const assert = require('node:assert/strict');
 const config = require('../config/config.js');
 const { auditEnvelopeReadiness } = require('../scripts/audit-envelope-readiness.js');
 
-test('auditor Envelope é read-only, não vaza nomes e aponta bloqueadores operacionais', () => {
+test('auditor Envelope é read-only, não vaza nomes e aponta bloqueadores operacionais', t => {
+  // O plano inativo só conta meses a partir do corrente.
+  t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 30, 12) });
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'actualplus-envelope-readiness-'));
   const dbPath = path.join(dir, 'db.sqlite');
   const db = new Database(dbPath);

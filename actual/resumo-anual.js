@@ -11,12 +11,11 @@ const { findBudgetDbPath, fetchEarliestTxnMonth } = require('./db.js');
 const { loadBudgetContext } = require('./budget-semantics.js');
 const { fetchMonthlySpendingReport, buildAllocationSummary } = require('./insights.js');
 const { fetchTransferItems } = require('./fluxo.js');
-const { accountType } = require('./account-type.js');
 const { readDebtServiceForMonth } = require('./comprometimento.js');
 const { readMoneyCost } = require('./custo-dinheiro.js');
 const { annualExpenses, annualBudget } = require('./resumo-anual-categorias.js');
 const { annualPayroll } = require('./resumo-anual-holerite.js');
-const { annualWealth, annualCredit } = require('./resumo-anual-patrimonio.js');
+const { annualWealth, annualCredit, readWealthAccounts } = require('./resumo-anual-patrimonio.js');
 const { annualHealth } = require('./resumo-anual-saude.js');
 
 const RESULT_KEYS = ['income', 'expense', 'result', 'aportes', 'consignadoPrincipal', 'consignadoSemComposicao', 'cash',
@@ -75,18 +74,25 @@ function annualTransfers(db, from, end, reports, result) {
     contributions: { in: 0, out: 0, payroll: 0, payrollExtraordinary: 0 },
     other: { in: 0, out: 0 }, reason: null,
   };
+  // Retira a parcela reconhecida e os estornos alocados, pelo valor de cada lançamento.
+  const loanOffsets = new Map();
+  for (const report of reports) for (const { id, amount } of report.payroll.loanTransferOffsets ?? []) {
+    if (id) loanOffsets.set(id, (loanOffsets.get(id) ?? 0) + amount);
+  }
   const byCategory = new Map();
   for (const row of rows) {
-    if (row.classification?.natureza !== 'transferencia') continue;
+    const offset = loanOffsets.get(row.id);
+    if (offset === row.amount || row.classification?.natureza !== 'transferencia') continue;
+    const amount = row.amount - (offset ?? 0);
     const subtype = row.classification.subtipo;
     const target = subtype === 'emprestimo' ? transfers.loans
       : subtype === 'aporte' || subtype === 'resgate' ? transfers.contributions : transfers.other;
-    const direction = row.amount > 0 ? 'in' : 'out';
-    target[direction] += Math.abs(row.amount);
+    const direction = amount > 0 ? 'in' : 'out';
+    target[direction] += Math.abs(amount);
     if (target === transfers.other) {
       const { categoryId: id, category: name } = row;
       if (!byCategory.has(id)) byCategory.set(id, { id, name, in: 0, out: 0 });
-      byCategory.get(id)[direction] += Math.abs(row.amount);
+      byCategory.get(id)[direction] += Math.abs(amount);
     }
   }
   for (const report of reports) {
@@ -151,8 +157,7 @@ function readAnnualSummary(db, year, options = {}) {
   const rows = reports.map(monthlyResult);
   const result = annualResult(rows);
   const expenses = expenseRows(reports, rows);
-  const accounts = db.prepare('SELECT id, name FROM accounts WHERE tombstone = 0').all()
-    .map(account => ({ ...account, type: accountType(account.name, account.id, planConfig) }));
+  const accounts = readWealthAccounts(db, planConfig);
   const transfers = annualTransfers(db, from, end, reports, result);
   const debt = annualDebtService(db, observed, { today: dates.parseIso(end), ab: planConfig,
     contractsDoc: contractsDoc ?? EMPTY_CONTRACTS, payslipDoc,

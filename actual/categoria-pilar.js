@@ -66,7 +66,7 @@ function reconciliarRealizadoFixos(report, categories) {
     categoriesNet === null && !future ? 'categorias_indisponiveis' : null,
     economic === null && !future ? 'realizado_economico_indisponivel' : null,
     adjusted === null && !future ? 'subtotal_antes_da_folha_indisponivel' : null,
-    payroll?.consignadoSemComposicao ? 'consignado_sem_composicao' : null,
+    payroll?.consignadoSemComposicao || report.payroll?.loanPosted?.unknownExpense ? 'consignado_sem_composicao' : null,
     coverage?.limited ? 'encargos_limitados_a_prestacao' : null,
     residual !== null && residual !== 0 ? 'diferenca_nao_explicada' : null,
   ].filter(Boolean);

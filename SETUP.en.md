@@ -4,13 +4,15 @@
 
 ## 1. Install dependencies
 
+Requires Node.js 24.
+
 ```bash
 npm install
 npx playwright install chromium
 ```
 
 The second command downloads the Chromium (~110 MB) used for email charts and UI tests. It is only
-needed once.
+needed once; repeat it when an update changes Playwright.
 
 ## 2. Prepare the bootstrap and open the configuration page
 
@@ -21,7 +23,7 @@ node sync.js --hash-password    # optional: sets a password through .env
 
 In Docker, run `docker compose up -d --build` (or
 `docker compose -f compose.simples.yaml up -d --build` to start only Actual+ against an Actual
-Budget you already have), open `http://localhost:8765` and sign in with the random initial password shown in the first startup log (`docker compose logs`). The first screen
+Budget you already have), open `http://localhost:8765` and sign in with the random initial password shown in the first startup log (`docker compose logs`; it may take a few seconds to appear — repeat the command if it is not there yet). The first screen
 requires a new password of at least 12 characters before it unlocks configuration. The hash is saved
 automatically in the volume and reused across restarts. Change it before exposing the service to the
 internet.
@@ -34,6 +36,14 @@ and is edited on the `/configuracao` page — the Actual server and budget, acco
 goals, notifications, LLM, Pluggy, email and Web Push. In setup, enter only the Actual Budget server
 and password: click **Find budgets** to list the available budgets. Choose one to load accounts by
 name and classify them. There is no need to locate a Sync ID or account IDs.
+The budget must have open accounts, including an emergency fund account and an investment account,
+and both emergency fund and investment categories. A new budget only comes with the default
+categories in English (`Food`, `General`, `Bills`, `Bills (Flexible)`, `Savings`, `Income` and
+`Starting Balances`); `Savings` can be the emergency fund one. The assistant does not create
+accounts or categories. When you save, automatic sync follows the scheduled times; use **Sync now**
+on the final screen to download the budget now and open the Dashboard after it finishes. The
+**Actual Budget browser address** field lives on the Configuration page, not in the assistant
+(section 7).
 The reference for each parameter is in [PARAMETERS.en.md](PARAMETERS.en.md).
 
 ```bash
@@ -45,7 +55,8 @@ On the first run the daemon starts with ticks paused until configuration is vali
 
 The Actual server URL and the base URL of cloud LLM providers must be `https://`; `http://` is accepted
 only for a local or internal network address — `localhost`, `host.docker.internal`, a private IP,
-Tailscale or a name without a dot, such as Docker's `http://actual:5006`.
+Tailscale or a name without a dot, such as Docker's `http://actual:5006`. The Custom provider accepts
+`http://` for `localhost` and your LAN IP.
 
 Actual+ verifies the certificate of every HTTPS connection, including the Actual server. If your
 server uses a self-signed certificate or one from a private CA, trust it at the system level: point
@@ -58,7 +69,10 @@ If you come from a version that stored everything in `.env`, use
 
 ### Pluggy / Actual Budget (optional)
 
-Link each bank through Pluggy **inside Actual Budget** (Settings → Accounts → Add account → Pluggy).
+Link each bank through Pluggy **inside Actual Budget**. In Actual Budget 26.12, Pluggy is an
+experimental integration: enable it in the advanced settings and follow *Add account → Set up bank
+sync*. The walkthrough is in the [Actual Budget
+documentation](https://actualbudget.org/docs/advanced/bank-sync/pluggyai/).
 Actual+ periodically imports the statement that Actual Budget already has, without opening a
 browser or forcing collection. When you need fresher data, trigger collection manually in
 [Passport](https://passport.pluggy.ai); then use the **Budget data** button in the top bar (or
@@ -67,10 +81,11 @@ downloads the updated budget.
 
 In `/configuracao` → Pluggy, official API credentials (`Client ID`/`Client Secret`, optional) and
 item IDs only feed complementary reads (consents, bills, loans, investments, balance, identity and
-archive). Copy each original item ID from the Dashboard (Applications → your application → Demo →
-Connected Items) or the Passport guide. The personal API does not list items (`GET /v2/items` is
-unavailable); do not use the aggregator ID from `/accounts/{id}`. Without these credentials,
-Actual Budget's bank sync keeps working normally.
+archive). With Client ID/Secret, you can also use **Connect bank** (the Pluggy widget) and **Link
+accounts**. To enter the IDs manually, copy each original item ID from the Dashboard (Applications →
+your application → Demo → Connected Items) or the Passport guide. The personal API does not list
+items (`GET /v2/items` is unavailable); do not use the aggregator ID from `/accounts/{id}`. Without
+these credentials, Actual Budget's bank sync keeps working normally.
 
 ### Pushover, LLM and email (optional)
 
@@ -91,13 +106,13 @@ Actual Budget's bank sync keeps working normally.
 node sync.js --dry-run --no-notify
 ```
 
+Even with the daemon running, `--dry-run` runs immediately and writes or sends nothing, not even with force or import options.
+
 ## 4. Verify statement import
 
-Actual Budget's bank sync does not depend on a catalog or old portal credentials:
-
-```bash
-node sync.js --dry-run --no-notify
-```
+Actual Budget's bank sync does not depend on a catalog or old portal credentials.
+The dry run does not test the import (in a dry run the import is skipped on every account); use
+`--import-pluggy` and check the result.
 
 To manually import already collected data (after requesting collection in Passport):
 
@@ -114,8 +129,9 @@ node sync.js             # one full sync
 
 ## 6. Run as a service
 
-Adjust `WorkingDirectory`, `ExecStart` and `User` in `scripts/actualplus.service` to your path (the
-example uses `/opt/actualplus`) and install it:
+Adjust `WorkingDirectory` and `ExecStart` in `scripts/actualplus.service` to your path (the example
+uses `/opt/actualplus`) and add `User=<your user>` to `[Service]`; without it the service runs as root
+and reads `/root/.cache/actualplus`, not your configuration. Then install it:
 
 ```bash
 sudo cp scripts/actualplus.service /etc/systemd/system/
@@ -132,7 +148,7 @@ reload on its own.
 The daemon serves the dashboard and the configuration page on the LAN/Tailscale at
 `http://<ip>:8765`. To install it as a PWA on iPhone and Android and receive Web Push, serve it over
 HTTPS (see the Caddy and Tailscale options in the README). If the configured Actual server URL does
-not open in the browser, fill in **Actual Budget address in the browser** on the Configuration page.
+not open in the browser, fill in **Actual Budget browser address** on the Configuration page.
 
 ## 8. Audit Envelope readiness (read-only)
 
@@ -173,9 +189,11 @@ In the Configuration page, **Automation** tab, **Receive Apple Pay purchases?** 
 
 ### Build the Shortcut
 
-On the iPhone: **Shortcuts → Automation → ＋ → Transaction**, choose the cards and
-turn on **Run Immediately** (turn off **Ask Before Running**). Add **Get Contents
-of URL**:
+With the **Ready-made Shortcut link** filled in on the Configuration page, use **Install ready-made
+Shortcut** in the iPhone capture panel; it already comes with the URL and token questions. If you
+prefer to build it yourself (or there is no link), on the iPhone: **Shortcuts → Automation → ＋ →
+Transaction**, choose the cards and turn on **Run Immediately** (turn off **Ask Before Running**).
+Add **Get Contents of URL**:
 
 - URL: `https://YOUR-SERVER/api/captura`
 - Method: `POST`
@@ -296,8 +314,8 @@ address the emails already use, and only MCP goes through the new address.
 
 Then:
 
-1. Set `FRONTEND_TRUST_PROXY=1` in `.env` (the proxy reports the client IP and HTTPS; the login attempt limit then
-   applies per client). Restart Actual+.
+1. Set `FRONTEND_TRUST_PROXY=1` in `.env` (in the compose files the value is already fixed at 1; the proxy reports
+   the client IP and HTTPS; the login attempt limit then applies per client). Restart Actual+.
 2. In Settings → System → Access, fill in the **dashboard public URL** with `https://` and no path
    (`https://finance.example.com`). It is the address in the email links and the connector's when its own field is
    empty.

@@ -151,7 +151,7 @@ test('Envelope troca orçamento por capacidade, preserva lacuna e reconcilia HTM
   assert.match(document.text, /A orçar: \+R\$ 500,00/);
   assert.match(document.text, /2027-01 a 2027-08/);
   assert.match(document.text, /Explorar projeção completa: https:\/\/actual\.example\.com\/forecast/);
-  assert.doesNotMatch(document.text, /Recomendações/);
+  assert.doesNotMatch(document.text, /Orçamento e gasto habitual por grupo/);
 });
 
 test('Envelope não chama de indisponível uma cobertura numérica válida', () => {
@@ -227,7 +227,7 @@ test('KPIs do email exibem a quantidade efetiva de meses do forecast', () => {
 test('prioridades não repetem a maior divergência nem a recomendação de topo', () => {
   const { html } = buildBudgetForecastHtml(makeData());
   const priosStart = html.indexOf('Prioridades');
-  const priosEnd = html.indexOf('Recomendações');
+  const priosEnd = html.indexOf('Orçamento e gasto habitual por grupo');
   const prios = html.slice(priosStart, priosEnd);
   assert.ok(!prios.includes('acima do orçado.</'), 'sem a linha individual da maior divergência');
   assert.ok(!prios.includes('Ajuste prioritário'), 'sem a recomendação, que tem seção própria');
@@ -260,7 +260,7 @@ test('resumo limita recomendações a três grupos e remove as tabelas extensas'
   for (const group of ['Moradia', 'Alimentação', 'Transporte']) {
     assert.ok(html.includes(group), `${group} presente entre recomendações ou divergências`);
   }
-  assert.ok(!html.includes('Recomendação 4'), 'não há quarta recomendação');
+  assert.equal((html.match(/data-group-gap=/g) || []).length, 3);
   for (const removed of [
     'Histórico por Grupo',
     'Saldo do mês por cenário',
@@ -434,12 +434,12 @@ test('buildBudgetForecastDocument retorna os quatro campos com HTML e texto equi
   assert.deepEqual(Object.keys(document), ['subject', 'preheader', 'html', 'text']);
   assert.equal(Object.isFrozen(document), true);
   assert.equal(document.subject, 'Orçamento e projeção — jul–nov/26');
-  assert.equal(document.preheader, 'Margem esperada, riscos e ajustes recomendados.');
+  assert.equal(document.preheader, 'Margem esperada, riscos e comparação com o gasto habitual.');
   assert.ok(document.html.includes(document.preheader));
   assert.ok(document.html.includes('Explorar projeção completa'));
   for (const heading of [
     'Margem',
-    'Recomendações',
+    'Orçamento de Jul/26 e gasto habitual por grupo',
     'Próximos meses',
     'Avulsos',
     'Divergências',
@@ -501,3 +501,54 @@ test('projeção: sinal colado ao valor, sem espaço', () => {
   assert.match(html, /[+−]R\$/);
 });
 
+
+
+for (const deficit of [false, true]) {
+  test(`gasto habitual por grupo cobre a agenda com ${deficit ? 'déficit' : 'superávit'} projetado`, () => {
+    const data = makeData({
+      expGrps: [{ grp: 'Moradia' }, { grp: 'Alimentação' }],
+      grpHistActual: { Moradia: { 202605: 200000, 202606: 200000 }, Alimentação: { 202605: 99300, 202606: 99300 } },
+      grpHistBgt: { Moradia: { 202605: 210000, 202606: 210000 }, Alimentação: { 202605: 120000, 202606: 120000 } },
+      grpFcBgt: { Moradia: { 202607: 210000 }, Alimentação: { 202607: 120000 } },
+      grpFcSched: { Moradia: { 202607: 255500, 202608: 255500 }, Alimentação: { 202607: 50000, 202608: 60000 } },
+      incFcHybrid: deficit ? { 202607: 100000, 202608: 100000 } : { 202607: 500000, 202608: 500000 },
+    });
+    const { html, text } = buildBudgetForecastDocument(data);
+    assert.match(html, /Moradia<\/td>[\s\S]*?2\.555,00[\s\S]*?Orçado R\$.455,00 abaixo da referência/);
+    assert.match(text, /Moradia · referência R\$ 2\.555,00\. Orçado R\$ 455,00 abaixo da referência/);
+    assert.match(text, /Alimentação · referência R\$ 1\.000,00\. Orçado R\$ 200,00 acima da referência/);
+    assert.doesNotMatch(html + text, /\b(?:elevar|reduzir)\b/i);
+    assert.equal(text.includes('fecha com déficit'), deficit);
+  });
+}
+
+test('gasto habitual por grupo usa o valor típico agendado mesmo com um pagamento único', () => {
+  const data = makeData({
+    fcMonths: [202607, 202608, 202609],
+    grpHistActual: { Moradia: { 202605: 60000, 202606: 60000 } },
+    grpHistBgt: { Moradia: { 202605: 80000, 202606: 80000 } },
+    grpFcBgt: { Moradia: { 202607: 80000 } },
+    grpFcSched: { Moradia: { 202607: 4500000, 202608: 80000, 202609: 80000 } },
+  });
+  const { html, text } = buildBudgetForecastDocument(data);
+  assert.match(html, /Moradia<\/td>[\s\S]*?800,00[\s\S]*?Orçado em linha com a referência/);
+  assert.match(text, /Moradia · referência R\$ 800,00\. Orçado em linha com a referência/);
+  assert.match(text, /O valor típico fica no meio quando os valores são colocados em ordem/);
+  assert.doesNotMatch(html + text, /45\.000,00/);
+});
+
+test('gasto por grupo compara com o orçamento do mês corrente, não com a média', () => {
+  const histMonths = Array.from({ length: 12 }, (_, i) => 202507 + i + (i >= 6 ? 88 : 0));
+  const byMonth = value => Object.fromEntries(histMonths.map(month => [month, value(month)]));
+  const data = makeData({
+    nMonths: 12, histMonths,
+    grpHistActual: { Moradia: byMonth(() => 100000) },
+    grpHistBgt: { Moradia: byMonth(month => month >= 202604 ? 100000 : 0) },
+    grpFcBgt: { Moradia: { 202607: 100000, 202608: 500000 } },
+  });
+  const { html, text } = buildBudgetForecastDocument(data);
+  assert.match(text, /Moradia · referência R\$ 1\.000,00\. Orçado em linha com a referência/);
+  assert.doesNotMatch(html + text, /750,00/);
+  assert.match(html, /Orçamento de Jul\/26 e gasto habitual por grupo/);
+  assert.match(text, /O orçado é o de Jul\/26/);
+});

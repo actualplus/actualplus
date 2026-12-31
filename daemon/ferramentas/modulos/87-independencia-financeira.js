@@ -74,6 +74,8 @@ const centavos = valor => (Number.isFinite(valor) ? Math.round(valor * 100) : nu
 /** Mês sem receita nem despesa no razão não é custo de vida zero: é mês sem leitura. */
 const semMovimento = caixa => caixa?.receita === 0 && caixa?.despesa === 0;
 
+const extraordinaria = (/** @type {any} */ plano) => plano?.investimento?.payrollExtraordinary ?? 0;
+
 /** Lê a janela pelas mesmas fontes e contas de `indicadores_financeiros`. */
 async function medirFluxos(sources, meses) {
   const planos = await I.lerPorMes(sources.plano, I.mesesDePlano(meses));
@@ -81,21 +83,27 @@ async function medirFluxos(sources, meses) {
   const dividas = await I.lerDividas(sources, meses, planos);
   const taxas = new Map(meses.map(mes => {
     const celula = I.taxaDeAportes(planos.get(mes), 'fechado');
-    const vazio = semMovimento(caixas.get(mes)) && celula.numerador === 0;
+    const vazio = semMovimento(caixas.get(mes)) && celula.numerador === 0
+      && extraordinaria(planos.get(mes)) === 0;
     return [mes, vazio ? { numerador: null, denominador: null } : celula];
   }));
   const despesa = anualizar(meses, mes => (semMovimento(caixas.get(mes)) ? null : caixas.get(mes)?.despesa));
-  const aporte = anualizar(meses, mes => centavos(taxas.get(mes)?.numerador));
+  const liquido = anualizar(meses, mes => centavos(taxas.get(mes)?.numerador));
+  // O aporte que faz o patrimônio inclui a previdência de folha extraordinária; a taxa, não.
+  const aporte = anualizar(meses, mes => {
+    const cents = centavos(taxas.get(mes)?.numerador);
+    return cents === null ? null : cents + extraordinaria(planos.get(mes));
+  });
   const receita = anualizar(meses, mes => centavos(taxas.get(mes)?.denominador));
   const divida = anualizar(meses, mes => (semMovimento(caixas.get(mes))
     ? null : dividas.get(mes)?.debtOutsideCashExpense));
-  return { despesa, aporte, receita, divida, planos: meses.map(mes => planos.get(mes)) };
+  return { despesa, aporte, liquido, receita, divida, planos: meses.map(mes => planos.get(mes)) };
 }
 
-function taxaDoPeriodo({ aporte, receita }, meta) {
+function taxaDoPeriodo({ liquido: aporte, receita }, meta) {
   const valida = aporte.cents !== null && receita.cents !== null && receita.cents > 0;
   return campo(valida ? Math.round((aporte.cents / receita.cents) * 1e6) / 1e6 : null, { ...meta,
-    unidade: 'razao', formula: 'soma dos aportes ÷ soma da receita-base (income.effective) da janela',
+    unidade: 'razao', formula: 'soma dos aportes líquidos ÷ soma da receita-base (income.effective) da janela',
     fontes: ['indicadores_financeiros.taxaDeAportes'],
     motivo: valida ? null : 'falta aporte ou receita-base na janela, ou a receita-base é zero' });
 }

@@ -21,7 +21,8 @@
       "big4": "Plano Consciente",
       "spending": "Orçado vs realizado",
       "budget": "Projeção de orçamento"
-    }
+    },
+    "pillarsOnTrack": "{{ok}} de {{total}} pilares em dia"
   },
   "alertCount_zero": "🚨 0 alertas",
   "alertCount_one": "🚨 {{count}} alerta",

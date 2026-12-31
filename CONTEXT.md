@@ -61,8 +61,8 @@ O que entrou na conta.
 Previdência descontada nos holerites que não são mensal nem adiantamento — 13º, férias, PLR,
 rescisão e outros —, sem o que já foi lançado como aporte. É informativa: não entra na
 receita-base, no pilar Investimentos, na composição, no Não alocado nem na receita de Relatórios.
-A Taxa de aporte, com ou sem o holerite, continua a contá-la, e as dicas a mostram como termo
-próprio.
+A Taxa de aporte também não a conta, porque a base não tem a renda extraordinária; só a variante
+com o holerite a soma nos dois lados. O e-mail Executivo e as dicas a mostram à parte.
 
 **Despesas descontadas no holerite**:
 O grupo de Fixos com a parte dos descontos do holerite que é despesa: juros e encargos do consignado,
@@ -169,7 +169,8 @@ _Evitar_: economias, poupança (como nome do pilar), colchão, reservas e objeti
 
 **Taxa de aporte**:
 O quanto da receita-base virou aporte no mês. Entram os aportes líquidos de Investimentos e Reserva
-(resgate reduz) e a previdência descontada no holerite, inclusive a do 13º, férias ou PLR. Não olha
+(resgate reduz), com a previdência descontada no holerite regular. A do 13º, férias ou PLR fica
+fora, como a renda extraordinária fica fora da base. Não olha
 caixa nem dívida: pode ser positiva num mês em que o caixa caiu, por isso o destaque de Relatórios
 mostra Ficou em caixa ao lado. A variante "com o holerite" soma a contrapartida da patrocinadora e o
 FGTS. É métrica, não pilar.
@@ -195,7 +196,8 @@ O mínimo de aporte de um pilar de aporte, como fração da receita-base, config
 tetos. Tetos e pisos dos quatro pilares somam no máximo 100%.
 
 **Pilar em dia**:
-Pilar dentro do teto ou no alvo, no período medido. O agregado se lê "N de 4 pilares em dia".
+Pilar dentro do teto ou no alvo, no período medido. O agregado se lê "N de M pilares em dia": M conta
+os pilares com resultado no período. Fica de fora o pilar de aporte com alvo zero em reais e nada aportado.
 _Evitar_: na meta, fora da meta, pilar ok
 
 **Não alocado**:
@@ -398,7 +400,9 @@ _Evitar_: sobra do mês
 
 **Composição desconhecida**:
 Parcela de consignado do holerite sem extrato do contrato nem correção automática que separe juros e
-principal. Sai do caixa, mas não é despesa, poupança nem amortização até haver a fonte.
+principal. Se lançada numa categoria de despesa, a parcela continua na despesa do mês. A parcela
+que aparece apenas no holerite sai do caixa e fica fora da despesa, da poupança e da amortização
+até haver uma fonte para a composição.
 
 **Saída de caixa do mês**:
 Despesa operacional mais as transferências líquidas que saem do orçamento (aporte, resgate,
@@ -488,6 +492,10 @@ _Evitar_: e-mail matinal, relatório mensal
 
 A grafia é **e-mail**.
 
+**Viagens a trabalho** (*Work trips*):
+Bloco do Executivo mensal com diárias recebidas, reembolso de transporte, gasto bruto e saldo das
+viagens.
+
 ## Indicadores do mercado
 
 **Mercado**:
@@ -496,8 +504,8 @@ dado que ele afeta — não é um portal de economia.
 
 **Indicador**:
 Um valor oficial do Banco Central ou do IBGE que encosta no orçamento: Dólar, Euro, Guarani e Peso
-argentino PTAX, Selic, CDI, Juros médios PF, Poupança, IPCA 12m, INPC 12m, TR. Cada um carrega a
-data de referência da série. O preço de uma criptomoeda não é indicador oficial: é preço de mercado,
+argentino PTAX, Selic, CDI, Juros médios PF, Rotativo médio PF, Poupança, IPCA mensal e 12m, INPC
+mensal e 12m, TR. Cada um carrega a data de referência da série. O preço de uma criptomoeda não é indicador oficial: é preço de mercado,
 lido da CoinGecko, e a página diz a hora da leitura.
 
 **Variação** (de um indicador):
@@ -542,10 +550,14 @@ categorias, favorecidos e notas do orçamento continuam no idioma em que foram e
 | Receita-base | Base income |
 | Receita extraordinária | Extraordinary income |
 | Holerite | Payslip |
+| Vencimentos | Earnings |
+| Tributos retidos na fonte | Withholding taxes |
 | Salário líquido de tributos | Salary net of taxes |
+| Líquido creditado | Net amount credited |
 | Descontos do holerite | Deductions from pay |
 | Previdência do 13º, férias ou PLR | Pension from extraordinary payslips |
 | Despesas descontadas no holerite | Payroll deductions |
+| Linha do holerite | Payslip line |
 | Desconto de adiantamento | Advance deduction |
 | Pela conta | From the account |
 | Despesa | Expense |
@@ -579,6 +591,8 @@ categorias, favorecidos e notas do orçamento continuam no idioma em que foram e
 | Meta | Budget goal |
 | Mês em andamento | Month in progress |
 | Mês fechado | Closed month |
+| Mês futuro | Future month |
+| Lançamento futuro | Future transaction |
 | Mês anterior | Previous month |
 | Realizado | Actual |
 | Agendado | Scheduled |
@@ -590,9 +604,13 @@ categorias, favorecidos e notas do orçamento continuam no idioma em que foram e
 | Agendado em cada mês | Scheduled by month |
 | Caixa | Cash |
 | Caixa do dia | Daily cash flow |
+| Saldo previsto do mês | Expected month balance |
 | Saldo | Balance |
+| Saldo bancário | Bank balance |
+| Sem conta pagadora | Without a paying account |
 | No orçamento / Fora do orçamento | On budget / Off budget |
 | Folga diária | Daily spending allowance |
+| Folga até o salário | Allowance until payday |
 | Folga do mês | Monthly spending allowance |
 | Resultado do mês | Monthly result |
 | Entradas − saídas nas contas | Incoming − outgoing in accounts |
@@ -602,6 +620,7 @@ categorias, favorecidos e notas do orçamento continuam no idioma em que foram e
 | Déficit do mês | Monthly deficit |
 | Poupança do mês | Monthly savings |
 | Ficou em caixa | Left in cash |
+| Composição desconhecida | Unknown breakdown |
 | Saída de caixa do mês | Cash outflow for the month |
 | Aporte líquido | Net contribution |
 | Saldo após aportes | Balance after contributions |
@@ -613,6 +632,7 @@ categorias, favorecidos e notas do orçamento continuam no idioma em que foram e
 | Dívida | Debt |
 | Sincronização | Synchronization |
 | Open Finance | Open Finance |
+| Conectar banco | Connect bank |
 | Favorecido | Payee |
 | Sem categoria | Uncategorized |
 | Regra de favorecido | Payee rule |
@@ -626,11 +646,12 @@ categorias, favorecidos e notas do orçamento continuam no idioma em que foram e
 | Resumo semanal | Weekly summary |
 | Executivo mensal | Monthly executive report |
 | Orçado vs Realizado | Budgeted vs Actual |
-| Orçamento e projeção | Budget and forecast |
+| Orçamento e projeção | Budget and Projection |
 | Mercado | Market |
 | Indicador | Indicator |
+| Variação | Change |
 | Indexador | Contract index |
 | Referência de liquidez | Liquidity benchmark |
 | Custo de oportunidade | Opportunity cost |
 | Próximos passos | Next steps |
-| Registros do sistema | System records |
+| Registros do sistema | System logs |

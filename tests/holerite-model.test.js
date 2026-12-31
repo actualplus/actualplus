@@ -2,10 +2,13 @@
 // Página Holerite: vista do último importado/histórico e textos da prévia.
 require('./_setup');
 
-const { test } = require('node:test');
+const { mock, test } = require('node:test');
 const assert = require('node:assert/strict');
 const { createLocaleContext } = require('../lib/i18n');
 const { createForLocale: holeriteModelFor } = require('../web/holerite-model.js');
+
+// Data de referência fixa: o texto mostra o ano quando ele difere do corrente.
+mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 30, 12) });
 
 const PREVIEW = () => ({
   competencia: '2026-09', totalVencimentos: 900000, totalDescontos: 420000, liquido: 480000, fgtsRecolher: 72000,

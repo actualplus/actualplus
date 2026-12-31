@@ -1,0 +1,272 @@
+'use strict';
+// @ts-check
+
+const { createLocaleContext } = require('../lib/i18n.js');
+const { fold } = require('../lib/text.js');
+const { validateReading } = require('../integrations/llm/validate-reading.js');
+const { createRenderers, getTheme, esc } = require('./theme.js');
+const { monthName } = require('./localize.js');
+const { createEmailDocument } = require('./document.js');
+const { payrollSections, expenseSections, closingSections, nextNumbers } = require('./annual-review-sections.js');
+
+const PT = createLocaleContext('pt-BR');
+/** @typedef {ReturnType<typeof import('../actual/resumo-anual.js').readAnnualSummary>} AnnualSummary */
+/**
+ * @typedef {{heading:string, scope?:string, rows?:string[][], columns?:string[], lines?:string[],
+ * intro?:string[], note?:string, html?:string, before?:string, statuses?:string[],
+ * chartRows?:boolean, resultColumn?:number, cellColors?:(string|null)[][],
+ * boldRows?:number[], indentRows?:number[]}} AnnualSection
+ */
+const nbsp = text => text.replaceAll(' ', '\u00a0');
+const coveredMonths = summary => summary.months.filter(item => item.result != null);
+
+function helpers(theme, context) {
+  const r = createRenderers(theme, { context });
+  const t = (key, values = {}) => context.t(key.includes(':') ? key : 'annualReview:' + key, values);
+  const amount = value => value == null ? '—' : nbsp(r.formatters.fmtPlain(value));
+  const signed = value => (value > 0 ? '+' : '') + amount(value);
+  const decimal = (value, places = 2) => r.formatters.fmtDecimal(value, places);
+  const decimalMax = (value, places = 1) => Number(value)
+    .toLocaleString(context.formatLocale || 'pt-BR', { maximumFractionDigits: places });
+  const pct = (value, places = 1) => {
+    if (value == null) return '—';
+    const digits = decimal(Math.abs(value) * 100, places);
+    const zero = /^0([.,]0+)?$/.test(digits);
+    return (value < 0 && !zero ? '−' : '') + digits + '%';
+  };
+  const signedPct = (value, places = 0) => {
+    if (value == null) return '—';
+    const digits = decimal(Math.abs(value) * 100, places);
+    const zero = /^0([.,]0+)?$/.test(digits);
+    return (zero ? '' : value < 0 ? '−' : '+') + digits + '%';
+  };
+  const month = iso => iso ? monthName(context, iso.slice(5, 7), 'short') + '/' + iso.slice(0, 4) : '—';
+  const name = value => {
+    if (value === 'uncategorized') return t('spending:category.uncategorized');
+    if (value === 'payroll_deductions') return t('executive:destino.payslip');
+    return value;
+  };
+  return { r, t, amount, signed, decimal, decimalMax, pct, signedPct, month, name };
+}
+
+function resultHeading(result, t) {
+  return t(result > 0 ? 'surplus' : result < 0 ? 'deficit' : 'balanced');
+}
+
+function resultCopy(summary, m) {
+  const { result } = summary;
+  const { t, amount } = m;
+  return {
+    flow: t('resultFlow', { income: amount(result.income), expense: amount(result.expense) }),
+    cash: t(result.cash > 0 ? 'cashLeft' : result.cash < 0 ? 'cashMissing' : 'cashEven',
+      { cash: amount(Math.abs(result.cash)) }) + (result.consignadoSemComposicao ? ' ' + t('cashUnclassified', {
+      amount: amount(result.consignadoSemComposicao),
+    }) : ''),
+  };
+}
+
+function readingFacts(summary, m) {
+  const { result, debt, expenses } = summary;
+  if (result.result == null) return [];
+  const { t, amount } = m;
+  const { flow, cash } = resultCopy(summary, m);
+  const biggest = expenses.groups.reduce((max, row) => row.total > (max?.total ?? 0) ? row : max, null);
+  return [
+    t('readingResult', { result: resultHeading(result.result, t), amount: amount(result.result) }),
+    flow + '.', cash,
+    ...(biggest ? [t('readingExpense', { name: m.name(biggest.name), amount: amount(biggest.total) })] : []),
+    ...(debt.cost?.total > 0 ? [t('readingCost', { amount: amount(debt.cost.total) })] : []),
+  ];
+}
+
+/** @param {AnnualSummary} summary @param {typeof PT} [context] */
+function annualReadingFacts(summary, context = PT) {
+  return readingFacts(summary, helpers(getTheme(), context)).join('\n');
+}
+
+/** @param {AnnualSummary} summary @param {ReturnType<typeof helpers>} m */
+function topSections(summary, m) {
+  const { r, t, signed, amount, pct, month } = m;
+  const { result, payroll, health, wealth, debt, coverage } = summary;
+  // Do primeiro ao último valor, inclusive reduções: o destaque é o ganho líquido do ano. Zero é mês sem a rubrica.
+  const baseValues = (payroll.raises ?? []).filter(row => fold(row.component) === 'salario base')
+    .flatMap(row => [row.from, row.to]).filter(value => value > 0);
+  const [from] = baseValues;
+  const to = baseValues.at(-1);
+  const raise = to > from ? { from, to } : null;
+  const { cash, flow } = resultCopy(summary, m);
+  const heading = resultHeading(result.result, t);
+  const serviceMonths = debt.months.map(month);
+  const first = summary.months.findIndex(row => row.month === debt.months[0]);
+  const last = summary.months.findIndex(row => row.month === debt.months.at(-1));
+  const serviceRange = serviceMonths.length > 1 && last - first + 1 === serviceMonths.length
+    ? serviceMonths[0] + ' → ' + serviceMonths.at(-1) : serviceMonths.join(' · ');
+  const notes = [
+    health.contributions.value == null ? null : [t('health.contributions'), pct(health.contributions.value), t('contributionContext')],
+    wealth.closing == null ? null : [t(wealth.unquotedAccounts.length ? 'partialWealth' : 'executive:kpi.netWorth'),
+      amount(wealth.closing), wealth.change == null ? month(wealth.closingMonth)
+        : t('wealthDelta', { change: signed(wealth.change), month: month(wealth.openingMonth) })],
+    health.debtService.value == null ? null : [t('health.debtService'), pct(health.debtService.value),
+      serviceRange],
+    debt.overdraftDays == null ? null : [t('email:overdraft.title'),
+      t(debt.overdraftDays === 1 ? 'common:schedule.days_one' : 'common:schedule.days_other', { value: debt.overdraftDays }),
+      coverage?.days == null ? '' : t('overdraftPeriod', { total: coverage.days })],
+  ].filter(row => row !== null);
+  const cards = notes.map(([label, value, sublabel]) => ({
+    label, value: esc(value), sublabel: esc(sublabel || '\u00a0'), color: r.theme.accent.blue,
+  }));
+  const raiseLine = raise && t('raiseLine', { from: amount(raise.from), to: amount(raise.to),
+    change: signed(raise.to - raise.from), pct: pct((raise.to - raise.from) / raise.from) });
+  return [
+    raise && { heading: t('raise'), lines: [raiseLine],
+      html: `<div>${r.pill(t('raise'), 'warn', { glyph: '' })}<p style="margin:6px 0 0;color:${r.theme.text.secondary}">${esc(raiseLine)}</p></div>` },
+    { heading, lines: [signed(result.result), flow, cash],
+      html: r.renderHero({ eyebrow: heading, value: esc(signed(result.result)), contextHtml: esc(flow), note: cash }) },
+    cards.length && { heading: '', lines: notes.map(row => row.filter(Boolean).join(' · ')),
+      html: [cards.slice(0, 2), cards.slice(2)].filter(row => row.length).map(row => r.renderKpiRow(row))
+        .join('<div style="height:12px"></div>') },
+  ].filter(Boolean);
+}
+
+function incomeSection(summary, m) {
+  const { t, amount, signed, r } = m;
+  const { income, expense, aportes, consignadoPrincipal, consignadoSemComposicao, cash } = summary.result;
+  const { theme } = r;
+  const uses = [['expense', expense, theme.seg.guilt], ['forecast:compare.row.contributions', aportes, theme.seg.other],
+    ['principal', consignadoPrincipal, theme.accent.slate], ['unclassifiedPrincipal', consignadoSemComposicao, theme.progressBg]]
+    .filter(([key, value]) => key === 'expense' || value);
+  const total = Math.max(income, uses.reduce((sum, [, value]) => sum + Math.max(0, value), 0));
+  const segments = [...uses, ['cash', Math.max(0, cash), theme.success.accent]].filter(([, value]) => value > 0);
+  const bar = total > 0 ? stackedBar(segments.map(([, value, color]) => [value / total, color])) : '';
+  return { heading: t('incomeUse'), scope: amount(income), before: bar,
+    rows: [...uses.map(([key, value]) => [t(key), amount(value)]),
+      [t(cash < 0 ? 'missing' : 'left'), signed(cash)]], note: t('incomeUseNote') };
+}
+
+function stackedBar(segments) {
+  if (!segments.length) return '';
+  return '<table width="100%" cellpadding="0" cellspacing="0" role="presentation" aria-hidden="true"><tr>'
+    + segments.map(([share, color]) => `<td style="background:${color};height:8px;width:${share * 100}%"></td>`).join('')
+    + '</tr></table>';
+}
+
+/** @param {AnnualSummary} summary @param {ReturnType<typeof helpers>} m */
+function monthSection(summary, m) {
+  const { t, r, month, amount, signed } = m;
+  const months = coveredMonths(summary);
+  const scale = Math.max(1, ...months.flatMap(row => [row.income, row.expense]));
+  const { theme } = r;
+  const bars = months.map(row => {
+    const bar = (value, color) => `<span style="display:inline-block;vertical-align:bottom;width:38%;height:${Math.max(0, value) / scale * 64}px;background:${color}"></span>`;
+    return `<td align="center" valign="bottom">${bar(row.income, theme.accent.blue)} ${bar(row.expense, theme.seg.guilt)}</td>`;
+  }).join('');
+  const labels = months.map(row => `<td align="center" style="color:${theme.text.muted};font-size:10px">${esc(month(row.month).split('/')[0])}</td>`).join('');
+  const before = `<table width="100%" cellpadding="0" cellspacing="0" role="presentation" aria-hidden="true" style="table-layout:fixed"><tr style="height:64px">${bars}</tr><tr>${labels}</tr></table>`
+    + r.renderLegend([{ label: t('spending:text.income'), color: theme.accent.blue }, { label: t('expense'), color: theme.seg.guilt }]);
+  return { heading: t('byMonth'), scope: t('positiveMonths', { value: months.filter(row => row.result > 0).length, total: months.length }),
+    columns: [t('big4:ytd.month'), t('spending:text.income'), t('expense'), t('spending:text.result')], before, resultColumn: 3,
+    rows: months.map(row => [month(row.month), amount(row.income), amount(row.expense), signed(row.result)]) };
+}
+
+/** @param {AnnualSection} section @param {ReturnType<typeof createRenderers>} r */
+function tableHtml(section, r) {
+  if (section.chartRows || !section.rows?.length) return '';
+  if (!section.columns) return section.rows.map(([label, value]) => r.renderKvRow({ label, value: esc(value) })).join('');
+  const { theme } = r;
+  const header = section.columns.map((label, index) =>
+    `<th scope="col" style="padding:${index ? '5px 0 5px 4px' : '5px 0'};text-align:${index ? 'right' : 'left'};color:${theme.text.muted}">${esc(label)}</th>`).join('');
+  const boldRows = new Set(section.boldRows ?? []);
+  const indentRows = new Set(section.indentRows ?? []);
+  const body = section.rows.map((row, i) => {
+    const cells = row.map((cell, j) => {
+      const customColor = section.cellColors?.[i]?.[j];
+      let content = esc(cell);
+      if (section.statuses && j === row.length - 1) content = r.pill(cell, section.statuses[i], { glyph: '' });
+      const align = j ? 'right' : 'left';
+      const pad = j ? '5px 0 5px 4px' : `5px 3px 5px ${indentRows.has(i) ? 8 : 0}px`;
+      const color = customColor || (section.resultColumn === j && cell.startsWith('−') ? theme.valNeg : theme.text.primary);
+      return `<td style="padding:${pad};text-align:${align};color:${esc(color)};font-variant-numeric:tabular-nums;${j ? 'white-space:nowrap;' : ''}">${content}</td>`;
+    }).join('');
+    return `<tr${boldRows.has(i) ? ` style="font-weight:bold;background:${theme.mutedAlt}"` : ''}>${cells}</tr>`;
+  }).join('');
+  return `<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-size:11px"><tr>${header}</tr>${body}</table>`;
+}
+
+/** @param {AnnualSection} section @param {ReturnType<typeof createRenderers>} r */
+function renderSection(section, r) {
+  if (section.html) return section.html;
+  const paragraphs = lines => (lines ?? []).map(line =>
+    `<p style="margin:0 0 6px;color:${r.theme.text.primary};font-size:14px;line-height:1.5">${esc(line)}</p>`).join('');
+  const note = section.note ? `<p style="color:${r.theme.text.muted};margin:8px 0 0;font-size:12px">${esc(section.note)}</p>` : '';
+  return r.sectionCard({ title: section.heading, scope: section.scope,
+    content: paragraphs(section.intro) + (section.before ?? '') + tableHtml(section, r) + paragraphs(section.lines) + note });
+}
+
+/** @param {AnnualSection} section */
+function textSection(section) {
+  return { heading: section.heading, lines: [
+    ...(section.scope ? [section.scope] : []),
+    ...(section.intro ?? []),
+    ...(section.columns ? [section.columns.join(' · ')] : []),
+    ...(section.rows ?? []).map(row => row.join(' · ')), ...(section.lines ?? []),
+    ...(section.note ? [section.note] : []),
+  ] };
+}
+
+/**
+ * @param {AnnualSummary} summary
+ * @param {ReturnType<typeof getTheme>} [theme]
+ * @param {{context?: typeof PT, reading?: string|null, previous?: AnnualSummary|null}} [options]
+ */
+function buildAnnualReviewDocument(summary, theme = getTheme(), { context = PT, reading = null, previous = null } = {}) {
+  const m = helpers(theme, context);
+  const { r, t, month, amount, signed } = m;
+  const { year, coverage, through, result } = summary;
+  const reportName = t('title');
+  const title = t('subject', { year });
+  const preheader = t('preheader');
+  const period = coverage.endReason ? t('preview', { year, date: nbsp(r.formatters.formatDate(through)) }) : String(year);
+  const facts = readingFacts(summary, m);
+  const checked = validateReading(reading, facts.join('\n'), { locale: context.locale });
+  const narrative = checked.ok ? checked.text : facts.slice(0, 4).join(' ');
+  /** @type {AnnualSection[]} */
+  const sections = [
+    ...(coverage.startReason === 'year_started_late' ? [{ heading: t('coverage'), lines: [t('starts', { month: month(coverage.from) })] }] : []),
+    ...(result.result == null ? [{ heading: t('empty'), lines: [t('emptyNote')] }] : [
+      ...topSections(summary, m),
+      // ap-lint-disable-next-line html-sem-escape -- renderReading escapa o texto antes de inserir no HTML.
+      { heading: t('reading'), lines: [narrative], html: r.renderReading(t('reading'), narrative) },
+      incomeSection(summary, m), monthSection(summary, m),
+    ]),
+    ...payrollSections(summary, m), ...expenseSections(summary, m), ...closingSections(summary, m),
+  ];
+  if (result.result != null && previous?.year === year - 1 && previous.result.result != null) {
+    sections.push({ heading: t('previous', { year: previous.year }), rows: [
+      [t('spending:text.income'), amount(previous.result.income)], [t('expense'), amount(previous.result.expense)],
+      [t('spending:text.result'), signed(previous.result.result)],
+    ] });
+  }
+  const priorities = nextNumbers(summary, m);
+  if (priorities.length) sections.push({ heading: t('next', { year: year + 1 }), lines: priorities });
+  const note = t('footer');
+  const html = r.renderEmailWrapper({ title, preheader, lang: context.locale, blocks: [
+    r.renderCompactHeader({ reportName, period }),
+    ...sections.map(section => renderSection(section, r)),
+    r.renderFooter({ extraNote: note }),
+  ] });
+  const text = [title, preheader, coverage.endReason ? period : '',
+    ...sections.map(textSection).map(section => [section.heading, ...section.lines].filter(Boolean).join('\n')),
+    note,
+  ].filter(Boolean).join('\n\n');
+  return createEmailDocument({ subject: title, preheader, html, text });
+}
+
+/** @param {AnnualSummary} summary @param {typeof PT} [context] */
+async function generateAnnualReviewReading(summary, context = PT) {
+  const facts = annualReadingFacts(summary, context);
+  if (!facts) return null;
+  const { generateReading } = require('../integrations/llm/index.js');
+  return (await generateReading('annual', facts, context)).reading;
+}
+
+module.exports = { buildAnnualReviewDocument, annualReadingFacts, generateAnnualReviewReading };

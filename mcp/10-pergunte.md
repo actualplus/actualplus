@@ -11,7 +11,7 @@ mesmas validações.
 | `listar_categorias`, `listar_favorecidos` | IDs e nomes para usar nos filtros; os favorecidos trazem `similar` (mesmo nome sem caixa/acentos ou prefixo truncado pelo banco) |
 | `listar_contas` | Contas abertas (com `incluirEncerradas: true`, também as encerradas, marcadas com `closed`; saldo pelo livro e fora dos totais) com o saldo atual da tela Contas, o tipo (`checking`, `creditCard`, `loan`, `investment`, `savings`, `asset`) e a classe (`asset`/`liability`), saldo compensado (`clearedBalance`) e pendente (`unclearedBalance`), último lançamento (`lastTransactionDate`), totais em BRL separados em ativos, passivos e líquido (`totalsBrl`) e o bloco das contas em USD, com o total nativo e o convertido pela PTAX (ou `null` sem cotação) |
 | `recorrentes` | Pagamentos mensais recorrentes detectados |
-| `livre_ate_salario` | Valor livre até o salário, como no Dashboard, com `componentes` (saldo, agendados, faturas, reservas, essenciais e margem, com sinal, fonte, corte e motivo; `resultado` = soma, `residual` = diferença), calendário do salário e `estados.liquidez` |
+| `livre_ate_salario` | Valor livre até o salário, como no Dashboard, com `componentes` (saldo, agendados, faturas, reservas, essenciais e margem, com sinal, fonte, corte e motivo; `resultado` = total, `soma` = soma dos itens incluídos, `residual` = resultado − soma), calendário do salário e `estados.liquidez` |
 | `listar_tags` | Tags nativas das notas (hashtags), cadastradas e observadas no período, com contagem e primeira/última data |
 
 ## Contas encerradas

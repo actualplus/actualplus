@@ -321,7 +321,8 @@ test('reconcileFilters preserva o recorte de data', () => {
   assert.equal(out.ate, '2026-09-19');
 });
 
-test('rangeLabel diz o recorte em português, sem repetir o ano', () => {
+test('rangeLabel diz o recorte em português, sem repetir o ano', t => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-09-20T12:00:00') });
   assert.equal(rangeLabel({ de: '2026-09-13', ate: '2026-09-19' }), '13/09 a 19/09');
   assert.equal(rangeLabel({ de: '2026-09-16', ate: '2026-09-16' }), '16/09');
   assert.equal(rangeLabel(null), '');

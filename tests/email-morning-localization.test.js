@@ -1,11 +1,14 @@
 // @ts-check
 'use strict';
 require('./_setup');
-const { test } = require('node:test');
+const { mock, test } = require('node:test');
 const assert = require('node:assert/strict');
 const { buildMorningBriefingDocument } = require('../email/morning.js');
 const { getTheme } = require('../email/theme.js');
 const { createLocaleContext } = require('../lib/i18n.js');
+
+// Data de referência fixa: o texto mostra o ano quando ele difere do corrente.
+mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 30, 12) });
 
 const data = () => ({
   date: '2026-06-06',

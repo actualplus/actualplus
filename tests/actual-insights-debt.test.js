@@ -75,7 +75,8 @@ test('fetchDebtTimeline: yearly R$12.000 debt normalizes to ~R$1.000/mês', () =
   });
 });
 
-test('detectCashFlowPivots: weekly R$300 IS detected (was missed before fix)', () => {
+test('detectCashFlowPivots: weekly R$300 IS detected (was missed before fix)', t => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, 5, 1, 12) });
   // endDate in 2026 → monthsUntilEnd ≈ 6 ≤ 12-month horizon. A 2099 endDate
   // would set monthsUntilEnd >> 12, hiding the bug from the pivot filter.
   const insights = loadInsightsWithMockSchedules([{

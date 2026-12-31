@@ -1,0 +1,3 @@
+- O Executivo usa a mesma regra do resumo anual para o fechamento e a variação do patrimônio. O e-mail avisa quando há contas novas ou falta histórico para comparar. Se há conta em dólar sem cotação, o e-mail diz isso em vez de mostrar um patrimônio parcial.
+- O Plano Consciente e o Executivo excluem da contagem os pilares sem compromisso. A meta de saldo da Reserva e a meta em meses de despesa aparecem identificadas.
+- A Projeção mostra a distância entre o orçamento do mês e o gasto habitual por grupo, com uma referência que cobre o valor típico agendado por mês.

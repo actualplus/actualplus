@@ -134,7 +134,7 @@ da semana, conciliação e regras de importação ainda têm critério próprio
   fechado é o realizado de caixa (o mesmo de `comparar_orcado_previsto_realizado`); o mês em curso e
   os seguintes são os da Projeção. A grade "Realizado mês a mês" mostra mais nos meses com holerite:
   ela soma os descontos em folha. Aporte não é despesa, mesmo lançado em categoria de um grupo de
-  despesa (a grade o soma à despesa). Envelope não tem orçado; o que falta fica indisponível com o
+  despesa (a grade o mostra à parte, em Aportes). Envelope não tem orçado; o que falta fica indisponível com o
   motivo, nunca zero.
 - **Visão do ano na Projeção** (`?visao=ano`): o seletor "Próximos 12 meses | Ano AAAA" abre o ano
   civil; a janela de 12 meses é a padrão. Mostra resultado, receita, despesa e caixa no fim de

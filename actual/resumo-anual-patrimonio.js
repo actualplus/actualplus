@@ -5,13 +5,19 @@ const { addDays, addMonths, daysInMonth, isoDateBRT, parseIso } = require('../li
 const { isUSDAccount } = require('../lib/utils.js');
 const { usdToBRL } = require('../lib/format-shared.js');
 const { netWorthEntrants } = require('../lib/patrimonio-entradas.js');
-const { accountClass } = require('./account-type.js');
+const { accountClass, accountType } = require('./account-type.js');
 const { readLedgerAccountBalances } = require('./account-balances.js');
+const { withDb } = require('./db.js');
 const { aberturaSql } = require('./classificacao.js');
 const { dailyBalances } = require('./credito-curto-prazo.js');
 const { resolveFinancialProfiles } = require('./financial-profile.js');
 
 const monthCutoff = month => Number(addMonths(`${month}-01`, 1).replaceAll('-', ''));
+
+function readWealthAccounts(db, planConfig) {
+  return db.prepare('SELECT id, name FROM accounts WHERE tombstone = 0').all()
+    .map(account => ({ ...account, type: accountType(account.name, account.id, planConfig) }));
+}
 
 /** @param {import('better-sqlite3').Database} db @param {number} cutoff */
 function ledgerOrigins(db, cutoff) {
@@ -71,7 +77,9 @@ function wealthClasses(rows, compared) {
   return [...byClass.values()];
 }
 
-function annualWealth(db, history, year, end, accounts) {
+/** `fallbackPtax` só vale quando o mês do corte não tem cotação gravada no histórico. */
+function wealthAtCut(db, history, year, end,
+  /** @type {{accounts: any[], fallbackPtax?: number|null}} */ { accounts, fallbackPtax = null }) {
   const priorMonth = `${year - 1}-12`;
   const january = `${year}-01`;
   const lastMonth = end.slice(0, 7);
@@ -92,7 +100,8 @@ function annualWealth(db, history, year, end, accounts) {
   const openingMonth = opening.size ? openingCandidate : null;
   const openingCutoff = openingMonth ? monthCutoff(openingMonth) : null;
   const rows = wealthAccounts(ledger, opening, origins,
-    new Map(accounts.map(account => [account.id, account.type])), history?.[month ?? '']?.usd?.ptax);
+    new Map(accounts.map(account => [account.id, account.type])),
+    history?.[month ?? '']?.usd?.ptax ?? fallbackPtax);
   const excluded = new Set(rows.filter(row => row.foreign).map(row => row.id));
   const transfers = month && openingCutoff ? ledgerTransfers(db, openingCutoff, monthCutoff(month)) : [];
   const moved = new Set(transfers.flatMap(({ id, peerId }) => [id, peerId]));
@@ -106,13 +115,51 @@ function annualWealth(db, history, year, end, accounts) {
     !excluded.has(id) && excluded.has(peerId) ? sent - amount : sent, 0);
   const change = compared ? classes.reduce((sum, row) => sum + row.change, transfersToExcluded) : null;
   const listed = rows.filter(row => row.foreign && (row.base || row.balance || moved.has(row.id)));
-  return { openingMonth, closingMonth: month, closing, assets, debt,
+  const summary = { openingMonth, closingMonth: month, closing, assets, debt,
     closingReason: closing != null ? null : month == null ? 'month_in_progress' : 'no_closing_history',
     change, transfersToExcluded, reason: change != null ? null : closing == null ? 'no_closing_history'
       : openingMonth == null ? 'no_prior_history' : 'no_comparable_accounts',
     classes, entrants: netWorthEntrants(history, january, month ?? ''),
     excludedAccounts: listed.length || openingMonth ? listed.map(row => row.name) : null,
     unquotedAccounts: rows.filter(row => row.brl == null && row.balance).map(row => row.name) };
+  return { summary, rows };
+}
+
+function annualWealth(db, history, year, end, accounts) {
+  return wealthAtCut(db, history, year, end, { accounts }).summary;
+}
+
+const monthEnd = month => `${month}-${daysInMonth(month)}`;
+
+/** Diferença dos acumulados do mesmo ano, em centavos. Com conta em dólar sem cotação, `current`
+ * é `null` e `unquoted` é `true`: o total parcial não é patrimônio.
+ * @param {any} db @param {any} history @param {string} reportMonth @param {any[]} accounts
+ * @param {number|null} [fallbackPtax] */
+function readMonthlyWealth(db, history, reportMonth, accounts, fallbackPtax = null) {
+  const prevMonth = addMonths(`${reportMonth}-01`, -1).slice(0, 7);
+  const year = Number(reportMonth.slice(0, 4));
+  const current = wealthAtCut(db, history, year, monthEnd(reportMonth), { accounts, fallbackPtax });
+  const previous = wealthAtCut(db, history, Number(prevMonth.slice(0, 4)), monthEnd(prevMonth),
+    { accounts });
+  // Na abertura da comparação anual (dezembro ou janeiro), o acumulado começa em zero.
+  const before = current.summary.openingMonth === prevMonth ? 0 : previous.summary.change;
+  const delta = current.summary.change == null || before == null ? null : current.summary.change - before;
+  const previousIds = new Set(previous.rows.map(row => row.id));
+  const entrants = previousIds.size > 0 && current.rows.some(row => !previousIds.has(row.id));
+  const base = previous.summary.closing;
+  const comparable = !entrants && !current.summary.excludedAccounts?.length && !previous.summary.excludedAccounts?.length;
+  const pct = comparable && delta != null && base != null && Math.abs(base) >= 10000
+    ? Math.round(Math.abs(delta) / Math.abs(base) * 100) : null;
+  const unquoted = current.summary.unquotedAccounts.length > 0;
+  return { current: unquoted ? null : current.summary.closing, unquoted, delta, pct, prevMonth,
+    entrants };
+}
+
+/** @param {string} reportMonth @param {number|null} [fallbackPtax] */
+function buildClosedNetWorthSnapshot(history, reportMonth, fallbackPtax = null) {
+  const planConfig = require('../config/config.js').actualBudget;
+  return withDb(db => db.transaction(() =>
+    readMonthlyWealth(db, history, reportMonth, readWealthAccounts(db, planConfig), fallbackPtax))());
 }
 
 const LIMIT_GRACE_DAYS = 31;
@@ -178,4 +225,4 @@ function annualCredit({ db, accounts, from, end, asOf, profiles, planConfig }) {
     reserveBalance };
 }
 
-module.exports = { annualWealth, annualCredit };
+module.exports = { annualWealth, annualCredit, readWealthAccounts, readMonthlyWealth, buildClosedNetWorthSnapshot };

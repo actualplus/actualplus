@@ -413,6 +413,8 @@ function _project(p) {
     // armadilha registrada no CLAUDE.md. Aqui não há fallback cruzado.
     investmentCategoryName: _ref(cats.investimento) ?? '',
     savingsCategoryName:    _ref(cats.reserva) ?? '',
+    travelAllowanceCategory: _ref(cats.diariasViagem),
+    workTravelCategory:      _ref(cats.viagensTrabalho),
 
     investmentTarget: _num(plano.investmentTarget, d('plano.investmentTarget')),
     savingsTarget:    _num(plano.savingsTarget, d('plano.savingsTarget')),
@@ -561,7 +563,7 @@ function _project(p) {
       lightSyncWindows: _hours(daemon.lightSyncWindows, d('daemon.lightSyncWindows')),
     },
     frontend: {
-      // As quatro do .env são o caminho de recuperação: servem a própria página
+      // As cinco do .env são o caminho de recuperação: servem a própria página
       // onde o resto se conserta. No JSON, um save ruim trancaria o usuário fora.
       enable:       env('FRONTEND_ENABLE', '0') === '1',
       host:         env('FRONTEND_HOST', '0.0.0.0'),

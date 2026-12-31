@@ -1,9 +1,12 @@
 'use strict';
 require('./_setup');
-const { test } = require('node:test');
+const { mock, test } = require('node:test');
 const assert = require('node:assert/strict');
 const model = require('../web/pergunte-model.js');
 const { createLocaleContext } = require('../lib/i18n.js');
+
+// Data de referência fixa: o texto mostra o ano quando ele difere do corrente.
+mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 30, 12) });
 test('renderiza valores e fonte, escapando categorias e recusando links externos', () => {
   const html = model.answerHtml({ kind: 'expenses', total: 12500, count: 2,
     from: '2026-11-01', to: '2026-11-09', rows: [{ label: '<img src=x>', amount: 12500 }],

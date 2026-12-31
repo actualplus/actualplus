@@ -50,6 +50,22 @@
  * @property {{path: string, rotulo: string, id: string}[]} missing
  */
 
+/** ID vivo ou destino vivo da fusão, sem recorrer ao rótulo.
+ * @param {import('better-sqlite3').Database} db
+ * @param {string} id
+ * @param {{id: string}[]} [liveCategories]
+ * @returns {string|null}
+ */
+function resolveCategoryId(db, id, liveCategories) {
+  const isLive = (/** @type {string} */ target) => liveCategories
+    ? liveCategories.some(category => category.id === target)
+    : Boolean(db.prepare('SELECT id FROM categories WHERE id = ? AND tombstone = 0').get(target));
+  if (isLive(id)) return id;
+  const merged = /** @type {{transferId: string}|undefined} */ (
+    db.prepare('SELECT transferId FROM category_mapping WHERE id = ?').get(id));
+  return merged && isLive(merged.transferId) ? merged.transferId : null;
+}
+
 /** @param {import('better-sqlite3').Database} db */
 function _catalogo(db) {
   const categorias = db.prepare(
@@ -249,4 +265,4 @@ function resolveCategoryNames(ab = require('../config/config.js').actualBudget) 
   }
 }
 
-module.exports = { resolveCategories, resolveCategoryNames };
+module.exports = { resolveCategoryId, resolveCategories, resolveCategoryNames };

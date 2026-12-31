@@ -85,8 +85,8 @@
     "emergencyTitle": "Reserva de emergência",
     "readyPill": "Pronta",
     "buildingPill": "Em construção",
-    "detail": "{{balance}} de {{target}} · {{pct}}% do alvo ({{months}}× despesa média · {{window}}: {{average}}/mês) · {{name}}",
-    "text": "Reserva de emergência: {{coverage}} ({{pct}}% do alvo).",
+    "detail": "{{balance}} de {{target}} · {{pct}}% da meta em meses de despesa ({{months}}× despesa média · {{window}}: {{average}}/mês) · {{name}}",
+    "text": "Reserva de emergência: {{coverage}} ({{pct}}% da meta em meses de despesa).",
     "textReady": "Reserva pronta.",
     "textCoveredByBalance": "O saldo cobre o alvo; {{liquidity}}.",
     "textBuilding": "Reserva em construção — falta {{amount}} ({{months}})."

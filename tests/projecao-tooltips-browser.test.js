@@ -10,6 +10,9 @@ const { chromium } = require('playwright');
 const { chromiumLaunchOptions } = require('./_web-harness');
 const { renderForecast } = require('./_forecast-harness');
 
+// Data de referência fixa: o texto mostra o ano quando ele difere do corrente.
+const HOJE = '2026-07-11T12:00:00-03:00';
+
 const semNbsp = text => String(text || '').replace(/\u00a0/g, ' ');
 const blocks = text => semNbsp(text).split('\n\n');
 
@@ -53,6 +56,7 @@ test('PROJEÇÃO: selo estimado e selo de cenário abrem em blocos', async t => 
   const browser = await chromium.launch(chromiumLaunchOptions());
   t.after(() => browser.close());
   const page = await browser.newPage();
+  await page.clock.setFixedTime(HOJE);
   await renderForecast(page, {
     mutate: data => {
       data.projecao[0].scenario = 'changed';
@@ -88,6 +92,7 @@ test('PROJEÇÃO: a célula de transferências diz do que é feita, nas duas bas
   const browser = await chromium.launch(chromiumLaunchOptions());
   t.after(() => browser.close());
   const page = await browser.newPage();
+  await page.clock.setFixedTime(HOJE);
   await renderForecast(page, {
     mutate: data => {
       data.months[0].transferencias = -300000;

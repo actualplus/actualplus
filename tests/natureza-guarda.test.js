@@ -34,7 +34,6 @@ const EXCECOES = {
   'actual/forecast.js': 3,
   'actual/historico.js': 8,
   'actual/holerite-conferencia.js': 2,
-  'actual/holerite-efeitos.js': 2,
   'actual/import-rules/detect-pre.js': 1,
   'actual/import-rules/detect-regular.js': 2,
   'actual/import-rules/evaluate-payee.js': 1,

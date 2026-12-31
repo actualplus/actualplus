@@ -1,9 +1,12 @@
 'use strict';
 require('./_setup');
 
-const { test } = require('node:test');
+const { mock, test } = require('node:test');
 const assert = require('node:assert/strict');
 const model = require('../web/import-rules-model.js');
+
+// Data de referência fixa: o texto mostra o ano quando ele difere do corrente.
+mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 30, 12) });
 
 function proposal(overrides = {}) {
   return {

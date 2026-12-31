@@ -42,7 +42,7 @@ for (const previdencia of [30_000, 0]) {
     const extra = previdencia ? cents(card, REL_EXTRA) : 0;
     assert.equal(extra, previdencia);
     const income = cents(card, /Receita-base do mês: R\$ ([\d.]+,\d\d)/);
-    const aportes = cents(card, /Aportes do mês: R\$ ([\d.]+,\d\d)/) + extra;
+    const aportes = cents(card, /Aportes do mês: R\$ ([\d.]+,\d\d)/);
     assert.equal(Math.round(aportes / income * 100), summary.savingsRate);
     const withPayroll = summary.savingsRateWithPayroll;
     const total = cents(card, /Aportes \(com o holerite\): R\$ ([\d.]+,\d\d)/) + extra
@@ -72,7 +72,7 @@ for (const previdencia of [30_000, 0]) {
     };
     const result = await runTool(sources, 'indicadores_financeiros', { de: MONTH, ate: MONTH });
     const rate = result.rows[0].indicadores.taxaDeAportes;
-    assert.equal(rate.numerador * 100, 90_000 + previdencia, 'lançado + folha regular + extraordinária');
+    assert.equal(rate.numerador * 100, 90_000, 'lançado + folha regular, sem a extraordinária');
     assert.equal(Math.round(rate.valor * 100), _summarizeMonth(MONTH, r).savingsRate);
     assert.equal(Math.round(rate.valor * 100), computeSavingsRate(r));
   });

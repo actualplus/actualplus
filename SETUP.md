@@ -4,12 +4,14 @@
 
 ## 1. Instalar dependências
 
+Requer Node.js 24.
+
 ```bash
 npm install
 npx playwright install chromium
 ```
 
-O segundo comando baixa o Chromium (~110 MB) usado nos gráficos dos e-mails e nos testes de interface. Só é necessário uma vez.
+O segundo comando baixa o Chromium (~110 MB) usado nos gráficos dos e-mails e nos testes de interface. Só é necessário uma vez; repita quando uma atualização mudar o Playwright.
 
 ## 2. Preparar o bootstrap e abrir a página de configuração
 
@@ -21,7 +23,7 @@ node sync.js --hash-password    # opcional: define uma senha pelo .env
 No Docker, execute `docker compose up -d --build` (ou
 `docker compose -f compose.simples.yaml up -d --build` para subir só o Actual+ contra um
 Actual Budget que você já tem), abra `http://localhost:8765` e
-entre com a senha inicial aleatória mostrada no log do primeiro arranque (`docker compose logs`). A primeira tela exige uma nova senha de pelo menos 12
+entre com a senha inicial aleatória mostrada no log do primeiro arranque (`docker compose logs`; ela pode levar alguns segundos para aparecer — se ainda não estiver lá, repita o comando). A primeira tela exige uma nova senha de pelo menos 12
 caracteres antes de liberar a configuração. O hash é salvo automaticamente no
 volume e reutilizado nos reinícios. Faça a troca antes de expor o serviço à internet.
 
@@ -34,6 +36,13 @@ orçamento do Actual, contas, categorias, metas, notificações, LLM, Pluggy, e-
 No setup, informe apenas o servidor e a senha do Actual Budget: clique em **Buscar orçamentos**
 para listar os orçamentos disponíveis. Escolha um deles para carregar as contas pelo nome e
 classificá-las. Não é necessário localizar Sync ID nem ID das contas.
+O orçamento precisa ter contas abertas, incluindo uma de reserva e uma de investimento, e as
+categorias de reserva e investimento. O orçamento novo só traz as categorias padrão em inglês
+(`Food`, `General`, `Bills`, `Bills (Flexible)`, `Savings`, `Income` e `Starting Balances`);
+`Savings` pode ser a de reserva. O assistente não cria contas nem categorias. Ao salvar, a
+sincronização automática segue os horários agendados; use **Sincronizar agora** na tela final para
+baixar o orçamento na hora e abra o Dashboard depois que ela concluir. O campo **Endereço do Actual
+Budget no navegador** fica na página Configuração, não no assistente (seção 7).
 A referência de cada parâmetro está em [PARAMETERS.md](PARAMETERS.md) (em inglês:
 [PARAMETERS.en.md](PARAMETERS.en.md)).
 
@@ -59,8 +68,11 @@ Se você vem de uma versão que guardava tudo no `.env`, use
 
 ### Pluggy / Actual Budget (opcional)
 
-Vincule cada banco pela Pluggy **dentro do Actual Budget** (Configurações → Contas → Adicionar
-conta → Pluggy). O Actual+ importa periodicamente o extrato que o Actual Budget já tem, sem abrir
+Vincule cada banco pela Pluggy **dentro do Actual Budget**. No Actual Budget 26.12, a Pluggy é uma
+integração experimental: habilite-a nas configurações avançadas e siga *Adicionar conta →
+Configurar sincronização*. O passo a passo está na [documentação do Actual
+Budget](https://actualbudget.org/docs/advanced/bank-sync/pluggyai/).
+O Actual+ importa periodicamente o extrato que o Actual Budget já tem, sem abrir
 navegador nem forçar coleta. Quando precisar de dados mais novos, acione a coleta manualmente no
 [Passport](https://passport.pluggy.ai); depois use o botão **Dados do orçamento** na barra superior
 (ou `node sync.js --import-pluggy`), que importa o que foi coletado, grava no servidor e baixa o
@@ -68,10 +80,11 @@ orçamento atualizado.
 
 Em `/configuracao` → Pluggy, as credenciais da API oficial (`Client ID`/`Client Secret`, opcionais)
 e os IDs de item só alimentam leituras complementares (consentimentos, faturas, dívidas,
-investimentos, saldo, identidade e arquivo). Copie cada ID de item original do Dashboard
-(Aplicações → sua aplicação → Demo → Itens Conectados) ou do guia do Passport. A API pessoal não
-lista itens (`GET /v2/items` não está disponível); não use o ID agregador de `/accounts/{id}`.
-Sem essas credenciais, o bank sync do Actual Budget continua funcionando normalmente.
+investimentos, saldo, identidade e arquivo). Com Client ID/Secret, também dá para usar **Conectar banco**
+(widget da Pluggy) e **Vincular contas**. Para informar os IDs manualmente, copie cada ID de item
+original do Dashboard (Aplicações → sua aplicação → Demo → Itens Conectados) ou do guia do Passport.
+A API pessoal não lista itens (`GET /v2/items` não está disponível); não use o ID agregador de
+`/accounts/{id}`. Sem essas credenciais, o bank sync do Actual Budget continua funcionando normalmente.
 
 ### Pushover, LLM e e-mail (opcionais)
 
@@ -92,13 +105,13 @@ Sem essas credenciais, o bank sync do Actual Budget continua funcionando normalm
 node sync.js --dry-run --no-notify
 ```
 
+Mesmo com o daemon no ar, `--dry-run` roda na hora e não escreve nem envia nada, nem com opções de força ou importação.
+
 ## 4. Verificar a importação do extrato
 
-O bank sync do Actual Budget não depende de catálogo nem de credenciais antigas do portal:
-
-```bash
-node sync.js --dry-run --no-notify
-```
+O bank sync do Actual Budget não depende de catálogo nem de credenciais antigas do portal.
+O dry-run não testa a importação (em dry-run a importação é pulada em todas as contas); use
+`--import-pluggy` e confira o resultado.
 
 Para importar manualmente o que já foi coletado (após pedir a coleta no Passport):
 
@@ -115,8 +128,9 @@ node sync.js             # sync completo, uma vez
 
 ## 6. Rodar como serviço
 
-Ajuste `WorkingDirectory`, `ExecStart` e `User` de `scripts/actualplus.service` para o seu
-caminho (o exemplo usa `/opt/actualplus`) e instale:
+Ajuste `WorkingDirectory` e `ExecStart` de `scripts/actualplus.service` para o seu caminho (o
+exemplo usa `/opt/actualplus`) e acrescente `User=<seu usuário>` em `[Service]`; sem isso o serviço
+roda como root e lê `/root/.cache/actualplus`, não a sua configuração. Depois instale:
 
 ```bash
 sudo cp scripts/actualplus.service /etc/systemd/system/
@@ -176,8 +190,10 @@ Na Configuração, aba **Automação**, cartão **Receber compras do Apple Pay?*
 
 ### Montar o Atalho
 
-No iPhone: **Atalhos → Automação → ＋ → Transação**, escolha os cartões e ative
-**Executar Imediatamente** (desligue **Perguntar Antes de Executar**). Adicione
+Com o **Link do Atalho pronto** preenchido na Configuração, use **Instalar Atalho pronto** no
+painel de Captura pelo iPhone; ele já vem com as perguntas de URL e token. Se preferir montar do
+zero (ou não houver link), no iPhone: **Atalhos → Automação → ＋ → Transação**, escolha os cartões
+e ative **Executar Imediatamente** (desligue **Perguntar Antes de Executar**). Adicione
 **Obter Conteúdo do URL**:
 
 - URL: `https://SEU-SERVIDOR/api/captura`
@@ -298,8 +314,8 @@ endereço que os e-mails já usam, e só o MCP passa pelo endereço novo.
 
 Depois:
 
-1. Ligue `FRONTEND_TRUST_PROXY=1` no `.env` (o proxy informa o IP do cliente e o HTTPS; o limite de tentativas
-   passa a valer por cliente). Reinicie o Actual+.
+1. Ligue `FRONTEND_TRUST_PROXY=1` no `.env` (nos compose o valor já é fixo em 1; o proxy informa o IP do cliente
+   e o HTTPS; o limite de tentativas passa a valer por cliente). Reinicie o Actual+.
 2. Em Configuração → Sistema → Acesso, preencha a **URL pública do dashboard** com `https://` e sem caminho
    (`https://financas.exemplo.com`). É o endereço dos links dos e-mails e o do conector quando o campo próprio está
    vazio.

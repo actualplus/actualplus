@@ -5,7 +5,7 @@
 // gera os relatórios por e-mail e envia notificações.
 //
 // Uso: node sync.js [flags]
-//   --dry-run              Não executa syncs, apenas mostra o que seria feito
+//   --dry-run              Não executa syncs, apenas mostra o que seria feito (não enfileira pedido ao daemon)
 //   --no-notify            Pula o envio do alerta acionável
 //   --force                Equivalente a --force-*-email (todos) + sync completo
 //   --import-pluggy        Apenas importa no Actual os dados já coletados e sai (early-exit)
@@ -119,6 +119,7 @@ DAEMON (substitui cron)
 
 UTILITÁRIOS
   --dry-run                 Sem escrita: mostra o que seria feito, não envia nada
+                            nem enfileira pedido ao daemon, mesmo com opções de força
   --no-notify               Suprime o alerta acionável
   --verbose                 Exibe logs internos do SDK do Actual Budget
   --hash-password           Gera hash scrypt para FRONTEND_PASSWORD_HASH e sai
@@ -317,7 +318,9 @@ async function _handleFatalError(e) {
   warn('⚠️  Erro fatal: ' + e.message);
   out('STATUS:FAIL:' + (e.code || e.constructor?.name || 'Error'));
   try {
-    if (config.pushover.user && config.pushover.token) {
+    if (DRY_RUN) {
+      warn('⚠️  Aviso de erro fatal omitido em dry-run');
+    } else if (config.pushover.user && config.pushover.token) {
       if (shouldSendFatalErrorAlert()) {
         markFatalErrorAlerted();
         const errMsg  = e.message || `(erro sem mensagem — ${e.constructor?.name || 'Error'})`;
@@ -386,7 +389,10 @@ if (HASH_PASSWORD) {
   const { runDaemon, runDemoDaemon } = require('./daemon/daemon.js');
   require('./lib/update-check.js').startUpdateChecks();
   (require('./lib/demo.js').enabled() ? runDemoDaemon : runDaemon)().catch(_handleFatalError);
-} else if (!STANDALONE && daemonLockExists() && _anyForceFlag()) {
+} else if (!STANDALONE && !DRY_RUN && daemonLockExists() && _anyForceFlag()) {
+  // dry-run nunca vira pedido ao daemon: com o daemon no ar, um trigger faria a
+  // sincronização ou o envio de verdade, contrariando a promessa de não escrever
+  // nem enviar nada. Roda localmente no main(), que respeita DRY_RUN.
   _writeTriggerForCurrentFlags();
 } else {
   main().catch(_handleFatalError);

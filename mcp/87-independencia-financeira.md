@@ -19,9 +19,15 @@ janela menor que 12 é anualizada e marcada `estimated`. `incluirContas` e
   `indicadores_financeiros`. Parcela de dívida lançada como despesa está dentro;
   o serviço da dívida fora dela, os aportes e as transferências ficam fora e
   aparecem em `foraDoCustoDeVida`. O total de transferências não é medido.
-- **Aporte anual e taxa de aporte**: a definição de `taxaDeAportes`. FGTS e
-  patrocinadora não entram. Os dois são a medida do que a pessoa guarda, iguais aos
-  de `indicadores_financeiros`, mesmo quando parte vai para conta fora do elegível.
+- **Aporte anual e taxa de aporte**: o `aporteAnual` é
+  `(aporte líquido + previdência descontada em folha extraordinária: 13º, férias, PLR) × 12 ÷ meses`.
+  A `taxaDeAportes` é a soma dos aportes líquidos (sem a previdência extraordinária)
+  ÷ a soma da receita-base (`income.effective`) da janela, a mesma definição de
+  `taxaDeAportes` de `indicadores_financeiros`. FGTS e patrocinadora não entram em
+  nenhum dos dois. Dividir o `aporteAnual` pela receita-base anualizada não
+  reproduz a taxa: o aporte inclui a previdência extraordinária, mas a receita-base
+  não inclui a renda extraordinária, então a razão sai maior. Os dois são a medida
+  do que a pessoa guarda, mesmo quando parte vai para conta fora do elegível.
 - **Aporte que entra no prazo** (`aporteElegivelAnual`): o aporte anual menos o que
   vai para conta fora do elegível (`aporteForaDoElegivel`, com `parcelas` por motivo e
   as contas) e menos o que não tem destino conhecido (`aporteDestinoDesconhecido`).

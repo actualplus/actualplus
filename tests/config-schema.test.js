@@ -58,7 +58,7 @@ test('toda seção mora numa aba, tem id único e título legível', () => {
   }
 });
 
-test('todo campo tem nível, e a triagem é a do plano (36 · 27 · 30)', () => {
+test('todo campo tem nível, e a triagem é a do plano (38 · 27 · 30)', () => {
   const contagem = { core: 0, connection: 0, advanced: 0 };
   for (const v of allVars()) {
     assert.ok(v.tier in contagem, `${v.path}: nível inválido "${v.tier}"`);
@@ -81,7 +81,7 @@ test('todo campo tem nível, e a triagem é a do plano (36 · 27 · 30)', () => 
   // As três listas fiscais do IRPF entraram nos avançados (14/12/2026).
   // A data de geração do secret da Pluggy entrou nas conexões (15/12/2026).
   // A chave de API do Actual (`actual.apiKey`) entrou nas conexões, ao lado da senha.
-  assert.deepEqual(contagem, { core: 36, connection: 27, advanced: 30 });
+  assert.deepEqual(contagem, { core: 38, connection: 27, advanced: 30 });
 });
 
 test('campo de conexão fica em Conexões ou nos canais de Avisos', () => {
@@ -176,6 +176,8 @@ test('todo campo que o formulário mostra é lido em algum lugar da config', () 
     'contas': 'accounts',
     'categorias.investimento': 'investmentCategoryName',
     'categorias.reserva': 'savingsCategoryName',
+    'categorias.diariasViagem': 'travelAllowanceCategory',
+    'categorias.viagensTrabalho': 'workTravelCategory',
     'categorias.fixos': 'fixedCategories',
     'categorias.gastoLivre': 'guiltFreeCategories',
     'categorias.receitaRecorrente': 'recurringIncomeCategories',

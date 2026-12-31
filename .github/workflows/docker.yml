@@ -358,7 +358,7 @@ jobs:
           fi
 
   # A release recebe a versão do Actual Budget exigida e os compose já com a
-  # versão dela.
+  # versão dela, e só então é marcada como Latest se a tag for a maior.
   release:
     name: Completar a release
     needs: publish

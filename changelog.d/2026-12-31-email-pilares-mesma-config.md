@@ -1,0 +1,1 @@
+- E-mail executivo mensal: os quatro pilares passam a usar a mesma meta mínima e o mesmo tratamento de previdência do Plano Consciente, sem divergir de valor, meta ou contagem.

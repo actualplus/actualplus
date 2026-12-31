@@ -34,7 +34,7 @@ const parcela = (juros, extra = {}) => ({ numero: 1, vencimento: `${MONTH}-30`, 
   correcao: 0, iof: 0, seguro: 1000, taxas: 0, mora: 0, ...extra });
 const contratos = prestacoes => /** @type {any} */ ({ schemaVersion: 1, contas: { emp: { contrato: { numero: '1' }, prestacoes } } });
 
-const mes = (extra = {}) => ({ budgetedLoanAccounts: [], aportes: [], investmentAccountId: 'prev', ...extra });
+const mes = (extra = {}) => ({ aportes: [], investmentAccountId: 'prev', ...extra });
 const evidencia = (extra = {}) => ({ contas: CONTAS, contractsDoc: null, months: { [MONTH]: mes() },
   fgtsStatement: {}, ...extra });
 
@@ -143,7 +143,7 @@ test('F02.3: aporte em outra conta não é o mesmo dinheiro; folha extra usa só
 
 test('F02.3: consignado já orçado é marcado como reconhecido', () => {
   const out = um(evidencia({ contractsDoc: contratos([parcela(29000)]),
-    months: { [MONTH]: mes({ budgetedLoanAccounts: ['emp'] }) } }));
+    months: { [MONTH]: mes({ loanPayments: [{ accountId: 'emp', date: 20260430, amount: 80000, expenseCategory: null }] }) } }));
   assert.equal(item(out, '40').reconhecidoEm, 'consignadoOrcado');
   assert.equal(out.wealthBridge.jaReconhecido, 50000);
 });

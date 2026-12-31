@@ -74,18 +74,18 @@ eles são:
 <details>
 <summary><strong>Ver os relatórios por e-mail</strong></summary>
 
-Todos em tema escuro, legíveis no celular. Cada um tem canal próprio (e-mail, Pushover,
-os dois ou desligado).
+Todos em tema escuro, legíveis no celular. Relatórios: e-mail ou desligado. Erros:
+Pushover, e-mail, ambos ou desligado.
 
 | E-mail | Quando | O que traz |
 |---|---|---|
 | Agenda do dia | Manhã | Agendamentos do dia e atrasados, folga diária, categorias perto do teto |
-| Resumo diário | Noite | Gasto do dia contra ontem, para onde foi, maiores transações, saldos e indicadores |
-| Resumo semanal | Domingo de manhã | Leitura da semana, gasto da semana, Plano Consciente acumulado, destino da despesa, maiores categorias contra a semana anterior |
-| Executivo mensal | dia 1 do mês | Leitura do mês, receita, despesa, resultado, patrimônio, aportes, saldos de fechamento, pilares em uma linha e pagamentos recorrentes do mês fechado |
-| Plano Consciente | dia 1 do mês | Os quatro pilares do mês fechado e o histórico |
-| Orçado vs Realizado | dia 1 do mês | Despesa contra o orçado do mês, receita por fonte, pilares e categorias com os maiores desvios |
-| Orçamento e projeção | dia 1 do mês | Margem projetada dos próximos seis meses, recomendação de orçamento por grupo e as maiores divergências entre orçado e projetado |
+| Resumo diário | Última janela do dia (padrão 22h) | Gasto do dia contra ontem, para onde foi, maiores transações, saldos e indicadores |
+| Resumo semanal | 1º dia útil após a semana, à noite | Leitura da semana, gasto da semana, Plano Consciente acumulado, destino da despesa, maiores categorias contra a semana anterior |
+| Executivo mensal | 1º dia útil do mês, à noite | Leitura do mês, receita, despesa, resultado, patrimônio, aportes, saldos de fechamento, pilares em uma linha, pagamentos recorrentes e saldo de viagens a trabalho quando houver movimento e ambas as categorias estiverem configuradas |
+| Plano Consciente | 1º dia útil do mês, à noite | Os quatro pilares do mês fechado e o histórico |
+| Orçado vs Realizado | 1º dia útil do mês, à noite | Despesa contra o orçado do mês, receita por fonte, pilares e categorias com os maiores desvios |
+| Orçamento e projeção | 1º dia útil do mês, à noite | Margem projetada dos próximos 12 meses, orçamento do mês comparado ao gasto habitual por grupo e as maiores divergências entre orçado e projetado |
 
 | Agenda do dia | Resumo diário |
 |:-------------:|:-------------:|
@@ -123,8 +123,8 @@ curl -fLO https://github.com/actualplus/actualplus/releases/latest/download/comp
 docker compose -f compose.completo.yaml up -d
 ```
 
-1. Abra o Actual Budget em `http://localhost:5006`, defina a senha dele e crie um orçamento.
-2. Veja a senha inicial do Actual+ no log:
+1. Abra o Actual Budget em `http://localhost:5006`, defina a senha dele e crie o orçamento com as contas que vai usar — incluindo uma de reserva e uma de investimento — e com uma categoria de reserva e uma de investimento.
+2. Veja a senha inicial do Actual+ no log. O container leva alguns segundos para iniciar; se ainda não aparecer nada, repita o comando:
 
    ```bash
    docker compose -f compose.completo.yaml logs | grep "Primeiro acesso"
@@ -145,7 +145,7 @@ docker compose -f compose.simples.yaml up -d
 docker compose -f compose.simples.yaml logs | grep "Primeiro acesso"
 ```
 
-Abra `http://localhost:8765`, entre com a senha mostrada, escolha uma nova e siga a [configuração inicial](#configuração-inicial). No endereço do servidor:
+A última linha mostra a senha inicial; se ainda não aparecer, aguarde alguns segundos e rode-a de novo. Abra `http://localhost:8765`, entre com a senha mostrada, escolha uma nova e siga a [configuração inicial](#configuração-inicial). No endereço do servidor:
 
 - em outro computador, use o endereço HTTPS dele;
 - no mesmo computador, use `http://host.docker.internal:5006`. O Actual Budget precisa aceitar conexões do Docker (escutar em `0.0.0.0` ou no IP da ponte, `172.17.0.1`), não só em `127.0.0.1`.
@@ -160,20 +160,21 @@ docker compose up -d
 docker compose logs actualplus | grep "Primeiro acesso"
 ```
 
-Crie a senha e o orçamento do Actual Budget antes de abrir o Actual+. Na configuração inicial, o servidor é `http://actual:5006`.
+A última linha mostra a senha inicial; se ainda não aparecer, aguarde alguns segundos e rode-a de novo. Crie a senha e o orçamento do Actual Budget, com as contas que vai usar e as categorias de reserva e investimento, antes de abrir o Actual+. Na configuração inicial, o servidor é `http://actual:5006`.
 
 ### Configuração inicial
 
-1. Informe o endereço e a senha do Actual Budget e clique em **Buscar orçamentos**.
-2. Escolha o orçamento e diga o que é cada conta: corrente, cartão, reserva, investimento ou empréstimo. Use "Não incluir" para deixar uma conta fora.
-3. Em **Endereço do Actual Budget no navegador**, ponha o endereço que você usa para abri-lo.
-4. Salve. A primeira sincronização começa em seguida.
+O orçamento escolhido precisa ter contas abertas e as categorias de reserva e de investimento. Crie no Actual Budget as contas que vai usar, incluindo uma conta de reserva e uma de investimento, e as duas categorias se ainda não existirem: o orçamento novo só traz as categorias padrão em inglês (`Food`, `General`, `Bills`, `Bills (Flexible)`, `Savings`, `Income` e `Starting Balances`), e `Savings` pode ser a de reserva. O assistente não cria contas nem categorias.
 
-O resto é opcional e fica na página **Configuração**: credenciais da API da Pluggy (para conferir os saldos com o banco), e-mail, notificações, IA, metas e o conector para Claude e ChatGPT.
+1. Informe o endereço e a senha do Actual Budget e clique em **Buscar orçamentos**.
+2. Escolha o orçamento, diga o que é cada conta (corrente, cartão, reserva, investimento, empréstimo, patrimônio, FGTS ou previdência) e escolha uma conta de reserva, uma de investimento e as categorias de cada uma. Use "Não incluir" para deixar uma conta fora.
+3. Salve. A sincronização automática roda nos horários agendados; para carregar o orçamento agora, clique em **Sincronizar agora** na tela final. Abra o **Dashboard** depois que a primeira sincronização terminar.
+
+O resto é opcional e fica na página **Configuração**: credenciais da API da Pluggy (para conferir os saldos com o banco), e-mail, notificações, IA, metas e o conector para Claude e ChatGPT. Lá também fica **Endereço do Actual Budget no navegador** (em **Avançado**), destino do botão **Abrir Actual Budget**: se o botão não abrir o Actual Budget no navegador, ponha o endereço que você usa para abri-lo, como `http://localhost:5006`. `http://actual:5006` e `http://host.docker.internal:5006` servem ao Actual+ dentro do Docker, não ao navegador.
 
 ### Conectar os bancos
 
-Os bancos são ligados **dentro do Actual Budget**, em *Adicionar conta → Pluggy*. O Actual+ importa o que chega lá e nunca vê a senha do banco. O passo a passo está no [SETUP.md](SETUP.md).
+Os bancos são ligados **dentro do Actual Budget**. No Actual Budget 26.12, habilite a integração experimental da Pluggy nas configurações avançadas e siga *Adicionar conta → Configurar sincronização*; o passo a passo está na [documentação do Actual Budget](https://actualbudget.org/docs/advanced/bank-sync/pluggyai/). O Actual+ importa o que chega lá e nunca vê a senha do banco; as credenciais da API da Pluggy no Actual+ continuam opcionais. Com Client ID/Secret, também dá para usar **Conectar banco** (widget da Pluggy) e **Vincular contas**.
 
 ### Acessar pelo celular
 
@@ -183,7 +184,7 @@ Por segurança, as portas só respondem no próprio computador. O app instaláve
 |---|---|---|
 | Caddy | `docker compose --profile caddy up -d` | `ACTUALPLUS_DOMAIN` e `ACTUAL_DOMAIN` no `.env`, DNS apontando para o host e portas 80/443 abertas; o Caddy obtém os certificados. Sem os domínios, usa `actualplus.localhost` e `actual.localhost` com CA interna, só para testar na própria máquina |
 | Tailscale | `docker compose --profile tailscale up -d` | `TS_AUTHKEY` no `.env`, MagicDNS e HTTPS habilitados na tailnet. O Actual+ fica em `https://actualplus.<tailnet>.ts.net` e o Actual Budget na porta 8443 |
-| HTTP na LAN | `BIND_ADDRESS=0.0.0.0` no `.env` | Só o Actual+, sem PWA nem Web Push; o Actual Budget não abre sem HTTPS |
+| HTTP na LAN | `BIND_ADDRESS=0.0.0.0` no `.env` | Abre o Actual+ (8765) em HTTP, sem PWA nem Web Push. Expõe também a porta 5006, mas o Actual Budget só abre com HTTPS. Use apenas em rede de confiança: as senhas trafegam sem cifra e, sem proxy, o cliente pode forjar o IP do limite de tentativas de login |
 
 Caddy e Tailscale valem para a instalação de [dois containers](#dois-containers). Nas outras, ponha o seu proxy com HTTPS na frente da porta 8765 e, na imagem completa, também da 5006.
 
@@ -192,7 +193,7 @@ Caddy e Tailscale valem para a instalação de [dois containers](#dois-container
 | O que acontece | O que fazer |
 |---|---|
 | O Actual Budget não abre em outro aparelho | Ele exige HTTPS fora de `localhost`. Veja [Acessar pelo celular](#acessar-pelo-celular) |
-| "Conexão recusada" ao informar o servidor | Dentro do container, `localhost` é o próprio container. Use o endereço indicado na sua forma de instalar |
+| "Não foi possível conectar ao Actual Budget. Detalhe técnico: Authentication failed: network-failure" ao informar o servidor | Dentro do container, `localhost` é o próprio container. Use o endereço indicado na sua forma de instalar |
 | `sdk_version_mismatch` em `/api/health` | O Actual Budget está em outra versão. Use a indicada nas notas da release |
 | Outro erro | `docker compose logs` (com o `-f` do seu arquivo). Confira se não há dados pessoais e [abra uma issue](https://github.com/actualplus/actualplus/issues) |
 
@@ -286,8 +287,9 @@ node sync.js --hash-password        # cole a linha impressa no .env e ponha FRON
 node sync.js --daemon               # abra http://<ip>:8765 e siga a Configuração
 ```
 
-Para rodar como serviço, ajuste `WorkingDirectory`, `ExecStart` e `User` em
-`scripts/actualplus.service` (o exemplo usa `/opt/actualplus`) e:
+Para rodar como serviço, ajuste `WorkingDirectory` e `ExecStart` em
+`scripts/actualplus.service` (o exemplo usa `/opt/actualplus`) e acrescente `User=<seu usuário>` em
+`[Service]`; sem isso o serviço roda como root e lê `/root/.cache/actualplus`, não a sua configuração. Depois:
 
 ```bash
 sudo cp scripts/actualplus.service /etc/systemd/system/
@@ -336,20 +338,22 @@ O software é fornecido como está, sem garantia, nos termos da [licença MIT](L
 ## Para onde vão seus dados
 
 O Actual+ não tem servidor próprio nem telemetria. Tudo o que sai da sua máquina
-vai para um serviço que você configurou, com a sua credencial:
+vai para um serviço que você configurou, com a sua credencial — exceto as consultas públicas da tabela (BCB, ANBIMA, CoinGecko e GitHub) e o teste de internet:
+a cada ciclo o daemon abre uma conexão com `api.pushover.net` e `api.pluggy.ai`, sem enviar
+dados; eles veem o IP.
 
 | Destino | O que recebe | Quando | Como desligar |
 |---|---|---|---|
 | Actual Budget (seu servidor) | Leitura e escrita do orçamento | Todo tick | — |
-| API oficial da Pluggy (opcional) | Consulta de saldo, faturas, dívidas, investimentos, identidade, consentimentos e arquivo pelos IDs de item configurados | Janelas completas | Deixe Client ID/Secret em branco; o bank sync do Actual continua |
-| LLM (Anthropic, OpenAI, DeepSeek ou LLM local compatível com OpenAI) | O conteúdo do Resumo semanal e do Executivo mensal (valores, categorias, maiores transações, agenda) para as leituras; descrição, valor, data e conta das transações sem categoria ou sem favorecido para as sugestões; os PDFs que você enviar (holerite, extratos de dívida e de FGTS), lidos só pela Anthropic ou pela OpenAI (DeepSeek e LLM local não recebem PDF) | Semanal, mensal, janelas completas e no envio de um PDF | Deixe a API key em branco (no LLM local, a URL e o modelo) |
-| Pushover | Falhas e, na falta do Web Push, alertas, com valores | Conforme `notify.*` | `notify.*` = `email` ou `off` |
-| Servidor SMTP | Os relatórios por e-mail, com valores | Conforme `notify.*` | `notify.*` = `pushover` ou `off` |
+| API oficial da Pluggy (opcional) | Consulta de saldo, faturas, dívidas, investimentos, identidade, consentimentos e arquivo pelos itens configurados ou pelas conexões feitas com Conectar banco | Janelas completas | Deixe Client ID/Secret em branco; o bank sync do Actual continua |
+| LLM (Anthropic, OpenAI, DeepSeek ou LLM local compatível com OpenAI) | O conteúdo do Resumo semanal e do Executivo mensal (valores, categorias, maiores transações, agenda) para as leituras; descrição, valor, data e conta das transações sem categoria ou sem favorecido para as sugestões; os PDFs que você enviar (holerite, extratos de dívida e de FGTS), lidos só pela Anthropic ou pela OpenAI (DeepSeek e LLM local não recebem PDF); no Pergunte, após sua autorização: a pergunta e os dados consultados (saldos, lançamentos, dívidas, holerites, IRPF) | Semanal, mensal, janelas completas, no envio de um PDF e no Pergunte | Deixe a API key em branco (no LLM local, a URL e o modelo) |
+| Pushover | Falhas e, na falta do Web Push, alertas, com valores | Conforme `notify.*` | `notify.errors` = `email` ou `off`; alertas exigem Web Push |
+| Servidor SMTP | Os relatórios por e-mail e os avisos de erro, com valores | Conforme `notify.*` | Relatórios: `notify.*` = `off`; avisos: `notify.errors` = `pushover` ou `off` |
 | Serviço de push do aparelho (Apple/Google) | Notificação cifrada de ponta a ponta (RFC 8291); o serviço só vê o tamanho e a hora | Transações novas e alertas | `webpush.enable` desligado |
 | BCB, ANBIMA e CoinGecko | Nenhum dado seu, só a consulta pública de indicadores, feriados e criptomoedas (com a sua chave da CoinGecko, se você informar uma) | Janelas completas | — |
 | Mercado Livre e Mercado Pago (opcional) | Consulta das suas compras e pagamentos, com a autorização que você deu | Depois de conectar | Desconecte na Configuração |
 | Amazon Brasil (opcional, experimental) | Consulta dos seus pedidos e pagamentos, com a sessão que você colou | Depois de conectar | Desconecte na Configuração |
-| Claude ou ChatGPT (conector MCP) | O resultado das ferramentas que o assistente chamar: valores, datas, categorias, contas, favorecidos e notas | Só quando você conversa e depois de autorizar | `mcp.enabled` desligado (padrão) ou revogar em Sobre |
+| Claude ou ChatGPT (conector MCP) | O resultado das ferramentas que o assistente chamar: valores, datas, categorias, contas, favorecidos e notas | Só quando você conversa e depois de autorizar | `mcp.enabled` desligado (padrão), revogar em Configuração ou encerrar todas as sessões em Sobre |
 | GitHub | Nenhum dado seu, só o IP do servidor na consulta pública da release mais recente, para avisar no sino | No máximo uma vez por dia | Desligue o aviso em Configuração, aba Sistema |
 | Registry do npm | A versão do servidor Actual, para conferir se o SDK existe | Só com `actual.sdkAutoRepair` ligado | Padrão desligado |
 

@@ -142,9 +142,11 @@ test('consignado: extrato, correção e ausência de fonte classificam sem mudar
 });
 
 test('consignado com lançamento categorizado no orçamento na mesma conta não soma a parte da folha', () => {
-  const p = buildPayrollMonth({ payslips: [mensal()], month: '2026-10', budgetedLoanAccounts: new Set(['emp1']) });
+  const p = buildPayrollMonth({ payslips: [mensal()], month: '2026-10', loanPayments: [{ accountId: 'emp1', date: 20261030, amount: 100_000, expenseCategory: null }] });
   assert.equal(p.fixed.consignado, 0);
   assert.equal(p.fixed.total, 20_000);
+  assert.equal(p.fixed.consignadoService, 0);
+  assert.equal(p.regularLoanRecorded, 100_000);
   assert.deepEqual(p.skippedLoanAccounts, ['emp1']);
 });
 

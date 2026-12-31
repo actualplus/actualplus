@@ -55,7 +55,8 @@ function _descontosEmFolha(report) {
 function _saidaDeConsignado(report, campo) {
   if (!Number.isFinite(report?.income?.resultReceived)
     || report.income.payroll?.state !== 'regular') return 0;
-  return 0 - (report.fixos?.payroll?.[campo] ?? 0);
+  const posted = report.payroll?.loanPosted?.[campo === 'consignadoPrincipal' ? 'principal' : 'unknown'] ?? 0;
+  return 0 - (report.fixos?.payroll?.[campo] ?? 0) - posted;
 }
 
 /** Folha casada só em parte num mês com consignado: não há como tirar as parcelas
@@ -299,6 +300,13 @@ function partesDeTransferencias(serie, totais) {
   return semMedia ? partes.map(parte => ({ ...parte, noAverage: true })) : partes;
 }
 
+/** Só a parte conciliada que já aparece com a natureza correta nas transações. */
+function _consignadoLancado(report, payroll) {
+  const posted = report.payroll?.loanPosted;
+  return posted ? posted.charges + posted.principal + posted.unknown + (posted.unknownExpense ?? 0)
+    : payroll.regularLoanRecorded;
+}
+
 /**
  * Fecho dos descontos do holerite no mês: descontos do salário =
  * Fixos + Investimentos + consignado + o que já está lançado no orçamento. O que o
@@ -320,7 +328,7 @@ function fechoDaFolha(report) {
     ['amortization', report.fixos?.payroll?.consignadoPrincipal],
     ['unknownLoan', report.fixos?.payroll?.consignadoSemComposicao],
     ['pensionRecorded', payroll.regularPensionRecorded],
-    ['loanRecorded', payroll.regularLoanRecorded],
+    ['loanRecorded', _consignadoLancado(report, payroll)],
   ];
   if (parts.some(([, amount]) => !Number.isFinite(amount))) return null;
   const terms = parts.filter(([, amount]) => amount !== 0)

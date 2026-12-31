@@ -1,9 +1,12 @@
 'use strict';
 require('./_setup');
-const { test } = require('node:test');
+const { mock, test } = require('node:test');
 const assert = require('node:assert/strict');
 const { createLocaleContext } = require('../lib/i18n');
 const Model = require('../web/transacoes-model');
+
+// Data de referência fixa: o texto mostra o ano quando ele difere do corrente.
+mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 30, 12) });
 
 test('installment copy follows the selected locale', () => {
   const en = Model.createForLocale(createLocaleContext('en'));

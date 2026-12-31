@@ -21,6 +21,7 @@ const {
   allocateExtraordinary,
   payslipCreditMonth, REGULAR_PAYSLIP_TYPES, unrecordedPayrollInvestment, unrecordedPayrollInvestmentByGroup, isKnownIncomeBasis,
 } = require('./plano.js');
+const { loanPaymentCandidates } = require('./consignado-lancado.js');
 const { salaryBasisGap } = require('./holerite-previsao.js');
 const { defaultFor } = require('../config/config-schema.js');
 const { scheduledAportesForMonth, aporteTargets } = require('./aportes.js');
@@ -696,12 +697,17 @@ function _balancesByName(onBudgetBalances, offBudgetBalances) {
 function buildNetWorthSnapshot(onBudgetBalances, offBudgetBalances, netWorthHistory, referenceDate = new Date(), { ptax = null } = {}) {
   const totalBalance = totalNetWorthBRL(_balancesByName(onBudgetBalances, offBudgetBalances), ptax);
   const prevKey    = dates.monthKey(dates.monthsAgo(referenceDate, 1));
-  const prevNW     = historicalTotalNetWorth(netWorthHistory?.[prevKey]);
-  const delta      = prevNW != null ? totalBalance - prevNW : 0;
-  const pct        = prevNW != null && Math.abs(prevNW) >= 10000
-    ? Math.round(Math.abs(delta) / Math.abs(prevNW) * 100)
+  return _compareNetWorth(totalBalance, netWorthHistory, prevKey);
+}
+
+/** @param {number|null} current */
+function _compareNetWorth(current, history, prevMonth) {
+  const prev = historicalTotalNetWorth(history?.[prevMonth]);
+  const delta = current != null && prev != null ? current - prev : 0;
+  const pct = prev != null && Math.abs(prev) >= 10000
+    ? Math.round(Math.abs(delta) / Math.abs(prev) * 100)
     : 0;
-  return { current: totalBalance, prev: prevNW, delta, pct, prevMonth: prevKey };
+  return { current, prev, delta, pct, prevMonth };
 }
 
 
@@ -795,13 +801,14 @@ function _extraordinaryIncome(spending) {
  * @param {any} spending
  */
 function _payrollLoanOutflow(spending) {
-  const consignadoPrincipal = spending?.payroll?.fixed?.consignadoPrincipal ?? 0;
-  const consignadoSemComposicao = spending?.payroll?.fixed?.consignadoSemComposicao ?? 0;
+  const consignadoPrincipal = (spending?.payroll?.fixed?.consignadoPrincipal ?? 0) + (spending?.payroll?.loanPosted?.principal ?? 0);
+  const consignadoSemComposicao = (spending?.payroll?.fixed?.consignadoSemComposicao ?? 0) + (spending?.payroll?.loanPosted?.unknown ?? 0);
   return { consignadoPrincipal, consignadoSemComposicao, loanOutflow: consignadoPrincipal + consignadoSemComposicao };
 }
 
-/** Aportes que a taxa de poupança conta: os do pilar mais a previdência de folha extraordinária,
- * que o pilar Investimentos não mede mas é dinheiro guardado. @param {any} spending */
+/** Tudo o que foi guardado: os aportes dos pilares mais a previdência de folha extraordinária,
+ * que o pilar Investimentos não mede. Entra na poupança e na taxa com o holerite, cuja base também
+ * a soma. @param {any} spending */
 function _savedContributions(spending) {
   return _netContributions(spending) + (spending?.investimento?.payrollExtraordinary ?? 0);
 }
@@ -822,6 +829,18 @@ function _payrollSavingsFromReport(report, fallback = null) {
     total: (parts.patrocinadora ?? 0) + (parts.fgts ?? 0),
     extraordinaryInvestment: report.payroll.extraordinaryInvestment ?? 0,
   };
+}
+
+/** Ajuste econômico das despesas do caixa por grupo, para o fluxo do Dashboard.
+ * @param {Map<string, number>} expenseOffsets @param {{id: string, grpId: string}[]} rows */
+function _payrollExpenseOffsets(expenseOffsets, rows) {
+  /** @type {Map<string, number>} */
+  const byGroup = new Map();
+  for (const row of rows) {
+    const amount = expenseOffsets.get(row.id) ?? 0;
+    if (amount) byGroup.set(row.grpId, (byGroup.get(row.grpId) ?? 0) + amount);
+  }
+  return [...byGroup].map(([groupId, amount]) => ({ groupId, amount }));
 }
 
 /**
@@ -855,6 +874,8 @@ function _monthResultSummary({ incomeBasis, expenses, spending }) {
   // em andamento. Payload antigo sem `resultReceived` cai na base ajustada.
   const income = spending?.income?.resultReceived ?? spending?.income?.received ?? incomeBasis ?? 0;
   const expense = expenses?.total ?? 0;
+  /** @type {{groupId: string, amount: number}[]|undefined} */
+  const expenseOffsets = spending?.payroll?.expenseOffsets;
   const result = income - expense;
   // Aportes LÍQUIDOS (resgate abate). `contributions` zera o negativo porque a
   // barra do Plano não desenha retirada; valor e taxa desta linha não podem
@@ -869,6 +890,7 @@ function _monthResultSummary({ incomeBasis, expenses, spending }) {
   return {
     income,
     expense,
+    ...(expenseOffsets?.length ? { expenseOffsets } : {}),
     result,
     // O rótulo da tela diz "com o holerite" só quando ele mexeu na receita ou na despesa.
     payslipInResult: income !== (spending?.income?.receivedRaw ?? income)
@@ -1089,8 +1111,9 @@ function buildAllocationSummary(spending, { isCurrentMonth = false, scheduledByZ
   };
 }
 
-// Taxa de poupança no sentido Ramit: aportes reais (Investimentos + Economias)
-// como fração da receita-base do mês. Em mês fechado a base é a receita recebida;
+// Taxa de aporte: aportes líquidos dos pilares Investimentos e Reserva como fração
+// da receita-base do mês. A base não tem a renda extraordinária, então o numerador
+// não leva a previdência do 13º, férias ou PLR: ela é mostrada à parte. Em mês fechado a base é a receita recebida;
 // no mês em andamento é a maior entre a orçada e a recebida + agendada — evita a
 // distorção de "receita recebida − despesas" quando o salário ainda não caiu.
 // Mesma definição usada no dashboard. Recebe o objeto de
@@ -1098,8 +1121,7 @@ function buildAllocationSummary(spending, { isCurrentMonth = false, scheduledByZ
 function computeSavingsRate(report) {
   const effective = report?.income?.effective ?? 0;
   if (effective <= 0) return null;
-  const saved = _savedContributions(report);
-  return Math.round(saved / effective * 100);
+  return Math.round(_netContributions(report) / effective * 100);
 }
 
 // Taxa de poupança COM A FOLHA: soma ao numerador e ao denominador só o que o EMPREGADOR aportou e o
@@ -2246,7 +2268,7 @@ function _buildMonthlySpendingReport(db, year, month, monthStr, scheduledIncome 
       payslips: payslipList,
       month: monthStr,
       employer: payslips ? _employerOf(payslips, monthStr) : null,
-      ...(payslipList.length ? _budgetedLoans(db, startDate, activityEndDate) : {}),
+      loanPayments: payslipList.length ? _readLoanPayments(db, flowWindow) : [],
       incomeCredits: payslipList.length ? _incomeCredits(db, startDate, activityEndDate) : [],
       // Destino de cada desconto de previdência: o vínculo por código e as contas configuradas com
       // papel `previdencia`. Só um aporte lançado NA MESMA conta pode ser o mesmo dinheiro da folha.
@@ -2257,6 +2279,7 @@ function _buildMonthlySpendingReport(db, year, month, monthStr, scheduledIncome 
         ? _loanCorrectionCharges(db, { from: startDate, to: activityEndDate }, conditionsDoc, loanContracts)
         : new Map(),
     });
+    for (const [id, amount] of payroll.expenseOffsets) spentMap.set(id, (spentMap.get(id) ?? 0) + amount);
     // A previdência do participante só entra no pilar Investimentos se o aporte ainda não estiver
     // registrado como transferência NA CONTA comparada: lançar e somar a folha contava duas vezes,
     // mas um aporte de valor igual em outra conta não é o mesmo dinheiro. O pilar mede só a folha
@@ -2312,7 +2335,7 @@ function _buildMonthlySpendingReport(db, year, month, monthStr, scheduledIncome 
       // a difference the cut creates on purpose.
       if (snapshotAvailable && row.netActivity != null && !partial) {
         // O Actual soma o saldo inicial na atividade da categoria; o relatório, não.
-        const ledger = rawActivity + (openingMap.get(row.id) || 0);
+        const ledger = rawActivity + (openingMap.get(row.id) || 0) - (payroll.expenseOffsets.get(row.id) ?? 0);
         const sqlNetActivity = row.is_income ? ledger : -ledger;
         if (Math.abs(row.netActivity - sqlNetActivity) > 1) {
           reconciliationWarnings.push({
@@ -2730,7 +2753,9 @@ function _buildMonthlySpendingReport(db, year, month, monthStr, scheduledIncome 
         regularInvestment: payroll.regularInvestment,
         extraordinaryInvestment: payroll.extraordinaryInvestment,
         investmentItems: payroll.investmentItems,
-        skippedLoanAccounts: payroll.skippedLoanAccounts,
+        skippedLoanAccounts: payroll.skippedLoanAccounts, loanPosted: payroll.loanPosted,
+        ...(annualFacts ? { loanTransferOffsets: payroll.loanTransferOffsets } : {}),
+        ...(payroll.expenseOffsets.size ? { expenseOffsets: _payrollExpenseOffsets(payroll.expenseOffsets, budgetedRows) } : {}),
       },
     };
     if (extraordinaryYear && payslips) {
@@ -2801,37 +2826,14 @@ function _hasCredited(payslipList, monthStr, tipo) {
   return payslipList.some(p => p.tipo === tipo && payslipCreditMonth(p) === monthStr);
 }
 
-/** Contas de consignado (vinculadas na folha) que já têm lançamento CATEGORIZADO no orçamento no
- * período, e o líquido lançado em cada uma, em centavos: a saída soma, o estorno abate, nunca
- * negativo. A parte da folha delas seria contada duas vezes. Banco sem `transfer_acct` não tem
- * como saber. */
-function _budgetedLoans(db, startDate, endDate) {
-  let rows = [];
+/** Lançamentos disponíveis para a conciliação da parcela do holerite. */
+function _readLoanPayments(db, window) {
   try {
-    rows = db.prepare(`
-      SELECT p.transfer_acct AS acct, -SUM(t.amount) AS amount
-      FROM transactions t
-      JOIN accounts a ON a.id = t.acct
-      JOIN payees p ON p.id = t.description
-      WHERE t.tombstone = 0 AND a.tombstone = 0 AND a.offbudget = 0
-        AND (t.isParent IS NULL OR t.isParent = 0)
-        AND t.category IS NOT NULL AND t.category <> ''
-        AND p.transfer_acct IS NOT NULL AND p.transfer_acct <> ''
-        AND t.date >= ? AND t.date < ?
-      GROUP BY p.transfer_acct
-    `).all(startDate, endDate);
-  } catch {
-    rows = [];
+    return loanPaymentCandidates(db, window);
+  } catch (error) {
+    warn(`⚠️ Lançamentos de consignado indisponíveis: ${errMsg(error)}`);
+    return [];
   }
-  return {
-    budgetedLoanAccounts: new Set(rows.map(row => row.acct)),
-    budgetedLoanAmounts: new Map(rows.map(row => [row.acct, Math.max(0, row.amount)])),
-  };
-}
-
-/** Só as contas de `_budgetedLoans`. */
-function _budgetedLoanAccounts(db, startDate, endDate) {
-  return _budgetedLoans(db, startDate, endDate).budgetedLoanAccounts;
 }
 
 /** Créditos que entraram em categoria de RENDA no período, um por lançamento, no mesmo
@@ -3441,7 +3443,7 @@ module.exports = {
   readTransactionNotes,
   fetchNoteRows,
   fetchNoteRow,
-  _budgetedLoanAccounts,
+  _loanCorrectionCharges,
   computeEffectiveIncome,
   buildAllocationSummary,
   computeSavingsRate,

@@ -92,7 +92,11 @@ function createFormatters(context) {
     fmtAcct: (v, accountName) => isUSDAccount(accountName)
       ? '$' + (Math.abs(v) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
       : c.fmtBRL(v),
-    fmtD: iso => c.fmtDayMonth(iso),
+    fmtD: d => {
+      const s = String(d);
+      const iso = /^\d{8}$/.test(s) ? `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}` : s;
+      return c.fmtDayMonth(iso);
+    },
     formatDate: iso => new Date(iso + 'T12:00:00').toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }),
     dateShort: iso => c.fmtDayMonth(iso),
     isoDayMonth: iso => c.fmtDayMonth(iso),
@@ -1229,7 +1233,8 @@ const DESTINO_LEGEND_MAX = 6;
 // barra reparte só o positivo (`base`) e a nota nomeia o resto, de modo que
 // base + negativos = `net` = o total do hero. Grupo técnico (Xfers) fica fora.
 /**
- * @param {Array<{name:string,total:number}>|undefined} groups
+ * @param {Array<{name:string,total:number,own?:boolean}>|undefined} groups `own`: nunca entra em
+ *   "outros grupos"
  * @param {(key: string, legacy: string, values?: Record<string, any>) => string} [tr]
  */
 function destinoSplit(groups, tr = _legacyTr) {
@@ -1238,8 +1243,8 @@ function destinoSplit(groups, tr = _legacyTr) {
   const negative = operational.filter(g => g.total < 0);
   const base = positive.reduce((sum, g) => sum + g.total, 0);
   const net = operational.reduce((sum, g) => sum + g.total, 0);
-  const shown = positive.slice(0, DESTINO_LEGEND_MAX);
-  const rest = positive.slice(DESTINO_LEGEND_MAX);
+  const shown = positive.filter((g, i) => i < DESTINO_LEGEND_MAX || g.own);
+  const rest = positive.filter(g => !shown.includes(g));
   const restTotal = rest.reduce((sum, g) => sum + g.total, 0);
   const restLegacy = `${rest.length} ${rest.length === 1 ? 'outro grupo' : 'outros grupos'}`;
   const restLabel = tr === _legacyTr ? restLegacy : tr('destino.rest', restLegacy, { count: rest.length });
@@ -1251,7 +1256,7 @@ function destinoSplit(groups, tr = _legacyTr) {
   return { positive, negative, base, net, shown, rest, restTotal, restLabel, share };
 }
 
-/** Linhas de texto puro do Destino, com a mesma nota do HTML. @param {Array<{name:string,total:number}>|undefined} groups @param {string} periodPhrase @param {any} [context] */
+/** Linhas de texto puro do Destino, com a mesma nota do HTML. @param {Array<{name:string,total:number,own?:boolean}>|undefined} groups @param {string} periodPhrase @param {any} [context] */
 function destinoTextLines(groups, periodPhrase, context = null) {
   const tr = _nsTr(context, 'email');
   const local = createFormatters(context);

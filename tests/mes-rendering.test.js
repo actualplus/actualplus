@@ -1,7 +1,7 @@
 'use strict';
 require('./_setup');
 
-const { test } = require('node:test');
+const { mock, test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -13,6 +13,9 @@ const path = require('node:path');
 // relatorios-rendering.test.js, sobre um harness clonado.
 const { loadMes } = require('./_mes-harness.js');
 const { semNbsp } = require('./_web-harness.js');
+
+// Data de referência fixa: o texto mostra o ano quando ele difere do corrente.
+mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 30, 12) });
 
 function parseAttributes(source) {
   return Object.fromEntries([...source.matchAll(/([\w:-]+)(?:="([^"]*)")?/g)]
@@ -171,6 +174,27 @@ test('Destino com folha: colunas na base do resultado e nota vira ícone ao lado
     '<h2 class="rpt-title dash-summary-title"[^>]*>Resumo</h2>'
     + '<span class="dash-sum-info"><span class="rpt-info" role="img" data-tooltip="' + nota + '" aria-label="Base do resultado com o holerite">'),
   'o ⓘ fica logo após o título no cabeçalho (e vai ao canto direito no telefone)');
+});
+
+test('Destino por grupos abate do grupo o consignado que a folha já conta', () => {
+  const { api } = loadMes();
+  const destino = new DestinoHost();
+  api.render({ destino, resumo: { innerHTML: '', hidden: true } }, {
+    expenseFlow: {
+      income: [{ source: 'Salário', account: 'Banco', value: 650000 }],
+      spending: [{ account: 'Banco', group: 'Moradia', groupId: 'g-fix', value: 400000 }],
+      totals: { income: 650000, expense: 400000 },
+    },
+  }, { month: '2026-09', regime: 'closed', monthResult: {
+    income: 750000, expense: 300000, result: 450000, savings: 0, cash: 350000, aportes: 0,
+    payroll: { patrocinadora: 0, fgts: 0, total: 0 },
+    expenseOffsets: [{ groupId: 'g-fix', amount: 100000 }],
+  } });
+
+  const html = semNbsp(destino.innerHTML);
+  assert.match(html, /R\$ 3\.000,00/);
+  assert.doesNotMatch(html, /Voltou mais do que se gastou/);
+  assert.doesNotMatch(html, /R\$ 4\.000,00/);
 });
 
 test('Resumo sem ajuste da folha não mostra o ícone de informação', () => {

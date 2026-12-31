@@ -12,6 +12,7 @@ const {
   shouldSendMorningBriefing,
   markMorningBriefingSent,
   markWeeklyReportSent,
+  shouldSendDailyEmail,
   markDailyEmailSent,
   isBankQuietHours,
   isLlmBackingOff,
@@ -607,6 +608,36 @@ test('isReportLate: Agenda pela 1ª janela, Resumo diário pela última', t => {
 
   config.daemon.syncWindows = [];
   assert.equal(isReportLate('night', at('22:10')), false, 'sem janelas, vale o default (22h)');
+});
+
+test('shouldSendDailyEmail: segue a última janela configurada e sai uma vez por dia', t => {
+  const original = config.daemon.syncWindows;
+  state.saveState({ lastDailyEmail: null });
+  t.after(() => {
+    config.daemon.syncWindows = original;
+    state.saveState({ lastDailyEmail: null });
+    t.mock.timers.reset();
+  });
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-09-30T18:59:00') });
+  const at = (/** @type {string} */ iso) => t.mock.timers.setTime(new Date(iso).getTime());
+
+  config.daemon.syncWindows = [7, 13, 19];
+  assert.equal(shouldSendDailyEmail(), false, 'antes da última janela (19h) não sai');
+  at('2026-09-30T19:00:00');
+  assert.equal(shouldSendDailyEmail(), true, 'na última janela configurada (19h) sai');
+  markDailyEmailSent();
+  at('2026-09-30T19:10:00');
+  assert.equal(shouldSendDailyEmail(), false, 'não repete no mesmo dia');
+  at('2026-10-01T19:00:00');
+  assert.equal(shouldSendDailyEmail(), true, 'volta a sair no dia seguinte');
+
+  // Padrão [7, 13, 19, 22]: continua às 22h, não às 21h.
+  state.saveState({ lastDailyEmail: null });
+  config.daemon.syncWindows = [7, 13, 19, 22];
+  at('2026-10-02T21:59:00');
+  assert.equal(shouldSendDailyEmail(), false, 'no padrão, 21:59 ainda não é a última janela');
+  at('2026-10-02T22:00:00');
+  assert.equal(shouldSendDailyEmail(), true, 'no padrão, sai às 22h');
 });
 
 test('computeMissedReports: sem lacuna quando enviou ontem', () => {

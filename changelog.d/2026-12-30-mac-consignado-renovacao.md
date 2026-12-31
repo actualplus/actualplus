@@ -1,0 +1,1 @@
+- No mês de renovação do consignado, a parcela conta uma vez na despesa: débitos lançados em categoria de despesa são somados no mês, em qualquer dia e com qualquer descrição, até o valor da parcela, e o crédito da renovação fica separado.

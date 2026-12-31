@@ -1,7 +1,7 @@
 'use strict';
 require('./_setup');
 
-const { test } = require('node:test');
+const { mock, test } = require('node:test');
 const assert = require('node:assert/strict');
 const {
   creditAttentionView, agendaHorizon, agendaTotals, agendaTodayOrder,
@@ -10,6 +10,9 @@ const {
   monthResultView, monthResultLabel, monthResultTip, recentTransactions, folgaView,
 } = require('../web/dashboard-model.js');
 const { semNbsp } = require('./_web-harness.js');
+
+// Data de referência fixa: o texto mostra o ano quando ele difere do corrente.
+mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 30, 12) });
 
 test('crédito acaba: a data fica no aviso e o tooltip só explica', () => {
   const view = creditEndView({ date: '2026-10-12', exhausted: false, disponivel: 240030 });

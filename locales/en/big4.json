@@ -83,8 +83,8 @@
     "emergencyTitle": "Emergency fund",
     "readyPill": "Ready",
     "buildingPill": "Building",
-    "detail": "{{balance}} of {{target}} · {{pct}}% of target ({{months}}× average spending · {{window}}: {{average}}/month) · {{name}}",
-    "text": "Emergency fund: {{coverage}} ({{pct}}% of target).",
+    "detail": "{{balance}} of {{target}} · {{pct}}% of the target in months of spending ({{months}}× average spending · {{window}}: {{average}}/month) · {{name}}",
+    "text": "Emergency fund: {{coverage}} ({{pct}}% of the target in months of spending).",
     "textReady": "Emergency fund complete.",
     "textCoveredByBalance": "The balance covers the target; {{liquidity}}.",
     "textBuilding": "Emergency fund building — {{amount}} short ({{months}})."

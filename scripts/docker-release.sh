@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Completa a release de uma tag: acrescenta às notas a versão do Actual Budget
-# exigida e anexa os compose com a versão da release como padrão.
+# exigida, anexa os compose com a versão da release como padrão e, só depois e
+# só se a tag for a maior, marca a release como Latest.
 #   scripts/docker-release.sh v<versão>
 set -euo pipefail
 
@@ -34,3 +35,9 @@ for name in compose.yaml compose.simples.yaml compose.completo.yaml; do
   files+=("$out/$name")
 done
 gh release upload "$tag" "${files[@]}" --clobber
+
+decision="$(cd "$root" && scripts/docker-maior-tag.sh "$tag")"
+echo "$decision"
+if [ "$decision" = latest=true ]; then
+  gh release edit "$tag" --latest
+fi

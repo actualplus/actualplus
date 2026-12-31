@@ -64,7 +64,7 @@ const {
   fetchMonthlySpendingReport,
   fetchAvgMonthlySpending,
   computeReserveHealth,
-  buildNetWorthSnapshot,
+  buildClosedNetWorthSnapshot,
   shutdown,
   computePredictiveAlerts,
   computeEnvelopePredictiveAlerts,
@@ -195,13 +195,14 @@ function _reconcileAlertHistory(/** @type {any} */ ctx) {
 
 /** Publicação de relatório por e-mail. A chave inclui a data: reenvio no mesmo
  * dia atualiza a linha; a edição do dia seguinte é outro evento. */
-function _recordReportEmail(/** @type {string} */ id, /** @type {{date?: string, href?: string}} */ opts = {}) {
+function _recordReportEmail(/** @type {string} */ id, /** @type {{date?: string, href?: string, pillars?: any}} */ opts = {}) {
   try {
     notificationHistory.record({
       ...notificationEvents.reportEvent(id, {
         context: _alertContext(),
         date: opts.date ?? todayStr(),
         href: opts.href,
+        pillars: opts.pillars,
       }),
       channel: 'email',
     });
@@ -338,7 +339,7 @@ async function sendBig4ReportEmail(budgetContextByMonth = null, monthStr = _last
     log('📧 [dry-run] Relatório Plano Consciente não enviado.');
   } else {
     await sendBig4Report(config.email, { ...big4History, reserveHealth }, emailLocaleContext());
-    _recordReportEmail('big4', { date: monthStr });
+    _recordReportEmail('big4', { date: monthStr, pillars: big4History.history?.at(-1) });
   }
 }
 
@@ -2293,10 +2294,14 @@ async function _sendExecutiveEmail(ctx, reportMonthStr, period) {
     _attachMonthlyExtras(reportData, extras);
     reportData.goalProgress = extras.goalProgress;
     reportData.savingsGoalProgress = extras.savingsGoalProgress;
-    const balances = through ? await fetchBalances(through) : ctx.onBudgetBalances;
-    const ptax = through ? indicators.dolarPtax({ document: reportData.mercado })?.value : _ptaxAtual(ctx);
-    reportData.netWorth = buildNetWorthSnapshot(balances, through ? {} : ctx.offBudgetBalances,
-      ctx.netWorthHistory, through || new Date(), { ptax });
+  }
+  try {
+    const ptax = through ? indicators.dolarPtax({ document: reportData.mercado })?.value
+      : _ptaxAtual(ctx);
+    reportData.netWorth = buildClosedNetWorthSnapshot(ctx.netWorthHistory, reportMonthStr, ptax);
+  } catch (e) {
+    warn(`⚠️  Patrimônio do Executivo indisponível: ${errMsg(e)}`);
+    reportData.netWorth = null;
   }
   reportData.reading = await _executiveReading(ctx, reportData);
   if (DRY_RUN) {
@@ -2306,7 +2311,7 @@ async function _sendExecutiveEmail(ctx, reportMonthStr, period) {
   await sendExecutiveReport(config.email, reportData, emailLocaleContext());
   if (period) markReportPeriodSent('monthly', period);
   _emailSent(ctx, 'monthly');
-  _recordReportEmail('monthly', { date: reportMonthStr });
+  _recordReportEmail('monthly', { date: reportMonthStr, pillars: reportData.big4 });
 }
 
 async function doExecutiveReport(ctx) {
@@ -2679,7 +2684,7 @@ const PHASES = [
   { name: 'savingsRate',        fn: doSavingsRate,        requires: ['onBudgetBalances'],   provides: ['savingsRate'] },
   { name: 'forwardLooking',  fn: doForwardLooking,  requires: ['budgetMonth', 'monthlyExtras'],          provides: ['debtTimeline', 'cashFlowPivots', 'incomeTarget', 'incomeBreakdown'] },
   { name: 'morningBriefing', fn: doMorningBriefing, requires: ['scheduleInfo', 'overdueSchedules', 'dailyBudget', 'overdraftAccounts', 'creditCardAccounts', 'predictiveAlerts', 'overBudget', 'closedBillCards'], provides: [] },
-  { name: 'executiveReport', fn: doExecutiveReport, requires: ['monthlyExtras', 'onBudgetBalances', 'offBudgetBalances', 'netWorthHistory'], provides: [] },
+  { name: 'executiveReport', fn: doExecutiveReport, requires: ['monthlyExtras', 'netWorthHistory'], provides: [] },
   { name: 'dailyImportReconcile', fn: doDailyImportReconcile, requires: ['bankSync'],                  provides: ['importIntegrityExternal'] },
   { name: 'capturaSemPar',   fn: doCapturaSemPar,   requires: ['bankSync'],                           provides: ['capturaSemPar'] },
   { name: 'meliProposals',  fn: doMeliProposals,   requires: ['bankSync'],                           provides: [] },

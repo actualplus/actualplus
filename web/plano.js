@@ -698,7 +698,10 @@ function _drawBig4HistoryChart(historyData, visiblePillars, canvas, gen) {
               if (!pillarDef) return ctx.dataset.label + ': ' + percent(ctx.raw);
               var pillar = m[pillarDef.key];
               if (!pillar) return ctx.dataset.label + ': —';
-              if (pillar.ok == null) return ctx.dataset.label + ': ' + percent(pillar.pct) + (m.partial ? tr('history.partial') : '');
+              if (!context.fmt.isJudgedPillar(pillarDef.key, pillar)) {
+                const status = pillar.ok == null ? '' : ' · ' + context.t('common:pillars.noScheduledContribution');
+                return ctx.dataset.label + ': ' + percent(pillar.pct) + status + (m.partial ? tr('history.partial') : '');
+              }
               return tr('history.rule', { label: ctx.dataset.label, percent: percent(pillar.pct),
                 kind: tr(pillarDef.key === 'fixed' || pillarDef.key === 'guiltFree' ? 'cap.label' : 'target.label'),
                 operator: pillarDef.key === 'fixed' || pillarDef.key === 'guiltFree' ? '≤' : '≥',

@@ -15,3 +15,22 @@ test('sete e-mails ficam abaixo de 90 KB de HTML com a fonte embutida', () => {
     assert.ok(kb <= 90, `${reportName}: ${kb.toFixed(1)} KB de HTML`);
   }
 });
+
+test('Revisão anual cheia tem teto próprio de 200 KB com a fonte e todas as categorias', () => {
+  const { buildAnnualReviewDocument } = require('../email/annual-review.js');
+  const { annualReviewFixture } = require('./_annual-review-fixture.js');
+  const summary = annualReviewFixture();
+  const { html, text } = buildAnnualReviewDocument(summary);
+  const bytes = Buffer.byteLength(html);
+  assert.ok(bytes <= 200 * 1024, `Revisão anual: ${bytes} bytes`);
+  assert.match(html, /@font-face/);
+  const maxAmount = /R\$\u00a09\.999\.999,99/;
+  assert.match(html, maxAmount);
+  assert.match(text, maxAmount);
+  for (const group of summary.expenses.groups) {
+    for (const row of group.categories) {
+      assert.ok(html.includes(row.name), row.name);
+      assert.ok(text.includes(row.name), row.name);
+    }
+  }
+});

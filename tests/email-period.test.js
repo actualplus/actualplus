@@ -1,11 +1,14 @@
 'use strict';
 require('./_setup');
 
-const { test } = require('node:test');
+const { mock, test } = require('node:test');
 const assert   = require('node:assert/strict');
 
 const { buildPeriodEmailHtml, buildPeriodEmailDocument, weeklyReadingFacts, _topDriver, _importIntegrityLines, _hasImportIntegrityFindings, IMPORT_INTEGRITY_MAX_LINES } = require('../email/period.js');
 const { getTheme, fmt } = require('../email/theme.js');
+
+// Data de referência fixa: o texto mostra o ano quando ele difere do corrente.
+mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 30, 12) });
 
 const theme = getTheme();
 

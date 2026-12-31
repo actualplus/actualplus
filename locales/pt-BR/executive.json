@@ -12,6 +12,15 @@
     "summary": "{{ok}}/{{total}} pilares em dia{{off}}{{tail}}.",
     "off": " — fora: {{names}}"
   },
+  "workTrips": {
+    "title": "Viagens a trabalho",
+    "allowance": "Diárias recebidas",
+    "reimbursement": "Reembolso de transporte",
+    "expense": "Gasto nas viagens (bruto)",
+    "surplus": "Sobrou para você",
+    "deficit": "Saiu do seu bolso",
+    "yearToDate": "No ano até aqui"
+  },
   "sections": {
     "plan": "Plano Consciente",
     "balances": "Saldos",
@@ -37,15 +46,18 @@
     "out": "Resgates",
     "net": "Aporte líquido do mês",
     "cash": "Caixa no fechamento",
-    "investments": "Investimentos — crescimento (ações/ETFs)",
-    "savings": "Reserva de emergência"
+    "investments": "Investimentos — crescimento",
+    "savings": "Reserva de emergência",
+    "payslip": "Aporte pelo holerite",
+    "payslipText": "Do aporte em Investimentos, {{amount}} pelo holerite.",
+    "extraordinaryText": "Fora do aporte líquido e da taxa: {{amount}} de previdência do 13º, férias ou PLR."
   },
   "alerts": {
     "negative": "Mês fechou no negativo: {{amount}}",
     "fixedCritical": "Razão fixos/receita (média 3m) em {{pct}}% — crítico (alvo ≤ {{target}}%)",
     "fixedAbove": "Razão fixos/receita (média 3m) em {{pct}}% — acima do alvo configurado (≤ {{target}}%)",
-    "reserve": "Reserva de emergência em {{coverage}} — foco aqui antes de escalar Investimentos",
-    "reserveCoveredByBalance": "Reserva de emergência em {{coverage}} de saldo, com {{liquidity}} — confirme antes de escalar Investimentos",
+    "reserve": "Reserva de emergência em {{coverage}} de despesa — foco aqui antes de escalar Investimentos",
+    "reserveCoveredByBalance": "Reserva de emergência em {{coverage}} de despesa, com {{liquidity}} — confirme antes de escalar Investimentos",
     "liquidityUnconfirmed": "liquidez não confirmada",
     "investmentWithdrawal": "Investimentos: resgate líquido de {{amount}} — capital de crescimento consumido no mês",
     "savingsWithdrawal": "Reserva: {{amount}} resgatado no mês — confirme se foi emergência ou uso já agendado",
@@ -67,7 +79,8 @@
     "lineChange": ", {{change}}"
   },
   "goals": {
-    "label": "Patrimônio-alvo — {{name}}"
+    "label": "Patrimônio-alvo — {{name}}",
+    "reserveLabel": "Reserva · meta de saldo definida por você — {{name}}"
   },
   "hero": {
     "context": "Receita {{income}} · Despesas {{expenses}}{{cashDrain}}",
@@ -78,22 +91,26 @@
   "kpi": {
     "savings": "Taxa de aporte",
     "noIncome": "sem receita no mês",
-    "savingsHint": "aportes / receita · alvo {{target}}",
+    "savingsHint": "aportes / receita-base · alvo {{target}}",
     "netWorth": "Patrimônio",
-    "netWorthDelta": "{{sign}}{{amount}} ({{sign}}{{pct}}% vs {{month}})",
-    "noHistory": "sem histórico anterior"
+    "netWorthDelta": "{{sign}}{{amount}} ({{pctSign}}{{pct}}% vs {{month}})",
+    "netWorthDeltaAmount": "{{sign}}{{amount}} (vs {{month}})",
+    "netWorthEntrants": "{{change}}. A variação desconta os saldos iniciais de novos ativos. Dívidas novas partem de zero",
+    "netWorthUnquoted": "Há conta em dólar sem cotação. Variação em reais: {{change}}",
+    "noHistory": "sem histórico para comparar"
   },
   "priorities": {
     "none": "Nenhuma prioridade crítica neste fechamento."
   },
   "destino": {
-    "period": "no mês"
+    "period": "no mês",
+    "payslip": "Descontos do holerite"
   },
   "reading": {
     "title": "Leitura do mês"
   },
   "footer": {
-    "retroactive": "Relatório retroativo — patrimônio-alvo de Investimentos e variação de patrimônio omitidas por falta de snapshot histórico de saldo.",
+    "retroactive": "Relatório retroativo. Patrimônio inclui imóvel e financiamento.",
     "netWorth": "Patrimônio inclui imóvel e financiamento."
   },
   "text": {
@@ -104,7 +121,7 @@
     "income": "Receita: {{amount}}.",
     "expenses": "Despesas: {{amount}}.",
     "savingsNoIncome": "Taxa de aporte: sem receita no mês.",
-    "savingsRate": "Taxa de aporte: {{rate}}% da receita (aportes em Investimentos e Reserva).",
+    "savingsRate": "Taxa de aporte: {{rate}}% da receita-base (Investimentos e Reserva, sem o 13º).",
     "noPlan": "Sem leitura do Plano Consciente para este fechamento.",
     "goalLine": "{{name}}: {{pct}}% — {{current}} de {{target}}.",
     "noGoals": "Sem patrimônio-alvo configurado para este fechamento.",
@@ -112,15 +129,19 @@
     "savings": "Reserva: saldo {{balance}}, aporte líquido do mês {{net}}.",
     "investments": "Investimentos: saldo {{balance}}, aporte líquido do mês {{net}}.",
     "links": "Links",
-    "noLinks": "Nenhum link configurado."
+    "noLinks": "Nenhum link configurado.",
+    "netWorthChange": "Variação do patrimônio: {{change}}.",
+    "netWorthUnquoted": "Patrimônio: há conta em dólar sem cotação."
   },
   "facts": {
-    "netWorth": "Patrimônio: {{sign}}{{amount}} ({{sign}}{{pct}}% vs {{month}}).",
     "incomeSource": "Receita de {{name}}: {{amount}}.",
     "cashDrain": "Saída de caixa do mês: {{amount}}.",
     "month": "Mês",
     "monthLine": "{{month}} {{year}} (fechado)",
     "complement": "Complemento",
     "overdraft": "Cheque especial (mudança no mês)"
+  },
+  "payslip": {
+    "line": "Do holerite: {{income}} na receita e {{expenses}} na despesa."
   }
 }

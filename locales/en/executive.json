@@ -12,6 +12,15 @@
     "summary": "{{ok}}/{{total}} pillars on track{{off}}{{tail}}.",
     "off": " — off: {{names}}"
   },
+  "workTrips": {
+    "title": "Work trips",
+    "allowance": "Per diem received",
+    "reimbursement": "Transport reimbursement",
+    "expense": "Gross trip spending",
+    "surplus": "Left over",
+    "deficit": "You paid out of pocket",
+    "yearToDate": "Year to date"
+  },
   "sections": {
     "plan": "Conscious Plan",
     "balances": "Balances",
@@ -37,15 +46,18 @@
     "out": "Withdrawals",
     "net": "Net contribution for the month",
     "cash": "Cash at close",
-    "investments": "Investments — growth (stocks/ETFs)",
-    "savings": "Emergency fund (government bonds)"
+    "investments": "Investments — growth",
+    "savings": "Emergency fund",
+    "payslip": "Contribution through payslip",
+    "payslipText": "Of the Investments contribution, {{amount}} came through the payslip.",
+    "extraordinaryText": "Outside the net contribution and the rate: {{amount}} of pension from the 13th salary, vacation or profit sharing."
   },
   "alerts": {
     "negative": "Month closed negative: {{amount}}",
     "fixedCritical": "Fixed/revenue ratio (3m average) at {{pct}}% — critical (target ≤ {{target}}%)",
     "fixedAbove": "Fixed/revenue ratio (3m average) at {{pct}}% — above the configured target (≤ {{target}}%)",
-    "reserve": "Emergency fund at {{coverage}} — focus here before scaling Investments",
-    "reserveCoveredByBalance": "Emergency fund with {{coverage}} in balance, with {{liquidity}} — confirm before scaling Investments",
+    "reserve": "Emergency fund at {{coverage}} of spending — focus here before scaling Investments",
+    "reserveCoveredByBalance": "Emergency fund at {{coverage}} of spending, with {{liquidity}} — confirm before scaling Investments",
     "liquidityUnconfirmed": "liquidity not confirmed",
     "investmentWithdrawal": "Investments: net withdrawal of {{amount}} — growth capital consumed this month",
     "savingsWithdrawal": "Emergency fund: {{amount}} withdrawn this month — confirm it was an emergency or an already scheduled use",
@@ -66,7 +78,8 @@
     "lineChange": ", {{change}}"
   },
   "goals": {
-    "label": "Target balance — {{name}}"
+    "label": "Target balance — {{name}}",
+    "reserveLabel": "Emergency fund · target balance you set — {{name}}"
   },
   "hero": {
     "context": "Income {{income}} · Expenses {{expenses}}{{cashDrain}}",
@@ -77,22 +90,26 @@
   "kpi": {
     "savings": "Contribution rate",
     "noIncome": "no income this month",
-    "savingsHint": "contributions / income · target {{target}}",
+    "savingsHint": "contributions / base income · target {{target}}",
     "netWorth": "Net worth",
-    "netWorthDelta": "{{sign}}{{amount}} ({{sign}}{{pct}}% vs {{month}})",
-    "noHistory": "no previous history"
+    "netWorthDelta": "{{sign}}{{amount}} ({{pctSign}}{{pct}}% vs {{month}})",
+    "netWorthDeltaAmount": "{{sign}}{{amount}} (vs {{month}})",
+    "netWorthEntrants": "{{change}}. New assets’ starting balances are excluded from the change. New debts start at zero",
+    "netWorthUnquoted": "There is a dollar account without an exchange rate. Change in reais: {{change}}",
+    "noHistory": "no history to compare"
   },
   "priorities": {
     "none": "No critical priority in this close."
   },
   "destino": {
-    "period": "this month"
+    "period": "this month",
+    "payslip": "Payslip deductions"
   },
   "reading": {
     "title": "Monthly reading"
   },
   "footer": {
-    "retroactive": "Retroactive report — investments target balance and net worth change omitted for lack of a historical balance snapshot.",
+    "retroactive": "Retroactive report. Net worth includes property and financing.",
     "netWorth": "Net worth includes property and mortgage."
   },
   "text": {
@@ -103,7 +120,7 @@
     "income": "Income: {{amount}}.",
     "expenses": "Expenses: {{amount}}.",
     "savingsNoIncome": "Contribution rate: no income this month.",
-    "savingsRate": "Contribution rate: {{rate}}% of income (contributions to Investments and Emergency fund).",
+    "savingsRate": "Contribution rate: {{rate}}% of base income (Investments and Emergency fund, without the 13th salary).",
     "noPlan": "No Conscious Plan reading for this close.",
     "goalLine": "{{name}}: {{pct}}% — {{current}} of {{target}}.",
     "noGoals": "No target balance configured for this close.",
@@ -111,15 +128,19 @@
     "savings": "Emergency fund: balance {{balance}}, net contribution for the month {{net}}.",
     "investments": "Investments: balance {{balance}}, net contribution for the month {{net}}.",
     "links": "Links",
-    "noLinks": "No link configured."
+    "noLinks": "No link configured.",
+    "netWorthChange": "Net worth change: {{change}}.",
+    "netWorthUnquoted": "Net worth: there is a dollar account without an exchange rate."
   },
   "facts": {
-    "netWorth": "Net worth: {{sign}}{{amount}} ({{sign}}{{pct}}% vs {{month}}).",
     "incomeSource": "Income from {{name}}: {{amount}}.",
     "cashDrain": "Cash outflow for the month: {{amount}}.",
     "month": "Month",
     "monthLine": "{{month}} {{year}} (closed)",
     "complement": "Complement",
     "overdraft": "Overdraft (change this month)"
+  },
+  "payslip": {
+    "line": "From the payslip: {{income}} in income and {{expenses}} in expenses."
   }
 }

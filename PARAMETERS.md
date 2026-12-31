@@ -20,7 +20,7 @@ digita um valor novo.
 ## Índice
 
 - **Plano** — Plano Consciente · Quanto guardar, no total · Folga diária · Como projetar o futuro
-- **Contas e categorias** — Contas · Pilares · Receita · Aporte · Categorias especiais · Envelope
+- **Contas e categorias** — Contas · Pilares · Receita · Aporte · Viagens a trabalho · Categorias especiais · Envelope
 - **Automação** — Sincronização · Automação · Captura pelo iPhone
 - **Avisos** — Notificações · E-mail · Pushover · Web Push (PWA)
 - **Conexões** — Actual Budget · Pluggy · IA · CoinGecko
@@ -118,6 +118,15 @@ digita um valor novo.
 | `categorias.reserva` | ref | — | Categoria (no orçamento) que categoriza o aporte à conta de reserva. Antes ela herdava do nome da CONTA quando vazia, o que fazia renomear a conta mudar a categoria por tabela. Agora são chaves independentes: preencha as duas. **obrigatório** |
 | `categorias.investimento` | ref | — | Categoria (no orçamento) que categoriza o aporte à conta de Investimentos. É por ela que o sistema acha o AGENDAMENTO de aporte; o alvo mensal é o maior entre ele e o piso de Investimentos. **obrigatório** |
 
+### Viagens a trabalho
+
+*Categorias de viagens a trabalho* Escolha a categoria de receita das diárias e a de despesa dos gastos e reembolsos para mostrar o saldo das viagens no Executivo mensal.
+
+| Caminho | Tipo | Padrão | Descrição |
+|---|---|---|---|
+| `categorias.diariasViagem` | ref | — | Categoria em que você registra as diárias recebidas. |
+| `categorias.viagensTrabalho` | ref | — | Categoria em que você registra os gastos e recebe os reembolsos de transporte. |
+
 ### Categorias especiais
 
 *Categorias especiais* Categorias de transferência e dívida usadas pelo sistema.
@@ -147,7 +156,7 @@ digita um valor novo.
 
 | Caminho | Tipo | Padrão | Descrição |
 |---|---|---|---|
-| `daemon.syncWindows` | hours | `[7,13,19,22]` | Horas em que o Actual+ busca tudo: banco, orçamento e leituras. A primeira e a última têm novas tentativas automáticas. Informe as horas de 0 a 23 separadas por vírgula, por exemplo 7,13,19,22. |
+| `daemon.syncWindows` | hours | `[7,13,19,22]` | Horas em que o Actual+ busca tudo: banco, orçamento e leituras. A primeira janela envia a agenda do dia a partir das 7h e a última, o resumo diário, qualquer que seja o horário. A primeira e a última têm novas tentativas automáticas. Informe as horas de 0 a 23 separadas por vírgula, por exemplo 7,13,19,22. |
 | `daemon.lightSyncWindows` | hours | `[8,9,10,11,12,13,14,15,16,17,18]` | Atualizações rápidas nas horas informadas (0 a 23, separadas por vírgula): o Actual busca transações novas e avisa no celular. Não envia e-mail nem usa IA. Horário que também está na sincronização completa roda a completa. Lista vazia desliga. |
 
 ### Automação

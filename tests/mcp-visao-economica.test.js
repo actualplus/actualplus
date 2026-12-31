@@ -14,9 +14,8 @@ const { runTool } = require('../daemon/mcp-tool-calls.js');
 const { fakeSources } = require('./_mcp-fixture.js');
 const { fatosReais } = require('../daemon/pergunte-blocos.js');
 const { checkRealizedPayslipCredits } = require('../actual/holerite-conferencia.js');
-const { cashLoanPayments } = require('../actual/holerite-efeitos.js');
+const { loanPaymentCandidates } = require('../actual/consignado-lancado.js');
 const { fetchCashMonth } = require('../actual/cash-month.js');
-const { _budgetedLoanAccounts } = require('../actual/insights.js');
 const { actualBudget } = require('../config/config.js');
 
 const TOOL = 'comparar_orcado_previsto_realizado';
@@ -49,7 +48,7 @@ const CONTRATOS = { schemaVersion: 1, contas: { emp: { contrato: { numero: '1' }
 const EVIDENCIA = {
   contas: [{ id: 'prev', papel: 'previdencia', contrapartida: 0.5, contrapartidaTeto: null }],
   contractsDoc: CONTRATOS,
-  months: { [MES]: { budgetedLoanAccounts: [], aportes: [50000], investmentAccountId: 'prev' } },
+  months: { [MES]: { aportes: [50000], investmentAccountId: 'prev' } },
   fgtsStatement: {},
 };
 
@@ -155,14 +154,13 @@ test('consignado pago no caixa conta os encargos uma vez e exclui o principal', 
       ('pagamento', 'banco', 20260430, -80000, 'parcela', 'credor', 'contrapartida'),
       ('contrapartida', 'emp', 20260430, 80000, NULL, NULL, 'pagamento');`);
   const window = { from: 20260401, to: 20260501, openAccountsOnly: false };
-  const facts = { ...EVIDENCIA.months[MES], budgetedLoanAccounts: [..._budgetedLoanAccounts(db, window.from, window.to)],
-    cashLoanPayments: cashLoanPayments(db, window) };
+  const facts = { ...EVIDENCIA.months[MES], loanPayments: loanPaymentCandidates(db, window) };
   const caixa = { [MES]: fetchCashMonth(MES, new Date(2026, 4, 15), db) };
   const executar = contractsDoc => runTool(fontes({ caixa,
     evidencia: { ...EVIDENCIA, contractsDoc, months: { [MES]: facts } } }), TOOL, { de: MES, ate: MES, visao: 'ambas' });
 
-  assert.deepEqual(facts.budgetedLoanAccounts, ['emp']);
-  assert.deepEqual([...facts.cashLoanPayments], [['emp', 80000]]);
+  assert.deepEqual(facts.loanPayments, [{ id: 'pagamento', sourceAccountId: 'banco', accountId: 'emp', date: 20260430, amount: 80000,
+    expenseCategory: 'parcela', description: '' }]);
   const { rows: [abril] } = await executar(CONTRATOS);
   assert.equal(abril.realizado.despesa, 3000);
   assert.equal(abril.economica.realizado.despesa.valor, 2700, '2.200 de outras despesas + 300 de encargos + 200 de saúde');

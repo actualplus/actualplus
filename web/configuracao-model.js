@@ -378,6 +378,39 @@
     return Array.isArray(valor) ? valor.map(promover) : promover(valor);
   }
 
+  /**
+   * Categoria do catálogo que um nome gravado em campo `categoryKind`
+   * identifica sem ambiguidade, e que tem a natureza do campo (receita ou
+   * despesa). Nome desconhecido, ambíguo ou de natureza trocada devolve null e
+   * continua literal — só a opção vazia apaga o valor.
+   * @param {{categoryKind?: string}} spec
+   * @param {{available?: boolean, groups?: {name: string, isIncome?: boolean}[],
+   *          categories?: {id: string, name: string, group?: string}[]}} sources
+   * @param {string|{id?: string, rotulo?: string}|null|undefined} salvo
+   * @returns {{id: string, name: string}|null}
+   */
+  function categoryKindMatch(spec, sources, salvo) {
+    if (!spec || !spec.categoryKind || !sources || sources.available === false) return null;
+    const nome = typeof salvo === 'string'
+      ? salvo.trim()
+      : (salvo && typeof salvo === 'object' && !salvo.id && typeof salvo.rotulo === 'string'
+        ? salvo.rotulo.trim() : '');
+    if (!nome) return null;
+    const categorias = (Array.isArray(sources.categories) ? sources.categories : [])
+      .filter(c => c && typeof c.name === 'string' && c.name.trim() === nome);
+    if (categorias.length !== 1) return null;
+    const categoria = categorias[0];
+    const alvo = categoria.group;
+    const grupo = (Array.isArray(sources.groups) ? sources.groups : [])
+      .find(g => {
+        if (!g) return false;
+        const nomeDoGrupo = g.name;
+        return nomeDoGrupo === alvo;
+      });
+    if (!grupo || Boolean(grupo.isIncome) !== (spec.categoryKind === 'income')) return null;
+    return { id: categoria.id, name: categoria.name };
+  }
+
   // ─── Formulário ────────────────────────────────────────────────────────────
 
   /** @param {string} tab @returns {string} */
@@ -1706,7 +1739,7 @@
 
   return {
     createForLocale: createModel,
-    upgradeRefs, llmModelOptions,
+    upgradeRefs, categoryKindMatch, llmModelOptions,
     getPath, setPath, stableStringify, mergeAccountEdits,
     expandHoras, compactarHoras,
     toField, fromField, fromControl,

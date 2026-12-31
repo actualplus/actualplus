@@ -35,7 +35,7 @@
   "tips.savings.method": "Per month: contributions (investments + emergency fund) ÷ base income.",
   "tips.savings.month": "Most recent month with data: {{month}}.",
   "tips.savings.contrib": "Contributions in the month: {{amount}}.",
-  "tips.savings.extraordinary": "Pension from extraordinary payslips: {{amount}}.",
+  "tips.savings.extraordinary": "Pension from extraordinary payslips, counted only in the rate with the payslip: {{amount}}.",
   "tips.savings.income": "Base income in the month: {{amount}}.",
   "tips.savings.result": "Contribution rate in the month: {{percent}}.",
   "tips.savings.payrollContrib": "Contributions (with payroll): {{amount}}.",

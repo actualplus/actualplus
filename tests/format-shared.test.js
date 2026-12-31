@@ -9,7 +9,7 @@ const {
   FONT_FAMILY, formatBRL, formatBRLCompact,
   isUSDAccount, accountCurrency, fmtBRL, fmtUSD, fmtSigned, fmtMoneyReais,
   MONTH_PT, todayMonth, prevMonth, nextMonth, monthLabel, fmtDayMonth, fmtDayHeader, fmtDateFull, fmtDateRange, fmtDateTime, fmtMonths, fmtMonthsNumber,
-  fmtPercent, liveNetWorth, isNoCommitmentPillar, pillarStatus, signedValue,
+  fmtPercent, liveNetWorth, isNoCommitmentPillar, countPillarsOnTrack, pillarStatus, signedValue,
 } = require('../lib/format-shared.js');
 
 // ─── FONT_FAMILY ───────────────────────────────────────────────────────────────
@@ -543,6 +543,24 @@ test('isNoCommitmentPillar: só piso, alvo em reais zero e nada aportado', () =>
   assert.equal(isNoCommitmentPillar({ ...zero, targetKind: 'ratio' }, 'floor'), false, 'alvo percentual');
   assert.equal(isNoCommitmentPillar({ targetAmount: 0, amount: 0 }, 'floor'), true, 'sem targetKind, targetAmount decide');
   assert.equal(isNoCommitmentPillar(null, 'floor'), false);
+});
+
+// ─── countPillarsOnTrack ─────────────────────────────────────────────────────
+test('countPillarsOnTrack: total em dia inclui aporte e resgate e exclui Reserva sem compromisso', () => {
+  for (const { amount, targetAmount, ok, label } of [
+    { amount: 0, targetAmount: 0, ok: true, label: '1 de 3' },
+    { amount: 10000, targetAmount: 10000, ok: true, label: '2 de 4' },
+    { amount: -10000, targetAmount: 0, ok: false, label: '1 de 4' },
+  ]) {
+    const pillars = {
+      fixed: { ok: false },
+      guiltFree: { ok: false },
+      investment: { ok: true },
+      savings: { amount, targetAmount, targetKind: 'amount', ok },
+    };
+    const count = countPillarsOnTrack(pillars);
+    assert.equal(`${count.ok} de ${count.total} pilares em dia`, label + ' pilares em dia');
+  }
 });
 
 // ─── pillarStatus ─────────────────────────────────────────────────────────────

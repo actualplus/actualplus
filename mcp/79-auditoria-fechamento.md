@@ -12,8 +12,9 @@
   Guarda id, data, conta, categoria e grupo, receita ou despesa e valor, e a configuração das
   categorias na mesma transação (para onde cada id aponta, grupo, se é de receita ou de
   transferência) — sem nomes, favorecido, nota ou descrição — e segue a retenção fiscal da trilha.
-- **Perímetro** igual ao de `resumo_mes`: contas em USD, contas fora do orçamento e transferências
-  ficam fora.
+- **Perímetro**: contas em USD, contas fora do orçamento e transferências do grupo de transferência
+  ficam fora. Diferente do `resumo_mes`, que também exclui saldo inicial de conta e categorias de
+  aporte configuradas fora do grupo de transferência, a fotografia inclui os dois.
 - `status`: `unchanged`, `changed`, `partial` (`motivo` `diferenca_sem_evento` ou `trilha_incompleta`)
   ou `unavailable` (`sem_fotografia`, `mes_nao_fechado`, `fonte_indisponivel`, `orcamento_ambiguo`).
   `unavailable` nunca traz zeros.

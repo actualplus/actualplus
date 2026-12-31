@@ -7,7 +7,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { classifyTransaction } = require('../actual/fluxo.js');
 const { buildAllocationSummary } = require('../actual/insights.js');
-const { monthResultView } = require('../web/dashboard-model.js');
+const { monthResultView, moneyFlowView } = require('../web/dashboard-model.js');
 const { compositionView } = require('../web/plano-model.js');
 const { aggregate } = require('../web/transacoes-model.js');
 const { doc, mensal, report } = require('./_grade-holerite-fixture.js');
@@ -69,4 +69,13 @@ test('mês em andamento sem holerite: o Resultado é o mesmo de Transações', (
   assert.equal(monthResult.payslipInResult, false);
   assert.equal(monthResult.result, aggregate([row(CREDIT, true), row(-RENT, false)]).net);
   assert.equal(monthResultView(monthResult, { partial: true }).label, 'Resultado até agora');
+});
+
+test('fluxo do Dashboard retira da despesa o principal de consignado lançado em categoria de gasto', () => {
+  const summary = { income: 850_000, expense: 82_000, consignadoPrincipal: 30_000, payroll: {},
+    expenseOffsets: [{ groupId: 'g-fix', amount: 30_000 }] };
+  const flow = { spending: [{ group: 'Moradia', groupId: 'g-fix', value: 100_000 }] };
+  const view = moneyFlowView(flow, { monthResult: summary });
+  assert.equal(view.groups.reduce((sum, g) => sum + g.value, 0), summary.expense);
+  assert.equal(view.groups.find(g => g.label === 'Moradia').value, 70_000);
 });

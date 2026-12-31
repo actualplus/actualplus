@@ -7,13 +7,16 @@ require('./_setup');
  * (sem browser) porque são funções puras de string: essa é a razão de o módulo
  * existir como UMD em vez de virar mais um punhado de helpers dentro de app.js.
  */
-const { test } = require('node:test');
+const { mock, test } = require('node:test');
 const assert = require('node:assert/strict');
 const {
   bankAvatar, bankLogoHtml, txnAccountHtml,
   categoryIconHtml, esc, txnCategoryBadge, txnDescription, txnLineBadge, txnScopeHtml, txnRowHtml,
   lateSeverity, schedStatusBadge, legendHtml, infoIcon, gradeCellHtml, chartCard, emptyState,
 } = require('../web/components.js');
+
+// Data de referência fixa: o texto mostra o ano quando ele difere do corrente.
+mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 30, 12) });
 
 // ─── esc ───────────────────────────────────────────────────────────────────────
 

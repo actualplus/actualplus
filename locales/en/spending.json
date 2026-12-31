@@ -28,7 +28,8 @@
     "remaining": "Remaining budget",
     "below": "Under budget",
     "context": "Actual {{spent}} of {{budgeted}} budgeted ({{pct}}%)",
-    "realized": "Actual: {{spent}} of {{budgeted}} budgeted ({{pct}}%)."
+    "realized": "Actual: {{spent}} of {{budgeted}} budgeted ({{pct}}%).",
+    "payslip": "Payslip deductions, outside the comparison: {{amount}}. Month expenses: {{total}}."
   },
   "kpi": {
     "incomeReceived": "Income received",
@@ -52,21 +53,28 @@
     "shortfall": "{{amount}} short",
     "budgeted": "budgeted",
     "receivedPct": "{{pct}}% received",
-    "moreSources_one": "+{{count}} more source",
-    "moreSources_other": "+{{count}} more sources",
+    "moreSources_one": "+{{count}} other source: {{amount}}",
+    "moreSources_other": "+{{count}} other sources: {{amount}}",
     "textReceived": "Income received: {{received}} of {{budgeted}} budgeted.",
     "textSource": "{{name}}: {{received}} of {{budgeted}} budgeted.",
     "noBudget": "not budgeted",
     "textReceivedNoBudget": "Income received: {{received}}; not budgeted.",
-    "textSourceNoBudget": "{{name}}: {{received}}; not budgeted."
+    "textSourceNoBudget": "{{name}}: {{received}}; not budgeted.",
+    "withPayslip": "Month income including the payslip: {{amount}}.",
+    "moreSources_many": "+{{count}} other sources: {{amount}}"
   },
   "plan": {
     "title": "Conscious Plan",
     "empty": "No budget data for the pillars.",
     "ofTarget": "of target",
     "budgeted": "budgeted",
+    "spentOfBudgeted": "{{spent}} of {{budgeted}} budgeted",
+    "spentOfTarget": "{{spent}} of {{budgeted}} target",
     "target": "target",
-    "textLine": "{{label}}: {{reference}} {{budgeted}}; actual {{spent}}; difference {{difference}}."
+    "textLine": "{{label}}: {{reference}} {{budgeted}}; actual {{spent}}; difference {{difference}}.",
+    "payslip": "Payslip deductions",
+    "outside": "outside the comparison",
+    "textOutside": "{{label}}: {{spent}}, outside the comparison."
   },
   "category": {
     "other": "Other",
@@ -80,7 +88,9 @@
     "capacityReference": "{{spent}} of {{budgeted}} of capacity",
     "budgetReference": "{{spent}} of {{budgeted}} budgeted",
     "textEnvelope": "{{pillar}} — {{name}}: spent {{spent}}; capacity {{budgeted}}; balance {{balance}}.",
-    "textTracking": "{{pillar}} — {{name}}: actual {{spent}} of {{budgeted}} budgeted; {{gap}}."
+    "textTracking": "{{pillar}} — {{name}}: actual {{spent}} of {{budgeted}} budgeted; {{gap}}.",
+    "uncategorized": "Uncategorized",
+    "hidden": "Hidden categories"
   },
   "deviations": {
     "title": "Largest deviations",

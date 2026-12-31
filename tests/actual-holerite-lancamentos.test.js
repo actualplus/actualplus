@@ -37,10 +37,10 @@ function linesOf(payslips, { pension, ...input } = {}) {
 const sumOf = (lines, group) => 0 - lines.filter(l => l.groupId === group)
   .reduce((total, l) => total + l.amount, 0);
 
-const contractsDoc = { contas: { loan: { contratos: [{ parcelas: [
-  { numero: 1, vencimento: '2026-03-05', pagamento: '2026-03-05', valor: 50000,
-    principal: 38000, juros: 12000, encargos: 0, situacao: 'paga' },
-] }] } } };
+const contractsDoc = { contas: { loan: { contrato: { numero: '1' }, prestacoes: [
+  { numero: 1, vencimento: '2026-03-05', pagamento: '2026-03-05', prestacao: 50000,
+    amortizacao: 38000, juros: 12000 },
+] } } };
 
 describe('linhas do holerite', () => {
   test('consignado sem composição: fora das despesas, e o grupo soma a fatia', () => {
@@ -62,11 +62,12 @@ describe('linhas do holerite', () => {
     assert.equal(sumOf(lines, UNKNOWN_LOAN_GROUP), 0);
   });
 
-  test('consignado já lançado no orçamento não aparece de novo', () => {
+  test('encargos já lançados em despesa não reaparecem e o principal é separado', () => {
     const { lines, fixed } = linesOf([slip('2026-03-05', DEDUCTIONS)],
-      { budgetedLoanAccounts: new Set(['loan']), contractsDoc });
+      { loanPayments: [{ accountId: 'loan', date: 20260305, amount: 50000, expenseCategory: 'charges' }], contractsDoc });
     assert.equal(sumOf(lines, EXPENSE_GROUP), fixed.total);
-    assert.equal(sumOf(lines, AMORTIZATION_GROUP), 0);
+    assert.equal(fixed.consignado, 0);
+    assert.equal(sumOf(lines, AMORTIZATION_GROUP), 38000);
     assert.equal(sumOf(lines, UNKNOWN_LOAN_GROUP), 0);
   });
 

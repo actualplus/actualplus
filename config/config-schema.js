@@ -65,6 +65,7 @@ const { defaultContext, issue, presentIssue } = require('./config-messages.js');
  * @property {string} [group]          provedor de LLM dono do campo (a tela agrupa sob o nome dele)
  * @property {string} [when]          quando a notificação dispara
  * @property {string} [dataSource]    lista que alimenta o campo (do orçamento, ou `llmModels`)
+ * @property {'income'|'expense'} [categoryKind] seletor de uma categoria por ID
  * @property {'anthropic'|'openai'|'deepseek'|'custom'} [llmProvider] de qual provedor vem a lista `llmModels`
  * @property {'BRL'|'percent'} [unit]
  * @property {SchemaTier} [tier]     onde o campo aparece; obrigatório fora de `rowVars`
@@ -516,6 +517,28 @@ const SCHEMA_KEYS = [
         label: "schema.fields.categorias.investimento.label", controlLabel: "schema.fields.categorias.investimento.controlLabel",
         dataSource: 'categoryList',
         hint: "schema.fields.categorias.investimento.hint",
+      },
+    ],
+  },
+
+  {
+    id: 'viagens-trabalho',
+    section: "schema.sections.workTrips.section",
+    tab: 'contas',
+    question: "schema.sections.workTrips.question",
+    description: "schema.sections.workTrips.description",
+    vars: [
+      {
+        path: 'categorias.diariasViagem', type: 'ref', tier: 'core', control: 'chip',
+        dataSource: 'categoryList', categoryKind: 'income',
+        label: "schema.fields.categorias.diariasViagem.label",
+        hint: "schema.fields.categorias.diariasViagem.hint",
+      },
+      {
+        path: 'categorias.viagensTrabalho', type: 'ref', tier: 'core', control: 'chip',
+        dataSource: 'categoryList', categoryKind: 'expense',
+        label: "schema.fields.categorias.viagensTrabalho.label",
+        hint: "schema.fields.categorias.viagensTrabalho.hint",
       },
     ],
   },

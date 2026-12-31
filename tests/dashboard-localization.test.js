@@ -1,11 +1,14 @@
 // @ts-check
 'use strict';
 require('./_setup');
-const { test } = require('node:test');
+const { mock, test } = require('node:test');
 const assert = require('node:assert/strict');
 const Model = require('../web/dashboard-model');
 const { createLocaleContext } = require('../lib/i18n');
 const { semNbsp } = require('./_web-harness');
+
+// Data de referência fixa: o texto mostra o ano quando ele difere do corrente.
+mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 30, 12) });
 
 // These tests catch a presenter using a global locale, stale server phrases,
 // or localized values as financial inputs rather than the unchanged facts.

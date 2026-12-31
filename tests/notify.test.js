@@ -1,7 +1,7 @@
 'use strict';
 require('./_setup');
 
-const { test } = require('node:test');
+const { mock, test } = require('node:test');
 const assert   = require('node:assert/strict');
 
 const {
@@ -10,6 +10,9 @@ const {
   _buildPushoverParams,
 } = require('../integrations/notify.js');
 const { createLocaleContext } = require('../lib/i18n.js');
+
+// Data de referência fixa: o texto mostra o ano quando ele difere do corrente.
+mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 30, 12) });
 
 // ─── mdToHtml ────────────────────────────────────────────────────────────────
 

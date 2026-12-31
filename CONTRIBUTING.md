@@ -81,9 +81,9 @@ Os três `npm test*` limitam cada teste a 180 s e a rodada a 30 min (`TEST_RUN_T
 via `scripts/test-subset.js`. Em máquina fraca: `npm test -- --test-concurrency=2`.
 
 O CI roda lint, typecheck e testes em Node 24 e procura segredos no histórico.
-Um PR só entra verde. A imagem Docker é construída e testada na tag de release;
-quem mexe no `Dockerfile`, no `Dockerfile.completo` ou nos arquivos compose pode ensaiar antes pela
-execução manual do workflow "Imagem Docker".
+Um PR só entra verde. A imagem Docker é construída e testada na tag de release e nos PRs que mexem
+nesses arquivos; quem mexe no `Dockerfile`, no `Dockerfile.completo` ou nos arquivos compose pode
+ensaiar antes pela execução manual do workflow "Imagem Docker".
 
 ## Onde cada coisa mora
 

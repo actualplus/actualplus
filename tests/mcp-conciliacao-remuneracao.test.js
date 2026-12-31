@@ -181,7 +181,7 @@ function comRubricas(list = [folha('2026-04', 'mensal', '2026-04-30', { rubricas
   const sources = sourcesFor(list, [], { payrollEvidence: async months => {
     asked.push(...months);
     return { contas: [], contractsDoc: null, fgtsStatement: {}, months: Object.fromEntries(months
-      .map(month => [month, { budgetedLoanAccounts: [], aportes: [100000], investmentAccountId: null }])) };
+      .map(month => [month, { aportes: [100000], investmentAccountId: null }])) };
   } });
   return { sources, asked };
 }
@@ -219,8 +219,7 @@ test('efeitos: mudar só a evidência entre páginas gera aviso', async () => {
   const fgts = { statement: {} };
   const sources = sourcesFor(folhasComPrevidencia(), [], { payrollEvidence: async months => ({
     contas: [], contractsDoc: null, fgtsStatement: fgts.statement,
-    months: Object.fromEntries(months.map(month => [month, { budgetedLoanAccounts: [],
-      aportes: [], investmentAccountId: null }])) }) });
+    months: Object.fromEntries(months.map(month => [month, { aportes: [], investmentAccountId: null }])) }) });
   const args = { ...EFEITOS_PERIODO, efeitos: true };
   const first = await ask(sources, args);
   assert.equal(first.rows.length, 24);

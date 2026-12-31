@@ -23,9 +23,9 @@ const { deformar, MARCA, SEGREDO, DOCUMENTO } = require('./_marcadores.js');
 test('nenhum e-mail leva HTML ou aspas de fora sem escape', () => {
   const fixtures = require('../tools/screenshots/fixtures.js');
   for (const [key, value] of Object.entries(fixtures)) fixtures[key] = deformar(value);
-  const { responsiveReportDocuments } = require('./_email-report-documents.js');
+  const { responsiveReportDocuments, annualReviewReportDocument } = require('./_email-report-documents.js');
   const { buildBig4ChartsHtml } = require('../email/charts.js');
-  const documentos = responsiveReportDocuments();
+  const documentos = [...responsiveReportDocuments(), annualReviewReportDocument(deformar)];
 
   const emailDir = path.join(__dirname, '..', 'email');
   const montadores = fs.readdirSync(emailDir).flatMap(file => Object.keys(require(path.join(emailDir, file)))

@@ -4,7 +4,7 @@ const { log }                                   = require('../lib/utils.js');
 const config                                    = require('../config/config.js');
 const { createRenderers, createFormatters, fmtPct, fmtPp, esc, getTheme, FS, FW, isPillarUnavailable, fmtReserveCoverage } = require('./theme.js');
 const FormatShared = require('../lib/format-shared.js');
-const { adherenceStanding, isNoCommitmentPillar, pillarLabel } = FormatShared;
+const { adherenceStanding, countPillarsOnTrack, isNoCommitmentPillar, pillarLabel } = FormatShared;
 const { BIG4_COLORS, generateBig4ChartImages, monthsWithData } = require('./charts.js');
 const { send }                                  = require('./transport.js');
 const { createEmailDocument, renderTextDocument } = require('./document.js');
@@ -237,7 +237,7 @@ function _buildBig4YtdTable(r, t, months, PILLAR_DEF, data, periodLbl, curr, m) 
   // Mês em andamento não recebe glifo: o rótulo da linha traz "*" e a nota explica.
   const cell = (p, pd, partial) => {
     const base = `padding:6px 4px;text-align:center;border:2px solid ${t.card}`;
-    if (!p) return `<td style="${base};font-size:${FS.caption}px;color:${t.text.faint}">—</td>`;
+    if (isPillarUnavailable(p)) return `<td style="${base};font-size:${FS.caption}px;color:${t.text.faint}">—</td>`;
     if (isNoCommitmentPillar(p, _pillarMode(pd))) return `<td style="${base};font-size:${FS.caption}px;color:${t.text.muted}">${m.t('verdict.noCommitmentCell', 'sem aporte agendado')}</td>`;
     const glyph = partial ? ''
       : ` <span style="font-weight:${FW.bold};color:${p.ok ? t.success.text : t.danger.text}">${p.ok ? '✓' : '✕'}</span>`;
@@ -247,11 +247,15 @@ function _buildBig4YtdTable(r, t, months, PILLAR_DEF, data, periodLbl, curr, m) 
     const avg = data[pd.avgKey];
     return `<th scope="col" style="padding:5px 4px;font-size:${FS.caption}px;font-weight:${FW.semibold};text-align:center;color:${t.text.muted}">${pd.label}<br><span style="font-weight:${FW.normal}">${_targetLabel(pd, m)} ${pd.dir}${avg?.target ?? '?'}%</span></th>`;
   }).join('');
-  const monthRows = months.map(month => {
+  const keys = PILLAR_DEF.map(pd => pd.key);
+  const periods = months.map(month => ({ month, count: countPillarsOnTrack(month, keys) }));
+  const monthRows = periods.map(({ month, count }) => {
     const lbl   = `${m.monthShort(month.month)}/${String(month.year).slice(2)}`;
-    const cells = PILLAR_DEF.map(pd => cell(month.income === 0 ? null : month[pd.key], pd, !!month.partial)).join('');
+    const cells = PILLAR_DEF.map(pd => cell(_isEvaluablePeriod(month) ? month[pd.key] : null, pd, !!month.partial)).join('');
+    const countLabel = _isEvaluablePeriod(month) && !month.partial && count.total > 0
+      ? `<br>${esc(m.t('verdict.countOnTrack', '{{ok}} de {{total}} em dia', count))}` : '';
     return `<tr>
-      <td style="padding:4px 10px;font-size:${FS.caption}px;color:${month.partial ? t.text.primary : t.text.secondary};font-weight:${month.partial ? FW.bold : FW.normal};white-space:nowrap">${lbl}${month.partial ? '*' : ''}</td>
+      <td style="padding:4px 10px;font-size:${FS.caption}px;color:${month.partial ? t.text.primary : t.text.secondary};font-weight:${month.partial ? FW.bold : FW.normal};white-space:nowrap">${lbl}${month.partial ? '*' : ''}${countLabel}</td>
       ${cells}
     </tr>`;
   }).join('');
@@ -268,14 +272,10 @@ function _buildBig4YtdTable(r, t, months, PILLAR_DEF, data, periodLbl, curr, m) 
       date: t.generatedAt.toLocaleDateString(m.context?.locale === 'en' ? 'en-US' : 'pt-BR'),
       note: big4ReferenceNote(curr, m.context),
     })}</p>` : '';
-  const mobileMonthRows = months.map(month => {
+  const mobileMonthRows = periods.map(({ month, count }) => {
     const lbl = `${m.monthShort(month.month)}/${String(month.year).slice(2)}`;
-    const evaluable = month.income !== 0;
-    // Pilar sem aporte agendado não entra no "N de M": a matriz desktop o mostra
-    // neutro, e a aderência (`_aggregateBig4`) também o deixa de fora.
-    const present = PILLAR_DEF.filter(pd => month[pd.key] && !isNoCommitmentPillar(month[pd.key], _pillarMode(pd)));
-    const okCount = evaluable ? present.filter(pd => month[pd.key].ok).length : 0;
-    const total = present.length;
+    const { ok: okCount, total } = count;
+    const evaluable = _isEvaluablePeriod(month) && total > 0;
     // Aqui é lista, não matriz: uma linha por mês, um status por linha. Pílula é
     // a forma certa — mas pela primitiva canônica (r.pill), não remontada à mão.
     // O rótulo diz o que a cor diz: "2/4 OK" saía em vermelho, e "OK" lia como
@@ -406,7 +406,7 @@ function _buildBig4ReserveHtml(r, t, rh, m) {
         <td style="font-size:${FS.title}px;font-weight:${FW.extrabold};color:${t.text.primary}">${m.fmtReserveCoverage(rh.currentMonths, rh.targetMonths)}</td>
         <td style="text-align:right">${r.pill(pillLabel, status)}</td>
       </tr></table>
-      <p style="margin:6px 0 10px;font-size:${FS.small}px;color:${t.text.onMuted}">${m.t('reserve.detail', '{{balance}} de {{target}} · {{pct}}% da meta ({{months}}× despesa média · {{window}}: {{average}}/mês) · {{name}}', {
+      <p style="margin:6px 0 10px;font-size:${FS.small}px;color:${t.text.onMuted}">${m.t('reserve.detail', '{{balance}} de {{target}} · {{pct}}% da meta em meses de despesa ({{months}}× despesa média · {{window}}: {{average}}/mês) · {{name}}', {
         balance: m.fmt(rh.currentBalance), target: m.fmt(rh.targetAmount), pct: rh.pct,
         months: rh.targetMonths, average: m.fmt(rh.avgSpending), name: esc(rh.name),
         window: m.f.fmtMonths(config.limits.avgSpendingMonths, { trimZero: true }),
@@ -430,11 +430,10 @@ function buildBig4ReportHtml(data, charts, theme, { publicUrl = '', preheader = 
   const nComplete = _validCompletePeriods(months).length;
 
   const PILLAR_DEF = _pillarDefinitions(data.hasGuiltFree, m);
-  const totalPillars = PILLAR_DEF.length;
+  const { ok: currOk, total: totalPillars } = countPillarsOnTrack(curr, PILLAR_DEF.map(pd => pd.key));
   const currEvaluable = _isEvaluablePeriod(curr);
   const prevEvaluable = _isEvaluablePeriod(prev);
   const hasComparison = currEvaluable && prevEvaluable;
-  const currOk   = PILLAR_DEF.filter(pd => curr?.[pd.key]?.ok).length;
   const incomeCurr  = curr?.income ?? 0;
   const incomePrev  = prev?.income ?? 0;
   const mainDeviation = _mainDeviation(PILLAR_DEF, curr, m);
@@ -485,7 +484,7 @@ function buildBig4ReportHtml(data, charts, theme, { publicUrl = '', preheader = 
 
   const hero = r.renderHero({
     eyebrow: m.t('hero.eyebrow', 'Pilares em dia'),
-    value:   currEvaluable ? `${currOk}/${totalPillars}` : '—',
+    value:   currEvaluable && totalPillars > 0 ? `${currOk}/${totalPillars}` : '—',
     contextHtml: currEvaluable
       ? [_adherenceLine(data, m), mainDeviationText].filter(Boolean).join('<br>')
       : mainDeviationText,
@@ -559,7 +558,7 @@ function _goalsTextLines(PILLAR_DEF, curr, m) {
 function _reserveTextLines(reserveHealth, m) {
   if (!reserveHealth) return [m.t('reserve.empty', 'Sem dados de reserva para este período.')];
   return [
-    m.t('reserve.text', 'Reserva de emergência: {{coverage}} ({{pct}}% da meta).', {
+    m.t('reserve.text', 'Reserva de emergência: {{coverage}} ({{pct}}% da meta em meses de despesa).', {
       coverage: m.fmtReserveCoverage(reserveHealth.currentMonths, reserveHealth.targetMonths), pct: reserveHealth.pct,
     }),
     reserveHealth.complete
@@ -581,12 +580,7 @@ function buildBig4ReportDocument(data, charts, theme, { publicUrl = '', context 
   const { curr, prev, currShort, prevShort } = _periodContext(data, m);
   const periodLbl = _historyPeriodLabel(monthsWithData(data.history), m);
   const currEvaluable = _isEvaluablePeriod(curr);
-  const currOk = PILLAR_DEF.filter(pillar => curr?.[pillar.key]?.ok).length;
-  // Denominador conta só o que dá para medir — `_aggregateBig4` já faz isso
-  // (maxOk = 2 pilares × 10 períodos), e a linha de Resultado dizia "0/3",
-  // contando o pilar indisponível como reprovado. Duas linhas do mesmo e-mail
-  // discordavam sobre se Fixos conta.
-  const currMeasurable = PILLAR_DEF.filter(pillar => curr?.[pillar.key] && !isPillarUnavailable(curr[pillar.key])).length;
+  const { ok: currOk, total: currMeasurable } = countPillarsOnTrack(curr, PILLAR_DEF.map(pd => pd.key));
   const mainDeviationText = _mainDeviationText(_mainDeviation(PILLAR_DEF, curr, m), m);
   const links = publicUrl
     ? [{ label: m.t('links.plan', 'Abrir Plano Consciente'), url: `${publicUrl}/plano` }]
@@ -594,7 +588,7 @@ function buildBig4ReportDocument(data, charts, theme, { publicUrl = '', context 
   const sections = [
     { heading: m.t('text.result', 'Resultado'), lines: [
       ...(curr?.partial ? [big4ReferenceNote(curr, context)] : []),
-      m.t('text.onTrackPillars', 'Pilares em dia: {{value}}.', { value: currEvaluable ? `${currOk}/${currMeasurable}` : '—' }),
+      m.t('text.onTrackPillars', 'Pilares em dia: {{value}}.', { value: currEvaluable && currMeasurable > 0 ? `${currOk}/${currMeasurable}` : '—' }),
       m.t('text.adherence', '{{line}}.', { line: _adherenceLine(data, m) }),
       ...(mainDeviationText ? [mainDeviationText] : []),
     ] },

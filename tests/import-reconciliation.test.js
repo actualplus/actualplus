@@ -259,7 +259,7 @@ test('identidade duplicada é escopada pela conta e fingerprint é estável', ()
     { id: 'one', amount: -10000, date: 20260901, financial_id: 'same', raw: JSON.stringify({ id: 'same', amount: -100, date: '2026-09-01' }) },
     { id: 'two', amount: -10000, date: 20260901, financial_id: 'same', raw: JSON.stringify({ id: 'same', amount: -100, date: '2026-09-01' }) },
   ]);
-  const a = inspectLocalImports({ db }); const b = inspectLocalImports({ db });
+  const a = inspectLocalImports({ db, todayInt: HOJE }); const b = inspectLocalImports({ db, todayInt: HOJE });
   assert.equal(a.status, 'divergent'); assert.equal(a.fingerprint, b.fingerprint);
   db.close();
 });
@@ -512,7 +512,9 @@ test('inspectCardArtifacts devolve só os artefatos de cartão, para a página C
   db.close();
 });
 
-test('texto do alerta: diz a linha a apagar e manda desligar a reimportação antes', () => {
+test('texto do alerta: diz a linha a apagar e manda desligar a reimportação antes', t => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, 8, 2, 12, 0, 0) });
+  t.after(() => t.mock.timers.reset());
   const texto = describeAlertableAnomalies([
     { type: 'invoice-carryover', label: 'abertura de fatura que repete a anterior', accountName: 'Cartão A',
       transactionId: 't1', localDate: '20260814',
@@ -532,7 +534,9 @@ test('texto do alerta: diz a linha a apagar e manda desligar a reimportação an
   assert.match(texto, /Antes, desligue a reimportação de transações apagadas em: Cartão A/);
 });
 
-test('texto do alerta não pede para desligar o que já está desligado', () => {
+test('texto do alerta não pede para desligar o que já está desligado', t => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, 8, 2, 12, 0, 0) });
+  t.after(() => t.mock.timers.reset());
   const texto = describeAlertableAnomalies([
     { type: 'payment-copy', label: 'cópia do pagamento da fatura', accountName: 'Cartão A',
       transactionId: 't2', localDate: '20260820',

@@ -755,13 +755,14 @@ function _groupLabel(row) {
 function _groupView(flow) {
   var labels = {};
   /** @type {Record<string, string>} */ var ids = {};
-  (flow.spending || []).forEach(function (row) {
+  var spending = DM.payrollNetSpending(flow.spending || [], _monthResult?.expenseOffsets);
+  spending.forEach(function (row) {
     var key = _groupKey(row);
     labels[key] = _groupLabel(row);
     if (row.groupId) ids[key] = row.groupId;
     else if (row.groupKind === 'uncategorized') ids[key] = TrxModel.NO_GROUP;
   });
-  return { totals: _groupTotals(flow.spending), ids, labels };
+  return { totals: _groupTotals(spending), ids, labels };
 }
 
 function _stripEmojiPrefix(value) {
@@ -1043,7 +1044,8 @@ function _destinoModel(flow) {
   var keys = Object.keys(totals).sort(function (a, b) { return totals[b] - totals[a]; });
   var payrollKey = '["payroll"]';
   var payrollDelta = _monthResult && Number.isFinite(_monthResult.income) && Number.isFinite(_monthResult.expense)
-    ? _monthResult.expense - (flow.totals.expense || 0) : 0;
+    ? _monthResult.expense - (flow.totals.expense || 0)
+      + (_monthResult.expenseOffsets ?? []).reduce((/** @type {number} */ sum, /** @type {{amount: number}} */ offset) => sum + offset.amount, 0) : 0;
   if (payrollDelta) {
     totals[payrollKey] = payrollDelta;
     keys.push(payrollKey);

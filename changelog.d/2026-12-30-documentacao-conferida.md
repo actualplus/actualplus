@@ -1,0 +1,3 @@
+- Copiar `.env.example` para `.env` não transforma mais o comentário da senha em hash: `FRONTEND_PASSWORD_HASH` fica vazio e o primeiro login usa a senha inicial aleatória.
+- Documentação revisada contra o código (instalação, segurança, referência, MCP, Pergunte e integrações), em português e inglês.
+- A configuração da Amazon passa a dizer que a sessão é renovada e deixa de mandar guardar uma pasta que não existe.

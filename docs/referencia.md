@@ -9,11 +9,13 @@ Detalhes de operação do Actual+. Para instalar, atualizar e restaurar, veja o 
 ```bash
 node sync.js --daemon          # processo longo: dorme até a próxima janela (é o que o Docker roda)
 node sync.js                   # uma sincronização completa, agora
-node sync.js --dry-run         # sem escrever nada
+node sync.js --dry-run         # sem escrever nem enviar nada
 ```
 
 Com o daemon no ar, os comandos abaixo viram **pedidos** para ele (atendidos em ~1 s); sem
-daemon, rodam na hora. No Docker, prefixe com `docker compose exec actualplus node sync.js`.
+daemon, rodam na hora. `--dry-run` é a exceção: roda na hora, mesmo com o daemon no ar e
+com qualquer opção de força ou importação, e nunca enfileira pedido. No Docker, troque `node sync.js` por
+`docker compose -f <seu arquivo> exec actualplus node sync.js`.
 
 ```bash
 node sync.js --force                      # tudo, ignorando "nada mudou"
@@ -37,6 +39,11 @@ ou canal desligado em Notificações), o comando termina com código 1.
 acesso fica em `frontend-credentials.json`, no mesmo diretório, também em modo 0600. A referência de cada parâmetro está em
 [PARAMETERS.md](../PARAMETERS.md), gerado do schema.
 
+Em **Contas e categorias → Categorias de viagens a trabalho**, escolha uma categoria de receita
+para as diárias e uma de despesa para os gastos e reembolsos. Com ambas escolhidas, o Executivo
+mensal mostra, nos meses com movimento, as diárias, os reembolsos, o gasto bruto e o saldo
+(diárias + reembolsos − gasto bruto), além do saldo acumulado de janeiro ao mês do e-mail.
+
 O `.env` guarda só **9 variáveis de bootstrap** — o caminho de recuperação: se o
 `parameters.json` sumir ou ficar inválido, o daemon sobe assim mesmo e serve a página que
 conserta o resto.
@@ -49,7 +56,7 @@ FRONTEND_ENABLE=1            # serve a interface (e a própria página de config
 FRONTEND_HOST=0.0.0.0
 FRONTEND_PORT=8765
 FRONTEND_PASSWORD_HASH=      # opcional; sem hash, primeiro login com a senha inicial do log exige troca
-FRONTEND_TRUST_PROXY=0       # 1 atrás de proxy reverso (o compose já liga)
+FRONTEND_TRUST_PROXY=0       # 1 atrás de proxy reverso (nos compose é fixo em 1)
 
 AB_DATA_DIR=                 # opcional; cache do SDK do Actual
 AB_DIRECT_DB_PATH=           # opcional; SQL direto no db.sqlite
@@ -57,7 +64,7 @@ AB_DIRECT_DB_PATH=           # opcional; SQL direto no db.sqlite
 
 ### Roteamento de notificações
 
-Um canal por tipo, em **Comportamento › Notificações**: `pushover` · `email` · `both` · `off`.
+Relatórios: `email` ou `off`. Erros: `pushover`, `email`, `both` ou `off`. Em **Avisos › Notificações**.
 
 | Parâmetro | Quando | Padrão |
 |---|---|---|
@@ -122,6 +129,8 @@ O daemon dorme até a próxima janela, com 1–9 min de variação aleatória:
 | Vespertina | 19h | Importa o extrato do Actual Budget → alertas se algo mudou |
 | Noite | 22h | Importa o extrato do Actual Budget → resumo diário e, quando devidos, resumo semanal e relatórios mensais |
 
+O resumo diário sai na última janela configurada em `daemon.syncWindows` (`22h` no padrão).
+
 Edições pendentes do semanal e dos mensais são retomadas na próxima sincronização completa. Se a
 importação de alguma conta falhar, a edição espera até a última janela do dia seguinte ao vencimento e
 então sai com os dados que há. Na atualização do app, só a edição vencida mais recente de cada relatório
@@ -129,27 +138,28 @@ fica pendente.
 
 - **Sincronização leve** — de hora em hora das 8h às 18h (`daemon.lightSyncWindows`): só bank
   sync, autotransferência e Web Push de transações novas. Sem e-mail, sem LLM.
-- **Silêncio noturno** — entre 00h e 06h as janelas do meio não importam o extrato; a primeira e a
-  última do dia chamam sempre.
+- **Silêncio noturno** — entre 00h e 06h nenhuma janela agendada importa o extrato.
 - **Sem internet** — o ciclo é pulado sem gravar estado e tenta de novo em 2, 5, 10 e 15 min.
 
 ## Segurança e backup
 
-- **Acesso** — uma senha (hash scrypt no `.env`). As sessões duram `frontend.sessionDays` (7
+- **Acesso** — uma senha (hash scrypt em `frontend-credentials.json`; o `FRONTEND_PASSWORD_HASH`
+  no `.env` é opcional e tem precedência). As sessões duram `frontend.sessionDays` (7
   dias, renovadas com o uso) e ficam no servidor guardadas por hash. Em **Sobre** há **Sair
   deste aparelho** (apaga também o cache offline) e **Encerrar todas as sessões** (aparelho
   perdido). Trocar a senha encerra todas.
 - **Proxy** — atrás de Caddy, nginx ou Tailscale, ligue `FRONTEND_TRUST_PROXY=1` para o limite de
   tentativas de login valer por cliente e o cookie ganhar `Secure`. Deixe `0` se a porta 8765
-  for alcançável sem proxy. Há também um teto global de 30 tentativas a cada 15 min.
+  for alcançável sem proxy. Nos compose o valor é fixo em 1; não exponha a 8765 sem proxy. Há
+  também um teto global de 30 tentativas a cada 15 min.
 - **Escritas** só aceitam requisições da própria origem (defesa de CSRF), e a CSP não permite
   script inline.
-- **Credenciais** ficam no `parameters.json` (0600) e nunca voltam ao navegador. A automação do
-  O bank sync importa o que já foi coletado pelo Actual/Pluggy; a coleta manual é pedida no Passport.
+- **Credenciais** ficam no `parameters.json` (0600) e nunca voltam ao navegador. O
+  bank sync importa o que já foi coletado pelo Actual/Pluggy; a coleta manual é pedida no Passport.
 - **Backup** — depois de cada ciclo bom, uma vez por dia, o daemon copia o estado que um sync
   não reconstrói (configuração, estado, faturas, contratos de dívida, perfis) para
-  `backups/AAAA-MM-DD/` dentro do diretório de estado, guardando 7 dias. Sessões, cookies do
-  tokens de acesso (captura e MCP) e a antiga sessão do portal ficam de fora. As cópias do orçamento que a automação de regras
+  `backups/AAAA-MM-DD/` dentro do diretório de estado, guardando 7 dias. Sessões, tokens de
+  acesso (captura e MCP) e a antiga sessão do portal ficam de fora. As cópias do orçamento que a automação de regras
   e os scripts de manutenção fazem antes de escrever são apagadas depois de 30 dias (dos scripts,
   ficam sempre as 3 mais recentes). O orçamento em si é do Actual Budget: faça backup do volume
   `actual-data` (ou do diretório de dados do servidor) pelo seu processo de sempre.
@@ -212,8 +222,7 @@ Estado em `~/.cache/actualplus/` (no Docker, `/data`):
 | Arquivo | Conteúdo |
 |---|---|
 | `parameters.json` | Configuração (0600), editada em `/configuracao` |
-| `sessions.json` | Sessões da interface (hash do token) |
-| `actualplus.sqlite` | Banco da aplicação (0600). Não se reconstroem: estado das execuções, preferências, inscrições de push, contratos e condições de dívida, holerites, campos manuais do IRPF, extrato do FGTS, projeções emitidas e ocorrências de agendamentos. Também guarda conector MCP, captura, sugestões do LLM, faturas, empréstimos, guarda de saldo, parcelas, investimentos, perfil financeiro, identidade, consentimentos, reconciliação, indicadores e feriados. Os JSON de instalações anteriores são importados uma vez e deixam de ser lidos |
+| `actualplus.sqlite` | Banco da aplicação (0600). Não se reconstroem: estado das execuções, sessões da interface (hash do token), preferências, inscrições de push, contratos e condições de dívida, holerites, campos manuais do IRPF, extrato do FGTS, projeções emitidas e ocorrências de agendamentos. Também guarda conector MCP, captura, sugestões do LLM, faturas, empréstimos, guarda de saldo, parcelas, investimentos, perfil financeiro, identidade, consentimentos, reconciliação, indicadores e feriados. Os JSON de instalações anteriores são importados uma vez e deixam de ser lidos |
 | demais `*.json` | Notificações e outros estados do daemon |
 | `backups/` | Cópia diária do que não se reconstrói (7 dias) |
 | `actual-budget/` | Cache local do SDK do Actual |
@@ -234,7 +243,7 @@ O `stdout` emite linhas parseáveis; os logs de progresso vão para o `stderr`.
 | Linha | Significado |
 |---|---|
 | `STATUS:OK` | Sync concluído |
-| `STATUS:FAIL:<msg>` | Erro fatal |
+| `STATUS:FAIL:<código>` | Erro fatal (código do erro, nome da exceção ou motivo curto em texto, como `email não configurado`) |
 | `STATUS:LOCKED` | Outro sync em execução |
 | `STATUS:QUEUED:<tipo>` | Trigger enfileirado para o daemon |
 | `STATUS:OFFLINE` | Tick pulado por falta de rede; novo probe em 2–15min |
@@ -245,12 +254,12 @@ O `stdout` emite linhas parseáveis; os logs de progresso vão para o `stderr`.
 | `OVERDRAFT:<conta>:<valor>:<pct>/<limite>` | Cheque especial em uso |
 | `CREDIT_CARD:<conta>:<valor>` | Limite de cartão em uso |
 | `SCHEDULE_DUE:<nome>:<valor>` · `SCHEDULE_INCOME:…` | Pagamento (ou receita) agendado para hoje |
-| `OVERDUE_SCHEDULE:<nome>:<valor>` | Agendamento atrasado e não pago |
+| `OVERDUE_SCHEDULE:<nome>:<valor>:<N>d_atraso` | Agendamento atrasado e não pago |
 | `DAY_TOTAL:<resumo>` | Total de transações do dia |
 | `DAY_CAT:<categoria>:<valor>` | Despesas do dia por categoria |
 | `UNCATEGORIZED:<sugestões>` | Sugestões de categoria via IA |
 | `ATYPICAL:<categoria>:<valor> (média <média>)` | Compra fora do padrão da categoria |
-| `NET_WORTH:<atual>:<anterior>:<delta>:<pct>` | Variação de patrimônio vs mês anterior |
+| `NET_WORTH:<atual>:delta <d> (<pct>)` | Variação de patrimônio vs mês anterior |
 | `RESERVE:<atual>m/<alvo>m:<valor>/<alvo_R$>:<ok\|incompleta>` | Saúde da reserva de emergência |
 | `FIXED_RATIO:<pct>%:<status>` | Despesa fixa sobre a receita |
 | `GOAL:<pct>%:<atual>/<meta>` · `GOAL_SAVINGS:…` | Progresso das metas de investimento e poupança |

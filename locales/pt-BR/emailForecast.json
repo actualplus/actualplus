@@ -1,5 +1,5 @@
 {
-  "preheader": "Margem esperada, riscos e ajustes recomendados.",
+  "preheader": "Margem esperada, riscos e comparação com o gasto habitual.",
   "subject": {
     "tracking": "Orçamento e projeção — {{period}}",
     "envelope": "Envelope e projeção — {{period}}"
@@ -20,18 +20,6 @@
     "deficitHtml": "A janela projetada fecha com déficit de {{amount}}.",
     "overallocated": "A orçar está negativo em {{amount}}; a cobertura do mês não é confiável até corrigir a sobrealocação.",
     "overallocatedHtml": "A orçar está negativo em {{amount}}; a cobertura do mês não é confiável até corrigir a sobrealocação."
-  },
-  "recommendations": {
-    "title": "Recomendações por grupo",
-    "empty": "Sem histórico suficiente para recomendar ajustes.",
-    "note": "Referência baseada na mediana histórica, arredondada em R$ 50.",
-    "raise": "Elevar {{amount}}",
-    "reduce": "Reduzir {{amount}}",
-    "keep": "Manter referência atual",
-    "raiseText": "elevar em {{amount}}",
-    "reduceText": "reduzir em {{amount}}",
-    "keepText": "manter a referência atual",
-    "text": "{{group}}: sugestão {{suggestion}}; {{action}}."
   },
   "projection": {
     "title": "Próximos meses",
@@ -127,7 +115,6 @@
     "hybrid": "cenário com agendamentos e histórico",
     "historicalMargin": "Margem média histórica: {{amount}}.",
     "priorities": "Prioridades",
-    "recommendations": "Recomendações",
     "currentCoverage": "Cobertura do mês em andamento",
     "currentSnapshotUnavailable": "Snapshot corrente indisponível.",
     "capacity": "Capacidade: {{amount}}.",
@@ -139,5 +126,15 @@
     "divergences": "Divergências",
     "links": "Links",
     "noLinks": "Nenhum link configurado."
+  },
+  "groupGap": {
+    "title": "Orçamento e gasto habitual por grupo",
+    "titleMonth": "Orçamento de {{month}} e gasto habitual por grupo",
+    "empty": "Sem histórico para comparar.",
+    "below": "Orçado {{amount}} abaixo da referência",
+    "above": "Orçado {{amount}} acima da referência",
+    "aligned": "Orçado em linha com a referência",
+    "text": "{{group}} · referência {{reference}}. {{status}}.",
+    "note": "O orçado é o de {{month}}. A referência usa o maior entre o gasto típico dos meses anteriores, arredondado para cima em múltiplos de R$ 50, e o valor típico agendado por mês. O valor típico fica no meio quando os valores são colocados em ordem."
   }
 }

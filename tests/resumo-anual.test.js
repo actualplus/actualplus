@@ -13,7 +13,7 @@ const { parseIso } = require('../lib/dates.js');
 const { buildAllocationSummary, fetchMonthlySpendingReport } = require('../actual/insights.js');
 const { accountType } = require('../actual/account-type.js');
 const { fetchAnnualSummary, readAnnualSummary } = require('../actual/resumo-anual.js');
-const { annualWealth } = require('../actual/resumo-anual-patrimonio.js');
+const { annualWealth, readMonthlyWealth, readWealthAccounts } = require('../actual/resumo-anual-patrimonio.js');
 
 const YEAR = 2024;
 const END = '2024-12-31';
@@ -515,6 +515,70 @@ test('onze folhas com rubricas abreviadas têm referência salarial e ponte em c
   assert.equal(payroll.realGain.value, 134_000 / 113_000 / 1.04 - 1);
 });
 
+test('parcela conciliada fica uma vez nas transferências do ano', t => {
+  const { db, tx, pair } = fixture(t);
+  const previous = config.actualBudget.contas;
+  config.actualBudget.contas = planConfig.contas;
+  t.after(() => { config.actualBudget.contas = previous; });
+  const month = '2024-08';
+  const payslip = payment(month, 120_000, 'mensal',
+    [{ ...rub('Parcela', 'desconto', 4_000, 'consignado'), conta: 'loan' }]);
+  tx(20240815, payslip.liquido, 'c-inc');
+  pair(20240815, -4_000, 'loan', 'parcela');
+  pair(20240815, 20_000, 'loan', 'renovacao');
+  pair(20240819, -2_000, 'loan', 'avulso');
+  const contractsDoc = { contas: { loan: { contrato: { numero: '1' },
+    prestacoes: [{ vencimento: '2024-08-15', juros: 1_000 }] } } };
+  const annual = readAnnualSummary(db, YEAR, { ...options, payslipDoc: doc(payslip), contractsDoc });
+  assert.equal(annual.result.income, 120_000);
+  assert.equal(annual.result.expense, 1_000);
+  assert.deepEqual(annual.transfers.loans, { in: 20_000, out: 2_000, payrollPrincipal: 3_000, payrollUnclassified: 0 });
+});
+
+const annualLoanCases = [
+  { name: 'estorno parcial', debits: [-100_000], reversal: 40_000, recorded: 60_000, incoming: 0, outgoing: 0 },
+  { name: 'estorno integral', debits: [-100_000], reversal: 100_000, recorded: 0, incoming: 0, outgoing: 0 },
+  { name: 'estorno no mês da renovação', debits: [-100_000], reversal: 40_000, renewal: 200_000,
+    extra: -2_000, recorded: 60_000, incoming: 200_000, outgoing: 2_000 },
+  { name: 'excedente de um centavo', debits: [-100_001], recorded: 100_000, incoming: 0, outgoing: 1 },
+  { name: 'estorno distribuído entre dois débitos', debits: [-30_000, -70_000], reversal: 40_000,
+    recorded: 60_000, incoming: 0, outgoing: 0 },
+  { name: 'estorno parcial com excedente de um centavo', debits: [-140_001], reversal: 40_000,
+    recorded: 100_000, incoming: 0, outgoing: 1 },
+];
+
+for (const { name, debits, reversal = 0, renewal = 0, extra = 0, recorded, incoming, outgoing } of annualLoanCases) {
+  test(`transferências anuais do consignado com ${name}`, t => {
+    const { db, tx, pair } = fixture(t);
+    const previous = config.actualBudget.contas;
+    config.actualBudget.contas = planConfig.contas;
+    t.after(() => { config.actualBudget.contas = previous; });
+    const month = '2024-08';
+    const payslip = payment(month, 250_000, 'mensal',
+      [{ ...rub('Parcela', 'desconto', 100_000, 'consignado'), conta: 'loan' }]);
+    tx(20240815, payslip.liquido, 'c-inc');
+    debits.forEach((amount, index) => pair(20240815, amount, 'loan', `parcela-${index}`));
+    if (reversal) pair(20240816, reversal, 'loan', 'estorno');
+    if (renewal) pair(20240816, renewal, 'loan', 'renovacao');
+    if (extra) pair(20240815, extra, 'loan', 'avulso');
+    const note = db.prepare('UPDATE transactions SET notes = ? WHERE id = ?');
+    note.run('Estorno parcela', 'estorno');
+    note.run('Crédito de renovação', 'renovacao');
+    note.run('Amortização avulsa', 'avulso');
+
+    const contractsDoc = { contas: { loan: { contrato: { numero: '1' },
+      prestacoes: [{ vencimento: '2024-08-15', juros: 25_000 }] } } };
+    const { result, transfers } = readAnnualSummary(db, YEAR, { ...options, payslipDoc: doc(payslip), contractsDoc });
+    assert.equal(result.income, 250_000);
+    assert.equal(result.expense, 25_000);
+    assert.equal(result.result, 225_000);
+    assert.equal(result.consignadoPrincipal, 75_000);
+    assert.deepEqual(transfers.loans, { in: incoming, out: outgoing, payrollPrincipal: 75_000, payrollUnclassified: 0 });
+    const before = debits.reduce((total, amount) => total + amount, reversal + renewal + extra);
+    assert.equal(transfers.loans.in - transfers.loans.out, before + recorded);
+  });
+}
+
 test('patrimônio reconstrói janeiro pelo razão quando os retratos por conta começam em julho', t => {
   const { db, tx } = fixture(t);
   db.exec("INSERT INTO accounts (id,name,offbudget) VALUES ('usd','Corretora USD',1)");
@@ -815,8 +879,44 @@ function mixedWealth(t) {
   const base = read();
   assert.equal(base.change, -31_234);
   assertWealthTies(base);
-  return { db, tx, read, base };
+  return { db, tx, read, base, history, accounts };
 }
+
+test('variações mensais do patrimônio somam a variação anual em centavos', t => {
+  const { db, tx, read, history, accounts } = mixedWealth(t);
+  tx(20240101, 20_000);
+  tx(20240602, 501, null, 'reserve');
+  // O dólar participa do fechamento com a cotação de cada mês, sem mudar a variação.
+  history['2024-08'] = { usd: { ptax: 5 } };
+  history['2024-09'] = { usd: { ptax: 6 } };
+  const months = Array.from({ length: 12 }, (_, i) =>
+    readMonthlyWealth(db, history, `2024-${String(i + 1).padStart(2, '0')}`, accounts));
+  assert.deepEqual(months.map(month => month.delta), [20_000, 0, 0, 0, 0, 501, -30_000, 0, -1_234, 0, 0, 0]);
+  assert.equal(sum(months, 'delta'), read().change);
+  assert.equal(months.at(-1).current, read().closing);
+  assert.equal(months[0].prevMonth, '2023-12');
+  assert.equal(months[0].pct, 2);
+  for (const month of months.slice(5, 8)) {
+    assert.equal(month.entrants, true);
+    assert.equal(month.pct, null);
+  }
+  assert.equal(months[7].current, 1_079_501);
+  assert.equal(months[8].current, 1_085_267);
+  assert.equal(months[8].pct, null);
+});
+
+test('primeiro ano só compara a partir da abertura reconhecida pelo resumo anual', t => {
+  const { db, tx } = fixture(t);
+  const accounts = readWealthAccounts(db, planConfig);
+  const read = month => readMonthlyWealth(db, {}, month, accounts);
+  tx(20231201, 100_000, null, 'a1', null, 1);
+  tx(20240102, 10_000);
+  tx(20240202, 2_345);
+  assert.deepEqual([read('2023-11').current, read('2023-11').delta], [null, null]);
+  assert.deepEqual([read('2024-01').current, read('2024-01').delta], [110_000, null]);
+  assert.deepEqual([read('2024-02').delta, read('2024-02').pct], [2_345, 2]);
+  assert.equal(read('2024-02').delta, annualWealth(db, {}, YEAR, '2024-02-29', accounts).change);
+});
 
 test('transferência entre contas próprias nunca muda a variação do patrimônio', t => {
   const { db, tx, read, base } = mixedWealth(t);
@@ -992,4 +1092,22 @@ test('primeiro ano: geração em 5 de janeiro com o IPCA de novembro', async t =
     assert.deepEqual([row.service, row.income, row.ratio],
       [monthly.debtMonthly, monthly.incomeMonthly, monthly.ratio], row.month);
   }
+});
+
+test('mês fechado converte o dólar sem cotação no histórico e não soma parcial', t => {
+  const { db, tx } = fixture(t);
+  db.exec("INSERT INTO accounts (id,name,offbudget) VALUES ('usd','Corretora USD',1)");
+  tx(20231201, 100_999, null, 'a1');
+  tx(20231201, 200_000, null, 'usd');
+  const accounts = readWealthAccounts(db, planConfig);
+  const read = (history, ptax) => readMonthlyWealth(db, history, '2024-05', accounts, ptax);
+  const stored = { '2024-05': { balances: {}, usd: { balance: 200_000, ptax: 4 } } };
+
+  assert.deepEqual([read({}, 5).current, read({}, 5).unquoted], [1_100_999, false]);
+  assert.equal(read(stored, 5).current, 900_999, 'a cotação gravada prevalece');
+  assert.deepEqual([read({}, null).current, read({}, null).unquoted], [null, true]);
+  assert.equal(read({}, null).delta, read({}, 5).delta, 'a variação em reais não muda');
+  const annual = annualWealth(db, {}, YEAR, '2024-05-31', accounts);
+  assert.equal(annual.closing, 100_999);
+  assert.deepEqual(annual.unquotedAccounts, ['Corretora USD']);
 });

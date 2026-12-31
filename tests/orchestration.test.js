@@ -1302,8 +1302,12 @@ async function runExecutiveReportEmailCase({ dryRun, run = null }) {
     loadBudgetContext: async () => ({ snapshots: new Map() }),
     fetchBig4History: async (_months, _cfg, { referenceDate }) => ({ referenceDate }),
     fetchMonthlyReportExtras: async ({ through }) => ({ goalProgress: { cutoff: through.getDate() } }),
-    fetchBalances: async through => ({ a1: { name: 'Conta', balance: through.getDate() * 100 } }),
     fetchExecutiveReportData: (year, month, { asOfDate }) => ({ year, month, asOfDate }),
+    buildClosedNetWorthSnapshot: (history, month) => {
+      assert.deepEqual(history, { '2026-10': 9000000, '2026-09': 10000000 });
+      assert.equal(month, '2026-10');
+      return { current: 8800000, delta: -15000 };
+    },
     fetchWeeklyReportData: endDate => ({ startDate: '2026-10-25', endDate }),
     fetchBudgetForecastData: ({ referenceDate }) => ({ referenceDate }),
     fetchAvgMonthlySpending: () => 0,
@@ -1324,7 +1328,7 @@ async function runExecutiveReportEmailCase({ dryRun, run = null }) {
       deliveries.push(['spending', month]);
     },
     sendExecutiveReport: async (_cfg, { year, month, asOfDate, goalProgress, netWorth }) => {
-      deliveries.push(['monthly', year, month, asOfDate, goalProgress.cutoff, netWorth.current]);
+      deliveries.push(['monthly', year, month, asOfDate, goalProgress.cutoff, netWorth.current, netWorth.delta]);
     },
     sendWeeklyReport: async (_cfg, { endDate, dataNotice }) => {
       deliveries.push(['weekly', endDate, ...(dataNotice?.pluggyStale ? ['desatualizado'] : [])]);
@@ -1359,7 +1363,10 @@ async function runExecutiveReportEmailCase({ dryRun, run = null }) {
       assert.ok(weekly);
       await run(deliveries, async (iso, { imported = true, failSmtp = false } = {}) => {
         smtpFailure = failSmtp;
-        const ctx = { warnings: [], bankSync: { importCompleted: imported }, periodicEmailTickAt: new Date(iso) };
+        const ctx = {
+          warnings: [], bankSync: { importCompleted: imported }, periodicEmailTickAt: new Date(iso),
+          netWorthHistory: { '2026-10': 9000000, '2026-09': 10000000 },
+        };
         if (!dryRun) utils.initPeriodicEmails(ctx.periodicEmailTickAt);
         await phase.fn(ctx);
         await weekly.fn(ctx);
@@ -1453,7 +1460,7 @@ test('relatórios da mesma noite retomam só a edição pendente após falha de 
       t.mock.timers.setTime(Date.parse('2026-11-04T07:10:00-03:00'));
       await tick('2026-11-04T07:10:00-03:00', { failSmtp: true });
       assert.deepEqual(deliveries, [
-        ['monthly', 2026, 10, 20261101, 31, 3100], ['big4', 11], ['budget', undefined], ['weekly', '2026-11-01'],
+        ['monthly', 2026, 10, 20261101, 31, 8800000, -15000], ['big4', 11], ['budget', undefined], ['weekly', '2026-11-01'],
       ]);
       assert.equal(loadState().lastMonthlySpendingReportPeriod, null);
       assert.equal(loadState().lastWeeklyEmailPeriod, '2026-10-31');
@@ -1579,7 +1586,7 @@ test('PHASES: indicadores roda antes de monthlyReport e executiveReport (PTAX at
   assert.ok(PHASES.find(phase => phase.name === 'indicadores').provides.includes('indicadores'));
 });
 
-test('executiveReport: snapshot do e-mail converte o USD pela PTAX atual, não pela do mês anterior', async () => {
+async function runExecutiveJanuaryFirst(t, readNetWorth, indicadores) {
   const pipelinePath = require.resolve('../orchestration/pipeline.js');
   const actualPath   = require.resolve('../actual');
   const emailPath    = require.resolve('../email');
@@ -1589,16 +1596,22 @@ test('executiveReport: snapshot do e-mail converte o USD pela PTAX atual, não p
   const { writeParameters } = require('./_setup');
   const entry = (filename, exports) => ({ id: filename, filename, loaded: true, exports, children: [], paths: [] });
   const sent = [];
-  const hoje = new Date();
-  const prev = new Date(hoje.getFullYear(), hoje.getMonth(), 0);
-  const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  const atual = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
-  const dolar = {
-    value: 6, refDate: iso(atual), available: true,
-    history: [{ refDate: iso(prev), value: 5 }, { refDate: iso(atual), value: 6 }],
+  const calls = [];
+  const history = {
+    '2026-11': 10000000,
+    '2026-12': { balances: { Conta: 8500000 }, usd: { balance: 100000, ptax: 5 } },
+    '2027-01': 9005000,
   };
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2027-01-01T10:00:00-03:00') });
 
-  require.cache[actualPath] = /** @type {any} */ (entry(actualPath, { ...actual, fetchExecutiveReportData: () => ({}) }));
+  require.cache[actualPath] = /** @type {any} */ (entry(actualPath, {
+    ...actual,
+    fetchExecutiveReportData: () => ({}),
+    buildClosedNetWorthSnapshot: (historyArg, month, ptax) => {
+      calls.push({ history: historyArg, month, ptax });
+      return readNetWorth(historyArg, month);
+    },
+  }));
   require.cache[emailPath] = /** @type {any} */ (entry(emailPath, { ...email, sendExecutiveReport: async (_c, data) => { sent.push(data); } }));
   writeParameters({ email: { smtpHost: 'smtp.test', smtpPort: 587, smtpUser: 'u', smtpPass: 'p', from: 'a@b.c', to: 'd@e.f' } });
   delete require.cache[pipelinePath];
@@ -1607,18 +1620,37 @@ test('executiveReport: snapshot do e-mail converte o USD pela PTAX atual, não p
     const pipeline = require('../orchestration/pipeline.js');
     pipeline.setFlags({ DRY_RUN: false, ANY_EMAIL_FLAG: false, MORNING_ONLY: false, FORCE_MONTHLY: true, FORCE_BUDGET: false, NO_NOTIFY: true });
     const phase = pipeline.PHASES.find(p => p.name === 'executiveReport');
-    await phase.fn({
-      warnings: [], monthlyExtras: {}, netWorthHistory: {},
-      onBudgetBalances: { a1: { name: 'Conta USD', balance: 100000 } }, offBudgetBalances: {},
-      indicadores: { series: { dolar } },
-    });
-    const snap = sent[0]?.netWorth;
-    assert.ok(snap, 'e-mail enviado com netWorth');
-    assert.equal(snap.current, 600000, 'US$1.000 × PTAX atual (6), não × 5 do mês anterior');
+    await phase.fn({ warnings: [], monthlyExtras: {}, netWorthHistory: history, indicadores });
+    return { sent, calls, history };
   } finally {
     writeParameters();
     for (const [filename, e] of cached) {
       if (e) require.cache[filename] = e; else delete require.cache[filename];
     }
   }
+}
+
+test('Executivo no dia 1 usa o fechamento de dezembro na virada do ano', async t => {
+  const snapshot = { current: 9000000, prev: 10000000, delta: -1000000, pct: 10, prevMonth: '2026-11' };
+  const { sent, calls, history } = await runExecutiveJanuaryFirst(t, () => snapshot);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0]?.month, '2026-12');
+  assert.deepEqual(calls[0]?.history, history);
+  assert.deepEqual(sent[0]?.netWorth, snapshot);
+});
+
+test('Executivo no dia 1 sai mesmo quando a leitura do patrimônio falha', async t => {
+  const { sent, calls } = await runExecutiveJanuaryFirst(t, () => {
+    throw new Error('banco indisponível');
+  });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0]?.month, '2026-12');
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0]?.netWorth, null);
+});
+
+test('Executivo leva a cotação do envio à leitura do patrimônio', async t => {
+  const dolar = { value: 5.4, refDate: '2026-12-31', available: true };
+  const { calls } = await runExecutiveJanuaryFirst(t, () => null, { series: { dolar } });
+  assert.equal(calls[0]?.ptax, 5.4);
 });

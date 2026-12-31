@@ -77,3 +77,19 @@ test('regras de domínio comuns às leituras: as que vieram do resumo do sync ta
   assert.equal(fs.existsSync(path.join(__dirname, '..', 'prompts', 'summary.prompt')), false,
     'o resumo do sync saiu: o LLM não escreve para o Pushover');
 });
+
+test('a leitura anual usa o prompt do ano e rejeita valores que não vieram do resumo', async () => {
+  const { annualReviewFixture } = require('./_annual-review-fixture.js');
+  const { annualReadingFacts, generateAnnualReviewReading } = require('../email/annual-review.js');
+  const annual = annualReviewFixture();
+  const facts = annualReadingFacts(annual);
+  const reading = facts.split('\n')[0];
+  await withLlm({ respond: () => reply(reading) }, async (_llm, sent) => {
+    assert.equal(await generateAnnualReviewReading(annual), reading);
+    assert.match(JSON.stringify(sent[0].system), /Leitura do ano/);
+    assert.doesNotMatch(JSON.stringify(sent[0].system), /\{\{\w+\}\}/);
+  });
+  await withLlm({ respond: () => reply('A receita foi R$ 12,34.') }, async () => {
+    assert.equal(await generateAnnualReviewReading(annual), null);
+  });
+});

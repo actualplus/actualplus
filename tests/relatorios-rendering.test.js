@@ -1,7 +1,7 @@
 'use strict';
 require('./_setup');
 
-const { test } = require('node:test');
+const { mock, test } = require('node:test');
 const assert = require('node:assert/strict');
 
 // O carregador da VM (com os módulos reais de formatação e markup) mora em
@@ -12,6 +12,9 @@ const assert = require('node:assert/strict');
 const { loadRelatorios } = require('./_relatorios-harness.js');
 const { semNbsp } = require('./_web-harness.js');
 const { buildHistoricalGrade } = require('../actual/grade-historica.js');
+
+// Data de referência fixa: o texto mostra o ano quando ele difere do corrente.
+mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 30, 12) });
 
 test('renderGrade: homônimos têm dobras próprias e nome único reaproveita a chave anterior', () => {
   const { api, host } = loadRelatorios();

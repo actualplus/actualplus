@@ -37,7 +37,7 @@
   "tips.savings.method": "Por mês: aportes (investimentos + reserva) ÷ receita-base.",
   "tips.savings.month": "Mês com dado mais recente: {{month}}.",
   "tips.savings.contrib": "Aportes do mês: {{amount}}.",
-  "tips.savings.extraordinary": "Previdência do 13º, férias ou PLR: {{amount}}.",
+  "tips.savings.extraordinary": "Previdência do 13º, férias ou PLR, só na taxa com o holerite: {{amount}}.",
   "tips.savings.income": "Receita-base do mês: {{amount}}.",
   "tips.savings.result": "Taxa de aporte do mês: {{percent}}.",
   "tips.savings.payrollContrib": "Aportes (com o holerite): {{amount}}.",

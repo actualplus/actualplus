@@ -24,8 +24,9 @@ Consumidores usam `GET /v2/transactions?accountId=…`, paginam seguindo `next` 
 
 O Meu Pluggy oferece acesso a dados por API, mas sua página pública não comprova o comportamento de importação do Actual. Esse elo precisa ser confirmado no código e nos dados locais. [Meu Pluggy](https://meu.pluggy.ai/).
 
-### Importador oficial do Actual: v26.10.0
+### Importador oficial do Actual: v26.10.0 (versão pesquisada)
 
+A versão em uso no projeto é a do `package.json` (26.12.0). A pesquisa abaixo foi feita na v26.10.0.
 Verificado por GitHub API no código da versão, não por relato de issue: `getTransactionsByAccountId` chama `fetchAllTransactions(accountId, { dateFrom: startDate })`. O handler itera os movimentos recebidos, preserva `transactionId`, separa pendentes e confirmados e achata o objeto em chaves pontuadas. **Esse código não fabrica as N parcelas de uma compra.** [Cliente](https://github.com/actualbudget/actual/blob/v26.10.0/packages/sync-server/src/app-pluggyai/pluggyai-service.js), [handler](https://github.com/actualbudget/actual/blob/v26.10.0/packages/sync-server/src/app-pluggyai/app-pluggyai.js).
 
 **O `raw_synced_data` perde e congela campos.** O pluggy-sdk revive instantes ISO completos
@@ -58,8 +59,8 @@ Não encontrei `monthlyBills` no contrato público de contas ou faturas consulta
 
 ## Leitura direta da Pluggy
 
-Para recuperar o que o importador perde, a fase `installmentsCheck` relê as parcelas já
-importadas por `GET /v2/transactions?accountId=…&ids=…` (lotes de 100 ids: a API aceita 500,
+Para recuperar o que o importador perde, a fase `installmentsCheck` relê as parcelas e as compras à vista
+de fatura recente por `GET /v2/transactions?accountId=…&ids=…` (lotes de 100 ids: a API aceita 500,
 mas 500 UUIDs passam de 18 KB de URL; cursor seguido até o fim), usando o `id` preservado no payload e o `account_id` da conta ligada. O JSON
 é lido sem reviver datas. `installmentDetailsOf` guarda só `purchaseDate`, `billId` e
 `billForecastDate` no documento `installments`, por conta Actual e id da Pluggy.
@@ -74,12 +75,12 @@ O `billId` atual cruza com `bills.json` (`/bills?accountId=`, faturas fechadas) 
 ## Comportamento implementado
 
 - Dashboard: chips nas transações recentes, sem quadro de parcelas futuras.
-- Projeção: card no padrão da página (como Avulsos), com tabela por mês (da fatura quando o banco informa; senão, do lançamento) — quantidade de parcelas e valor como saída, mais o total — das parcelas futuras existentes no razão — data do razão depois de hoje ou fatura informada para um mês seguinte, porque a compra parcelada recente cai na próxima fatura com data já passada: vencimento da fatura fechada, depois `billForecastDate` (atual, ou do payload) e, sem nenhum dos dois, o mês do razão. O link abre o extrato parcelado entre a primeira e a última data do razão daquele mês de fatura. Considera contas abertas do orçamento em BRL e não altera os cálculos projetados nem o gasto realizado. Banco ilegível produz estado indisponível.
+- Projeção: card no padrão da página (como Avulsos), com tabela por mês (da fatura quando o banco informa; senão, do lançamento) — quantidade de parcelas e valor como saída, mais o total — das parcelas futuras existentes no razão — data do razão depois de hoje ou fatura informada para um mês seguinte, porque a compra parcelada recente cai na próxima fatura com data já passada: vencimento da fatura fechada, depois `billForecastDate` (atual, ou do payload) e, sem nenhum dos dois, o mês do razão. Cada mês abre ali mesmo as parcelas que o compõem. Considera contas abertas do orçamento em BRL e não altera os cálculos projetados nem o gasto realizado. Banco ilegível produz estado indisponível.
 - Transações: chip `1/3` alinhado à direita da descrição na mesma linha, detalhes por toque ou teclado e filtro `Parceladas`, combinável com período, conta e categoria. Total da compra só aparece quando informado pela importação. O detalhe mostra o vencimento da fatura quando ela já fechou, ou o mês previsto pelo banco.
 - Crédito contratado e tarifa numerados em parcelas não são compra parcelada: `otherCreditsType` `BILL_INSTALLMENT`, `LOAN` ou `REVOLVING_CREDIT`, e `feeType` nomeado (anuidade, saque, SMS…), ficam fora do chip, do filtro, do vínculo e das parcelas futuras. `OTHER` não exclui: há banco que o manda nos dois campos em toda compra, inclusive com `paymentType: INSTALLMENT`.
 - O vínculo usa conta, data da compra (leitura direta; sem ela, `originalDate`), descrição original normalizada, quantidade e número do cartão quando disponível. Nota, categoria e favorecido editáveis não participam da identidade. Quando duas compras coincidem nesses campos, só se separam se CNPJ do estabelecimento, total informado e valor da parcela (tolerando o arredondamento de centavos) deixam cada série inequívoca. Número duplicado, total conflitante, série incompleta ou falta de evidência bloqueiam a edição conjunta.
 - A revalidação antes da escrita usa as mesmas fontes (payload e leitura direta) que montaram o grupo, para não acusar mudança onde só a fonte mudou.
-- Nota e categoria atualizam todas as parcelas da série, inclusive em outros meses, em uma chamada `transactions-batch-update` ao motor do SDK. Todos os membros são revalidados após sincronizar e antes de escrever. Splits, transferências e contas bloqueadas abortam a compra inteira. Revisão manual de categorias segue a mesma regra; escolhas conflitantes para a mesma compra são recusadas.
-- O teste com Actual 26.10.0 força uma falha SQLite na segunda parcela: as linhas e as mensagens CRDT permanecem integralmente iguais ao estado anterior. Falha de rede depois do commit aparece como sincronização pendente, sem fingir rollback. A atomicidade é local ao orçamento, sem promessa de transação distribuída entre aparelhos.
+- Nota, categoria e favorecido atualizam todas as parcelas da série, inclusive em outros meses, em uma chamada `transactions-batch-update` ao motor do SDK. Todos os membros são revalidados após sincronizar e antes de escrever. Splits, transferências e contas bloqueadas abortam a compra inteira. Revisão manual de categorias segue a mesma regra; escolhas conflitantes para a mesma compra são recusadas.
+- O teste com o Actual 26.12.0 força uma falha SQLite na segunda parcela: as linhas e as mensagens CRDT permanecem integralmente iguais ao estado anterior. Falha de rede depois do commit aparece como sincronização pendente, sem fingir rollback. A atomicidade é local ao orçamento, sem promessa de transação distribuída entre aparelhos.
 - Cache financeiro e meses afetados são invalidados após editar; respostas iniciadas antes da edição não podem repintar nem repovoar o cache com dados antigos.
 - Nenhuma parcela é fabricada. Parcelas que o banco ainda não enviou não entram no resumo nem recebem a edição. Edições feitas na interface nativa do Actual e futuras importações permanecem fora da operação conjunta do Actual+.

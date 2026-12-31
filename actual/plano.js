@@ -3,6 +3,7 @@
 // Regras puras e canônicas do Plano Consciente. Sem acesso a SQLite ou config:
 // insights.js e big4.js alimentam estes helpers com os mesmos dados de domínio.
 
+const { matchLoanPayments } = require('./consignado-lancado.js');
 const { pensionAccountOf } = require('./holerite-contrapartida.js');
 const { accountInstallments, installmentCharges } = require('./contratos-divida.js');
 
@@ -338,7 +339,7 @@ const PAYROLL_FIXED_NATURES = ['consignado', 'contribuicao', 'saude', 'outro'];
  * @param {string} month AAAA-MM
  * @returns {{charges: number, interest: number}|null} encargos em centavos, ou null sem decomposição observada
  */
-function _loanChargesFor(contractsDoc, accountId, month) {
+function loanChargesFor(contractsDoc, accountId, month) {
   const record = contractsDoc?.contas?.[accountId];
   if (!record) return null;
   const rows = accountInstallments(record).map(item => item.installment)
@@ -719,13 +720,49 @@ function _payrollInvestmentOf(list, pensions, pensionLinks) {
     })));
 }
 
+/** Quanto da composição já aparece com a mesma natureza nas transações.
+ * @param {{charges: number, principal: number, unknown: number}} parts
+ * @param {import('./consignado-lancado.js').LoanPayment[]} payments
+ * @param {Map<string, number>} expenseOffsets */
+function _postedLoanParts(parts, payments, expenseOffsets) {
+  const posted = { charges: 0, principal: 0, unknown: 0, unknownExpense: 0 };
+  for (const { amount, expenseCategory } of payments) {
+    if (expenseCategory) {
+      const charges = Math.min(amount, parts.charges - posted.charges);
+      const unknown = Math.min(amount - charges, parts.unknown - posted.unknownExpense);
+      posted.charges += charges;
+      posted.unknownExpense += unknown;
+      const principal = amount - charges - unknown;
+      if (principal > 0) {
+        expenseOffsets.set(expenseCategory, (expenseOffsets.get(expenseCategory) ?? 0) + principal);
+      }
+    } else {
+      posted.principal += Math.min(amount, parts.principal - posted.principal);
+      posted.unknown += Math.min(amount, parts.unknown - posted.unknown);
+    }
+  }
+  return posted;
+}
+
+/** @param {import('./consignado-lancado.js').LoanPayment[]} payments */
+function _paymentsByAccount(payments) {
+  /** @type {Map<string, import('./consignado-lancado.js').LoanPayment[]>} */
+  const byAccount = new Map();
+  for (const payment of payments) {
+    const existing = byAccount.get(payment.accountId);
+    if (existing) existing.push(payment);
+    else byAccount.set(payment.accountId, [payment]);
+  }
+  return byAccount;
+}
+
 /** Componentes de Fixos usados pelo relatório e sua decomposição, em centavos.
- * @param {any[]} regular @param {string} month @param {Set<string>} budgetedLoanAccounts
+ * @param {any[]} regular @param {string} month @param {import('./consignado-lancado.js').LoanPayment[]} payments
  * @param {import('./contratos-divida.js').DebtContractsDocument|null} contractsDoc
  * @param {Map<string, number>} correctionCharges
  * @param {(list: any[], tipo: string, ok: (rubric: any) => boolean) => number} rubrics
  */
-function _fixedPayroll(regular, month, budgetedLoanAccounts, contractsDoc, correctionCharges, rubrics) {
+function _fixedPayroll(regular, month, payments, contractsDoc, correctionCharges, rubrics) {
   const fixed = {
     consignado: 0, contribuicao: 0, saude: 0, outro: 0,
     // O consignado da folha é o SERVIÇO da dívida (principal + encargos). Só os
@@ -734,8 +771,10 @@ function _fixedPayroll(regular, month, budgetedLoanAccounts, contractsDoc, corre
     // prestação fica em `consignadoSemComposicao`.
     consignadoService: 0, consignadoPrincipal: 0, consignadoSemComposicao: 0, total: 0,
   };
-  // Prestação das contas já lançadas no orçamento, somada por conta.
-  const budgeted = new Map();
+  const paymentsByAccount = _paymentsByAccount(payments);
+  /** @type {Map<string, number>} */
+  const expenseOffsets = new Map();
+  const loanPosted = { charges: 0, principal: 0, unknown: 0, unknownExpense: 0 };
   const loanCharges = {
     jurosExtrato: 0, demaisEncargosExtrato: 0, jurosCorrecao: 0, extratoLimitado: 0, correcaoLimitada: 0,
   };
@@ -746,44 +785,42 @@ function _fixedPayroll(regular, month, budgetedLoanAccounts, contractsDoc, corre
   for (const p of regular) {
     for (const r of p.rubricas) {
       if (r.tipo !== 'desconto' || r.natureza !== 'consignado') continue;
-      if (r.conta && budgetedLoanAccounts.has(r.conta)) {
-        budgeted.set(r.conta, (budgeted.get(r.conta) ?? 0) + r.valor);
-        continue;
-      }
       const key = r.conta || '';
       consignadoByAccount.set(key, (consignadoByAccount.get(key) ?? 0) + r.valor);
     }
   }
   for (const [conta, service] of consignadoByAccount) {
-    fixed.consignadoService += service;
-    const statement = conta ? _loanChargesFor(contractsDoc, conta, month) : null;
+    const statement = conta ? loanChargesFor(contractsDoc, conta, month) : null;
     const identified = statement?.charges ?? (conta ? correctionCharges.get(conta) : null) ?? null;
     const parts = _loanComposition(service, identified);
+    const posted = _postedLoanParts(parts, paymentsByAccount.get(conta) ?? [], expenseOffsets);
+    const charges = parts.charges - posted.charges;
     if (identified !== null && parts.charges !== identified) {
-      loanCharges[statement ? 'extratoLimitado' : 'correcaoLimitada'] += parts.charges;
+      loanCharges[statement ? 'extratoLimitado' : 'correcaoLimitada'] += charges;
       limited = true;
     } else if (statement) {
-      loanCharges.jurosExtrato += statement.interest;
-      loanCharges.demaisEncargosExtrato += parts.charges - statement.interest;
+      const interest = Math.max(0, statement.interest - posted.charges);
+      loanCharges.jurosExtrato += interest;
+      loanCharges.demaisEncargosExtrato += charges - interest;
     } else {
-      loanCharges.jurosCorrecao += parts.charges;
+      loanCharges.jurosCorrecao += charges;
     }
-    fixed.consignado += parts.charges;
-    fixed.consignadoPrincipal += parts.principal;
-    fixed.consignadoSemComposicao += parts.unknown;
+    loanPosted.charges += posted.charges;
+    loanPosted.principal += posted.principal;
+    loanPosted.unknown += posted.unknown;
+    loanPosted.unknownExpense += posted.unknownExpense;
+    fixed.consignado += charges;
+    fixed.consignadoPrincipal += parts.principal - posted.principal;
+    const unmatchedUnknown = parts.unknown - posted.unknown - posted.unknownExpense;
+    fixed.consignadoSemComposicao += unmatchedUnknown;
+    fixed.consignadoService += charges + parts.principal - posted.principal + unmatchedUnknown;
   }
   for (const nature of PAYROLL_FIXED_NATURES) {
     if (nature === 'consignado') continue;
     fixed[nature] = rubrics(regular, 'desconto', r => r.natureza === nature);
   }
   fixed.total = fixed.consignado + fixed.contribuicao + fixed.saude + fixed.outro;
-  return { fixed, fixedDetails: { hasRegular: regular.length > 0, loanCharges, limited }, budgeted };
-}
-
-/** Quanto da prestação está de fato lançado: o limite vale conta a conta.
- * @param {Map<string, number>} budgeted @param {Map<string, number>} amounts */
-function _recordedLoans(budgeted, amounts) {
-  return [...budgeted].reduce((total, [conta, due]) => total + Math.min(due, amounts.get(conta) ?? 0), 0);
+  return { fixed, fixedDetails: { hasRegular: regular.length > 0, loanCharges, limited }, expenseOffsets, loanPosted };
 }
 
 /**
@@ -801,9 +838,7 @@ function _recordedLoans(budgeted, amounts) {
  * agregada e a de cada folha extraordinária num grupo próprio, para `unrecordedPayrollInvestment` casar
  * o aporte de cada folha sem consumir o mesmo lançamento duas vezes. O empregador
  * (`employer`: patrocinadora + FGTS, de `payrollSavingsFor`) nunca entra na base nem nos pilares.
- * `budgetedLoanAccounts`: contas de consignado que já têm lançamento categorizado no orçamento no
- * mês — a parte da folha delas é descartada para não contar duas vezes.
- * `budgetedLoanAmounts`: líquido lançado em cada uma, em centavos; limita `regularLoanRecorded`.
+ * `loanPayments`: lançamentos do mês que podem cobrir ou estornar as parcelas do holerite.
  * `incomeCredits`: créditos que entraram em categoria de renda no mês. Quando vem, o
  * ajuste da base só troca o líquido dos holerites que casaram com um crédito real; sem ele (chamada
  * direta), valem todos os creditados, como antes. `matchedRegularNet`/`matchedRegularBasis` são o
@@ -816,23 +851,25 @@ function _recordedLoans(budgeted, amounts) {
  * informações o destino fica `null` e o valor entra integralmente.
  *
  * @param {{payslips: any[], month: string, employer?: {patrocinadora?: number, fgts?: number, types?: string[]}|null,
- *   budgetedLoanAccounts?: Set<string>, budgetedLoanAmounts?: Map<string, number>,
+ *   loanPayments?: import('./consignado-lancado.js').LoanPayment[],
  *   incomeCredits?: Array<number|IncomeCredit>|null,
  *   pensionLinks?: Record<string, {natureza?: string, conta?: string, manual?: boolean}|undefined>|null,
  *   pensionAccounts?: Array<{id: string, papel?: string}>|null,
  *   contractsDoc?: import('./contratos-divida.js').DebtContractsDocument|null,
  *   correctionCharges?: Map<string, number>}} input
  */
-function buildPayrollMonth({ payslips, month, employer = null, budgetedLoanAccounts = new Set(), incomeCredits = null,
-  pensionLinks = null, pensionAccounts = null, contractsDoc = null, correctionCharges = new Map(),
-  budgetedLoanAmounts = new Map() }) {
+function buildPayrollMonth({ payslips, month, employer = null, loanPayments = [], incomeCredits = null,
+  pensionLinks = null, pensionAccounts = null, contractsDoc = null, correctionCharges = new Map() }) {
   const credited = (payslips || []).filter(p => payslipCreditMonth(p) === month);
   const regular = credited.filter(p => REGULAR_PAYSLIP_TYPES.includes(p.tipo));
   const extra = credited.filter(p => !REGULAR_PAYSLIP_TYPES.includes(p.tipo));
   const sum = (list, fn) => list.reduce((total, p) => total + fn(p), 0);
   const rubrics = (list, tipo, ok) => sum(list, p => p.rubricas
     .filter(r => r.tipo === tipo && r.natureza !== 'compensacao' && ok(r)).reduce((t, r) => t + r.valor, 0));
-  const { fixed, fixedDetails, budgeted } = _fixedPayroll(regular, month, budgetedLoanAccounts, contractsDoc, correctionCharges, rubrics);
+  const matches = matchLoanPayments(regular, month, loanPayments);
+  const payments = matches.flatMap(match => match.payments);
+  const { fixed, fixedDetails, expenseOffsets, loanPosted } =
+    _fixedPayroll(regular, month, payments, contractsDoc, correctionCharges, rubrics);
   const creditedNet = sum(credited, p => p.liquido);
   const regularBasis = rubrics(regular, 'vencimento', () => true) - rubrics(regular, 'desconto', r => r.natureza === 'imposto');
   const hasRegular = fixedDetails.hasRegular;
@@ -877,7 +914,9 @@ function buildPayrollMonth({ payslips, month, employer = null, budgetedLoanAccou
     // Falso quando uma folha regular com descontos ficou sem crédito: Fixos e consignado somam
     // todas as folhas, a receita só as casadas, e as parcelas deixam de se comparar.
     holdbacksComplete: regular.every(p => matched.matched.includes(p) || _payslipHoldbacks(p).retentions === 0),
-    regularLoanRecorded: _recordedLoans(budgeted, budgetedLoanAmounts),
+    regularLoanRecorded: sum(payments, payment => payment.amount),
+    loanPosted, expenseOffsets,
+    loanTransferOffsets: matches.flatMap(match => match.transferOffsets),
     investment: sumItems(investmentItems),
     regularInvestment: sumItems(regularItems),
     extraordinaryInvestment: sumItems(extraItems),
@@ -894,7 +933,7 @@ function buildPayrollMonth({ payslips, month, employer = null, budgetedLoanAccou
     employerTypes: employer?.types ?? [],
     // Patrocinadora e FGTS são estimativas por construção (não há extrato que as comprove).
     employerNature: employer && ((employer.patrocinadora ?? 0) + (employer.fgts ?? 0)) > 0 ? 'estimated' : null,
-    skippedLoanAccounts: [...budgeted.keys()],
+    skippedLoanAccounts: [...new Set(payments.map(payment => payment.accountId))],
     extraordinary: extra.map(p => ({ tipo: p.tipo, competencia: p.competencia, liquido: p.liquido })),
     extraordinaryNet: sum(extra, p => p.liquido),
     extraordinaryCreditedNet: matched.extraordinaryNet ?? 0,
@@ -940,6 +979,7 @@ module.exports = {
   EXTRAORDINARY_SPLIT_DEFAULT,
   payslipCreditMonth,
   buildPayrollMonth,
+  loanChargesFor,
   payrollRubrics,
   unrecordedPayrollInvestment,
   unrecordedPayrollInvestmentByGroup,

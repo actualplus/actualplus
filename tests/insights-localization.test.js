@@ -1,7 +1,7 @@
 // @ts-check
 'use strict';
 require('./_setup');
-const { test } = require('node:test');
+const { mock, test } = require('node:test');
 const assert = require('node:assert/strict');
 const { createLocaleContext } = require('../lib/i18n');
 const model = require('../web/insights-model');
@@ -13,6 +13,8 @@ const { buildSpendFreeFixture } = require('../tools/screenshots/spend-free-fixtu
 const { buildDebtReserveFixture } = require('../tools/screenshots/debt-reserve-fixture.js');
 
 const NOW = new Date('2026-06-12T14:00:00');
+// Data de referência fixa: o texto mostra o ano quando ele difere do corrente.
+mock.timers.enable({ apis: ['Date'], now: NOW });
 
 function contexts() {
   return {

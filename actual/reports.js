@@ -25,6 +25,7 @@ const {
   detectAchievements, _bucketizeRow, _bucketSets, fetchAccountsReport,
 } = require('./insights.js');
 const { fetchRecurring } = require('./recorrencias.js');
+const { monthlyWorkTrips } = require('./viagens.js');
 const { cardNumbersFor } = require('./card-numbers-live.js');
 
 // Extras do relatório mensal: agrega P2/P3/P4/P5/P6/P7. Sempre computa — o gate
@@ -58,25 +59,25 @@ const { cardNumbersFor } = require('./card-numbers-live.js');
  * @param {Date} [cfg.through] Corte dos saldos em uma edição agendada.
  */
 async function fetchMonthlyReportExtras({
-  investmentAccountName, investmentCategoryName, investmentTarget,
-  fixedCategories, fixedCategoryRefs, savingsAccountName, savingsCategoryName, savingsTarget,
-  fixedRatioMax,
-  guiltFreeRatioMax, guiltFreeCategories,
-  reserveTargetMonths,
+  investmentTarget, savingsTarget, reserveTargetMonths,
   budgetContextByMonth,
   year, month, through,
+  ...pillarCfg
 }) {
+  const {
+    investmentAccountName, fixedCategories, fixedCategoryRefs,
+    savingsAccountName, fixedRatioMax,
+  } = pillarCfg;
   const retroactive = year != null && month != null;
   // JS Date interpreta `month` como 0-indexed; passando `month` (1-indexed do
   // mês reportado) já produz o mês seguinte. Ex: new Date(2025, 8, 1) = setembro 1.
   const referenceDate = retroactive ? new Date(year, month, 1) : new Date();
 
   const avgSpending  = fetchAvgMonthlySpending(config.limits.avgSpendingMonths, referenceDate);
+  // A configuração inteira dos pilares segue para o Big 4, como no Plano Consciente:
+  // campo novo em `big4Cfg()` chega aos dois sem precisar ser listado aqui.
   const big4         = await checkBig4ForPrevMonth({
-    investmentAccountName, investmentCategoryName,
-    savingsAccountName, savingsCategoryName,
-    fixedCategories, fixedRefs: fixedCategoryRefs, fixedRatioMax,
-    guiltFreeRatioMax, guiltFreeCategories,
+    ...pillarCfg,
     referenceDate,
     budgetContextByMonth,
   });
@@ -129,6 +130,8 @@ function _aportesComparison(anchorMonth, budgetContextByMonth = null) {
 // Se setado, balance = soma de txns com t.date < asOfDate — usado por relatórios
 // retroativos para refletir o saldo no instante de corte. grossIn/grossOut/net
 // sempre respeitam [start, end) — o filtro de asOfDate afeta apenas balance.
+/** @param {any} db @param {string} accountId @param {number} start @param {number} end
+ * @param {number|null} [asOfDate] */
 function _fetchAccountFlow(db, accountId, start, end, asOfDate = null) {
   const flowRow = db.prepare(`
     SELECT
@@ -298,6 +301,52 @@ function _emailRaise(db, period) {
   return raiseForPeriod({ doc: payslipStore.read(), db, ...period });
 }
 
+/** Receita e despesa do mês como o Dashboard as mostra, e quanto de cada uma veio do holerite.
+ * @param {any} report saída de `fetchMonthlySpendingReport` */
+function _monthFigures(report) {
+  const { buildAllocationSummary } = require('./insights.js');
+  const { income, expense } = buildAllocationSummary(report,
+    { isCurrentMonth: report.regime === 'current' }).monthResult;
+  return {
+    income,
+    expense,
+    holerite: {
+      receita: income - (report.income?.receivedRaw ?? income),
+      despesa: report.fixos?.payroll?.total ?? 0,
+    },
+  };
+}
+
+/** Aporte e resgate das contas de Investimentos e Reserva, do lado do orçamento (DV5), da mesma
+ * fonte do Plano (`fetchAporteFlow`); o saldo é o da conta. Investimentos soma o aporte
+ * descontado no holerite, como o pilar; a previdência do 13º, férias ou PLR fica à parte.
+ * @param {import('better-sqlite3').Database} db @param {any} report
+ * @param {{investmentAccountName?: string, savingsAccountName?: string, start: number,
+ *   end: number, asOfDate: number|null}} options */
+function _executiveContributions(db, report, options) {
+  const { start, end, asOfDate } = options;
+  const aporteDaConta = (/** @type {string|undefined} */ name) => {
+    const acct = name
+      ? db.prepare('SELECT id, name FROM accounts WHERE name=? AND tombstone=0').get(name)
+      : null;
+    if (!acct) return { grossIn: 0, grossOut: 0, net: 0, balance: 0 };
+    const flow = fetchAporteFlow(db, acct, { from: start, to: end });
+    return {
+      grossIn: flow.contributed,
+      grossOut: flow.withdrawn,
+      net: flow.netContribution,
+      balance: _fetchAccountFlow(db, acct.id, start, end, asOfDate).balance,
+    };
+  };
+  const conta = aporteDaConta(options.investmentAccountName);
+  const payroll = report.investimento?.payroll ?? 0;
+  return {
+    investimentos: { ...conta, net: conta.net + payroll, payroll,
+      extraordinary: report.investimento?.payrollExtraordinary ?? 0 },
+    economias: aporteDaConta(options.savingsAccountName),
+  };
+}
+
 // year/month referem-se ao mês reportado (ex: 2026, 4 = abril). Retorna objeto rico
 // com receita, despesas, comparação com mês anterior, investimentos, poupança e transações.
 /**
@@ -326,50 +375,25 @@ function fetchExecutiveReportData(year, month, options = {}) {
     const recSrc = [...groupNet(incomeRows, 'receita', row => row.categoryId).values()]
       .map(entry => ({ name: entry.rows[0].category, total: entry.net }))
       .sort((a, b) => b.total - a.total);
-    const receitaTotal = { total: summarizeFlows(incomeRows).receita };
-
     const cur  = _fetchPeriodSpending(db, start, end, { catLimit: 15, txLimit: 10 });
     const prev = _fetchPeriodSpending(db, pStart, start, { catLimit: 500, txLimit: 0 });
 
-    const operationalTotal = cur.total;
-    const byGroupPct       = cur.byGroup.map(g => ({ ...g, pct: Math.round(g.total / (operationalTotal || 1) * 100) }));
+    const byGroupPct       = cur.byGroup.map(g => ({ ...g, pct: Math.round(g.total / (cur.total || 1) * 100) }));
     const prevTotal        = prev.total;
     const prevByName       = Object.fromEntries(prev.byCategory.map(c => [c.categoria, c.total]));
     const cashDrain        = _fetchCashDrain(db, start, end);
 
-    // Aporte e resgate do lado do orçamento (DV5), da mesma fonte do Plano
-    // (`fetchAporteFlow`). O fluxo da conta inteira somava rendimento e tarifa
-    // como aporte (o e-mail e o Plano divergiam). O
-    // saldo continua sendo o da conta.
-    const aporteDaConta = (/** @type {string|undefined} */ name) => {
-      const acct = name
-        ? db.prepare('SELECT id, name FROM accounts WHERE name=? AND tombstone=0').get(name)
-        : null;
-      if (!acct) return { grossIn: 0, grossOut: 0, net: 0, balance: 0 };
-      const flow = fetchAporteFlow(db, acct, { from: start, to: end });
-      return {
-        grossIn: flow.contributed,
-        grossOut: flow.withdrawn,
-        net: flow.netContribution,
-        balance: _fetchAccountFlow(db, acct.id, start, end, asOfDate).balance,
-      };
-    };
-    const investimentos = aporteDaConta(investmentAccountName);
-    const economias = aporteDaConta(savingsAccountName);
-
     const categorizacao = _fetchCategorizationRate(db, start, end);
 
-    // Taxa de poupança vem de insights.computeSavingsRate — a MESMA função que o
-    // Dashboard, o cabeçalho de Relatórios e o Pushover usam, sobre a MESMA fonte
-    // (fetchMonthlySpendingReport). O executivo calculava a sua aqui dentro, como
-    // `saldo / receita.total`, o que responde "quanto sobrou" e não "quanto foi
-    // aportado" — o mesmo rótulo entregando conceitos diferentes por superfície.
-    // Em julho/2026 a web dizia 3% e o e-mail dizia −165% no mesmo mês.
-    // Require tardio: reports → insights só existe aqui, e carregar no topo
-    // acopla dois módulos que hoje não se conhecem.
+    // Receita, despesa e resultado são os do Dashboard (`monthResult`, com o holerite), e a
+    // taxa de aporte é a de toda superfície, as duas sobre o mesmo relatório mensal.
+    // Require tardio: reports → insights só existe aqui.
     const { fetchMonthlySpendingReport, computeSavingsRate, computeSavingsRateTarget } = require('./insights.js');
     const monthStr = `${year}-${String(month).padStart(2, '0')}`;
     const monthlyReport = fetchMonthlySpendingReport(monthStr, db, 0, { includeAccounts: false, budgetSnapshot });
+    const figures = _monthFigures(monthlyReport);
+    const { investimentos, economias } = _executiveContributions(db, monthlyReport,
+      { investmentAccountName, savingsAccountName, start, end, asOfDate });
 
     return {
       year,
@@ -380,11 +404,13 @@ function fetchExecutiveReportData(year, month, options = {}) {
       monthName:     MONTH_NAMES[month - 1],
       prevMonthName: MONTH_NAMES[pm - 1],
       receita: {
-        total:   receitaTotal.total,
+        total:   figures.income,
         sources: recSrc,
       },
+      holerite: figures.holerite,
+      workTrips: monthlyWorkTrips(db, { from: start, to: end }),
       despesas: {
-        operationalTotal,
+        operationalTotal: figures.expense,
         cashDrain,
         byGroup:           byGroupPct,
         byCategory:        cur.byCategory,

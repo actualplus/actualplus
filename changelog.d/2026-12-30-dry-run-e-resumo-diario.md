@@ -1,0 +1,2 @@
+- `--dry-run` combinado a qualquer opção de força ou importação nunca enfileira pedido ao daemon nem envia nada, mesmo com o daemon ativo.
+- O resumo diário passa a sair na última janela configurada em `daemon.syncWindows`; com o padrão, continua saindo às 22h.

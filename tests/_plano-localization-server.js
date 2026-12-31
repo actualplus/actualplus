@@ -6,8 +6,9 @@ const chrome = require('../daemon/chrome');
 const { createLocaleContext } = require('../lib/i18n');
 const { localizeTemplate } = require('../lib/localized-template');
 const externalName = 'Outros <original> & {{keep}}';
-function createPlanoLocalizationServer() {
-  const fixture = createDashboardLocalizationServer();
+/** @param {{now?: string}} [opts] `now` (YYYY-MM-DD) fixa o mês do fixture. */
+function createPlanoLocalizationServer(opts = {}) {
+  const fixture = createDashboardLocalizationServer(opts);
   const fallback = fixture.server.listeners('request')[0]; fixture.server.removeAllListeners('request');
   const state = { fail: false, empty: false, envelope: false, legacy: false, payload: structuredClone(fixtures.plano) };
   state.payload.fixos.groups[0].group = externalName;

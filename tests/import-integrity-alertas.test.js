@@ -1,7 +1,7 @@
 'use strict';
 require('./_setup');
 
-const { test } = require('node:test');
+const { mock, test } = require('node:test');
 const assert = require('node:assert/strict');
 
 const config = require('../config/config.js');
@@ -10,6 +10,9 @@ const notifyPath = require.resolve('../integrations/notify.js');
 const utilsPath = require.resolve('../lib/utils.js');
 const reconPath = require.resolve('../actual/import-reconciliation.js');
 const stateModule = require('../lib/state.js');
+
+// Data de referência fixa: o texto mostra o ano quando ele difere do corrente.
+mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 30, 12) });
 
 const cacheEntry = (pathName, exports) => ({ id: pathName, filename: pathName, loaded: true, exports });
 

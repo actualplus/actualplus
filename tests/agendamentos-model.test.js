@@ -2,9 +2,12 @@
 // web/agendamentos-model.js: agrupamento, ordem e textos da página Agendamentos.
 require('./_setup');
 
-const { test } = require('node:test');
+const { mock, test } = require('node:test');
 const assert = require('node:assert/strict');
 const Model = require('../web/agendamentos-model.js');
+
+// Data de referência fixa: o texto mostra o ano quando ele difere do corrente.
+mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 30, 12) });
 
 const rec = (kind, extra = {}) => ({ kind, interval: 1, perYear: 12, day: 15, weekday: 5, month: 4,
   weekend: null, endAfter: null, lastDate: null, ...extra });

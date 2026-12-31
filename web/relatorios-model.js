@@ -403,7 +403,7 @@
   }
 
   /**
-   * Termos da taxa com o holerite. A previdência extraordinária já tem linha própria, então sai dos
+   * Termos da taxa com o holerite. A previdência extraordinária tem linha própria, então sai dos
    * aportes exibidos; a base inclui a de todos os holerites extraordinários do mês.
    * @param {any} payroll @param {number} extra centavos
    */

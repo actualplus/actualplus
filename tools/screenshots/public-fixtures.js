@@ -10,8 +10,9 @@
 // O livro roda em processo próprio: ele monta ambiente de teste, configuração,
 // relógio fixo (12/06/2026) e banco, e nada disso pode vazar para quem importa
 // este módulo (o gerador e os testes). `fixtures.js` continua sendo a base dos
-// testes de navegador e não entra nas imagens publicadas, exceto `mercado`: dado
-// oficial do Banco Central, não do usuário.
+// testes de navegador e não entra nas imagens publicadas, exceto `mercado` (dado
+// oficial do Banco Central, não do usuário) e o bloco de viagens do Executivo,
+// cenário sintético enquanto o livro público não tem lançamentos de viagem.
 
 const { execFileSync } = require('node:child_process');
 const path = require('node:path');
@@ -25,17 +26,17 @@ const READINGS = {
   'pt-BR': {
     weekly: 'A semana gastou mais que a anterior, puxada pela parcela do notebook escolar e pela festa junina. '
       + 'O Gasto livre segue bem abaixo do teto, e Reserva e Investimentos já cumpriram o alvo do mês.',
-    executive: 'Maio fechou no azul e o patrimônio avançou no mês. O Gasto livre passou um pouco do teto e os Fixos '
-      + 'ficaram no limite; a Reserva, ainda abaixo do alvo de seis meses, é a prioridade antes de ampliar os '
-      + 'aportes em Investimentos.',
+    executive: 'Maio fechou no azul e o patrimônio avançou no mês. O Gasto livre e os Fixos fecharam dentro do '
+      + 'teto; a Reserva, ainda abaixo do alvo de seis meses, é a prioridade antes de ampliar os aportes em '
+      + 'Investimentos.',
   },
   en: {
     weekly: 'The week cost more than the previous one, lifted by the school laptop installment and the June festival. '
       + 'Guilt-free spending stays well below the cap, and the Emergency fund and Investments already met '
       + 'this month\'s target.',
-    executive: 'May closed in the black and net worth advanced during the month. Guilt-free spending went slightly '
-      + 'over the cap and Fixed costs sat at the limit; the Emergency fund, still short of the six-month target, '
-      + 'is the priority before increasing Investments.',
+    executive: 'May closed in the black and net worth advanced during the month. Guilt-free spending and Fixed '
+      + 'costs closed within the cap; the Emergency fund, still short of the six-month target, is the priority '
+      + 'before increasing Investments.',
   },
 };
 
@@ -59,7 +60,7 @@ function buildPublicFixtures() {
   return {
     ...dataset,
     weekly: { ...dataset.weekly, reading: READINGS['pt-BR'].weekly },
-    executive: { ...dataset.executive, reading: READINGS['pt-BR'].executive },
+    executive: { ...dataset.executive, workTrips: fixtures.executive.workTrips, reading: READINGS['pt-BR'].executive },
     mercado: fixtures.mercado,
     daily: { ...dataset.daily, mercado: fixtures.mercado },
   };

@@ -872,6 +872,8 @@ async function _buildPlanoData(month, { categoriaEvidencias = /** @type {string|
   // a página oferece "tentar de novo".
   const snapshotUnavailable = spending?.budgetSemantics?.mode === 'envelope'
     && spending.budgetSemantics.available === false;
+  // A composição conciliada é usada pelo fecho da folha no servidor.
+  const { loanPosted: _loanPosted, ...payroll } = spending?.payroll ?? {};
   const payload = {
     regime,
     ...(categoriaEvidencias ? { lancamentosDoRealizado: spending?.lancamentosDoRealizado ?? null } : {}),
@@ -909,7 +911,7 @@ async function _buildPlanoData(month, { categoriaEvidencias = /** @type {string|
     overBudget:        spending?.overBudget ?? { total: 0, categories: [] },
     attention:         spending?.attention ?? [],
     income:            spending?.income            ?? {},
-    payroll:           spending?.payroll           ?? null,
+    payroll:           spending?.payroll ? payroll : null,
     budgetSemantics:   spending?.budgetSemantics ?? null,
     explicitBudget:    spending?.explicitBudget ?? null,
     fixedRatioMax:     spending?.fixedRatioMax     ?? config.actualBudget.fixedRatioMax,

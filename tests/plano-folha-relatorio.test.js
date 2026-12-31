@@ -446,15 +446,18 @@ test('conta off-budget (empréstimo) e desconto da folha não contam duas vezes'
   });
 });
 
-test('lançamento categorizado no orçamento vinculado à conta do consignado: a folha não soma', () => {
+test('parcela conciliada sem composição permanece na despesa categorizada', () => {
   withTest(db => {
     db.prepare('INSERT INTO payees VALUES (?,?,?)').run('p_loan', 'Transfer', 'loan');
     db.prepare('INSERT INTO transactions (id, amount, date, category, tombstone, isParent, acct, description) VALUES (?,?,?,?,?,?,?,?)')
       .run('inst', -100_000, 20260830, 'c_fix', 0, 0, 'chk', 'p_loan');
     db.close();
     const r = report('2026-08', doc(mensal('2026-08', '30')));
+    assert.equal(r.income.payroll.regularLoanRecorded, 100_000);
     assert.equal(r.fixos.budgetSpent, 600_000);
     assert.equal(r.fixos.payroll.consignado, 0);
+    assert.equal(r.fixos.payroll.consignadoSemComposicao, 0);
+    assert.equal(r.payroll.loanPosted.unknownExpense, 100_000);
     assert.equal(r.fixos.spent, 600_000);
   });
 });

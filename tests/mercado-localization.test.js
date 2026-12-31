@@ -1,10 +1,13 @@
 // @ts-check
 'use strict';
 require('./_setup');
-const { test } = require('node:test');
+const { mock, test } = require('node:test');
 const assert = require('node:assert/strict');
 const { createLocaleContext } = require('../lib/i18n');
 const model = require('../web/mercado-model');
+
+// Data de referência fixa: o texto mostra o ano quando ele difere do corrente.
+mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 30, 12) });
 
 test('Mercado: grupos, indicadores e unidades seguem o idioma', () => {
   const en = model.createForLocale(createLocaleContext('en'));

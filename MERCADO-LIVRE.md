@@ -1,8 +1,9 @@
 # Mercado Livre
 
 A integração conecta a conta e permite consultar produtos, pagamentos, parcelas
-e descontos dos pedidos. Esta etapa é somente leitura: não altera lançamentos,
-notas, categorias ou valores do orçamento. Não usa e-mail.
+e descontos dos pedidos. A consulta só lê. Ao aplicar uma proposta, o favorecido
+vira Mercado Livre e a nota é substituída; valor, data, conta e categoria não
+mudam. Não usa e-mail.
 
 ## Configurar pela interface
 
@@ -21,17 +22,17 @@ opera um serviço OAuth central nem compartilha uma aplicação entre instalaç�
    navegador em que faz login no Actual+, com HTTPS. Um endereço privado funciona
    quando o navegador está conectado à sua rede; não é necessário expô-lo à
    internet para receber o redirecionamento no navegador.
-4. Preencha **App ID**, **Client Secret** e **URL de retorno HTTPS** e clique em
-   **Salvar aplicativo**. Não há configuração por `.env`.
+4. Preencha **Código do aplicativo**, **Chave secreta do aplicativo** e **Endereço de retorno (HTTPS)**
+   e clique em **Salvar aplicativo**. Não há configuração por `.env`.
 5. Clique em **Conectar Mercado Livre** e autorize sua conta. Ao terminar, o
    navegador volta à aba Conexões. Erros de autorização também voltam à tela,
    sem deixar o código temporário na URL atual.
 6. Use **Consultar compras** e **Ver pagamentos** para conferir os dados.
 
-Em branco, o campo Secret mantém o valor salvo para o mesmo App ID. Trocar a
-aplicação exige informar seu novo Secret. Alterar as credenciais ou a URL de
-retorno encerra a conexão anterior e exige nova autorização. O Secret nunca é
-reenviado ao navegador. Alterações no aplicativo são salvas pelo botão próprio,
+Em branco, o campo da chave secreta mantém o valor salvo para o mesmo código do
+aplicativo. Trocar a aplicação exige informar a nova chave secreta. Alterar as credenciais ou a URL de
+retorno encerra a conexão anterior e exige nova autorização. A chave secreta nunca é
+reenviada ao navegador. Alterações no aplicativo são salvas pelo botão próprio,
 separadamente das preferências gerais da Configuração.
 
 O status de conexão indica existência de credenciais. O acesso efetivo aos
@@ -56,8 +57,8 @@ da cobrança; não se deve subtrair novamente todos os descontos promocionais.
 Não se soma automaticamente pagamentos recusados com aprovados. As datas das
 parcelas na fatura não são deduzidas da data da compra. Os `payments` internos de cada pedido do Mercado Livre
 não correspondem à cobrança do cartão (ids que não existem no Mercado Pago e valor cheio por pedido); a conciliação
-usa a cobrança do Mercado Pago (ver abaixo). Juros e estornos parciais ainda precisam de regras próprias antes de
-atualizar notas.
+usa a cobrança do Mercado Pago (ver abaixo). Juros e estornos parciais seguem a cobrança pelo total pago
+(`total_paid_amount`), inclusive com estorno parcial.
 
 ## Armazenamento e recuperação
 
@@ -74,13 +75,14 @@ arquivo:
   gerada automaticamente, fora do banco. Não é enviada ao navegador ou incluída
   na exportação das configurações gerais.
 
-Banco e chave recebem permissão 0600; o diretório da conexão recebe 0700.
-Faça backup dos dois arquivos correspondentes. Perder a chave torna os registros
+Banco e chave ficam no diretório de cache e recebem permissão 0600.
+Faça backup dos dois arquivos correspondentes. O backup automático não preserva a conexão: copie o
+banco e a chave à parte, ou reconecte depois de restaurar. Perder a chave torna os registros
 ilegíveis. A aplicação não substitui a chave silenciosamente.
 
-Na tela, **Reconfigurar a integração → Reconfigurar conexão** exige confirmação
-e descarta somente o banco e a chave da conexão, aguardando operações em curso (inclusive as de conciliação);
-escritas posteriores nunca recriam o banco sem as credenciais.
+Na tela, **Reconfigurar conexão → Reconfigurar conexão** exige confirmação
+e apaga os registros do Mercado Livre (inclusive propostas e histórico) e a chave, aguardando operações
+em curso (inclusive as de conciliação); escritas posteriores nunca recriam os dados sem as credenciais.
 Depois, informe novamente o aplicativo e autorize a conta. Isso também permite
 recuperar uma configuração cujo banco ou chave foram corrompidos. O banco do
 orçamento e seus lançamentos permanecem intactos.
@@ -95,7 +97,7 @@ OAuth usa PKCE S256 e state de uso único, vinculado à sessão e válido por de
 minutos. Autorizações pendentes não sobrevivem ao reinício do daemon. A renovação
 de tokens é serializada e persiste o refresh token rotacionado antes de usá-lo.
 Cada chamada externa tem timeout de 15 s, limite de 256 KiB e nenhuma repetição
-automática. É suportado um processo do daemon por diretório de cache.
+automática, exceto um 401, que renova o token e repete uma vez. É suportado um processo do daemon por diretório de cache.
 
 Todas as rotas sob `/api/integrations/mercado-livre` exigem login. Escritas de
 configuração/conexão passam pela defesa de origem existente do daemon:
@@ -110,6 +112,7 @@ configuração/conexão passam pela defesa de origem existente do daemon:
 | POST | `/order` | Detalhar pedido, pagamentos e descontos; corpo `{ "id": "..." }` |
 | GET | `/proposals` | Propostas pendentes, com candidatos e se a sugestão é automática |
 | POST | `/proposals/apply` | Aplicar; corpo `{ "orderId": "...", "transactionIds": ["..."] }` |
+| POST | `/proposals/apply-batch` | Aplicar em lote revalidando a proposta; mesmo corpo de `/proposals/apply` |
 | POST | `/proposals/dismiss` | Descartar; corpo `{ "orderId": "..." }` |
 | POST | `/disconnect` | Desconectar conta localmente |
 | POST | `/reset` | Reconfiguração destrutiva da conexão; corpo `{ "confirm": true }` |
@@ -120,8 +123,9 @@ Em cada sincronização completa (só com a integração conectada) as compras d
 débitos das contas do orçamento. A fonte da cobrança são os pagamentos do Mercado Pago, que é o que chega à fatura:
 `GET https://api.mercadopago.com/v1/payments/search` (ordenado por `date_created`, paginado, do mesmo período), com o
 mesmo token da conexão e a mesma política de erro, limite de taxa e retomada da leitura de pedidos. O resultado fica
-como propostas na tabela `proposals` do mesmo SQLite (ids, títulos e centavos; sem segredos). Nada é gravado em
-lançamento sem `POST /proposals/apply`, que define o beneficiário "Mercado Livre" (criado se não existir) e
+como propostas na tabela `meli_proposals` do mesmo SQLite (ids, títulos, descrição curta, texto do lançamento até 80
+caracteres, nome da conta, datas, valores em centavos e meio de pagamento com o final do cartão; sem segredos). Nada é gravado em
+lançamento sem `POST /proposals/apply` (ou `/proposals/apply-batch`), que define o beneficiário "Mercado Livre" (criado se não existir) e
 substitui a nota por uma descrição breve do produto (até 60 caracteres; vários itens terminam em ` +N`).
 Valor, data, conta e categoria nunca mudam.
 
@@ -184,9 +188,10 @@ Valor, data, conta e categoria nunca mudam.
 - Só um candidato exato por parcela/pagamento vem pré-selecionado; empates ficam sem seleção.
 - Um lançamento já aplicado não volta a ser candidato de outra compra.
 - Lançamento dividido (o pai e as partes) fica fora da conciliação: compra paga em lançamento dividido
-  é conciliada à mão, e `POST /proposals/apply` recusa esses ids (`MELI_SPLIT_UNSUPPORTED`) sem gravar.
-- `POST /proposals/apply` e a fase de cada sincronização completa usam a trava compartilhada do SDK; ocupada, o
-  apply responde `409 sdk_busy` e a fase espera a próxima execução.
+  é conciliada à mão, e `POST /proposals/apply` e `/proposals/apply-batch` recusam esses ids (`MELI_SPLIT_UNSUPPORTED`)
+  sem gravar.
+- `POST /proposals/apply` (e `/proposals/apply-batch`) e a fase de cada sincronização completa usam a trava
+  compartilhada do SDK; ocupada, o apply responde `409 sdk_busy` e a fase espera a próxima execução.
 - Limite de taxa interrompe a busca e a próxima execução retoma do ponto guardado. Falha do
   Mercado Livre só registra o código e não interrompe a sincronização.
 

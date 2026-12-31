@@ -78,6 +78,37 @@ function fullData(overrides = {}) {
   };
 }
 
+test('viagens a trabalho vêm após o Destino da despesa no HTML e no texto', () => {
+  const workTrips = { allowance: 300000, reimbursement: 40000, grossExpense: 120000,
+    balance: 220000, yearToDate: 219997 };
+  const { html, text } = buildExecutiveEmailDocument(fullData({ workTrips }), theme);
+  const labels = ['Destino da despesa', 'Viagens a trabalho', 'Diárias recebidas', 'Reembolso de transporte',
+    'Gasto nas viagens (bruto)', 'Sobrou para você', 'No ano até aqui'];
+  for (const output of [html, text]) {
+    const positions = labels.map(label => output.indexOf(label));
+    assert.ok(positions.every(position => position >= 0));
+    assert.deepEqual(positions, [...positions].sort((a, b) => a - b));
+  }
+  for (const [label, amount] of labels.slice(2).map((label, i) =>
+    [label, [300000, 40000, 120000, 220000, 219997][i]])) {
+    assert.ok(text.includes(`${label}: ${fmt(amount)}`));
+    assert.ok(html.includes(fmt(amount)));
+  }
+});
+
+test('viagem com déficit troca o rótulo, saldo anual negativo tem sinal e mês sem bloco o omite', () => {
+  const workTrips = { allowance: 0, reimbursement: 0, grossExpense: 12346,
+    balance: -12346, yearToDate: -23457 };
+  const { html, text } = buildExecutiveEmailDocument(fullData({ workTrips }), theme);
+  for (const output of [html, text]) {
+    assert.match(output, /Saiu do seu bolso/);
+    assert.doesNotMatch(output, /Sobrou para você/);
+    assert.ok(output.includes(`−${fmt(23457)}`));
+  }
+  const empty = buildExecutiveEmailDocument(fullData({ workTrips: null }), theme);
+  for (const output of [empty.html, empty.text]) assert.doesNotMatch(output, /Viagens a trabalho/);
+});
+
 test('buildExecutiveEmailHtml: presents the executive first viewport before priorities', () => {
   const html = buildExecutiveEmailHtml(fullData(), theme);
   assert.ok(html.includes('DOCTYPE html'));
@@ -628,11 +659,11 @@ test('executivo: pilar indisponível é declarado, não some da conta nem imprim
   assert.match(document.text, /0\/2 pilares em dia — fora: Reserva, Investimentos · sem medição: Fixos\./);
 });
 
-test('executivo: pilar de piso sem aporte agendado conta como em dia, sem virar "fora"', () => {
+test('executivo: pilar de piso sem aporte agendado fica fora da contagem', () => {
   const data = fullData();
   data.big4 = { ...data.big4, savings: { ok: true, pct: 0, amount: 0, target: 0, targetKind: 'amount', targetAmount: 0, detail: 'nada', rate: 0 } };
   const document = buildExecutiveEmailDocument(data, theme);
-  assert.match(document.text, /Plano Consciente\n4\/4 pilares em dia\./);
+  assert.match(document.text, /Plano Consciente\n3\/3 pilares em dia\./);
 });
 
 // ─── Leitura do mês (LLM) ────────────────────────────────────────────────────
@@ -666,7 +697,7 @@ test('fatos da leitura do mês: as linhas do e-mail, o que só o HTML mostra, e 
   for (const heading of ['Resultado:', 'Prioridades:', 'Plano Consciente:', 'Patrimônio-alvo:', 'Destino da despesa:', 'Recorrentes:']) {
     assert.ok(facts.includes(heading), `faltou a seção ${heading}`);
   }
-  assert.match(facts, /Patrimônio: \+R\$\u00a02\.000,00 \(\+2% vs Maio\)/, 'variação do KPI');
+  assert.match(facts, /Variação do patrimônio: \+R\$\u00a02\.000,00 \(\+2% vs Maio\)/, 'variação do KPI');
   assert.match(facts, /Receita de Freela: R\$\u00a0500,00/);
   assert.doesNotMatch(facts, /Zerada/, 'fonte zerada o HTML também não mostra');
   assert.match(facts, /Saída de caixa do mês: R\$\u00a06\.000,00/);
@@ -702,7 +733,7 @@ test('Executivo: Reserva coberta pelo saldo sem liquidez confirmada pede confirm
   const html = reserveHealth => buildExecutiveEmailHtml(fullData({ reserveHealth }), theme).replace(/ |&nbsp;/g, ' ');
   const coberta = html(reserva({ complete: false, coveredByBalance: true,
     liquidity: { state: 'partial', reason: 'stale', availableToday: 600000, locked: 0, lockedUntil: null, unknown: 0 } }));
-  assert.match(coberta, /de saldo, com liquidez não confirmada: posições desatualizadas · resgatável hoje R\$ 6\.000,00 — confirme antes de escalar Investimentos/);
+  assert.match(coberta, /meses de despesa, com liquidez não confirmada: posições desatualizadas · resgatável hoje R\$ 6\.000,00 — confirme antes de escalar Investimentos/);
   assert.doesNotMatch(coberta, /foco aqui antes de escalar/);
   const incompleta = html(reserva({ currentMonths: 2, complete: false, coveredByBalance: false, liquidity: { state: 'unknown', reason: 'no-link' } }));
   assert.match(incompleta, /foco aqui antes de escalar Investimentos/);
@@ -806,4 +837,53 @@ test('executivo mensal: selo de aumento da competência aparece antes do hero', 
 
 test('executivo mensal: mês sem aumento não mostra o selo', () => {
   assert.doesNotMatch(buildExecutiveEmailHtml(fullData(), theme), /Aumento!/);
+});
+
+
+test('Executivo mostra a variação pequena sem sinal no percentual arredondado a zero', () => {
+  const netWorth = { current: 9995000, delta: -5000, pct: 0, prevMonth: '2025-12' };
+  const doc = buildExecutiveEmailDocument(fullData({ netWorth }), theme);
+  for (const output of [doc.html, doc.text]) {
+    assert.match(output, /−R\$.50,00 \(0% vs Dez\/25\)/i);
+    assert.doesNotMatch(output, /−0%/);
+  }
+});
+
+test('Executivo indica histórico ausente em HTML e texto para cada fechamento faltante', () => {
+  for (const current of [null, 9000000]) {
+    const netWorth = { current, delta: null, pct: null, prevMonth: '2025-12' };
+    const doc = buildExecutiveEmailDocument(fullData({ netWorth }), theme);
+    for (const output of [doc.html, doc.text]) {
+      assert.match(output, /sem histórico para comparar/);
+      assert.doesNotMatch(output, /0% vs Dez\/25/i);
+      assert.equal(output.includes('90.000,00'), netWorth.current != null);
+    }
+  }
+});
+
+test('Executivo mostra a variação sem percentual e explica os saldos iniciais quando entram contas', () => {
+  const netWorth = { current: 180500000, delta: -29500000, pct: null, prevMonth: '2026-06', entrants: true };
+  const doc = buildExecutiveEmailDocument(fullData({ netWorth }), theme);
+  for (const output of [doc.html, doc.text]) {
+    assert.match(output, /−R\$.295\.000,00 \(vs Jun\/26\)/i);
+    assert.match(output, /A variação desconta os saldos iniciais de novos ativos\. Dívidas novas partem de zero/);
+    assert.doesNotMatch(output, /% vs Jun\/26/i);
+  }
+});
+
+test('Executivo sem cotação do dólar avisa em vez de mostrar patrimônio parcial', () => {
+  const { createLocaleContext } = require('../lib/i18n.js');
+  const data = fullData({
+    netWorth: { current: null, unquoted: true, delta: 150000, pct: null, prevMonth: '2026-05' },
+  });
+  const warnings = { 'pt-BR': /há conta em dólar sem cotação/i, en: /dollar account without an exchange rate/i };
+  for (const [locale, warning] of Object.entries(warnings)) {
+    const { html, text } = buildExecutiveEmailDocument(data, theme, {
+      context: createLocaleContext(locale), publicUrl: 'https://a.example',
+    });
+    assert.match(html, warning);
+    assert.match(text, warning);
+    assert.doesNotMatch(text, /(Patrimônio|Net worth): R\$/);
+  }
+  assert.match(buildExecutiveEmailDocument(data, theme).text, /há conta em dólar sem cotação/i);
 });

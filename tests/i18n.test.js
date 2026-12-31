@@ -1,6 +1,6 @@
 'use strict';
 require('./_setup');
-const { test } = require('node:test');
+const { mock, test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -11,6 +11,9 @@ const { createLocaleContext, normalizeLocale, detectLocale, browserResources, br
 const { checkLocales, checkUsedKeys, messages } = require('../scripts/check-locales.js');
 const legacy = require('../lib/format-shared.js');
 const ConfigModel = require('../web/configuracao-model.js');
+
+// Data de referência fixa: o texto mostra o ano quando ele difere do corrente.
+mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 30, 12) });
 
 test('language normalization and first-access detection do not accept unknown locales', () => {
   assert.equal(normalizeLocale('pt_BR'), 'pt-BR');

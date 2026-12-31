@@ -12,7 +12,7 @@ const { join } = require('node:path');
 const Database = require('better-sqlite3');
 const { runTool } = require('../daemon/mcp-tool-calls.js');
 const { checkRealizedPayslipCredits } = require('../actual/holerite-conferencia.js');
-const { cashLoanPayments } = require('../actual/holerite-efeitos.js');
+const { loanPaymentCandidates } = require('../actual/consignado-lancado.js');
 const { actualBudget } = require('../config/config.js');
 
 const HOJE = '2026-06-12';
@@ -276,8 +276,8 @@ test('FR04-F: salário e parcela lançados hoje seguem o corte do razão e a con
   const evidencia = corte => ({
     contas: [],
     contractsDoc: contas,
-    months: { [mes]: { budgetedLoanAccounts: ['emp'], aportes: [], investmentAccountId: null,
-      cashLoanPayments: cashLoanPayments(db, { from: 20260601, to: Number(corte.to.replaceAll('-', '')),
+    months: { [mes]: { aportes: [], investmentAccountId: null,
+      loanPayments: loanPaymentCandidates(db, { from: 20260601, to: Number(corte.to.replaceAll('-', '')),
         openAccountsOnly: corte.openAccountsOnly }) } },
     fgtsStatement: {},
   });

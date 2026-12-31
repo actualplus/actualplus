@@ -28,7 +28,8 @@
     "remaining": "Restante do orçado",
     "below": "Abaixo do orçado",
     "context": "Realizado {{spent}} de {{budgeted}} orçado ({{pct}}%)",
-    "realized": "Realizado: {{spent}} de {{budgeted}} orçado ({{pct}}%)."
+    "realized": "Realizado: {{spent}} de {{budgeted}} orçado ({{pct}}%).",
+    "payslip": "Descontos do holerite, fora da comparação: {{amount}}. Despesa do mês: {{total}}."
   },
   "kpi": {
     "incomeReceived": "Receita recebida",
@@ -52,22 +53,28 @@
     "shortfall": "faltou {{amount}}",
     "budgeted": "orçado",
     "receivedPct": "{{pct}}% recebido",
-    "moreSources_one": "+{{count}} outra fonte",
-    "moreSources_other": "+{{count}} outras fontes",
+    "moreSources_one": "+{{count}} outra fonte: {{amount}}",
+    "moreSources_other": "+{{count}} outras fontes: {{amount}}",
     "textReceived": "Receita recebida: {{received}} de {{budgeted}} orçado.",
     "textSource": "{{name}}: {{received}} de {{budgeted}} orçado.",
-    "moreSources_many": "+{{count}} outras fontes",
+    "moreSources_many": "+{{count}} outras fontes: {{amount}}",
     "noBudget": "sem orçamento",
     "textReceivedNoBudget": "Receita recebida: {{received}}; sem orçamento.",
-    "textSourceNoBudget": "{{name}}: {{received}}; sem orçamento."
+    "textSourceNoBudget": "{{name}}: {{received}}; sem orçamento.",
+    "withPayslip": "Receita do mês com o holerite: {{amount}}."
   },
   "plan": {
     "title": "Plano Consciente",
     "empty": "Sem dados de orçamento para os pilares.",
     "ofTarget": "de alvo",
     "budgeted": "orçado",
+    "spentOfBudgeted": "{{spent}} de {{budgeted}} orçado",
+    "spentOfTarget": "{{spent}} de {{budgeted}} de alvo",
     "target": "alvo",
-    "textLine": "{{label}}: {{reference}} {{budgeted}}; realizado {{spent}}; diferença {{difference}}."
+    "textLine": "{{label}}: {{reference}} {{budgeted}}; realizado {{spent}}; diferença {{difference}}.",
+    "payslip": "Descontos do holerite",
+    "outside": "fora da comparação",
+    "textOutside": "{{label}}: {{spent}}, fora da comparação."
   },
   "category": {
     "other": "Outros",
@@ -81,7 +88,9 @@
     "capacityReference": "{{spent}} de {{budgeted}} de capacidade",
     "budgetReference": "{{spent}} de {{budgeted}} orçado",
     "textEnvelope": "{{pillar}} — {{name}}: gasto {{spent}}; capacidade {{budgeted}}; saldo {{balance}}.",
-    "textTracking": "{{pillar}} — {{name}}: realizado {{spent}} de {{budgeted}} orçado; {{gap}}."
+    "textTracking": "{{pillar}} — {{name}}: realizado {{spent}} de {{budgeted}} orçado; {{gap}}.",
+    "uncategorized": "Sem categoria",
+    "hidden": "Categorias ocultas"
   },
   "deviations": {
     "title": "Maiores desvios",

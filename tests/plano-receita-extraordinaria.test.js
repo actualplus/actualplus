@@ -54,7 +54,7 @@ test('previdência da folha extraordinária fica fora do pilar e dos dois lados 
   assert.equal(r.investimento.payrollExtraordinary, 30_000);
   assert.equal(r.investimento.payroll, 50_000, 'o pilar mede só a folha regular');
   assert.equal(r.pillars.investment.amount, 50_000);
-  assert.equal(computeSavingsRate(r), 10, 'a taxa de poupança segue contando as duas');
+  assert.equal(computeSavingsRate(r), 6, 'a taxa usa o mesmo recorte do pilar: só a folha regular');
   assert.equal(allocation.extraordinaryIncome, 270_000, 'só o líquido creditado');
   assert.equal(allocation.parcels.investment, 50_000);
   assert.equal(allocation.unallocated, 800_000 + 270_000 - 900_000 - 50_000);

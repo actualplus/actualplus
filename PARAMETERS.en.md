@@ -20,7 +20,7 @@ new value.
 ## Index
 
 - **Plan** — Conscious Spending Plan · How much to save in total · Daily spending allowance · How to project the future
-- **Accounts and categories** — Accounts · Pillars · Income · Contribution · Special categories · Envelope
+- **Accounts and categories** — Accounts · Pillars · Income · Contribution · Work trips · Special categories · Envelope
 - **Automation** — Sync · Automation · iPhone capture
 - **Alerts** — Notifications · Email · Pushover · Web Push (PWA)
 - **Connections** — Actual Budget · Pluggy · AI · CoinGecko
@@ -118,6 +118,15 @@ new value.
 | `categorias.reserva` | ref | — | Budget category for contributions to the emergency fund account. Previously, an empty value inherited the account name, so renaming the account also changed the category. These are now independent settings: fill in both. **required** |
 | `categorias.investimento` | ref | — | Budget category for contributions to the Investments account. The system uses it to find the contribution schedule; the monthly target is the greater of that contribution and the Investments minimum. **required** |
 
+### Work trips
+
+*Work trip categories* Choose the income category for per diem and the expense category for spending and reimbursements to show your work trip balance in the Monthly executive.
+
+| Path | Type | Default | Description |
+|---|---|---|---|
+| `categorias.diariasViagem` | ref | — | The category where you record per diem payments. |
+| `categorias.viagensTrabalho` | ref | — | The category where you record spending and transport reimbursements. |
+
 ### Special categories
 
 *Special categories* Transfer and debt categories used by the system.
@@ -147,7 +156,7 @@ new value.
 
 | Path | Type | Default | Description |
 |---|---|---|---|
-| `daemon.syncWindows` | hours | `[7,13,19,22]` | Times when Actual+ fetches everything: bank, budget and readings. The first and last get automatic retries. Enter hours from 0 to 23 separated by commas, for example 7,13,19,22. |
+| `daemon.syncWindows` | hours | `[7,13,19,22]` | Times when Actual+ fetches everything: bank, budget and readings. The first window sends the daily agenda from 7 AM and the last one the daily summary, whatever the time. The first and last get automatic retries. Enter hours from 0 to 23 separated by commas, for example 7,13,19,22. |
 | `daemon.lightSyncWindows` | hours | `[8,9,10,11,12,13,14,15,16,17,18]` | Quick hourly updates at the hours listed (0 to 23, comma-separated): Actual fetches new transactions and notifies your phone. It sends no email and uses no AI. A time that is also a full sync runs the full sync. An empty list turns it off. |
 
 ### Automation

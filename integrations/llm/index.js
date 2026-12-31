@@ -1033,14 +1033,15 @@ function _domainRules(locale) {
 const READINGS = {
   weekly:  { prompt: 'weekly.prompt',  label: 'Leitura da semana' },
   monthly: { prompt: 'monthly.prompt', label: 'Leitura do mês' },
+  annual:  { prompt: 'annual.prompt', label: 'Leitura do ano' },
 };
 
 /**
- * Leitura de e-mail (semanal ou Executivo mensal): o LLM escolhe e liga fatos
+ * Leitura de e-mail (semanal, Executivo mensal ou Revisão anual): o LLM escolhe e liga fatos
  * que o app já calculou. O texto só volta se cada número dele estiver nos fatos
  * (`validateReading`); senão o e-mail sai sem o bloco. Nunca lança — o e-mail
  * não pode depender do LLM.
- * @param {'weekly'|'monthly'} kind
+ * @param {'weekly'|'monthly'|'annual'} kind
  * @param {string} facts  linhas de fato, os valores já formatados
  * @param {any} [context]  contexto do e-mail; sem ele, a preferência confirmada
  * @returns {Promise<{reading: string|null, tokensIn: number, tokensOut: number}>}

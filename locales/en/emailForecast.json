@@ -1,5 +1,5 @@
 {
-  "preheader": "Expected margin, risks and recommended adjustments.",
+  "preheader": "Expected margin, risks, and comparison with usual spending.",
   "subject": {
     "tracking": "Budget and projection — {{period}}",
     "envelope": "Envelope and projection — {{period}}"
@@ -20,18 +20,6 @@
     "deficitHtml": "The projected window closes with a deficit of {{amount}}.",
     "overallocated": "To budget is negative by {{amount}}; month coverage is unreliable until the overallocation is fixed.",
     "overallocatedHtml": "To budget is negative by {{amount}}; month coverage is unreliable until the overallocation is fixed."
-  },
-  "recommendations": {
-    "title": "Recommendations by group",
-    "empty": "Not enough history to recommend adjustments.",
-    "note": "Reference based on the historical median, rounded to R$ 50.",
-    "raise": "Raise {{amount}}",
-    "reduce": "Reduce {{amount}}",
-    "keep": "Keep current reference",
-    "raiseText": "raise by {{amount}}",
-    "reduceText": "reduce by {{amount}}",
-    "keepText": "keep the current reference",
-    "text": "{{group}}: suggestion {{suggestion}}; {{action}}."
   },
   "projection": {
     "title": "Next months",
@@ -124,7 +112,6 @@
     "hybrid": "scenario from schedules and history",
     "historicalMargin": "Historical average margin: {{amount}}.",
     "priorities": "Priorities",
-    "recommendations": "Recommendations",
     "currentCoverage": "Coverage for the month in progress",
     "currentSnapshotUnavailable": "Current snapshot unavailable.",
     "capacity": "Capacity: {{amount}}.",
@@ -136,5 +123,15 @@
     "divergences": "Divergences",
     "links": "Links",
     "noLinks": "No link configured."
+  },
+  "groupGap": {
+    "title": "Budget and usual spending by group",
+    "titleMonth": "{{month}} budget and usual spending by group",
+    "empty": "No history to compare.",
+    "below": "Budget is {{amount}} below reference",
+    "above": "Budget is {{amount}} above reference",
+    "aligned": "Budget matches reference",
+    "text": "{{group}} · reference {{reference}}. {{status}}.",
+    "note": "The budgeted amount is for {{month}}. The reference is the higher of typical past monthly spending rounded up to a multiple of R$50 and typical scheduled monthly spending. A typical amount is the middle value when the amounts are sorted."
   }
 }

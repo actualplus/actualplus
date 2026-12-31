@@ -5,12 +5,14 @@ const fixtures = require('../tools/screenshots/fixtures');
 const chrome = require('../daemon/chrome');
 const { createLocaleContext } = require('../lib/i18n');
 const { localizeTemplate } = require('../lib/localized-template');
-const { todayMonth } = require('../lib/format-shared');
+const { todayISO } = require('../lib/format-shared');
 const accountName = 'Conta <Banco> & {{unchanged}}';
 
-function createContasLocalizationServer() {
+/** @param {{now?: string}} [opts] `now` (YYYY-MM-DD) fixa o mês do fixture. */
+function createContasLocalizationServer({ now = todayISO() } = {}) {
+  const mes = now.slice(0, 7);
   const payload = structuredClone(fixtures.contas);
-  payload.month = todayMonth();
+  payload.month = mes;
   payload.accounts.onBudget[0].name = accountName;
   payload.accounts.onBudget[0].pluggySync = true;
   payload.accounts.onBudget[0].balanceAsOf = '2026-08-10';
@@ -35,11 +37,11 @@ function createContasLocalizationServer() {
     const context = createLocaleContext(state.locale);
     const json = (body, status = 200) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
     if (url.pathname === '/api/bootstrap' || url.pathname === '/api/diagnostics') return json({ ok: true, localization: { locale: state.locale, firstAccess: false } });
-    if (url.pathname === '/api/month-range') return json({ ok: true, min: '2025-01', max: todayMonth() });
+    if (url.pathname === '/api/month-range') return json({ ok: true, min: '2025-01', max: mes });
     if (url.pathname === '/api/contas') {
       if (state.fail) return json({ ok: false, code: 'dataFailed', error: context.t('contas:http.dataFailed') }, 500);
       const month = url.searchParams.get('month');
-      return json({ ok: true, ...state.payload, ...(month && month < todayMonth() ? {
+      return json({ ok: true, ...state.payload, ...(month && month < mes ? {
         month, isCurrentMonth: false, overdraftAsOf: 'unavailable-historical', revolving: {},
         accounts: Object.fromEntries(Object.entries(state.payload.accounts).map(([key, accounts]) =>
           [key, accounts.map(a => ({ ...a, financialProfile: null, bills: null, pluggySync: false, importArtifacts: [] }))])),

@@ -115,8 +115,9 @@ Regras comuns:
   requisições em `/mcp` tem teto de 300 por minuto contra abuso, e `/oauth/*` aceita 30 pedidos por minuto por
   endereço. Recusas por limite respondem 429 com `Retry-After` e entram no registro de acessos com o motivo
   `rate_limited`.
-- **Registro de acessos** em `CACHE_DIR/mcp-acessos.log`: data e hora, cliente, ferramenta, ok/erro e duração. Nunca
-  argumentos, valores, textos ou tokens. Gira ao passar de 512 KB ou 30 dias (fica uma geração anterior, `.1`).
+- **Registro de acessos** na tabela `mcp_acessos` de `CACHE_DIR/actualplus.sqlite`: data e hora, cliente, ferramenta,
+  ok/erro e duração. Nunca argumentos, valores, textos ou tokens. Podado por 30 dias e limitado a 4.096 linhas; o
+  arquivo legado `mcp-acessos.log` (e `.1`) é importado uma vez.
 
 ## Revogar
 
@@ -149,10 +150,11 @@ As ferramentas leem o orçamento pelas mesmas funções das telas: SQLite em mod
 orçamento (`resumo_mes`, `previsao_saldo`), a leitura do SDK já usada pela tela Orçamento. Nenhuma rota do conector
 grava no orçamento.
 
-Uma consulta também não tem efeito fora dele: não cria nem altera arquivo local (nem os `-wal`/`-shm` do SQLite), não
-abre o orçamento no servidor do Actual, não sincroniza, não chama a Pluggy nem a IA. O SDK só é usado quando o serviço
-já o mantém aberto; sem isso, o que depende dele sai indisponível (`resumo_mes` responde `unavailable`). No log, uma
-falha de consulta registra o contexto e o tipo do erro, sem a mensagem.
+Uma consulta também não tem efeito fora dele: não altera o orçamento nem arquivo local, fora a linha do registro de
+acessos no `actualplus.sqlite`; não abre o orçamento no servidor do Actual, não sincroniza, não chama a Pluggy nem a
+IA. O SDK só é usado quando o serviço já o mantém aberto; sem isso, as leituras que dependem dele respondem `budget_not_open` (por exemplo, `resumo_mes`);
+outras leituras impossíveis, `unavailable`. No log, uma falha de consulta registra o contexto e o tipo do erro, sem a
+mensagem.
 
 ## Metadados de apresentação e descoberta
 

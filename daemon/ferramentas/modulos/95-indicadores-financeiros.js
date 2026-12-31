@@ -26,7 +26,7 @@ const FORMULAS = Object.freeze({
   capacidadeAntesDeAportes: 'receita de caixa + ajuste da folha regular (bruto − líquido) − despesa; legado, sem extraordinária',
   capacidadeDeCaixa: 'receita de caixa realizada − despesa de caixa realizada',
   capacidadeEconomica: 'receita de caixa + retenções elegíveis − (despesa de caixa + consumo da folha − parcela conciliada); principal fora',
-  taxaDeAportes: '(aporte líquido + previdência de folha extraordinária) ÷ receita-base do mês (income.effective)',
+  taxaDeAportes: 'aporte líquido ÷ receita-base do mês (income.effective)',
   poupancaEconomica: '(aporte líquido + patrocinadora + FGTS) ÷ (receita-base do mês + previdência extraordinária + patrocinadora + FGTS)',
   pesoDosFixos: 'fixos ÷ receita-base dos pilares',
   servicoDaDividaNaRenda: 'serviço da dívida ÷ (mediana de 3 meses fechados + folha)',
@@ -39,7 +39,7 @@ const ESCOPOS = Object.freeze({
   capacidadeAntesDeAportes: 'legado: caixa + ajuste da folha REGULAR (bruto − líquido) − despesa; sem ela, ajuste 0; extraordinária fora',
   capacidadeDeCaixa: 'caixa realizado do mês (cashMonth), corte do razão com hoje incluído; mês em andamento até hoje; aportes e principal fora',
   capacidadeEconomica: 'receita de caixa + retenções elegíveis − despesa de caixa − consumo da folha + parcela conciliada; principal fora; sem composição, null',
-  taxaDeAportes: 'aporte líquido + previdência extraordinária ainda não lançada como aporte ÷ income.effective, como a Taxa de aporte de Relatórios; no mês em andamento, a maior entre orçada e recebida + agendada',
+  taxaDeAportes: 'aporte líquido ÷ income.effective, como a Taxa de aporte de Relatórios, sem a previdência de folha extraordinária (a base não tem a renda extraordinária); no mês em andamento, a maior entre orçada e recebida + agendada',
   poupancaEconomica: 'receita-base do mês (income.effective) + previdência extraordinária da folha + patrocinadora + FGTS; a previdência regular do participante já está no aporte e a extraordinária entra uma vez, no aporte e na base',
   pesoDosFixos: 'fixos com os descontos da folha ÷ income.pillarBase, a mesma base dos percentuais dos pilares',
   servicoDaDividaNaRenda: 'serviço da dívida ÷ mediana da receita recebida de 3 meses fechados + folha; não usa income.effective',
@@ -310,18 +310,18 @@ function capacidadeEconomica(chave, regime, ctx) {
   return dinheiro('capacidadeEconomica', resultado, 'measured', undefined, componentes);
 }
 
-/** O pilar não mede a previdência de folha extraordinária; as taxas de guardado a contam. */
+/** O pilar não mede a previdência de folha extraordinária; a poupança econômica a conta. */
 const guardadoDoMes = (data, aporte) => aporte + (data?.investimento?.payrollExtraordinary ?? 0);
 
-/** Taxa de aporte = (aporte líquido + previdência extraordinária) ÷ income.effective, a mesma
- * conta da Taxa de aporte de Relatórios. */
+/** Taxa de aporte = aporte líquido ÷ income.effective, a mesma conta da Taxa de aporte de
+ * Relatórios. */
 function taxaDeAportes(data, regime) {
   const aporte = aporteLiquido(data);
   if (aporte.valor === null) {
     return razao('taxaDeAportes', undefined, undefined, naturezaDaBase(regime, data?.income), aporte.motivo);
   }
   if (!data?.income) return razao('taxaDeAportes', undefined, undefined, 'measured', MOTIVO_PLANO);
-  return razao('taxaDeAportes', guardadoDoMes(data, aporte.valor), data.income.effective, naturezaDaBase(regime, data.income));
+  return razao('taxaDeAportes', aporte.valor, data.income.effective, naturezaDaBase(regime, data.income));
 }
 
 /** Poupança econômica = (aporte líquido + folha) ÷ (receita-base do mês + previdência extraordinária + folha). */

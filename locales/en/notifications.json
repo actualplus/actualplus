@@ -21,7 +21,8 @@
       "big4": "Conscious Plan",
       "spending": "Budget vs actual",
       "budget": "Budget forecast"
-    }
+    },
+    "pillarsOnTrack": "{{ok}} of {{total}} pillars on track"
   },
   "alertCount_zero": "🚨 0 alerts",
   "alertCount_one": "🚨 {{count}} alert",

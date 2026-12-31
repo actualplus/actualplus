@@ -1,0 +1,1 @@
+- A versão mais recente, usada pelo aviso de versão nova e pelo comando de download do README, só muda depois que as imagens e os arquivos do compose estão publicados.

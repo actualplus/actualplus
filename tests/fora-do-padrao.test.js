@@ -1,11 +1,13 @@
 'use strict';
 require('./_setup');
-const { test } = require('node:test');
+const { mock, test } = require('node:test');
 const assert = require('node:assert/strict');
 const Database = require('better-sqlite3');
 const { readOutliers, detectOutliers } = require('../actual/fora-do-padrao.js');
 
 const NOW = new Date('2026-09-14T12:00:00');
+// Data de referência fixa: o texto mostra o ano quando ele difere do corrente.
+mock.timers.enable({ apis: ['Date'], now: NOW });
 
 function fixture(t) {
   const db = new Database(':memory:');

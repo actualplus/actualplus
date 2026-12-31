@@ -1,0 +1,1 @@
+- O Executivo mensal mostra diárias, reembolsos, gasto bruto e saldo das viagens a trabalho no mês e no ano quando as duas categorias estão escolhidas em Configurações e há movimento no mês.

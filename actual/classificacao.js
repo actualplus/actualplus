@@ -10,6 +10,7 @@
 //   Δcaixa    = resultado + transferências que cruzam o orçamento (+ abertura)
 
 const { accountType } = require('./account-type.js');
+const { resolveCategoryId } = require('./categories.js');
 const { isTransferGroup } = require('../lib/utils.js');
 const config = require('../config/config.js');
 
@@ -111,12 +112,9 @@ function _aporteRefIds(db, ref, vivas) {
     const nome = texto.trim().toLowerCase();
     return nome ? vivas.filter(c => String(c.name).toLowerCase() === nome).map(c => c.id) : [];
   }
-  const viva = (/** @type {string} */ alvo) => vivas.some(c => c.id === alvo);
-  if (viva(id)) return [id];
-  const fusao = /** @type {{transferId: string}|undefined} */ (
-    db.prepare('SELECT transferId FROM category_mapping WHERE id = ?').get(id));
+  const resolved = resolveCategoryId(db, id, vivas);
   // O ID antigo fica: agendamento gravado antes da fusão ainda aponta para ele.
-  return fusao && viva(fusao.transferId) ? [fusao.transferId, id] : [];
+  return resolved ? (resolved === id ? [id] : [resolved, id]) : [];
 }
 
 /**

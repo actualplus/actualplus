@@ -1,7 +1,7 @@
 // @ts-check
 'use strict';
 require('./_setup');
-const { test } = require('node:test');
+const { mock, test } = require('node:test');
 const assert = require('node:assert/strict');
 const { createLocaleContext } = require('../lib/i18n.js');
 const {
@@ -11,6 +11,9 @@ const {
 const { buildMacroAlerts } = require('../actual/indicadores.js');
 const { buildPushPayload, fitPushBody } = require('../integrations/webpush/index.js');
 const { _alertTimestamp, _localizedFailureLines, _localizedMissedReportLines } = require('../orchestration/pipeline.js');
+
+// Data de referência fixa: o texto mostra o ano quando ele difere do corrente.
+mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 30, 12) });
 
 const en = createLocaleContext('en');
 const pt = createLocaleContext('pt-BR');

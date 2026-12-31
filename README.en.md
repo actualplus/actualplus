@@ -73,17 +73,17 @@ In the browser:
 <details>
 <summary><strong>See the email reports</strong></summary>
 
-All in a dark theme, readable on a phone. Each has its own channel (email, Pushover, both, or off).
+All in a dark theme, readable on a phone. Reports: email or off. Errors: Pushover, email, both, or off.
 
 | Email | When | What it contains |
 |---|---|---|
 | Daily agenda | Morning | Today's and overdue schedules, daily allowance, categories near their cap |
-| Daily summary | Evening | Today's spending against yesterday, where the money went, largest transactions, balances and indicators |
-| Weekly summary | Sunday morning | Reading of the week, weekly spending, accumulated Conscious Spending Plan, destination of expenses, largest categories against the previous week |
-| Monthly executive | day 1 | Reading of the month, income, expense, result, net worth, contributions, closing balances, pillars on one line and recurring payments of the closed month |
-| Conscious Spending Plan | day 1 | The four pillars of the closed month and their history |
-| Budgeted vs Actual | day 1 | Expense against the month's budget, income by source, pillars and categories with the largest deviations |
-| Budget and projection | day 1 | Projected margin for the next six months, budget recommendation by group and the largest deviations between budgeted and projected |
+| Daily summary | Last window of the day (default 22:00) | Today's spending against yesterday, where the money went, largest transactions, balances and indicators |
+| Weekly summary | First business day after the week, in the evening | Reading of the week, weekly spending, accumulated Conscious Spending Plan, destination of expenses, largest categories against the previous week |
+| Monthly executive | First business day of the month, in the evening | Reading of the month, income, expense, result, net worth, contributions, closing balances, pillars on one line, recurring payments and the work trip balance when there is activity and both categories are configured |
+| Conscious Spending Plan | First business day of the month, in the evening | The four pillars of the closed month and their history |
+| Budgeted vs Actual | First business day of the month, in the evening | Expense against the month's budget, income by source, pillars and categories with the largest deviations |
+| Budget and projection | First business day of the month, in the evening | Projected margin for the next 12 months, the month's budget compared to typical spending by group and the largest deviations between budgeted and projected |
 
 | Daily agenda | Daily summary |
 |:------------:|:-------------:|
@@ -121,8 +121,8 @@ curl -fLO https://github.com/actualplus/actualplus/releases/latest/download/comp
 docker compose -f compose.completo.yaml up -d
 ```
 
-1. Open Actual Budget at `http://localhost:5006`, set its password and create a budget.
-2. Find the initial Actual+ password in the log (the message is in Portuguese):
+1. Open Actual Budget at `http://localhost:5006`, set its password and create the budget with the accounts you will use — including an emergency fund account and an investment account — and an emergency fund category and an investment category.
+2. Find the initial Actual+ password in the log (the message is in Portuguese). The container takes a few seconds to start; if nothing appears yet, run the command again:
 
    ```bash
    docker compose -f compose.completo.yaml logs | grep "Primeiro acesso"
@@ -143,7 +143,7 @@ docker compose -f compose.simples.yaml up -d
 docker compose -f compose.simples.yaml logs | grep "Primeiro acesso"
 ```
 
-Open `http://localhost:8765`, sign in with the password shown, choose a new one and follow the [initial configuration](#initial-configuration). For the server address:
+The last line shows the initial password; if nothing appears yet, wait a few seconds and run it again. Open `http://localhost:8765`, sign in with the password shown, choose a new one and follow the [initial configuration](#initial-configuration). For the server address:
 
 - on another computer, use its HTTPS address;
 - on the same computer, use `http://host.docker.internal:5006`. Actual Budget must accept connections from Docker (listen on `0.0.0.0` or on the bridge IP, `172.17.0.1`), not only on `127.0.0.1`.
@@ -158,20 +158,21 @@ docker compose up -d
 docker compose logs actualplus | grep "Primeiro acesso"
 ```
 
-Set the Actual Budget password and create the budget before opening Actual+. In the initial configuration, the server is `http://actual:5006`.
+The last line shows the initial password; if nothing appears yet, wait a few seconds and run it again. Set the Actual Budget password and create the budget, with the accounts you will use and the emergency fund and investment categories, before opening Actual+. In the initial configuration, the server is `http://actual:5006`.
 
 ### Initial configuration
 
-1. Enter the Actual Budget address and password and click **Find budgets**.
-2. Choose the budget and say what each account is: checking, card, emergency fund, investment or loan. Use "Do not include" to leave an account out.
-3. Under **Actual Budget address in the browser**, enter the address you use to open it.
-4. Save. The first sync starts right after.
+The budget you choose must have open accounts and both emergency fund and investment categories. Create the accounts you will use in Actual Budget, including an emergency fund account and an investment account, and the two categories if they do not exist yet: a new budget only comes with the default categories in English (`Food`, `General`, `Bills`, `Bills (Flexible)`, `Savings`, `Income` and `Starting Balances`), and `Savings` can be the emergency fund one. The assistant does not create accounts or categories.
 
-Everything else is optional and lives on the **Configuration** page: Pluggy API credentials (to check balances against the bank), email, notifications, AI, targets and the connector for Claude and ChatGPT.
+1. Enter the Actual Budget address and password and click **Find budgets**.
+2. Choose the budget, say what each account is (checking, card, emergency fund, investment, loan, property and other assets, FGTS or supplementary pension) and choose an emergency fund account, an investment account and the category for each one. Use "Do not include" to leave an account out.
+3. Save. Automatic sync runs at the scheduled times; to load the budget now, click **Sync now** on the final screen. Open the **Dashboard** after the first sync finishes.
+
+Everything else is optional and lives on the **Configuration** page: Pluggy API credentials (to check balances against the bank), email, notifications, AI, targets and the connector for Claude and ChatGPT. There is also **Actual Budget browser address** (under **Advanced**), the destination of the **Open Actual Budget** button: if the button does not open Actual Budget in your browser, enter the address you use to open it, such as `http://localhost:5006`. `http://actual:5006` and `http://host.docker.internal:5006` work for Actual+ inside Docker, not in the browser.
 
 ### Connecting your banks
 
-Banks are linked **inside Actual Budget**, under *Add account → Pluggy*. Actual+ imports what arrives there and never sees your bank password. The walkthrough is in [SETUP.en.md](SETUP.en.md).
+Banks are linked **inside Actual Budget**. In Actual Budget 26.12, enable the experimental Pluggy integration in the advanced settings and follow *Add account → Set up bank sync*; the walkthrough is in the [Actual Budget documentation](https://actualbudget.org/docs/advanced/bank-sync/pluggyai/). Actual+ imports what arrives there and never sees your bank password; Pluggy API credentials in Actual+ remain optional. With Client ID/Secret, you can also use **Connect bank** (the Pluggy widget) and **Link accounts**.
 
 ### Using it on your phone
 
@@ -181,7 +182,7 @@ For safety, the ports only answer on the computer itself. The installable app an
 |---|---|---|
 | Caddy | `docker compose --profile caddy up -d` | `ACTUALPLUS_DOMAIN` and `ACTUAL_DOMAIN` in `.env`, DNS pointing to the host and ports 80/443 open; Caddy obtains the certificates. Without the domains it uses `actualplus.localhost` and `actual.localhost` with an internal CA, for testing on the same machine only |
 | Tailscale | `docker compose --profile tailscale up -d` | `TS_AUTHKEY` in `.env`, MagicDNS and HTTPS enabled on the tailnet. Actual+ is served at `https://actualplus.<tailnet>.ts.net` and Actual Budget on port 8443 |
-| HTTP on the LAN | `BIND_ADDRESS=0.0.0.0` in `.env` | Actual+ only, without PWA or Web Push; Actual Budget does not open without HTTPS |
+| HTTP on the LAN | `BIND_ADDRESS=0.0.0.0` in `.env` | Opens Actual+ (8765) over HTTP, with no PWA or Web Push. It also exposes port 5006, but Actual Budget only opens over HTTPS. Use only on a trusted network: passwords travel unencrypted and, without a proxy, the client can forge the IP used for the login attempt limit |
 
 Caddy and Tailscale apply to the [two-container](#two-containers) installation. For the others, put your own HTTPS proxy in front of port 8765 and, with the complete image, also port 5006.
 
@@ -190,7 +191,7 @@ Caddy and Tailscale apply to the [two-container](#two-containers) installation. 
 | What happens | What to do |
 |---|---|
 | Actual Budget does not open on another device | It requires HTTPS outside `localhost`. See [Using it on your phone](#using-it-on-your-phone) |
-| "Connection refused" when entering the server | Inside the container, `localhost` is the container itself. Use the address given for your installation |
+| "Could not connect to Actual Budget. Technical detail: Authentication failed: network-failure" when entering the server | Inside the container, `localhost` is the container itself. Use the address given for your installation |
 | `sdk_version_mismatch` in `/api/health` | Actual Budget is on another version. Use the one stated in the release notes |
 | Another error | `docker compose logs` (with the `-f` of your file). Check it for personal data and [open an issue](https://github.com/actualplus/actualplus/issues) |
 
@@ -284,8 +285,9 @@ node sync.js --hash-password        # paste the printed line into .env and set F
 node sync.js --daemon               # open http://<ip>:8765 and follow the Configuration
 ```
 
-To run it as a service, adjust `WorkingDirectory`, `ExecStart` and `User` in
-`scripts/actualplus.service` (the example uses `/opt/actualplus`) and:
+To run it as a service, adjust `WorkingDirectory` and `ExecStart` in
+`scripts/actualplus.service` (the example uses `/opt/actualplus`) and add `User=<your user>` to
+`[Service]`; without it the service runs as root and reads `/root/.cache/actualplus`, not your configuration. Then:
 
 ```bash
 sudo cp scripts/actualplus.service /etc/systemd/system/
@@ -334,20 +336,21 @@ The software is provided as is, without warranty, under the [MIT license](LICENS
 ## Where your data goes
 
 Actual+ has no server of its own and no telemetry. Everything that leaves your machine goes to a
-service you configured, with your credential:
+service you configured, with your credential — except the public lookups in the table (BCB, ANBIMA, CoinGecko and GitHub) and the internet check: each cycle the daemon
+opens a connection to `api.pushover.net` and `api.pluggy.ai`, without sending data; they see your IP.
 
 | Destination | What it receives | When | How to turn it off |
 |---|---|---|---|
 | Actual Budget (your server) | Read and write access to the budget | Every tick | — |
-| Official Pluggy API (optional) | Balance, statements, debt, investments, identity, consents and archive lookups for configured item IDs | Full windows | Leave Client ID/Secret blank; Actual's bank sync keeps working |
-| LLM (Anthropic, OpenAI, DeepSeek or a local OpenAI-compatible server) | The contents of the Weekly Summary and Monthly Executive (values, categories, largest transactions, schedule) for the readings; description, amount, date and account of transactions without a category or payee for suggestions; the PDFs you upload (payslip, debt and FGTS statements), read only by Anthropic or OpenAI (DeepSeek and the local LLM never receive a PDF) | Weekly, monthly, full windows and when you upload a PDF | Leave the API key blank (for a local LLM, the URL and model) |
-| Pushover | Failures and, without Web Push, alerts, including values | Per `notify.*` | `notify.*` = `email` or `off` |
-| SMTP server | The email reports, including values | Per `notify.*` | `notify.*` = `pushover` or `off` |
+| Official Pluggy API (optional) | Balance, statements, debt, investments, identity, consents and archive lookups for configured items or connections made with Connect bank | Full windows | Leave Client ID/Secret blank; Actual's bank sync keeps working |
+| LLM (Anthropic, OpenAI, DeepSeek or a local OpenAI-compatible server) | The contents of the Weekly Summary and Monthly Executive (values, categories, largest transactions, schedule) for the readings; description, amount, date and account of transactions without a category or payee for suggestions; the PDFs you upload (payslip, debt and FGTS statements), read only by Anthropic or OpenAI (DeepSeek and the local LLM never receive a PDF); in Pergunte, after your authorization: the question and the queried data (balances, transactions, debts, payslips, income tax) | Weekly, monthly, full windows, when you upload a PDF and in Pergunte | Leave the API key blank (for a local LLM, the URL and model) |
+| Pushover | Failures and, without Web Push, alerts, including values | Per `notify.*` | `notify.errors` = `email` or `off`; alerts require Web Push |
+| SMTP server | The email reports and error notices, including values | Per `notify.*` | Reports: `notify.*` = `off`; notices: `notify.errors` = `pushover` or `off` |
 | Device push service (Apple/Google) | An end-to-end encrypted notification (RFC 8291); the service only sees the size and time | New transactions and alerts | `webpush.enable` off |
 | BCB, ANBIMA and CoinGecko | None of your data, only public lookups of indicators, holidays and cryptocurrencies (with your CoinGecko key, if you enter one) | Full windows | — |
 | Mercado Livre and Mercado Pago (optional) | Lookup of your purchases and payments, with the authorization you gave | After connecting | Disconnect on the Configuration page |
 | Amazon Brazil (optional, experimental) | Lookup of your orders and payments, with the session you pasted | After connecting | Disconnect on the Configuration page |
-| Claude or ChatGPT (MCP connector) | The result of the tools the assistant calls: amounts, dates, categories, accounts, payees and notes | Only while you chat, after you authorize it | `mcp.enabled` off (default) or revoke on About |
+| Claude or ChatGPT (MCP connector) | The result of the tools the assistant calls: amounts, dates, categories, accounts, payees and notes | Only while you chat, after you authorize it | `mcp.enabled` off (default), revoke on the Configuration page or end all sessions on About |
 | GitHub | None of your data, only the server IP in the public lookup of the latest release, for the bell notice | At most once a day | Turn the notice off in Configuration, System tab |
 | npm registry | The Actual server version, to check whether the SDK exists | Only with `actual.sdkAutoRepair` on | Off by default |
 

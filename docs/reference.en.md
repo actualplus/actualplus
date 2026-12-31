@@ -9,12 +9,13 @@ Operating details of Actual+. To install, update and restore, see the [README](.
 ```bash
 node sync.js --daemon          # long-running process: sleeps until the next window (what Docker runs)
 node sync.js                   # one full sync, now
-node sync.js --dry-run         # write nothing
+node sync.js --dry-run         # write or send nothing
 ```
 
 With the daemon running, the commands below become **requests** to it (answered in ~1 s); without a
-daemon, they run immediately. In Docker, prefix them with
-`docker compose exec actualplus node sync.js`.
+daemon, they run immediately. `--dry-run` is the exception: it runs immediately, even with the
+daemon running and with any force or import option, and never queues a request. In Docker, replace `node sync.js` with
+`docker compose -f <your file> exec actualplus node sync.js`.
 
 ```bash
 node sync.js --force                      # everything, ignoring "nothing changed"
@@ -38,6 +39,12 @@ channel turned off in Notifications), the command exits with code 1.
 `frontend-credentials.json`, in the same directory, also mode 0600. The reference for each parameter
 is in [PARAMETERS.en.md](../PARAMETERS.en.md), generated from the schema.
 
+Under **Accounts and categories → Work trip categories**, choose an income category for per diem
+and an expense category for spending and reimbursements. With both selected, the Monthly
+executive shows per diem, reimbursements, gross spending and the balance (per diem +
+reimbursements − gross spending) for months with activity, plus the balance from January through
+the reported month.
+
 `.env` holds only **9 bootstrap variables** — the recovery path: if `parameters.json` disappears or
 becomes invalid, the daemon still starts and serves the page that repairs the rest. The English
 example is [`.env.example.en`](../.env.example.en); the Portuguese one is
@@ -51,7 +58,7 @@ FRONTEND_ENABLE=1            # serve the interface (and the configuration page i
 FRONTEND_HOST=0.0.0.0
 FRONTEND_PORT=8765
 FRONTEND_PASSWORD_HASH=      # optional; without a hash, first login with the initial password from the log requires a change
-FRONTEND_TRUST_PROXY=0       # 1 behind a reverse proxy (compose already sets it)
+FRONTEND_TRUST_PROXY=0       # 1 behind a reverse proxy (fixed at 1 in compose)
 
 AB_DATA_DIR=                 # optional; Actual SDK cache
 AB_DIRECT_DB_PATH=           # optional; direct SQL on db.sqlite
@@ -59,7 +66,7 @@ AB_DIRECT_DB_PATH=           # optional; direct SQL on db.sqlite
 
 ### Notification routing
 
-One channel per type, in **Behavior › Notifications**: `pushover` · `email` · `both` · `off`.
+Reports: `email` or `off`. Errors: `pushover`, `email`, `both`, or `off`. In **Alerts › Notifications**.
 
 | Parameter | When | Default |
 |---|---|---|
@@ -81,7 +88,7 @@ Push. The VAPID keys come from `node sync.js --generate-vapid`.
   statement (current cycle plus the most recent closed statement).
 - **Debt** — one card per loan account, with contract data recorded from the statement
   (`scripts/divida-extrato.js`). Debt outside Pluggy with no entry for more than 35 days gets the
-  `overdue` badge.
+  `out of date` badge.
   - **Contract terms** — a loan with no statement and no linked Pluggy contract gets a "Contract
     terms" button on its card: type (no correction, fixed rate, index or index + rate), rate per month
     or per year, index (IPCA, INPC, CDI with % of CDI, TR, Savings or Selic), base-date day and
@@ -94,7 +101,7 @@ Push. The VAPID keys come from `node sync.js --generate-vapid`.
     starts when the terms are saved, and changing the terms closes the current period pro rata with
     the old terms. An index not yet published postpones the entry, which is posted dated on the base
     date. A deleted entry is not recreated. The card shows the terms and the next correction (an
-    estimate using the last known index); a "no correction" account does not get the `overdue`
+    estimate using the last known index); a "no correction" account does not get the `out of date`
     badge. State lives in `actualplus.sqlite`; authenticated API at `GET`/`PUT /api/condicoes-divida`.
   - **Interest and principal from the contract statement** — for a loan with a statement on record,
     interest and late charges come from the installment that matches the payment (due date and
@@ -123,25 +130,28 @@ The daemon sleeps until the next window, with 1–9 min of random variation:
 | Late afternoon | 19:00 | Imports statement from Actual Budget → alerts if something changed |
 | Evening | 22:00 | Imports statement from Actual Budget → daily summary, plus the weekly and monthly reports when due |
 
+The daily summary goes out in the last window configured in `daemon.syncWindows` (`22:00` by default).
+
 Pending weekly and monthly editions are retried after the next full sync. If any account fails to
 import, the edition waits until the last window of the day after it is due and then goes out with the
 data available. After an app update, only the most recent overdue edition of each report stays pending.
 
 - **Light sync** — every hour from 08:00 to 18:00 (`daemon.lightSyncWindows`): bank sync,
   self-transfer and Web Push of new transactions only. No email, no LLM.
-- **Night silence** — between 00:00 and 06:00 the middle windows do not import statements; the first and
-  last of the day always do.
+- **Night silence** — between 00:00 and 06:00 no scheduled window imports statements.
 - **No internet** — the cycle is skipped without writing state and retried after 2, 5, 10 and 15 min.
 
 ## Security and backup
 
-- **Access** — one password (scrypt hash in `.env`). Sessions last `frontend.sessionDays` (7 days,
+- **Access** — one password (scrypt hash in `frontend-credentials.json`; `FRONTEND_PASSWORD_HASH`
+  in `.env` is optional and takes precedence). Sessions last `frontend.sessionDays` (7 days,
   renewed with use) and are stored on the server by hash. In **About** there is **Sign out of this
   device** (also clears the offline cache) and **End all sessions** (lost device). Changing the
   password ends them all.
 - **Proxy** — behind Caddy, nginx or Tailscale, set `FRONTEND_TRUST_PROXY=1` so the login attempt
   limit applies per client and the cookie gets `Secure`. Leave it `0` if port 8765 is reachable
-  without a proxy. There is also a global cap of 30 attempts every 15 min.
+  without a proxy. In the compose files the value is fixed at 1; do not expose port 8765 without a
+  proxy. There is also a global cap of 30 attempts every 15 min.
 - **Writes** only accept requests from the same origin (CSRF defense), and the CSP does not allow
   inline script.
 - **Credentials** live in `parameters.json` (0600) and never return to the browser. Bank sync
@@ -213,8 +223,7 @@ State in `~/.cache/actualplus/` (in Docker, `/data`):
 | File | Contents |
 |---|---|
 | `parameters.json` | Configuration (0600), edited at `/configuracao` |
-| `sessions.json` | Interface sessions (token hash) |
-| `actualplus.sqlite` | Application database (0600). Cannot be rebuilt: run state, preferences, push subscriptions, debt contracts and terms, payslips, manual income tax fields, FGTS statement, emitted forecasts and schedule occurrences. Also holds the MCP connector, capture, LLM suggestions, card statements, loans, balance check, installments, investments, financial profile, identity, consents, reconciliation, indicators and holidays. The JSON files of earlier installs are imported once and no longer read |
+| `actualplus.sqlite` | Application database (0600). Cannot be rebuilt: run state, interface sessions (token hash), preferences, push subscriptions, debt contracts and terms, payslips, manual income tax fields, FGTS statement, emitted forecasts and schedule occurrences. Also holds the MCP connector, capture, LLM suggestions, card statements, loans, balance check, installments, investments, financial profile, identity, consents, reconciliation, indicators and holidays. The JSON files of earlier installs are imported once and no longer read |
 | other `*.json` | Notifications and other daemon state |
 | `backups/` | Daily copy of what cannot be rebuilt (7 days) |
 | `actual-budget/` | Local cache of the Actual SDK |
@@ -235,7 +244,7 @@ State in `~/.cache/actualplus/` (in Docker, `/data`):
 | Line | Meaning |
 |---|---|
 | `STATUS:OK` | Sync completed |
-| `STATUS:FAIL:<msg>` | Fatal error |
+| `STATUS:FAIL:<code>` | Fatal error (error code, exception name or short reason text such as `email não configurado`) |
 | `STATUS:LOCKED` | Another sync is running |
 | `STATUS:QUEUED:<type>` | Trigger queued for the daemon |
 | `STATUS:OFFLINE` | Tick skipped for lack of network; new probe in 2–15 min |
@@ -246,12 +255,12 @@ State in `~/.cache/actualplus/` (in Docker, `/data`):
 | `OVERDRAFT:<account>:<value>:<pct>/<limit>` | Overdraft in use |
 | `CREDIT_CARD:<account>:<value>` | Card limit in use |
 | `SCHEDULE_DUE:<name>:<value>` · `SCHEDULE_INCOME:…` | Payment (or income) scheduled for today |
-| `OVERDUE_SCHEDULE:<name>:<value>` | Overdue and unpaid schedule |
+| `OVERDUE_SCHEDULE:<name>:<value>:<N>d_atraso` | Overdue and unpaid schedule |
 | `DAY_TOTAL:<summary>` | Total transactions of the day |
 | `DAY_CAT:<category>:<value>` | Day's expenses by category |
 | `UNCATEGORIZED:<suggestions>` | AI category suggestions |
 | `ATYPICAL:<category>:<value> (average <average>)` | Purchase outside the category pattern |
-| `NET_WORTH:<current>:<previous>:<delta>:<pct>` | Net worth change vs previous month |
+| `NET_WORTH:<current>:delta <d> (<pct>)` | Net worth change vs previous month |
 | `RESERVE:<current>m/<target>m:<value>/<target_$>:<ok\|incomplete>` | Emergency fund health |
 | `FIXED_RATIO:<pct>%:<status>` | Fixed expense over income |
 | `GOAL:<pct>%:<current>/<target>` · `GOAL_SAVINGS:…` | Investment and savings goal progress |

@@ -235,6 +235,7 @@ module.exports = {
   fetchCategoryCatalog:          insights.fetchCategoryCatalog,
   fetchPayeeCatalog:             insights.fetchPayeeCatalog,
   buildNetWorthSnapshot:         insights.buildNetWorthSnapshot,
+  buildClosedNetWorthSnapshot:   require('./resumo-anual-patrimonio.js').buildClosedNetWorthSnapshot,
   computeOneMonthAhead:          insights.computeOneMonthAhead,
   fetchAccountsReport:           insights.fetchAccountsReport,
   fetchAccountStatementPage:    insights.fetchAccountStatementPage,

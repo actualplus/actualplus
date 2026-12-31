@@ -27,7 +27,6 @@ const MOTIVO_SEM_REFERENCIA = `${SEM_MENSAL_DE_REFERENCIA}: visão econômica in
 const MOTIVO_SEM_CREDITO = 'sem crédito líquido confirmado no caixa realizado do mês';
 const MOTIVO_SEM_CONFERENCIA = 'conferência indisponível';
 const MOTIVO_COMPOSICAO = 'consignado com composição desconhecida: encargos indisponíveis';
-const MOTIVO_CONCILIACAO = 'pagamento do consignado no caixa sem conciliação com o holerite';
 
 const ESCOPO_ECONOMICO = Object.freeze({
   renda: 'receita de caixa mais retenções elegíveis da folha: todo desconto exceto impostos e compensação; a receita fica líquida de IRRF/INSS',
@@ -333,11 +332,11 @@ function somarPoupanca(soma, savings) {
 function agregarEfeitos(porFolha, mes) {
   const soma = { retencoes: 0, despesa: 0, previdencia: 0, patronal: 0, fgts: 0, estimado: false,
     principalConsignado: 0, jurosEEncargosConsignado: 0, composicaoDesconhecida: false,
-    porTipoFolha: new Map(), consignados: new Map() };
+    porTipoFolha: new Map(), parcelaConciliada: 0 };
   for (const [slip, efeito] of porFolha ?? []) {
     soma.retencoes += efeito.ponte.retencoes;
     const propria = payslipCreditMonth(slip) === mes;
-    efeito.rubricas.forEach((row, i) => {
+    for (const row of efeito.rubricas) {
       const despesa = despesaDaRubrica(row);
       soma.despesa = soma.despesa === null || despesa === null ? null : soma.despesa + despesa;
       // Principal e encargos do consignado são o mesmo serviço da dívida: o principal é
@@ -349,14 +348,8 @@ function agregarEfeitos(porFolha, mes) {
           soma.jurosEEncargosConsignado += (row.composicao.juros ?? 0) + (row.composicao.outrosEncargos ?? 0);
         }
       }
-      // As rubricas impressas preservam a ordem da folha. As linhas do empregador vêm depois.
-      const conta = slip.rubricas[i]?.conta;
-      if (propria && conta && row.economic === 'debtService') {
-        const anterior = soma.consignados.get(conta);
-        soma.consignados.set(conta, { valor: (anterior?.valor ?? 0) + row.valor,
-          reconhecido: anterior?.reconhecido || row.reconhecidoEm === 'consignadoOrcado' });
-      }
-    });
+      if (propria) soma.parcelaConciliada += row.consignadoDespesaCaixa ?? 0;
+    }
     somarPoupanca(soma, efeito.savingsContribution);
   }
   if (!soma.porTipoFolha.size) return null;
@@ -432,27 +425,14 @@ function poupancaEconomica(efeitos, natureza, motivo) {
   };
 }
 
-/** Retira a prestação duplicada. Os encargos apurados na folha ficam uma vez na despesa. */
-function pagamentosConciliados(consignados, pagamentos) {
-  let total = 0;
-  for (const [conta, { valor, reconhecido }] of consignados) {
-    if (!pagamentos && reconhecido) return null;
-    const pago = pagamentos?.get(conta) ?? 0;
-    if (pago === 0) continue;
-    if (pago !== valor) return null;
-    total += pago;
-  }
-  return total;
-}
-
 /** Coluna econômica a partir da coluna de caixa (reais) e dos efeitos da folha (centavos).
  * @param {any} caixa @param {any} efeitos @param {string} natureza
- * @param {Map<string, number>|null} [pagamentos] */
-function colunaEconomica(caixa, efeitos, natureza, pagamentos = undefined) {
+ * @param {boolean} [deduzirParcela] */
+function colunaEconomica(caixa, efeitos, natureza, deduzirParcela = false) {
   if (!caixa || !efeitos || !Number.isFinite(caixa.receita) || !Number.isFinite(caixa.despesa)) return null;
   const renda = Math.round(caixa.receita * 100) + efeitos.retencoes;
-  const duplicado = pagamentos === undefined ? 0 : pagamentosConciliados(efeitos.consignados, pagamentos);
-  const motivo = efeitos.despesa === null ? MOTIVO_COMPOSICAO : duplicado === null ? MOTIVO_CONCILIACAO : null;
+  const duplicado = deduzirParcela ? efeitos.parcelaConciliada : 0;
+  const motivo = efeitos.despesa === null ? MOTIVO_COMPOSICAO : null;
   const despesa = motivo ? null : Math.round(caixa.despesa * 100) + efeitos.despesa - duplicado;
   return {
     renda: valorEconomico(renda, natureza),
@@ -492,12 +472,10 @@ function composicaoRealizada(folhas, chave, regime) {
  * retenções elegíveis − despesa de caixa − consumo da folha; principal da dívida fica fora. */
 function economiaRealizadaDoMes({ caixa, folhas, mes, regime }) {
   const { efeitos, conferencia, doRealizado } = composicaoRealizada(folhas, mes, regime);
-  const pagamentos = folhas?.evidence?.months?.[mes]?.cashLoanPayments ?? null;
   const caixaReais = caixa && Number.isFinite(caixa.receita) && Number.isFinite(caixa.despesa)
     ? { receita: Math.round(caixa.receita) / 100, despesa: Math.round(caixa.despesa) / 100 } : null;
-  const coluna = colunaEconomica(caixaReais, doRealizado, 'measured', pagamentos);
-  const parcelaConciliada = !doRealizado ? null
-    : pagamentos === undefined ? 0 : pagamentosConciliados(doRealizado.consignados, pagamentos);
+  const coluna = colunaEconomica(caixaReais, doRealizado, 'measured', true);
+  const parcelaConciliada = doRealizado?.parcelaConciliada ?? null;
   const motivo = coluna ? null
     : (regime === 'em andamento' && efeitos ? (conferencia?.motivo ?? MOTIVO_SEM_CREDITO) : MOTIVO_SEM_FOLHA);
   return { caixa: caixaReais, efeitos: doRealizado, todosEfeitos: efeitos, conferencia, coluna, motivo,
@@ -509,10 +487,9 @@ function economicaDoMes(chave, ctx, cashRow, folhas) {
   const { porFolha, efeitos, conferencia, doRealizado } = composicaoRealizada(folhas, chave, cashRow.regime);
   const planos = efeitosDosPlanos(folhas, porFolha, efeitos, chave);
   const emAndamento = cashRow.regime === 'em andamento';
-  const pagamentos = folhas?.evidence.months?.[chave]?.cashLoanPayments ?? null;
   const orcado = cashRow.orcado ? colunaEconomica(cashRow.orcado, planos.efeitos, 'estimated') : null;
-  const previsto = colunaEconomica(cashRow.previsto, planos.efeitos, 'estimated', cashRow.parcial ? pagamentos : undefined);
-  const realizado = colunaEconomica(cashRow.realizado, doRealizado, 'measured', pagamentos);
+  const previsto = colunaEconomica(cashRow.previsto, planos.efeitos, 'estimated', Boolean(cashRow.parcial));
+  const realizado = colunaEconomica(cashRow.realizado, doRealizado, 'measured', true);
   const excluidas = conferencia?.excluidas ?? [];
   const motivos = {
     orcado: cashRow.motivos.orcado ?? planos.motivo ?? (orcado ? null : MOTIVO_SEM_REFERENCIA),

@@ -269,8 +269,8 @@ test('o prazo usa só o aporte que chega ao elegível; a previdência aparece ao
   const indicadores = await runTool(fontes(over), 'indicadores_financeiros',
     { de: MESES[0], ate: MESES[11] });
   const soma = indicadores.rows.reduce((t, row) => t + row.indicadores.taxaDeAportes.numerador, 0);
-  assert.equal(r.aporteAnual.valor, soma);
-  assert.equal(r.taxaDeAportes.valor, 0.175);
+  assert.equal(r.aporteAnual.valor, soma + 6000, 'o aporte soma a previdência extraordinária');
+  assert.equal(r.taxaDeAportes.valor, 0.15, 'a taxa, como a de Relatórios, não a conta');
 });
 
 test('previdência incluída por ID conta no aporte e no patrimônio', async () => {

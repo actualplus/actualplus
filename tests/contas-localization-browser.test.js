@@ -11,8 +11,14 @@ const { createLocaleContext } = require('../lib/i18n');
 const { createContasLocalizationServer, accountName } = require('./_contas-localization-server');
 const { DESKTOP_VIEWPORT, IPHONE_VIEWPORT } = require('../tools/screenshots/viewports');
 
+// O seletor de mês só mostra o ano corrente: servidor e página usam a mesma data fixa.
+// Só o relógio do navegador é fixado; o servidor recebe a data pelo fixture, sem
+// mexer em `Date.now` do processo (o clock do Playwright usa esse valor como origem).
+const HOJE = new Date(2026, 11, 30, 12);
+const HOJE_ISO = '2026-12-30';
+
 test('accounts localize financial panels, actions and errors on desktop and iPhone without changing facts', async t => {
-  const fixture = createContasLocalizationServer();
+  const fixture = createContasLocalizationServer({ now: HOJE_ISO });
   const original = structuredClone(fixture.state.payload);
   await new Promise(resolve => fixture.server.listen(0, '127.0.0.1', () => resolve(undefined)));
   const base = 'http://127.0.0.1:' + /** @type {import('node:net').AddressInfo} */ (fixture.server.address()).port;
@@ -31,6 +37,7 @@ test('accounts localize financial panels, actions and errors on desktop and iPho
           const ctx = createLocaleContext(locale);
           const context = await browser.newContext({ viewport, locale: locale === 'en' ? 'pt-BR' : 'en-US',
             isMobile: name === 'mobile', hasTouch: name === 'mobile', serviceWorkers: 'block' });
+          await context.clock.setFixedTime(HOJE);
           try {
             const page = await context.newPage();
             const errors = []; let testingOffline = false;

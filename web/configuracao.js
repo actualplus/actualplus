@@ -171,7 +171,7 @@ function _readForm() {
     // literal continua válido, e quem tem o orçamento baixado sobe de nível no
     // primeiro save. Ver actual/categories.js.
     if (spec.type === 'ref' || spec.type === 'refList') {
-      valor = M.upgradeRefs(valor, _sources, M.getPath(_payload.values, spec.path));
+      valor = _readReference(spec, campo, valor);
     }
     if (valor === undefined) {
       // Numérico em branco: deixa o default do schema valer em vez de gravar
@@ -184,6 +184,21 @@ function _readForm() {
     }
   }
   return doc;
+}
+
+/** @param {import('../config/config-schema.js').SchemaVar} spec
+ * @param {Element} campo @param {unknown} valor */
+function _readReference(spec, campo, valor) {
+  const anterior = M.getPath(_payload.values, spec.path);
+  if (!spec.categoryKind) return M.upgradeRefs(valor, _sources, anterior);
+  if (!valor) return anterior === undefined ? undefined : '';
+  if (anterior?.id === valor) return anterior;
+  if (typeof anterior === 'string' && valor === anterior.trim()) return anterior;
+  const rotuloAnterior = anterior && typeof anterior === 'object' && !anterior.id
+    && typeof anterior.rotulo === 'string' ? anterior.rotulo.trim() : '';
+  if (rotuloAnterior && valor === rotuloAnterior) return anterior;
+  const option = /** @type {HTMLSelectElement} */ (campo).selectedOptions[0];
+  return { id: valor, rotulo: option.textContent, tipo: 'categoria' };
 }
 
 /**
@@ -269,6 +284,7 @@ function _fieldControl(spec, texto) {
   if (spec.control === 'slider') return _sliderHtml(spec, comum);
   // Sem o catálogo do orçamento não há o que listar: os dois voltam a ser o
   // campo de texto, que é o que funciona com a conexão quebrada.
+  if (spec.categoryKind) return _chipSelectHtml(spec, comum, texto ?? _categorySavedValue(spec));
   if (spec.control === 'chip' && _sources.available) return _chipSelectHtml(spec, comum, String(valor));
   if (spec.control === 'chipList' && _sources.available) return _chipListHtml(spec, comum, String(valor));
 
@@ -382,6 +398,46 @@ function _optgroups(grupos, opcao) {
   return grupos.map(g => `<optgroup label="${esc(g.grupo || t('field.noGroup'))}">${g.cats.map(opcao).join('')}</optgroup>`).join('');
 }
 
+/** Valor atual do seletor de categoria: o ID da referência ou o nome literal
+ * gravado, para o nome aparecer como opção atual mesmo sem catálogo.
+ * @param {import('../config/config-schema.js').SchemaVar} spec @returns {string} */
+function _categorySavedValue(spec) {
+  const valor = M.getPath(_payload.values, spec.path);
+  if (typeof valor === 'string') return valor;
+  if (valor && typeof valor === 'object') return valor.id || valor.rotulo || '';
+  return '';
+}
+
+/** @param {import('../config/config-schema.js').SchemaVar} spec
+ * @param {string} id @param {string|null} [label] */
+function _categoryIdOptions(spec, id, label) {
+  const transferPath = 'categorias.transferencia';
+  const configured = M.getPath(_payload.values, transferPath)
+    ?? _allVars().find(v => v.path === transferPath)?.default ?? [];
+  const patterns = Array.isArray(configured) ? configured : [];
+  const income = spec.categoryKind === 'income';
+  const groupsByNature = /** @type {{name: string, isIncome: boolean}[]} */ (_sources.groups);
+  const names = new Set(groupsByNature
+    .filter(group => Boolean(group.isIncome) === income
+      && !patterns.some(pattern => pattern && group.name.toLowerCase().includes(String(pattern).toLowerCase())))
+    .map(group => group.name));
+  const groups = _categoriasPorGrupo().filter(group => names.has(group.grupo));
+  const saved = M.getPath(_payload.values, spec.path);
+  const savedText = typeof saved === 'string' ? saved
+    : saved && typeof saved === 'object' ? (saved.id || saved.rotulo || '') : '';
+  const match = M.categoryKindMatch(spec, _sources, saved);
+  const value = match && id === savedText ? match.id : id;
+  const exists = groups.some(group => group.cats.some(category => category.id === value));
+  const fallbackLabel = label || (match && match.id === value && match.name)
+    || (saved?.id === value && saved.rotulo) || savedText || value;
+  const missing = value && !exists
+    ? `<option value="${esc(value)}" selected>${esc(fallbackLabel)}</option>`
+    : '';
+  const options = _optgroups(groups, category =>
+    `<option value="${esc(category.id)}"${category.id === value ? ' selected' : ''}>${esc(category.name)}</option>`);
+  return { options: `<option value=""${value ? '' : ' selected'}>${h('field.chooseCategory')}</option>` + missing + options, empty: !value };
+}
+
 /**
  * Categoria única (o aporte de um pilar) num seletor vestido de chip. A opção
  * da categoria GRAVADA leva como valor o texto gravado, não o nome vivo: é o
@@ -391,6 +447,7 @@ function _optgroups(grupos, opcao) {
  * @param {any} spec @param {string} texto
  */
 function _chipOptions(spec, texto) {
+  if (spec.categoryKind) return _categoryIdOptions(spec, texto);
   const gravado = M.getPath(_payload.values, spec.path);
   const idGravado = gravado && typeof gravado === 'object' && texto === M.toField(spec, gravado) ? gravado.id : null;
   const viva = _sources.categories.find(c => (idGravado ? c.id === idGravado : c.name === texto));
@@ -1717,6 +1774,7 @@ function _aiDependencyHtml() {
 function _cardHtml(cartao) {
   const { secao, vars } = cartao;
   if (vars.some(v => v.tier === 'connection')) return _connectionCardHtml(cartao);
+  const showDescription = secao.id === 'viagens-trabalho';
   const extra = secao.id === 'plano' ? _pillarSumHtml()
     : secao.id === 'automacao' ? _aiDependencyHtml() + _identityCandidatesHtml(_payload.identityCandidates) : '';
   const corpo = secao.control === 'pillarBoard' ? `<div data-pillar-content>${_sources.available ? _pillarBoardHtml() : _varsHtml(vars)}</div>`
@@ -1726,7 +1784,8 @@ function _cardHtml(cartao) {
           : _varsHtml(vars);
   return `<section class="card cfg-q" data-q="${esc(secao.id)}">
     <div class="cfg-q-hd"><h2 class="cfg-q-title rpt-title">${esc(secao.question)}</h2>
-      ${infoIcon(secao.description, t('field.about', { label: secao.section }))}</div>
+      ${showDescription ? '' : infoIcon(secao.description, t('field.about', { label: secao.section }))}</div>
+    ${showDescription ? `<p class="cfg-note">${esc(secao.description)}</p>` : ''}
     ${corpo}${extra}${_moreOptionsHtml(cartao)}</section>`;
 }
 
@@ -3028,10 +3087,12 @@ function _refreshSourceField(spec) {
     _refreshCategoryPairs(/** @type {HTMLSelectElement} */ (campo));
   } else if (spec.control === 'chip' || spec.control === 'chipList') {
     const chip = campo.tagName === 'SELECT';
-    if (Boolean(chip || lista) !== _sources.available) {
+    if (!spec.categoryKind && Boolean(chip || lista) !== _sources.available) {
       _replaceSourceControl(spec, campo, lista);
     } else if (chip) {
-      const { options, empty } = _chipOptions(spec, campo.value);
+      const { options, empty } = spec.categoryKind
+        ? _categoryIdOptions(spec, campo.value, /** @type {HTMLSelectElement} */ (campo).selectedOptions[0]?.textContent)
+        : _chipOptions(spec, campo.value);
       campo.innerHTML = options;
       campo.classList.toggle('cfg-chipsel--empty', empty);
     } else if (lista) {

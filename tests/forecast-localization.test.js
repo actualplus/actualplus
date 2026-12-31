@@ -1,13 +1,16 @@
 // @ts-check
 'use strict';
 require('./_setup');
-const { test } = require('node:test');
+const { mock, test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { createLocaleContext } = require('../lib/i18n');
 const model = require('../web/forecast-model');
 const LiquidezModel = require('../web/liquidez-model');
+
+// Data de referência fixa: o texto mostra o ano quando ele difere do corrente.
+mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 30, 12) });
 
 test('Projeção: toda chave estimatedDetail usada no modelo existe nos dois idiomas', () => {
   const source = fs.readFileSync(path.join(__dirname, '..', 'web', 'liquidez-model.js'), 'utf8');

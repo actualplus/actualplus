@@ -4,10 +4,13 @@
 // Os produtores puros moram em web/transacoes-model.js; a página só passa os
 // fatos que já calcula, e nenhum valor ausente vira zero.
 require('./_setup');
-const { test } = require('node:test');
+const { mock, test } = require('node:test');
 const assert = require('node:assert/strict');
 const { createLocaleContext } = require('../lib/i18n');
 const model = require('../web/transacoes-model');
+
+// Data de referência fixa: o texto mostra o ano quando ele difere do corrente.
+mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 30, 12) });
 
 const pt = model.createForLocale(createLocaleContext('pt-BR'));
 const en = model.createForLocale(createLocaleContext('en'));

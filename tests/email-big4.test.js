@@ -872,3 +872,31 @@ test('Plano Consciente: a Reserva diz a janela da despesa média', () => {
   const html = buildBig4ReportHtml(reportData(), {}, getTheme());
   assert.match(html.replace(/\u00a0/g, ' '), /6× despesa média · 3 meses: R\$ 1\.000,00\/mês/);
 });
+
+
+test('Reserva neutra, aporte e resgate conservam a contagem no Executivo, Plano e sino', () => {
+  const { _aggregateBig4 } = require('../actual/big4.js');
+  const { reportEvent } = require('../lib/notification-events.js');
+  const { executiveReadingFacts } = require('../email/executive.js');
+  const context = createLocaleContext('pt-BR');
+  for (const [amount, targetAmount, savingsOk, ok, total] of [
+    [0, 0, true, 1, 3], [10000, 10000, true, 2, 4], [-10000, 0, false, 1, 4],
+  ]) {
+    const month = monthBase(5);
+    month.fixed.ok = month.guiltFree.ok = false;
+    Object.assign(month.savings, { amount, targetAmount, targetKind: 'amount', ok: savingsOk });
+    const history = [month];
+    const aggregate = _aggregateBig4(history, true);
+    assert.deepEqual([aggregate.okCount, aggregate.maxOk], [ok, total]);
+    const doc = buildBig4ReportDocument({ history, ...aggregate }, {}, getTheme(), { context });
+    assert.ok(doc.html.includes(`>${ok}/${total}<`), 'topo');
+    assert.equal(doc.html.split(`${ok} de ${total} em dia`).length - 1, 2, 'tabelas desktop e mobile');
+    assert.ok(doc.text.includes(`Pilares em dia: ${ok}/${total}.`));
+    const executive = executiveReadingFacts({
+      month: 5, year: 2026, big4: month, despesas: { operationalTotal: 0, byGroup: [] },
+      receita: { total: month.income }, investimentos: { balance: 0, net: 0 }, categorizacao: { rate: 100 },
+    }, getTheme(), context);
+    assert.ok(executive.includes(`${ok}/${total} pilares em dia`));
+    assert.equal(reportEvent('big4', { context, date: '2026-05', pillars: month }).detail, `${ok} de ${total} pilares em dia`);
+  }
+});

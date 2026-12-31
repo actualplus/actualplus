@@ -109,7 +109,7 @@ O lançamento entra já com nota e categoria, sem você precisar preencher nada:
 - A categoria que uma regra do Actual definir no mesmo lançamento prevalece
   sobre a sugerida.
 
-Se a sugestão errar, a compra é gravada com a nota padrão (`Wallet · HH:MM`, ou
+Se a sugestão falhar, a compra é gravada com a nota padrão (`Wallet · HH:MM`, ou
 com o cartão quando a conta tem mais de um) e sem categoria; corrija no Actual.
 A captura nunca deixa de gravar por causa disso.
 
@@ -154,6 +154,7 @@ entrou. A resposta vem como `{"ok":true,"resultados":[…]}` e cada compra tem o
 próprio `ok` e `status`: uma compra acima do teto, por exemplo, vem
 `{"ok":false,"status":"recusada"}`. Apagar o arquivo inteiro no sucesso
 perderia essa compra — só saem do arquivo as compras com `ok: true`.
+`status: a-classificar` não entrou no Actual: resolva em Captura pelo iPhone → A classificar.
 
 O servidor também recusa de uma vez o envio com mais de 50 compras: a resposta
 vem `{"ok":false,"code":"lote-grande"}`. Por isso o arquivo sai em lotes de no
@@ -234,15 +235,15 @@ toque em **Selecionar**, escolha as ações e **Copie**/cole no outro ponto.
    mapeada.
 2. Ative o modo avião, faça outra compra e confira que
    `actualplus-pendentes.txt` ganhou uma linha.
-3. Desligue o modo avião e faça uma terceira compra. As duas primeiras devem
+3. Desligue o modo avião e faça uma terceira compra. A segunda e a terceira devem
    entrar juntas e o arquivo deve ficar vazio.
 4. Recusa: em **Teto por compra**, coloque um valor abaixo de uma compra que
    está no arquivo de pendentes e faça uma nova compra com rede. A compra aceita
    sai do arquivo e a recusada continua nele, para você corrigir o teto e
    reenviar.
-5. Lote grande: com o modo avião, acumule mais de 50 linhas no arquivo e
-   desligue a rede. As compras saem em lotes de até 50, todas entram e o
-   arquivo fica vazio.
+5. Lote grande: com o modo avião, acumule mais de 50 linhas no arquivo,
+   desligue o modo avião e faça uma compra. As compras saem em lotes de até 50,
+   todas entram e o arquivo fica vazio.
 
 ## Compartilhar o Atalho
 
@@ -254,16 +255,19 @@ Atalho — sem como revogar por aparelho. O Atalhos resolve isso com as
 compartilhado e o preenchem com a resposta de quem instala
 ([documentação da Apple](https://support.apple.com/guide/shortcuts/apdf330fd3a0/ios)).
 
+São três ações POST (passo 13 e as duas cópias do **Bloco de envio**). Crie uma pergunta de URL e
+uma de Authorization para cada uma: seis no total.
+
 1. Abra o Atalho e toque no botão de detalhes (**ⓘ**) e, no topo, em
    **Configuração** (*Setup*) → **Adicionar Nova Pergunta**.
 2. Toque no parâmetro de **URL** da primeira ação **Obter Conteúdo do URL**
    (passo 13) e dê o nome de "URL da captura". A resposta sugerida pode ser a
    URL do guia, que é a mesma para todos os aparelhos.
-3. Volte e repita para a **URL** da segunda ação **Obter Conteúdo do URL**
-   (dentro do **Bloco de envio**). São dois campos diferentes: cada ação POST
-   precisa da própria pergunta. Use o mesmo texto nas duas.
-4. Crie mais duas perguntas, uma para o valor do cabeçalho **Authorization** de
-   cada uma das duas ações POST: "Token do aparelho (cp_…)". **Deixe a resposta
+3. Volte e repita para a **URL** das outras duas ações POST (as duas cópias do
+   **Bloco de envio**, nos passos 34 e 36). São três campos diferentes: cada ação
+   POST precisa da própria pergunta. Use o mesmo texto nas três.
+4. Crie mais três perguntas, uma para o valor do cabeçalho **Authorization** de
+   cada uma das três ações POST: "Token do aparelho (cp_…)". **Deixe a resposta
    sugerida vazia** — o token é pessoal e nunca pode ir no link.
 5. Toque em **Concluir**. Com a pergunta no campo, o Atalhos limpa aquele valor
    ao compartilhar; quem instala responde as perguntas na primeira execução.

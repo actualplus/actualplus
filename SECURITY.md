@@ -1,7 +1,7 @@
 # Segurança
 
 O Actual+ lida com dado financeiro real e guarda credenciais de terceiros
-(Actual Budget, Pluggy, GitHub, SMTP, chaves de API). Relatos de
+(Actual Budget, Pluggy, SMTP, lojas, chaves de API). Relatos de
 vulnerabilidade são bem-vindos.
 
 ## Como relatar

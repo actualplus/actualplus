@@ -12,19 +12,9 @@ const { referenceIncomeFor } = require('./income-reference.js');
 const { aporteTargets } = require('./aportes.js');
 const { evaluatePillar, isKnownIncomeBasis } = require('./plano.js');
 const { defaultFor } = require('../config/config-schema.js');
-const { isNoCommitmentPillar } = require('../lib/format-shared.js');
+const { isJudgedPillar, countPillarsOnTrack } = require('../lib/format-shared.js');
 
 const PILLAR_KEYS = ['fixed', 'investment', 'savings', 'guiltFree'];
-
-/** Pilar que entra no julgamento de aderência: tem veredito e não é piso sem
- * compromisso. Alvo R$ 0 (piso 0% e nada agendado) com nada aportado é "Sem aporte agendado",
- * neutro em toda tela — contá-lo como acerto afirmava uma meta que não existiu.
- * @param {string} key @param {any} pillar */
-function _isJudged(key, pillar) {
-  if (pillar == null || pillar.ok == null) return false;
-  const mode = key === 'investment' || key === 'savings' ? 'floor' : 'cap';
-  return !isNoCommitmentPillar(pillar, mode);
-}
 
 /** @param {any} cfg */
 function _normalizedCfg(cfg = {}) {
@@ -232,7 +222,7 @@ function _aggregateBig4(results, hasGF) {
   const pillarAgg = key => {
     const rows = valid.filter(month => month[key] != null && month[key].ok != null);
     if (!rows.length) return null;
-    const judged = rows.filter(month => _isJudged(key, month[key]));
+    const judged = rows.filter(month => isJudgedPillar(key, month[key]));
     return {
       pct: wavg(rows.map(month => month[key].pct)),
       amount: wavg(rows.map(month => month[key].amount)),
@@ -248,10 +238,9 @@ function _aggregateBig4(results, hasGF) {
     };
   };
 
-  const availablePillars = valid.flatMap(month =>
-    PILLAR_KEYS.filter(key => _isJudged(key, month[key])).map(key => month[key]));
-  const okCount = availablePillars.filter(pillar => pillar.ok).length;
-  const maxOk = availablePillars.length;
+  const counts = valid.map(month => countPillarsOnTrack(month, PILLAR_KEYS));
+  const okCount = counts.reduce((sum, count) => sum + count.ok, 0);
+  const maxOk = counts.reduce((sum, count) => sum + count.total, 0);
   return {
     avgIncome: wavg(valid.map(month => month.income)),
     avgFixed: pillarAgg('fixed'),
@@ -272,14 +261,12 @@ function _aggregateBig4(results, hasGF) {
 // `adherenceScore`, que é a contagem agregada da janela — dois meses bons e dois
 // ruins alternados dão o mesmo score que dois-e-dois seguidos, e não a mesma
 // consistência. Mês sem pilar julgado interrompe (não dá para afirmar que o
-// sistema funcionou); pilar sem compromisso não sustenta nem quebra (`_isJudged`).
+// sistema funcionou); pilar sem compromisso não sustenta nem quebra (`isJudgedPillar`).
 function _currentStreak(validMonths) {
   let streak = 0;
   for (let i = validMonths.length - 1; i >= 0; i--) {
-    const pillars = PILLAR_KEYS
-      .filter(key => _isJudged(key, validMonths[i][key]))
-      .map(key => validMonths[i][key]);
-    if (pillars.length === 0 || !pillars.every(pillar => pillar.ok)) break;
+    const { ok, total } = countPillarsOnTrack(validMonths[i], PILLAR_KEYS);
+    if (total === 0 || ok !== total) break;
     streak++;
   }
   return streak;

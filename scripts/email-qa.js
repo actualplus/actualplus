@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 // @ts-check
-// QA visual determinístico dos sete EmailDocuments. Usa exclusivamente as
+// QA visual determinístico dos EmailDocuments. Usa exclusivamente as
 // fixtures sintéticas do gerador público de screenshots.
 
 require('../tests/_setup.js');
@@ -11,6 +11,8 @@ const path = require('node:path');
 const { chromium } = require('playwright');
 
 const fixtures = require('../tools/screenshots/fixtures.js');
+const { annualReviewFixture } = require('../tests/_annual-review-fixture.js');
+const { buildAnnualReviewDocument } = require('../email/annual-review.js');
 const { getTheme } = require('../email/theme.js');
 const { buildMorningBriefingDocument } = require('../email/morning.js');
 const { buildPeriodEmailDocument } = require('../email/period.js');
@@ -35,6 +37,8 @@ function argValue(flag, fallback) {
 const colorScheme = 'dark';
 
 const outDir = path.resolve(argValue('--out', path.join(__dirname, '..', '.qa-scratch', 'email-dark')));
+const empty = args.includes('--empty');
+const saveDocuments = args.includes('--documents');
 const publicUrl = 'https://actual.example.com';
 const theme = getTheme();
 const widths = [608, 390];
@@ -55,8 +59,41 @@ function assertChartPayloads(report, document, charts) {
   return buffers.length;
 }
 
+function emptyFixtures() {
+  const executive = {
+    ...fixtures.executive, reading: null, workTrips: null,
+    receita: { total: 0, sources: [] },
+    despesas: { operationalTotal: 0, byGroup: [], byCategory: [] },
+    investimentos: { balance: 0, grossIn: 0, grossOut: 0, net: 0 },
+    economias: null, savingsRate: null, netWorth: null, big4: null,
+    reserveHealth: null, fixedRatio: null, goalProgress: null,
+    savingsGoalProgress: null, achievements: [], recurring: null,
+    accountBalances: [], onBudgetBalances: [], offBudgetBalances: [],
+  };
+  const big4 = { history: [], hasGuiltFree: false, adherenceScore: 0, okCount: 0, maxOk: 0, avgIncome: 0 };
+  const forecast = {
+    ...fixtures.forecast, nMonths: 0, histMonths: [], expGrps: [], fcMonths: [],
+    avgInc: 0, medInc: 0, totalAvgExp: 0, totalMedExp: 0, divergences: [], oneoffs: [],
+  };
+  return { executive, big4, forecast };
+}
+
+/** @returns {Promise<Array<[string, {html: string, text: string}]>>} */
 async function buildDocuments() {
-  const big4Charts = await generateBig4ChartImages(fixtures.big4, theme);
+  /** @type {[string, {html: string, text: string}]} */
+  const annual = ['annual-review', buildAnnualReviewDocument(annualReviewFixture({ empty }), theme, { context })];
+  if (args.includes('--annual-only')) return [annual];
+  const sample = empty ? emptyFixtures() : fixtures;
+  const big4Charts = empty ? {} : await generateBig4ChartImages(sample.big4, theme);
+  /** @type {Array<[string, {html: string, text: string}]>} */
+  const monthly = [
+    ['executive', buildExecutiveEmailDocument(sample.executive, theme, { publicUrl, context })],
+    ['big4', buildBig4ReportDocument(sample.big4, big4Charts, theme, { publicUrl, context })],
+    ['budget-forecast', buildBudgetForecastDocument(sample.forecast, { publicUrl, context })],
+  ];
+  if (empty) return [...monthly, annual];
+  const chartPayloads = { big4: assertChartPayloads('big4', monthly[1][1], big4Charts) };
+  console.log(`CHART_PAYLOADS:${JSON.stringify(chartPayloads)}`);
 
   const weekly = buildPeriodEmailDocument({
     data: fixtures.weekly,
@@ -65,15 +102,7 @@ async function buildDocuments() {
     publicUrl,
     context,
   });
-  const executive = buildExecutiveEmailDocument(fixtures.executive, theme, { publicUrl, context });
-  const big4 = buildBig4ReportDocument(fixtures.big4, big4Charts, theme, { publicUrl, context });
-
-  const chartPayloads = {
-    big4: assertChartPayloads('big4', big4, big4Charts),
-  };
-  console.log(`CHART_PAYLOADS:${JSON.stringify(chartPayloads)}`);
-
-  /** @type {Array<[string, {html:string}]>} */
+  /** @type {Array<[string, {html: string, text: string}]>} */
   const documents = [
     ['morning', buildMorningBriefingDocument(fixtures.morning, theme, { publicUrl, context })],
     ['daily', buildPeriodEmailDocument({
@@ -84,10 +113,9 @@ async function buildDocuments() {
       context,
     })],
     ['weekly', weekly],
-    ['executive', executive],
-    ['big4', big4],
+    ...monthly,
+    annual,
     ['monthly-spending', buildMonthlySpendingDocument(fixtures.dashboard, { publicUrl, context })],
-    ['budget-forecast', buildBudgetForecastDocument(fixtures.forecast, { publicUrl, context })],
   ];
   return documents;
 }
@@ -103,6 +131,10 @@ function chromiumLaunchOptions() {
 async function main() {
   fs.mkdirSync(outDir, { recursive: true });
   const documents = await buildDocuments();
+  if (saveDocuments) for (const [name, document] of documents) {
+    fs.writeFileSync(path.join(outDir, `${name}.html`), document.html);
+    fs.writeFileSync(path.join(outDir, `${name}.txt`), document.text);
+  }
 
   let captures = 0;
   let overflowFailures = 0;

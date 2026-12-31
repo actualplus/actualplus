@@ -7,13 +7,19 @@ const { chromium } = require('playwright');
 const { chromiumLaunchOptions } = require('./_web-harness');
 const { createMesLocalizationServer } = require('./_mes-localization-server');
 
+// Data fixa em um mês de 5 semanas: o calendário oculto divide a célula com o
+// Fluxo, e um mês de 6 semanas eleva a linha além da altura aprovada.
+const HOJE = new Date(2026, 11, 30, 12);
+const HOJE_ISO = '2026-12-30';
+
 test('Destino: a fatia navega para as Transações; resize, zero e reembolso preservam o ciclo do gráfico', async () => {
-  const fixture = createMesLocalizationServer();
+  const fixture = createMesLocalizationServer({ now: HOJE_ISO });
   fixture.state.locale = 'pt-BR';
   await new Promise(resolve => fixture.server.listen(0, '127.0.0.1', () => resolve(undefined)));
   const browser = await chromium.launch(chromiumLaunchOptions());
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, serviceWorkers: 'block' });
+    await page.clock.setFixedTime(HOJE);
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.goto('http://127.0.0.1:' + /** @type {import('node:net').AddressInfo} */ (fixture.server.address()).port + '/dashboard');
@@ -110,11 +116,12 @@ async function expectHighlight(page, index) {
 }
 
 test('Destino: hover bidirecional, foco, saída e cleanup sincronizam fatia e legenda', async () => {
-  const fixture = createMesLocalizationServer();
+  const fixture = createMesLocalizationServer({ now: HOJE_ISO });
   await new Promise(resolve => fixture.server.listen(0, '127.0.0.1', () => resolve(undefined)));
   const browser = await chromium.launch(chromiumLaunchOptions());
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce', serviceWorkers: 'block' });
+    await page.clock.setFixedTime(HOJE);
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     const base = 'http://127.0.0.1:' + /** @type {import('node:net').AddressInfo} */ (fixture.server.address()).port;
@@ -166,6 +173,7 @@ test('Destino: hover bidirecional, foco, saída e cleanup sincronizam fatia e le
     // (o realce por foco é só para teclado).
     const touchContext = await browser.newContext({ viewport: { width: 390, height: 844 },
       hasTouch: true, isMobile: true, reducedMotion: 'reduce', serviceWorkers: 'block' });
+    await touchContext.clock.setFixedTime(HOJE);
     const touchPage = await touchContext.newPage();
     const touchErrors = [];
     touchPage.on('pageerror', error => touchErrors.push(error.message));
@@ -184,12 +192,13 @@ test('Destino: hover bidirecional, foco, saída e cleanup sincronizam fatia e le
 });
 
 test('Destino: a linha Despesas/Fluxo mantém ~405px com 1, 4 e 10 grupos, antes e depois de interagir', async () => {
-  const fixture = createMesLocalizationServer();
+  const fixture = createMesLocalizationServer({ now: HOJE_ISO });
   fixture.state.locale = 'pt-BR';
   await new Promise(resolve => fixture.server.listen(0, '127.0.0.1', () => resolve(undefined)));
   const browser = await chromium.launch(chromiumLaunchOptions());
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce', serviceWorkers: 'block' });
+    await page.clock.setFixedTime(HOJE);
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.goto('http://127.0.0.1:' + /** @type {import('node:net').AddressInfo} */ (fixture.server.address()).port + '/dashboard');

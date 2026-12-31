@@ -7,7 +7,7 @@ const fs       = require('node:fs');
 const os       = require('node:os');
 const path     = require('node:path');
 
-const { loadParameters, saveParameters, parametersFile } = require('../lib/parameters.js');
+const { loadParameters, saveParameters, parametersFile, parseEnvFile } = require('../lib/parameters.js');
 
 /**
  * Roda o corpo com o CACHE_DIR apontado para um diretório novo e vazio, e
@@ -119,5 +119,31 @@ test('cria o diretório quando ele ainda não existe', () => {
     process.env.ACTUALPLUS_CACHE_DIR = aninhado;
     saveParameters({ ok: true });
     assert.equal(fs.existsSync(path.join(aninhado, 'parameters.json')), true);
+  });
+});
+
+// ─── parseEnvFile ────────────────────────────────────────────────────────────
+
+test('parseEnvFile: valor que é só comentário vira vazio; aspas e # no meio ficam', () => {
+  comCacheLimpo((dir) => {
+    const file = path.join(dir, '.env');
+    fs.writeFileSync(file, [
+      'VAZIO=      # opcional: node sync.js --hash-password',
+      'VAZIO_COLADO=# comentário',
+      'MEIO=abc#def',
+      'MEIO_ESPACO=abc # comentário inline',
+      'ASPAS_DUPLAS="a # b" # comentário',
+      "ASPAS_SIMPLES='c # d'",
+      'export EXPORTADA=valor # comentário',
+    ].join('\n'));
+    assert.deepEqual(parseEnvFile(file), {
+      VAZIO: '',
+      VAZIO_COLADO: '',
+      MEIO: 'abc#def',
+      MEIO_ESPACO: 'abc',
+      ASPAS_DUPLAS: 'a # b',
+      ASPAS_SIMPLES: 'c # d',
+      EXPORTADA: 'valor',
+    });
   });
 });
