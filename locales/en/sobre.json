@@ -6,6 +6,7 @@
   "email.big4": "Conscious Spending Plan",
   "email.spending": "Budgeted vs actual",
   "email.budget": "Budget and projection",
+  "email.annual": "Annual review",
   "rel.justNow": "just now",
   "rel.minutes": "{{count}} min ago",
   "rel.today": "today at {{time}}",

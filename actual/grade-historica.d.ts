@@ -3,7 +3,7 @@ type GradeLine = {
 };
 export type GradeCats = GradeLine & { cat: string };
 export type GradeGroup = GradeLine & { key: string; grp: string; cats: GradeCats[] };
-export type GradeBucket = GradeLine & { key: string; groups: GradeGroup[] };
+export type GradeBucket = GradeLine & { key: string; groups: GradeGroup[]; cats?: GradeCats[] };
 export type GradeMonth = {
   month: string; label: string;
   receita: number | null; despesa: number | null; aportes: number | null;

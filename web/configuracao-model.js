@@ -1436,7 +1436,11 @@
         /** @param {any} v */
         const semDefault = v => (v === undefined && 'default' in spec ? spec.default : v);
         /** @param {any} v */
-        const normalizarVazio = v => (TEXT_FIELD_TYPES.has(spec.type) && (v === undefined || v === null) ? '' : v);
+        const normalizarVazio = v => {
+          if (TEXT_FIELD_TYPES.has(spec.type) && v == null) return '';
+          if (spec.type === 'money' && (v == null || v === '')) return spec.default ?? null;
+          return v;
+        };
         if (stableStringify(normalizarVazio(semDefault(a))) === stableStringify(normalizarVazio(semDefault(b)))) continue;
         const secreto = spec.secret;
         if (secreto && keepSentinel !== undefined && b === keepSentinel) continue;

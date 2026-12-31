@@ -277,7 +277,7 @@
     "grade.incomeSources[].": "values[]",
     "grade.incomeSources[].cats[].": "avg values[]",
     "grade.months[].": "aportes despesa destinado fundingAllocated fundingBalance fundingCapacity fundingCarryIn receita saldo saldoOrcado transferencias",
-    "meses[].": "fixedBudgeted fixedRatioMax fixedRatioPct fixedSpent guiltFreeBudgeted guiltFreeSpent incomeEffective incomeReceived incomeRecurring incomeTotal incomeVariable investSpent leftInCash otherSpent previdenciaExtraordinaria reservaSpent savingsRate savingsRateTarget totalExpenses totalOperational",
+    "meses[].": "fixedBudgetSpent fixedBudgeted fixedRatioMax fixedRatioPct fixedSpent guiltFreeBudgeted guiltFreeSpent incomeEffective incomeReceived incomeRecurring incomeTotal incomeVariable investSpent leftInCash otherSpent previdenciaExtraordinaria reservaSpent savingsRate savingsRateTarget totalExpenses totalOperational",
     "meses[].budgetSemantics.": "allocated toBudget",
     "meses[].fixosGroups[].": "budgeted spent",
     "meses[].guiltFreeGroups[].": "budgeted spent",

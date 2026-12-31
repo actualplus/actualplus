@@ -6,6 +6,7 @@
   "email.big4": "Plano Consciente",
   "email.spending": "Orçado vs Realizado",
   "email.budget": "Orçamento e projeção",
+  "email.annual": "Revisão anual",
   "rel.justNow": "agora mesmo",
   "rel.minutes": "há {{count}} min",
   "rel.today": "hoje {{time}}",

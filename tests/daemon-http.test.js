@@ -1250,7 +1250,7 @@ test('POST /api/email-resend sem auth retorna 401', async () => {
   } finally { await stop(); }
 });
 
-test('POST /api/email-resend enfileira o gatilho de cada um dos sete e-mails', async () => {
+test('POST /api/email-resend enfileira o gatilho de cada e-mail', async () => {
   const { createSession, makeSessionCookie } = require('../daemon/session.js');
   const { readTrigger, clearTrigger } = require('../daemon/trigger.js');
   writeEmailParameters();
@@ -1258,7 +1258,7 @@ test('POST /api/email-resend enfileira o gatilho de cada um dos sete e-mails', a
   const esperado = {
     morning: 'force-morning-email', daily: 'force-daily-email', weekly: 'force-weekly-email',
     monthly: 'force-monthly-email', big4: 'force-big4-email', spending: 'force-monthly-spending',
-    budget: 'force-budget-email',
+    budget: 'force-budget-email', annual: 'force-annual-review-email',
   };
   try {
     const cookie = makeSessionCookie(createSession());

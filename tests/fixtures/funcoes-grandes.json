@@ -4,7 +4,6 @@
   "actual/forecast.js shapeForecastForWeb": 259,
   "actual/grade-historica.js buildHistoricalGrade": 138,
   "actual/import-rules/store.js createProposalStore": 485,
-  "actual/insights.js buildAllocationSummary": 105,
   "config/config.js _project": 230,
   "daemon/daemon.js runDaemon": 252,
   "daemon/import-rules-http.js handleImportRulesRequest": 156,

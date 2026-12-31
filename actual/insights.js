@@ -768,18 +768,18 @@ function _sumEnvelopeFunding(zones) {
 }
 
 /**
- * Fluxo LÍQUIDO das contas de reserva/investimento no mês: aporte entra com
- * sinal positivo e resgate, negativo. É a base única da poupança — valor e
- * percentual — em toda superfície, a mesma que `computeSavingsRateWithPayroll`
- * usa. `netFlow` é o campo do relatório; `spent` fica como fallback porque é o
- * mesmo número em `flowZone` (`spent = netFlow = netContribution`).
+ * Aportes líquidos do mês: fluxo de reserva e investimento mais a previdência
+ * regular em folha que ficou fora do pilar. A previdência extraordinária é
+ * medida à parte.
  * @param {any} spending saída de `fetchMonthlySpendingReport()`
  * @returns {number}
  */
-function _netContributions(spending) {
-  const investment = spending?.investimento?.netFlow ?? spending?.investimento?.spent ?? 0;
-  const savings = spending?.reserva?.netFlow ?? spending?.reserva?.spent ?? 0;
-  return investment + savings;
+function netContributions(spending) {
+  const investment = spending?.investimento;
+  const savings = spending?.reserva;
+  return (investment?.netFlow ?? investment?.netContribution ?? investment?.spent ?? 0)
+    + (savings?.netFlow ?? savings?.netContribution ?? savings?.spent ?? 0)
+    + _pensionOutsidePillar(spending).regular;
 }
 
 /** Receita extraordinária (13º, PLR, abono, férias) creditada no mês: fica FORA da receita-base
@@ -810,7 +810,17 @@ function _payrollLoanOutflow(spending) {
  * que o pilar Investimentos não mede. Entra na poupança e na taxa com o holerite, cuja base também
  * a soma. @param {any} spending */
 function _savedContributions(spending) {
-  return _netContributions(spending) + (spending?.investimento?.payrollExtraordinary ?? 0);
+  return netContributions(spending) + _extraordinaryPension(spending);
+}
+
+/** @param {any} spending @returns {{regular:number, extraordinary:number}} */
+function _pensionOutsidePillar(spending) {
+  return spending?.payroll?.pensionOutsidePillar ?? { regular: 0, extraordinary: 0 };
+}
+
+/** @param {any} spending */
+function _extraordinaryPension(spending) {
+  return spending?.payroll?.pensionOutsidePillar?.extraordinary ?? spending?.investimento?.payrollExtraordinary ?? 0;
 }
 
 /**
@@ -880,7 +890,7 @@ function _monthResultSummary({ incomeBasis, expenses, spending }) {
   // Aportes LÍQUIDOS (resgate abate). `contributions` zera o negativo porque a
   // barra do Plano não desenha retirada; valor e taxa desta linha não podem
   // usar aquela versão, ou o resgate sumiria de um e não do outro.
-  const aportes = _netContributions(spending);
+  const aportes = netContributions(spending);
   // O principal do consignado é transferência: não é despesa e fica fora do
   // Resultado, mas SAI do caixa como qualquer amortização. `fixed.consignado`
   // guarda só os encargos, então o caixa precisa descontar esta parte à parte.
@@ -899,7 +909,7 @@ function _monthResultSummary({ incomeBasis, expenses, spending }) {
     cash: result - aportes - loanOutflow,
     aportes,
     // Parcela de `savings` que não está em `aportes`: a superfície a mostra como termo próprio.
-    previdenciaExtraordinaria: spending?.investimento?.payrollExtraordinary ?? 0,
+    previdenciaExtraordinaria: _extraordinaryPension(spending),
     consignadoPrincipal,
     consignadoSemComposicao,
     payroll,
@@ -943,7 +953,8 @@ function _buildEnvelopeAllocationSummary(spending, { isCurrentMonth = false } = 
     savings: Math.max(0, savingsNetFlow),
     total: Math.max(0, investmentNetFlow) + Math.max(0, savingsNetFlow),
   };
-  const realizedUses = expenses.total + contributions.total;
+  const { regular: payrollPension, extraordinary: payrollPensionExtraordinary } = _pensionOutsidePillar(spending);
+  const realizedUses = expenses.total + contributions.total + payrollPension;
   const zones = {
     fixos: _envelopeFundingZone(spending.fixos, expenses.fixos),
     guiltFree: _envelopeFundingZone(spending.guiltFree, expenses.guiltFree),
@@ -953,12 +964,13 @@ function _buildEnvelopeAllocationSummary(spending, { isCurrentMonth = false } = 
   const toBudget = Number.isFinite(budgetSemantics.toBudget) ? budgetSemantics.toBudget : null;
   const overspent = funding.overspentAmount;
   const attention = Array.isArray(spending.attention) ? spending.attention : [];
-  return {
+  const summary = {
     mode: isCurrentMonth ? 'projected' : 'closed',
     budgetMode: 'envelope',
     budgetSemantics,
     budgetAvailable: available,
     incomeBasis,
+    payrollPensionExtraordinary: payrollPensionExtraordinary > 0 ? payrollPensionExtraordinary : undefined,
     expenses,
     contributions,
     monthResult: _monthResultSummary({ incomeBasis, expenses, spending }),
@@ -969,6 +981,7 @@ function _buildEnvelopeAllocationSummary(spending, { isCurrentMonth = false } = 
       other: expenses.other,
       investment: investmentNetFlow,
       savings: savingsNetFlow,
+      ...(payrollPension > 0 ? { payrollPension } : {}),
     },
     withdrawals: {
       investment: Math.max(0, -investmentNetFlow),
@@ -993,6 +1006,37 @@ function _buildEnvelopeAllocationSummary(spending, { isCurrentMonth = false } = 
     result: incomeKnown ? incomeBasis - expenses.total : null,
     balance: null,
     attention,
+  };
+  // Chave ausente, como `payrollPension` em `parcels`: sem previdência
+  // extraordinária não há valor a mostrar (e `undefined` não é zero).
+  if (summary.payrollPensionExtraordinary === undefined) delete (/** @type {any} */ (summary)).payrollPensionExtraordinary;
+  return summary;
+}
+
+/** @param {any} spending @param {any} expenses @param {{investment:number, savings:number}} contributions
+ * @param {Record<string, number>} scheduledByZone */
+function _remainingAllocation(spending, expenses, contributions, scheduledByZone) {
+  return {
+    fixos: Math.max(
+      Math.max(0, (spending.fixos?.budgeted ?? 0) - expenses.fixos),
+      scheduledByZone.fixos ?? 0,
+    ),
+    guiltFree: Math.max(
+      Math.max(0, (spending.guiltFree?.budgeted ?? 0) - expenses.guiltFree),
+      scheduledByZone.guiltFree ?? 0,
+    ),
+    other: Math.max(
+      Math.max(0, (spending.other?.budgeted ?? 0) - expenses.categorizedOther),
+      scheduledByZone.other ?? 0,
+    ),
+    investimento: Math.max(
+      Math.max(0, (spending.investimento?.budgeted ?? 0) - contributions.investment),
+      scheduledByZone.investimento ?? 0,
+    ),
+    reserva: Math.max(
+      Math.max(0, (spending.reserva?.budgeted ?? 0) - contributions.savings),
+      scheduledByZone.reserva ?? 0,
+    ),
   };
 }
 
@@ -1037,30 +1081,11 @@ function buildAllocationSummary(spending, { isCurrentMonth = false, scheduledByZ
     total: 0,
   };
   contributions.total = contributions.investment + contributions.savings;
-  const remainingByZone = isCurrentMonth ? {
-    fixos: Math.max(
-      Math.max(0, (spending.fixos?.budgeted ?? 0) - expenses.fixos),
-      scheduledByZone.fixos ?? 0,
-    ),
-    guiltFree: Math.max(
-      Math.max(0, (spending.guiltFree?.budgeted ?? 0) - expenses.guiltFree),
-      scheduledByZone.guiltFree ?? 0,
-    ),
-    other: Math.max(
-      Math.max(0, (spending.other?.budgeted ?? 0) - categorizedOther),
-      scheduledByZone.other ?? 0,
-    ),
-    investimento: Math.max(
-      Math.max(0, (spending.investimento?.budgeted ?? 0) - contributions.investment),
-      scheduledByZone.investimento ?? 0,
-    ),
-    reserva: Math.max(
-      Math.max(0, (spending.reserva?.budgeted ?? 0) - contributions.savings),
-      scheduledByZone.reserva ?? 0,
-    ),
-  } : { fixos: 0, guiltFree: 0, other: 0, investimento: 0, reserva: 0 };
+  const remainingByZone = isCurrentMonth ? _remainingAllocation(spending, expenses, contributions, scheduledByZone)
+    : { fixos: 0, guiltFree: 0, other: 0, investimento: 0, reserva: 0 };
 
-  const realizedUses = expenses.total + contributions.total;
+  const { regular: payrollPension, extraordinary: payrollPensionExtraordinary } = _pensionOutsidePillar(spending);
+  const realizedUses = expenses.total + contributions.total + payrollPension;
   const remainingUses = Object.values(remainingByZone).reduce((sum, value) => sum + value, 0);
   // Parcelas ASSINADAS: a decomposição que o Plano desenha com eixo de sinal e
   // que o Dashboard imprime na legenda. `contributions` acima zera a retirada
@@ -1073,6 +1098,7 @@ function buildAllocationSummary(spending, { isCurrentMonth = false, scheduledByZ
     other: expenses.other,
     investment: investmentNetFlow,
     savings: savingsNetFlow,
+    ...(payrollPension > 0 ? { payrollPension } : {}),
   };
   // Resgate é FONTE, não uso negativo: dinheiro que entrou vindo da reserva e
   // financiou parte do mês. Separá-lo é o que permite dizer quanto da sobra
@@ -1086,12 +1112,13 @@ function buildAllocationSummary(spending, { isCurrentMonth = false, scheduledByZ
   const extraordinaryIncome = _extraordinaryIncome(spending);
   // Uso líquido: o resgate abate o uso porque devolveu caixa. É o total que a
   // barra do Plano empilha à direita do zero.
-  const signedUses = expenses.total + investmentNetFlow + savingsNetFlow;
+  const signedUses = expenses.total + investmentNetFlow + savingsNetFlow + payrollPension;
   const { consignadoPrincipal, consignadoSemComposicao, loanOutflow } = _payrollLoanOutflow(spending);
   const unallocated = incomeBasis + extraordinaryIncome - signedUses - loanOutflow;
-  return {
+  const summary = {
     mode: isCurrentMonth ? 'projected' : 'closed',
     incomeBasis, extraordinaryIncome,
+    payrollPensionExtraordinary: payrollPensionExtraordinary > 0 ? payrollPensionExtraordinary : undefined,
     expenses,
     contributions,
     monthResult: _monthResultSummary({ incomeBasis, expenses, spending }),
@@ -1109,9 +1136,13 @@ function buildAllocationSummary(spending, { isCurrentMonth = false, scheduledByZ
     remainingUses,
     result: incomeBasis - expenses.total, balance: incomeBasis - realizedUses - remainingUses - loanOutflow,
   };
+  // Chave ausente, como `payrollPension` em `parcels`: sem previdência
+  // extraordinária não há valor a mostrar (e `undefined` não é zero).
+  if (summary.payrollPensionExtraordinary === undefined) delete (/** @type {any} */ (summary)).payrollPensionExtraordinary;
+  return summary;
 }
 
-// Taxa de aporte: aportes líquidos dos pilares Investimentos e Reserva como fração
+// Taxa de aporte: aportes líquidos com a previdência regular em folha como fração
 // da receita-base do mês. A base não tem a renda extraordinária, então o numerador
 // não leva a previdência do 13º, férias ou PLR: ela é mostrada à parte. Em mês fechado a base é a receita recebida;
 // no mês em andamento é a maior entre a orçada e a recebida + agendada — evita a
@@ -1120,8 +1151,9 @@ function buildAllocationSummary(spending, { isCurrentMonth = false, scheduledByZ
 // fetchMonthlySpendingReport(). Retorna null quando não há receita-base.
 function computeSavingsRate(report) {
   const effective = report?.income?.effective ?? 0;
-  if (effective <= 0) return null;
-  return Math.round(_netContributions(report) / effective * 100);
+  if (effective <= 0 || (report?.investimento?.reason === 'not_configured'
+    && report?.reserva?.reason === 'not_configured' && !_pensionOutsidePillar(report).regular)) return null;
+  return Math.round(netContributions(report) / effective * 100);
 }
 
 // Taxa de poupança COM A FOLHA: soma ao numerador e ao denominador só o que o EMPREGADOR aportou e o
@@ -1153,7 +1185,8 @@ function computeSavingsRateWithPayroll(report, payroll) {
 // Sem receita não há "%" a afirmar: devolve null, e o gráfico omite a linha.
 function computeSavingsRateTarget(report) {
   const effective = report?.income?.effective ?? 0;
-  if (effective <= 0) return null;
+  if (effective <= 0 || (report?.investimento?.reason === 'not_configured'
+    && report?.reserva?.reason === 'not_configured')) return null;
   const committed = (report?.investimento?.budgeted ?? 0) + (report?.reserva?.budgeted ?? 0);
   return Math.round(committed / effective * 100);
 }
@@ -2238,16 +2271,16 @@ function _buildMonthlySpendingReport(db, year, month, monthStr, scheduledIncome 
     // configurado: consultar pelo rótulo zeria os fluxos em silêncio ao
     // renomear a conta no Actual (já aconteceu).
     const resolvido = resolveAccounts(db, planConfig);
-    const invName = resolvido.investmentName || planConfig.investmentAccountName || 'Investimentos';
-    const savName = resolvido.savingsName || planConfig.savingsAccountName || 'Economias';
+    const invName = resolvido.investmentName || (planConfig.investmentAccountName ?? 'Investimentos');
+    const savName = resolvido.savingsName || (planConfig.savingsAccountName ?? 'Economias');
 
     const invAcct = db.prepare(
       'SELECT id, name, offbudget FROM accounts WHERE name=? AND tombstone=0'
-    ).get(invName);
+    ).get(invName || null);
 
     const savAcct = db.prepare(
       'SELECT id, name, offbudget FROM accounts WHERE name=? AND tombstone=0'
-    ).get(savName);
+    ).get(savName || null);
 
     // Aporte e resgate do lado do orçamento, da fonte única (`actual/fluxo.js`):
     // a mesma função do e-mail Executivo.
@@ -2631,7 +2664,13 @@ function _buildMonthlySpendingReport(db, year, month, monthStr, scheduledIncome 
     });
     // Mês futuro avalia o PLANO, porque realizado não existe: o orçado de Fixos e
     // Gasto livre contra o teto, e o aporte agendado contra o alvo.
-    const flowZone = (flow, target) => {
+    const flowZone = (flow, target, name) => {
+      if (name === '') return {
+        ...flow, reason: 'not_configured', scheduled: null, budgeted: null,
+        netContribution: null, spent: null, netFlow: null, contribution: null, payroll: null,
+        evaluation: { amount: null, target: null, targetAmount: null, targetKind: null,
+          ok: null, pct: null, state: 'unavailable', reason: 'not_configured', partial },
+      };
       const targetAmount = target.amount;
       const evaluation = evaluatePillar({
         amount: future ? target.scheduled : flow.netContribution + (target.payroll ?? 0),
@@ -2658,10 +2697,10 @@ function _buildMonthlySpendingReport(db, year, month, monthStr, scheduledIncome 
       };
     };
     const investmentZone = { ...flowZone(investmentFlow,
-      { ...alvos.investment, scheduled: aportes.investment, payroll: payrollInvestment }),
+      { ...alvos.investment, scheduled: aportes.investment, payroll: payrollInvestment }, invName),
       accountId: invAcct?.id ?? null,
-      payrollExtraordinary: payrollInvestmentExtra, payrollForecast };
-    const savingsZone = { ...flowZone(savingsFlow, { ...alvos.savings, scheduled: aportes.savings }),
+      payrollExtraordinary: invName ? payrollInvestmentExtra : null, payrollForecast };
+    const savingsZone = { ...flowZone(savingsFlow, { ...alvos.savings, scheduled: aportes.savings }, savName),
       accountId: savAcct?.id ?? null };
     const fixedEvaluation = evaluatePillar({
       amount: future ? fixos.budgeted : fixos.spent,
@@ -2753,6 +2792,9 @@ function _buildMonthlySpendingReport(db, year, month, monthStr, scheduledIncome 
         regularInvestment: payroll.regularInvestment,
         extraordinaryInvestment: payroll.extraordinaryInvestment,
         investmentItems: payroll.investmentItems,
+        ...(!invName && payroll.investment > 0 ? {
+          pensionOutsidePillar: { regular: payrollInvestment, extraordinary: payrollInvestmentExtra },
+        } : {}),
         skippedLoanAccounts: payroll.skippedLoanAccounts, loanPosted: payroll.loanPosted,
         ...(annualFacts ? { loanTransferOffsets: payroll.loanTransferOffsets } : {}),
         ...(payroll.expenseOffsets.size ? { expenseOffsets: _payrollExpenseOffsets(payroll.expenseOffsets, budgetedRows) } : {}),
@@ -3446,6 +3488,7 @@ module.exports = {
   _loanCorrectionCharges,
   computeEffectiveIncome,
   buildAllocationSummary,
+  netContributions,
   computeSavingsRate,
   computeSavingsRateTarget,
   computeSavingsRateWithPayroll,

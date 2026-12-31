@@ -157,7 +157,13 @@
       "gapResult": "projetado sem capacidade correspondente",
       "gapNote": "mês sem capacidade fica indisponível",
       "gapCell": "projetado sem cobertura: {{amount}}"
-    }
+    },
+    "total": "Acumulado",
+    "average": "Média",
+    "totalsNote_zero": "{{count}} meses seguintes",
+    "totalsNote_one": "{{count}} mês seguinte",
+    "totalsNote_many": "{{count}} meses seguintes",
+    "totalsNote_other": "{{count}} meses seguintes"
   },
   "head": {
     "balanceOrc": "Caixa orçado no fim de {{month}}",

@@ -25,9 +25,6 @@ function presentIssue(problem, context = defaultContext()) {
   if (code === 'config.validation.pillarTotal' || code === 'config.validation.extraordinarySplitTotal') {
     values.percent = context.number(params.basisPoints / 100, { maximumFractionDigits: 2 }) + '%';
   }
-  if (code === 'config.validation.pillarAccountMissing') {
-    values.pillar = context.t(params.role === 'investimento' ? 'pillars.investment' : 'pillars.savings');
-  }
   // Limites serializados no arquivo (razões) seguem com ponto; limites de
   // apresentação têm separadores localizados, sem arredondar o valor.
   if (code === 'config.validation.minimum' || code === 'config.validation.maximum') {

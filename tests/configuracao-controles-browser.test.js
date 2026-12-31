@@ -202,10 +202,10 @@ test('matriz de canais: relatório não oferece Pushover, só Falhas', async () 
   await comPagina(async (page) => {
     await abrirAba(page, 'Avisos');
     const linhas = page.locator('.cfg-mx .dtable-row');
-    assert.equal(await linhas.count(), 8);
+    assert.equal(await linhas.count(), 9);
     assert.equal(await page.locator('.cfg-mx [data-channel="pushover"]').count(), 1);
     assert.equal(await page.locator('[data-channel-path="notify.errors"][data-channel="pushover"]').count(), 1);
-    assert.equal(await page.locator('.cfg-mx .cfg-mx-na').count(), 7);
+    assert.equal(await page.locator('.cfg-mx .cfg-mx-na').count(), 8);
   });
 });
 

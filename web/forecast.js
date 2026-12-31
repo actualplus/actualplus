@@ -12,9 +12,10 @@ var tx = function (key, params) { return esc(t(key, params)); };
 // ─── DOM REFS ────────────────────────────────────────────────────────────────
 var fcLoading, fcError, fcContent, fcHead, fcPeriod, fcBase, fcScenario, fcCompare, fcCenOpen, fcCanvasAcum,
     fcSummaryAcum, fcChartAcumCard, fcCanvasRd, fcSummaryRd, fcChartRdCard,
-    fcCanvasB4, fcSummaryB4, fcB4Legend, fcChartB4Card,
+    fcCanvasB4, fcSummaryB4, fcChartB4Card,
     fcCanvasNw, fcSummaryNw, fcChartNwCard,
     fcGrade, fcOneoffs, fcDiverg, fcProjecao;
+/** @type {HTMLElement|null} */ var fcB4Legend = null;
 
 var _loader = createPageLoader({
   loading: function () { return fcLoading; },
@@ -207,6 +208,7 @@ function _big4Scenario(base, bucketVals, months) {
       var key = FC_BUCKET_TO_PILAR[bk];
       var a = amt(bk), p = pct(a, inc), target = alvo[key];
       soma += p;
+      if (base.notConfigured?.includes(key)) { out[key] = null; return; }
       out[key] = {
         pct: p, amt: a, target: target,
         ok: inc > 0 && target != null
@@ -219,7 +221,7 @@ function _big4Scenario(base, bucketVals, months) {
     out.livre = inc > 0 ? Math.max(0, 100 - soma) : 0;
     return out;
   });
-  return { months: novos, pillars: base.pillars };
+  return { ...base, months: novos };
 }
 
 // Dispersão mensal do cenário: soma em quadratura das categorias que continuam
@@ -739,7 +741,7 @@ function _big4MonthAmount(month, key) {
 function _big4CardTotals(big4, start) {
   var months = ((big4 && big4.months) || []).slice(start || 0);
   var income = _sumCompleto(months.map(function (m) { return m.inc; }));
-  var parts = FC_B4_PILLARS.map(function (p) {
+  var parts = FC_B4_PILLARS.filter(p => !big4?.notConfigured?.includes(p.key)).map(function (p) {
     return {
       label: p.label,
       amount: _sumCompleto(months.map(function (m) { return _big4MonthAmount(m, p.key); })),
@@ -2059,7 +2061,8 @@ function _renderChartB4(big4, cen) {
   // Cada pilar vira um dataset empilhado; Outros (despesa fora dos 4 pilares,
   // mesma classificação da grade abaixo) fica logo antes de Não alocado (nome do
   // Plano e da grade) no topo — sem isso essa despesa superestimava a folga real.
-  var datasets = FC_B4_PILLARS.map(function (p) {
+  var configured = FC_B4_PILLARS.filter(p => !big4.notConfigured?.includes(p.key));
+  var datasets = configured.map(function (p) {
     return {
       label: p.label,
       data: months.map(function (m) { return m[p.key] == null ? null : m[p.key].pct; }),
@@ -2101,7 +2104,7 @@ function _renderChartB4(big4, cen) {
   // Eixo dinâmico (mesma régua do Histórico Big-4, web/plano-model.js): nunca
   // corta silenciosamente um mês que passa de 100% da receita.
   var perMonthPct = months.map(function (m) {
-    var vals = FC_B4_PILLARS.map(function (p) { return m[p.key] == null ? null : m[p.key].pct; });
+    var vals = configured.map(function (p) { return m[p.key] == null ? null : m[p.key].pct; });
     vals.push(m.outros == null ? null : m.outros.pct, m.livre == null ? null : m.livre);
     return vals;
   });
@@ -2139,15 +2142,21 @@ function _renderChartB4(big4, cen) {
     }),
   });
 
-  // Legenda HTML (padrão dataviz: nunca a nativa do Chart.js). O swatch espelha
-  // a série — aqui todas são sólidas, cor real do segmento.
+  _renderB4Legend(configured, big4.notConfigured || []);
+}
+
+/** @param {typeof FC_B4_PILLARS} configured @param {string[]} notConfigured */
+function _renderB4Legend(configured, notConfigured) {
   if (fcB4Legend) {
-    fcB4Legend.innerHTML = legendHtml(FC_B4_PILLARS
+    fcB4Legend.innerHTML = legendHtml(configured
       .map(function (p) { return { label: p.label, color: Charts.cssVar(p.colorKey) }; })
       .concat([
         { label: t('chart.other'), color: Charts.cssVar(FC_B4_OUTROS_KEY) },
         { label: t('chart.notAllocated'), color: Charts.cssVar(FC_B4_LIVRE_KEY) },
       ]));
+    for (const key of notConfigured) {
+      fcB4Legend.insertAdjacentHTML('beforeend', `<a href="/configuracao?aba=contas">${esc(pillarLabel(key))} · ${esc(Locale.t('pillars.notConfigured'))}</a>`);
+    }
   }
 }
 
@@ -2566,7 +2575,7 @@ function _renderGrade(data, cen) {
     rowCls: 'grade-row grade-row--bold grade-row--subtotal' };
 
   var fundedRow = { type: 'row', label: t('grade.capacityRow'),
-    tooltip: Model.capacityRowTip(),
+    tooltip: Model.capacityRowTip(), noSum: true,
     cells: months.map(function (m) { return m.fundedExpenses; }), cellCls: 'val-pos',
     cellTips: months.map(function (m, i) {
       return Model.capacityCellTip({ month: labels[i], capacity: m.fundedExpenses,
@@ -2574,7 +2583,7 @@ function _renderGrade(data, cen) {
     }),
     rowCls: 'grade-row grade-row--bold grade-row--funded' };
   var toBudgetRow = { type: 'row', label: t('grade.toBudget'),
-    tooltip: Model.toBudgetRowTip(),
+    tooltip: Model.toBudgetRowTip(), noSum: true,
     cells: months.map(function (m) { return m.toBudget; }), kind: 'signed',
     cellTips: months.map(function (m, i) {
       return Model.toBudgetCellTip({ month: labels[i], amount: m.toBudget,
@@ -2582,7 +2591,7 @@ function _renderGrade(data, cen) {
     }),
     rowCls: 'grade-row grade-row--bold grade-row--to-budget' };
   var fundingGapRow = { type: 'row', label: t('grade.gap'),
-    tooltip: Model.gapRowTip(),
+    tooltip: Model.gapRowTip(), noSum: true,
     cells: T.gapCobertura, kind: 'gap',
     cellTips: months.map(function (m, i) {
       return Model.gapCellTip({ month: labels[i],
@@ -2603,7 +2612,7 @@ function _renderGrade(data, cen) {
     rowCls: 'grade-row' };
 
   var acumRow = { type: 'row', label: t('grade.cashClosing'),
-    tooltip: t('grade.cashClosingTip'),
+    tooltip: t('grade.cashClosingTip'), noSum: true,
     cells: T.acumulado, kind: 'signed', rowCls: 'grade-row grade-row--bold' };
 
   var rows = /** @type {any[]} */ ([incomeBlock])
@@ -2625,6 +2634,7 @@ function _renderGrade(data, cen) {
   // colapsados (senão a tabela fica grande demais). O que o usuário abriu ou fechou
   // vive em web/dobras.js e sobrevive a re-render, troca de base e recarga.
   var openGrps = _bucketsAbertosInicial(buckets);
+  var totalsNote = inicio ? t('grade.totalsNote', { count: months.length - inicio }) : null;
 
   fcGrade.innerHTML = '<div class="card grade-card">' +
     '<div class="grade-head"><div>' +
@@ -2645,6 +2655,11 @@ function _renderGrade(data, cen) {
       labelHead: t('grade.labelHead'),
       labelVar: '--grade-lbl',
       rows: rows,
+      from: inicio,
+      // Acumulado e Média somam os meses depois do mês em curso (o `from`);
+      // o cabeçalho diz isso sem depender do tooltip.
+      total: { label: t('grade.total'), note: totalsNote },
+      avg: { label: t('grade.average'), note: totalsNote },
       dobra: { prefix: 'projecao.grade', abertos: openGrps },
     }) +
     '</div>' + _hiddenGradeNote(hiddenNames) + '</div>';

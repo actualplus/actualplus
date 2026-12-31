@@ -87,7 +87,7 @@ test('GET do assistente devolve só o que a página consome, sem segredo nem con
     assert.deepEqual(Object.keys(lido).sort(), ['errors', 'keepSentinel', 'localization', 'ok',
       'schema', 'secrets', 'setupNeeded', 'values', 'version']);
     assert.deepEqual(Object.keys(lido.values).sort(), ['actual', 'categorias', 'contas']);
-    assert.deepEqual(Object.keys(lido.values.actual).sort(), ['budgetName', 'serverUrl']);
+    assert.deepEqual(Object.keys(lido.values.actual).sort(), ['budgetName', 'publicUrl', 'serverUrl']);
     assert.deepEqual(Object.keys(lido.values.categorias).sort(), ['investimento', 'reserva']);
     assert.deepEqual(lido.secrets, { 'actual.password': true, 'actual.apiKey': false });
     assert.doesNotMatch(JSON.stringify(lido), /senha-do-actual|t-secreto|u-secreto/);
@@ -105,7 +105,7 @@ test('PUT do assistente grava os campos dele e deixa o resto do arquivo como est
     // Mudança em campo que o assistente não edita, feita depois da leitura.
     const outraAba = loadParameters().data;
     outraAba.pushover.user = 'u-novo';
-    outraAba.actual.publicUrl = 'https://novo.example.test';
+    corpo.values.actual.publicUrl = 'https://novo.example.test';
     saveParameters(outraAba);
 
     const r = await put(port, cookie, corpo);
@@ -122,7 +122,7 @@ test('PUT do assistente ignora campo que não é dele, mesmo que venha no corpo'
   await comServidor(async ({ port, cookie }) => {
     const corpo = corpoDe(await ler(port, cookie));
     corpo.values.pushover = { user: 'intruso', token: 'intruso' };
-    corpo.values.actual.publicUrl = 'https://intruso.example.test';
+    corpo.values.actual.directDbPath = '/intruso';
     corpo.values.categorias.fixos = ['intruso'];
 
     assert.equal((await put(port, cookie, corpo)).status, 200);
@@ -131,6 +131,7 @@ test('PUT do assistente ignora campo que não é dele, mesmo que venha no corpo'
 });
 
 const MUDANCAS = {
+  enderecoNoNavegador: p => { p.actual.publicUrl = 'https://outra.example.test'; },
   servidor: p => { p.actual.serverUrl = 'https://outro.example.test'; },
   senha: p => { p.actual.password = 'senha-trocada'; },
   orcamento: p => { p.actual.budgetName = 'Trocado'; },
@@ -217,7 +218,11 @@ test('PUT do assistente durante um tick responde 409 sem gravar', async t => {
   });
 });
 
-test('arquivo ausente: o assistente lê a versão vazia e cria o arquivo', async () => {
+test('primeiro acesso sem pilares salva e sinaliza a preparação até terminar o download', async t => {
+  const actual = require('../actual');
+  let finishDownload = () => {};
+  const download = new Promise(resolve => { finishDownload = () => resolve(undefined); });
+  t.mock.method(actual, 'loadActualAPI', () => download);
   const { parametersFile } = require('./_setup');
   await comServidor(async ({ port, cookie }) => {
     fs.rmSync(parametersFile(), { force: true });
@@ -226,10 +231,33 @@ test('arquivo ausente: o assistente lê a versão vazia e cria o arquivo', async
     assert.deepEqual(lido.values, { actual: {}, categorias: {} });
     const base = baseParameters();
     const values = { actual: { ...base.actual, password: 'nova' },
-      categorias: { investimento: 'Investimentos', reserva: 'Economias' }, contas: base.contas };
+      contas: [{ id: 'checking', rotulo: 'Corrente', papel: 'corrente' },
+        { id: 'card', rotulo: 'Cartão', papel: 'cartao' }] };
     const r = await put(port, cookie, { version: lido.version, values });
     assert.equal(r.status, 200, r.body);
     assert.equal(loadParameters().data.actual.password, 'nova');
     assert.notEqual(loadParameters().data.actual.password, KEEP);
+    const status = async () => JSON.parse((await req(port, '/api/dashboard/preparacao', {
+      headers: { Cookie: cookie },
+    })).body);
+    assert.equal((await status()).preparing, true);
+    finishDownload();
+    assert.equal((await status()).preparing, false);
+  });
+});
+
+test('link para o Actual usa o endereço do navegador e some quando só há um host interno', async () => {
+  await comServidor(async ({ port, cookie }) => {
+    const headers = { Cookie: cookie };
+    const corpo = corpoDe(await ler(port, cookie));
+    corpo.values.actual.serverUrl = 'http://actual:5006';
+    corpo.values.actual.publicUrl = '';
+    assert.equal((await put(port, cookie, corpo)).status, 200);
+    assert.doesNotMatch((await req(port, '/', { headers })).body, /id="btn-actual"/);
+
+    const novo = corpoDe(await ler(port, cookie));
+    novo.values.actual.publicUrl = 'http://localhost:5006';
+    assert.equal((await put(port, cookie, novo)).status, 200);
+    assert.match((await req(port, '/', { headers })).body, /id="btn-actual" href="http:\/\/localhost:5006"/);
   });
 });

@@ -16,6 +16,10 @@ declare module 'chart.js' {
 }
 
 interface Window {
+  AppActions: {
+    accountSync(id: string, name: string, button: HTMLElement | null): Promise<void>;
+    emailResend(id: string, label: string, button: HTMLElement | null): Promise<void>;
+  };
   PayeeDuplicates: { mount(root: HTMLElement): { refresh(): Promise<void>, teardown(): void } };
   Pages: Record<string, {
     init: (root: HTMLElement) => unknown, teardown?: () => void, prefetch?: () => unknown,

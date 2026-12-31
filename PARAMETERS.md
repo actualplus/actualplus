@@ -115,8 +115,8 @@ digita um valor novo.
 
 | Caminho | Tipo | Padrão | Descrição |
 |---|---|---|---|
-| `categorias.reserva` | ref | — | Categoria (no orçamento) que categoriza o aporte à conta de reserva. Antes ela herdava do nome da CONTA quando vazia, o que fazia renomear a conta mudar a categoria por tabela. Agora são chaves independentes: preencha as duas. **obrigatório** |
-| `categorias.investimento` | ref | — | Categoria (no orçamento) que categoriza o aporte à conta de Investimentos. É por ela que o sistema acha o AGENDAMENTO de aporte; o alvo mensal é o maior entre ele e o piso de Investimentos. **obrigatório** |
+| `categorias.reserva` | ref | — | Categoria (no orçamento) que categoriza o aporte à conta de reserva. Antes ela herdava do nome da CONTA quando vazia, o que fazia renomear a conta mudar a categoria por tabela. Agora são chaves independentes: preencha as duas. |
+| `categorias.investimento` | ref | — | Categoria (no orçamento) que categoriza o aporte à conta de Investimentos. É por ela que o sistema acha o AGENDAMENTO de aporte; o alvo mensal é o maior entre ele e o piso de Investimentos. |
 
 ### Viagens a trabalho
 
@@ -196,11 +196,12 @@ digita um valor novo.
 | `notify.big4` | enum | `"email"` | Plano Consciente dos meses fechados. — valores: `email`, `off` |
 | `notify.spending` | enum | `"email"` | Orçado vs Realizado do mês anterior fechado. — valores: `email`, `off` |
 | `notify.budget` | enum | `"email"` | Orçado por categoria e projeção até dezembro. — valores: `email`, `off` |
+| `notify.annual` | enum | `"email"` | Balanço do último ano fechado, com despesas, dívidas e viagens a trabalho. — valores: `email`, `off` |
 | `notify.errors` | enum | `"pushover"` | Falhas de banco ou de sincronização. Nunca sai por Web Push: alerta de erro não pode compartilhar destino com o que está quebrado. — valores: `pushover`, `email`, `both`, `off` |
 
 ### E-mail
 
-*Por onde saem os e-mails?* Relatórios diário, semanal, mensal, Plano Consciente e Orçado vs Realizado.
+*Por onde saem os e-mails?* Agenda do dia, resumos diário e semanal, Executivo mensal, Plano Consciente, Orçado vs Realizado, Orçamento e projeção e Revisão anual.
 
 | Caminho | Tipo | Padrão | Descrição |
 |---|---|---|---|

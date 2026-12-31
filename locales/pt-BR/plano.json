@@ -1,4 +1,5 @@
 {
+  "pillar.configure": "Configurar conta",
   "target.label": "alvo",
   "cap.label": "teto",
   "target.shareIncome": "{{percent}} da receita-base",
@@ -49,6 +50,9 @@
   "composition.origin": "0",
   "composition.baseIncome": "Receita-base",
   "composition.title": "Entradas e usos do mês",
+  "composition.payrollPension": "Previdência descontada no holerite",
+  "composition.tip.payrollPension": "Parte da receita-base transferida para a previdência antes do crédito do salário.",
+  "composition.payrollPensionExtraordinary": "Previdência de {{amount}} já descontada do líquido do holerite de 13º, férias ou PLR.",
   "target.noRule": "Sem regra",
   "target.none": "sem alvo",
   "score.aria": "Scorecard dos pilares do Plano Consciente",

@@ -389,6 +389,8 @@ function renderHorizonte(horizonte, month) {
   // O número grande é o SALDO da reserva (o que a pessoa tem hoje); os meses
   // seguem na meta e no tooltip. É a leitura do card aprovado, e não troca a
   // conta: o progresso continua sendo currentMonths ÷ targetMonths.
+  const reserveConfig = horizonte?.reserveNotConfigured
+    ? `<a href="/configuracao?aba=contas">${esc(context.t('pillars.notConfigured'))}</a>` : '';
   const reserveValue = reserve && Number.isFinite(reserve.currentBalance)
     ? context.fmt.fmtBRL(reserve.currentBalance)
     : currentMonths;
@@ -420,7 +422,7 @@ function renderHorizonte(horizonte, month) {
         </div>
         ${reserveError
           ? '<div class="dash-safety-value" data-safety-error="reserve"></div>'
-          : `<div class="dash-safety-value">${esc(reserveValue)}</div>${_reserveMonthsHtml(reserveMonths)}`}
+          : `<div class="dash-safety-value">${reserveConfig || esc(reserveValue)}</div>${_reserveMonthsHtml(reserveMonths)}`}
       </div>
       <div class="dash-safety-ahead">
         <div class="dash-safety-lbl">${tx('safety.ahead')}${infoIcon(omaView.tip, tr('safety.aheadInfo'))}</div>
@@ -443,7 +445,7 @@ function renderHorizonte(horizonte, month) {
   // Telefone: a mesma leitura vai para dentro do card do Resumo (seletor),
   // inclusive o erro do bloco que falhou — o Resumo não pode sumir por isso.
   _safetyPane = {
-    reserveInfo: reserveView.tooltip, aheadInfo: omaView.tip, value: reserveValue,
+    reserveConfig, reserveInfo: reserveView.tooltip, aheadInfo: omaView.tip, value: reserveValue,
     months: reserveMonths, kicker: omaView.kicker, ahead: omaView.value, tone: omaView.tone,
     liquidity: liquidityPending ? liquidityTip : '',
     reserveError, aheadError, loading: false, fullError: false,
@@ -524,7 +526,7 @@ function _safetyPaneHtml(p) {
       <div class="dash-sum-res">
         <div class="dash-sum-lbl"><span class="dash-sum-name">${tx('safety.reserve')}${infoIcon(p.reserveInfo, tr('safety.reserveInfo'))}</span>${cover}</div>
         ${p.reserveError ? _safetyPaneErrorHtml('reserve')
-          : `<div class="dash-sum-val">${esc(p.value)}${liq}</div>`}
+          : `<div class="dash-sum-val">${p.reserveConfig || esc(p.value)}${liq}</div>`}
       </div>
       <div class="dash-sum-ahead">
         <div class="dash-sum-lbl"><span class="dash-sum-name">${tx('safety.ahead')}${infoIcon(p.aheadInfo, tr('safety.aheadInfo'))}</span></div>
@@ -1626,9 +1628,20 @@ function _awaitMesReveal(month) {
 
 // ─── INIT / TEARDOWN (Pages registry) ────────────────────────────────────────
 
-/**
- * @param {HTMLElement} _root
- */
+async function _loadInitialMonth() {
+  const epoch = _serverRefEpoch;
+  const status = document.getElementById('dash-preparing');
+  while (epoch === _serverRefEpoch) {
+    const data = await apiJson('/api/dashboard/preparacao', { cache: 'no-store' })
+      .catch(error => { console.warn(error); return null; });
+    if (epoch !== _serverRefEpoch) return;
+    if (status) status.hidden = data?.preparing !== true;
+    if (!data?.preparing) return loadMonth(viewMonth);
+    await new Promise(resolve => setTimeout(resolve, 1000));
+  }
+}
+
+/** @param {HTMLElement} _root */
 function initDashboard(_root) {
   // Re-acquire DOM refs from the (possibly freshly swapped) #page-content
   dashLoading     = document.getElementById('dash-loading');
@@ -1697,7 +1710,7 @@ function initDashboard(_root) {
 
   initTooltip();
 
-  return loadMonth(viewMonth);
+  return _loadInitialMonth();
 }
 
 function teardownDashboard() {

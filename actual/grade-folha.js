@@ -246,17 +246,27 @@ function gruposDeDescontos(serie) {
     labelKey: 'deductions', origin: 'payroll', values, cats }];
 }
 
+/** Aporte líquido de investimento, incluindo a previdência avulsa da folha. @param {any} report */
+function investimentoDoMes(report) {
+  return (report.investimento?.spent ?? 0) + (report.payroll?.pensionOutsidePillar?.regular ?? 0);
+}
+
+/** @param {any} report */
+function _previdenciaDoMes(report) {
+  return report.payroll?.pensionOutsidePillar?.regular ?? report.investimento?.payroll ?? 0;
+}
+
 /**
  * Linha de Investimentos. Abre em aporte lançado e descontado no holerite só
  * quando a janela tem as duas partes.
  * @param {(pick: (report: any) => number) => Array<number|null>} serie
  */
 function linhaDeInvestimentos(serie) {
-  const values = serie(r => r.investimento?.spent || 0);
-  const folha = serie(r => r.investimento?.payroll || 0);
+  const values = serie(investimentoDoMes);
+  const folha = serie(_previdenciaDoMes);
   const lancado = serie(r => (r.investimento?.spent || 0) - (r.investimento?.payroll || 0));
   const temFolha = _temValor(folha);
-  const rubricas = _rubricasDoDestino(serie, r => r.investimento?.payroll, 'investment');
+  const rubricas = _rubricasDoDestino(serie, _previdenciaDoMes, 'investment');
   if (!temFolha || !_temValor(lancado)) {
     const linha = { key: 'inv', origin: temFolha ? 'payroll' : 'transaction', values, groups: [] };
     const cats = temFolha ? _rubricasDaLinha(values, rubricas) : undefined;
@@ -325,6 +335,7 @@ function fechoDaFolha(report) {
   const parts = [
     ['fixed', report.fixos?.payroll?.total],
     ['investment', report.investimento?.payroll ?? 0],
+    ['payrollPension', report.payroll?.pensionOutsidePillar?.regular ?? 0],
     ['amortization', report.fixos?.payroll?.consignadoPrincipal],
     ['unknownLoan', report.fixos?.payroll?.consignadoSemComposicao],
     ['pensionRecorded', payroll.regularPensionRecorded],
@@ -338,5 +349,5 @@ function fechoDaFolha(report) {
   return terms.length ? { retained, terms } : null;
 }
 
-module.exports = { receitaDoMes, fontesDaFolha, gruposDeDescontos, linhaDeInvestimentos,
+module.exports = { receitaDoMes, fontesDaFolha, gruposDeDescontos, investimentoDoMes, linhaDeInvestimentos,
   partesDeTransferencias, fechoDaFolha };

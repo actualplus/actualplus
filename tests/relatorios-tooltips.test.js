@@ -251,6 +251,26 @@ test('orçado × realizado: sem mês com dado, a nota fala de dado, não de orç
   assert.doesNotMatch(notes, /orçamento comparável/);
 });
 
+test('orçado × realizado: explica a folha só se algum mês do período tem ajuste de folha', () => {
+  const withoutPayroll = mes({ fixedBudgetSpent: 400000 });
+  const legacy = mes();
+  for (const locale of ['pt-BR', 'en']) {
+    for (const tone of /** @type {const} */ (['desativado', 'tars'])) {
+      const context = createLocaleContext(locale, tone);
+      const localized = model.createForLocale(context);
+      const note = context.t('relatorios:tips.budget.payroll');
+      assert.match(note, locale === 'pt-BR' ? /descontos do holerite/ : /Payslip deductions/);
+      for (const fixedBudgetSpent of [250000, 420000]) {
+        const { months } = localized.buildHistoryView({ meses: [withoutPayroll, mes({ fixedBudgetSpent }), legacy] });
+        assert.ok(localized.budgetCardTip({ months }).includes(note));
+      }
+      const { months } = localized.buildHistoryView({ meses: [withoutPayroll, legacy] });
+      assert.ok(!localized.budgetCardTip({ months }).includes(note));
+      assert.ok(!localized.budgetCardTip({ months: [] }).includes(note));
+    }
+  }
+});
+
 test('rigidez: Fixos e receita-base antes da razão; último mês sem dado é nota', () => {
   const tip = pt.rigidityCardTip({
     months: [

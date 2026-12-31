@@ -22,8 +22,8 @@ function big4Cfg() {
   // do Actual tirava o grupo do balde sem emitir nada. Ver actual/categories.js.
   const categorias = resolveCategoryNames(ab);
   return {
-    investmentAccountName:  vivos.investmentName,
-    savingsAccountName:     vivos.savingsName,
+    investmentAccountName:  vivos.investmentName || ab.investmentAccountName,
+    savingsAccountName:     vivos.savingsName || ab.savingsAccountName,
     investmentCategoryName: categorias.investmentName,
     savingsCategoryName:    categorias.savingsName,
     fixedCategories:        categorias.fixedNames,

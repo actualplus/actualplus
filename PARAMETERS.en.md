@@ -115,8 +115,8 @@ new value.
 
 | Path | Type | Default | Description |
 |---|---|---|---|
-| `categorias.reserva` | ref | — | Budget category for contributions to the emergency fund account. Previously, an empty value inherited the account name, so renaming the account also changed the category. These are now independent settings: fill in both. **required** |
-| `categorias.investimento` | ref | — | Budget category for contributions to the Investments account. The system uses it to find the contribution schedule; the monthly target is the greater of that contribution and the Investments minimum. **required** |
+| `categorias.reserva` | ref | — | Budget category for contributions to the emergency fund account. Previously, an empty value inherited the account name, so renaming the account also changed the category. These are now independent settings: fill in both. |
+| `categorias.investimento` | ref | — | Budget category for contributions to the Investments account. The system uses it to find the contribution schedule; the monthly target is the greater of that contribution and the Investments minimum. |
 
 ### Work trips
 
@@ -196,11 +196,12 @@ new value.
 | `notify.big4` | enum | `"email"` | Conscious Spending Plan for closed months. — values: `email`, `off` |
 | `notify.spending` | enum | `"email"` | Budgeted vs Actual for the previous closed month. — values: `email`, `off` |
 | `notify.budget` | enum | `"email"` | Budgeted amounts by category and projection through December. — values: `email`, `off` |
+| `notify.annual` | enum | `"email"` | Review of the last closed year, including spending, debt, and work trips. — values: `email`, `off` |
 | `notify.errors` | enum | `"pushover"` | Bank or sync failures. Never delivered through Web Push: an error alert must not share a destination with the service that is failing. — values: `pushover`, `email`, `both`, `off` |
 
 ### Email
 
-*How are emails sent?* Daily, weekly, monthly, Conscious Spending Plan and Budgeted vs Actual reports.
+*How are emails sent?* Daily agenda, daily and weekly summaries, Monthly executive, Conscious Spending Plan, Budgeted vs Actual, Budget and projection, and Annual review.
 
 | Path | Type | Default | Description |
 |---|---|---|---|

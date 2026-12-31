@@ -77,11 +77,13 @@ async function expandirGrade(page) {
   });
 }
 
-// O rótulo da grade é uma largura FIXA com `white-space:nowrap`. Sem
-// `overflow:hidden` o nome que não cabe é PINTADO por cima da primeira coluna
-// de valores — e, como a célula é sticky com fundo próprio, viaja junto no
-// scroll horizontal. O cenário sintético usa um rótulo deliberadamente longo
-// para exercer o limite do track em todas as larguras.
+// O rótulo da grade é uma largura FIXA (--grade-lbl): o nome de categoria
+// quebra linha em `.grade-lbl` (white-space:normal), mas sem `min-width:0` e
+// contenção o nome que não cabe era PINTADO por cima da primeira coluna de
+// valores — e, como a célula é sticky com fundo próprio, viajava junto no
+// scroll horizontal. As linhas de grupo ainda cortam com reticências via
+// `.trunc`; o cenário sintético usa um rótulo deliberadamente longo para
+// exercer o limite do track em todas as larguras.
 //
 // Dois motivos para nenhum teste ter pego: `_MEASURE_SQUEEZE` não varre a
 // grade, e não adiantaria varrer — `.grade-row` é `display:contents` e o
@@ -105,20 +107,24 @@ test('PROJEÇÃO: nome de categoria longo não vaza sobre a coluna de valores', 
 // quando há. A 1920px os seis tracks de dinheiro ficavam com 198px cada para
 // 66px de conteúdo — ~790px parados — enquanto o rótulo cortava 54px. O degrau
 // de --grade-lbl existe para isso, e é `@container` porque a sidebar muda a
-// largura disponível dentro da MESMA janela: a 1280px o container mede 997px
-// com ela aberta (rótulo estreito, senão a grade de 12 meses passaria a rolar)
-// e 1165px com ela colapsada (rótulo largo).
+// largura disponível dentro da MESMA janela: com as 15 colunas da grade, a
+// 1440px com a sidebar aberta o container fica abaixo de 1200px (rótulo 140px,
+// senão a grade passaria a rolar); com 1212px (1440px e reserva lateral de
+// 180px) o rótulo sobe para 200px; e acima de 1234px para 232px.
 test('PROJEÇÃO: a coluna de rótulo cresce quando o container comporta', async t => {
   const browser = await launchShared(chromium, chromiumLaunchOptions());
   t.after(() => browser.close());
 
   const casos = [
     { viewport: 1280, sidebar: 220, esperado: 140 },
-    // 1083px de container: com os 13 meses da Projeção, um rótulo mais largo
-    // faria a grade rolar.
+    // 1098px de container: com as 15 colunas da Projeção, um rótulo mais
+    // largo faria a grade rolar.
     { viewport: 1366, sidebar: 220, esperado: 140 },
-    { viewport: 1280, sidebar: 52, esperado: 232 },
-    { viewport: 1440, sidebar: 220, esperado: 232 },
+    { viewport: 1440, sidebar: 220, esperado: 140 },
+    { viewport: 1280, sidebar: 52, esperado: 140 },
+    { viewport: 1440, sidebar: 180, esperado: 200 },
+    { viewport: 1440, sidebar: 52, esperado: 232 },
+    { viewport: 1920, sidebar: 220, esperado: 232 },
     { viewport: 390, sidebar: 0, esperado: 140 },
   ];
 
@@ -156,13 +162,17 @@ test('PROJEÇÃO: a coluna de rótulo cresce quando o container comporta', async
   }
 });
 
-// O rótulo quebra linha em vez de cortar. Com 200px sobram 156px para o texto
-// depois do recuo e do respiro, e nomes de 163px para cima dobravam a linha a
-// 1920px, onde as colunas de mês têm centenas de píxeis parados.
+// O rótulo de categoria quebra linha em vez de cortar (`.grade-lbl` tem
+// `white-space:normal`); as linhas de grupo põem o nome num `.trunc` dentro do
+// toggle flex e cortam com reticências quando o track não basta. Com 232px
+// sobram 188px para o texto depois do recuo e do respiro; abaixo desse degrau
+// o nome longo de categoria quebra em duas linhas (inclusive em 1440px com a
+// sidebar aberta, onde a prioridade é não rolar a grade), então o caso de uma
+// linha exercita os containers largos.
 test('PROJEÇÃO desktop: o nome de categoria mais longo cabe em uma linha na grade', async t => {
   const browser = await launchShared(chromium, chromiumLaunchOptions());
   t.after(() => browser.close());
-  for (const [viewport, sidebar] of [[1920, 220], [1440, 220], [1280, 52]]) {
+  for (const [viewport, sidebar] of [[1920, 220], [1440, 52]]) {
     const page = await browser.newPage({ viewport: { width: viewport, height: 1000 } });
     await renderForecast(page, { realCss: true, longNames: true, sidebar });
     await expandirGrade(page);
@@ -178,11 +188,14 @@ test('PROJEÇÃO desktop: o nome de categoria mais longo cabe em uma linha na gr
   }
 });
 
-// O fixture padrão tem 6 meses, mas a visualização completa tem 12. A grade só
-// existia dentro de rolagem horizontal e o caso completo não era exercitado. Aqui a
-// grade é montada com 12 colunas contra o CSS de verdade, na largura de
-// conteúdo que um desktop de 1280 oferece com a sidebar aberta (963px).
-test('PROJEÇÃO: grade de 12 meses cabe sem rolagem horizontal no desktop', async t => {
+// O fixture padrão tem 6 meses, mas a visualização completa tem 13 (mês em
+// curso + 12 seguintes) mais Acumulado e Média: 15 colunas de valor. A grade só
+// existia dentro de rolagem horizontal e o caso completo não era exercitado.
+// Aqui a grade é montada com as 15 colunas contra o CSS de verdade, com os
+// valores originais de sete dígitos: nas larguras em que esses valores não
+// cabem por desenho, a tabela precisa rolar com o rótulo fixo e entregar as
+// duas últimas colunas ao fim.
+test('PROJEÇÃO: grade de 15 colunas cabe ou rola com rótulo fixo e totais alcançáveis', async t => {
   const browser = await launchShared(chromium, chromiumLaunchOptions());
   t.after(() => browser.close());
 
@@ -191,38 +204,75 @@ test('PROJEÇÃO: grade de 12 meses cabe sem rolagem horizontal no desktop', asy
   // Valores sintéticos de magnitudes variadas; a célula sai do mesmo
   // `gradeCellHtml` que a Projeção usa, não de uma cópia do formato.
   const vals = [8295000, -2389016, 1638000, -13912150, 230300, -1995000,
-                8330000, -2886100, 690900, -7863800, 388500, -538230];
+                8330000, -2886100, 690900, -7863800, 388500, -538230, 123456700,
+                2400000, 200000];
   const meses = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun',
-                 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+                 'jul', 'ago', 'set', 'out', 'nov', 'dez', 'jan'];
+  const colCls = i => i === 13 ? ' grade-col-total' : i === 14 ? ' grade-col-avg' : '';
   const linha = lbl => `<div class="grade-row"><div class="grade-lbl">${lbl}</div>`
-    + vals.map(v => gradeCellHtml(v, 'signed', '')).join('')
+    + vals.map((v, i) => gradeCellHtml(v, 'signed', colCls(i).trim())).join('')
     + '</div>';
+  const Th = (label, note, cls) => `<div class="grade-th${cls ? ' ' + cls : ''}">${label}`
+    + (note ? ` <span class="grade-th-note">${note}</span>` : '') + '</div>';
 
-  // 1366 e 1385 com a sidebar aberta são os dois limiares do rótulo (1083px e
-  // 1102px de container): onde cada degrau começa a valer é onde a folga é menor.
-  for (const [viewport, sidebar] of [[1280, 220], [1366, 220], [1385, 220], [1440, 220], [1920, 220], [1280, 52]]) {
+  // 1280, 1366, 1385 e 1440 com a sidebar aberta são as larguras em que os
+  // valores originais de sete dígitos não cabem; 1920 e 1280 recolhida dão
+  // folga. Nenhum desses casos pode sumir da lista.
+  const casos = [[1280, 220], [1366, 220], [1385, 220], [1440, 220], [1920, 220], [1280, 52]];
+  const rolou = [];
+  for (const [viewport, sidebar] of casos) {
     const page = await browser.newPage({ viewport: { width: viewport, height: 900 } });
     await page.setContent(`<html><body>
       <div style="display:flex"><aside style="width:${sidebar}px;flex:none"></aside>
       <main class="db-main"><div class="db-scroll"><div class="db-inner">
       <div id="fc-grade" class="grade-host"><div class="card grade-card"><div class="tscroll" style="--stick:140px">
-      <div class="grade" style="grid-template-columns:var(--grade-lbl) repeat(12, minmax(66px, auto))">
+      <div class="grade" style="grid-template-columns:var(--grade-lbl) repeat(15, minmax(56px, auto))">
         <div class="grade-row grade-row--hdr"><div class="grade-lbl"></div>
-        ${meses.map(m => `<div class="grade-th">${m}/26</div>`).join('')}</div>
+        ${meses.map(m => `<div class="grade-th">${m}/26</div>`).join('')}${Th('Acumulado', '12 meses seguintes', 'grade-col-total')}${Th('Média', '12 meses seguintes', 'grade-col-avg')}</div>
         ${linha('💰 Receita')}${linha('🏠 Custos fixos')}${linha('Acumulado')}
       </div></div></div></div></div></div></main></div></body></html>`);
     await addAppCss(page);
 
-    const { visivel, necessario } = await page.evaluate(() => {
-      const sc = document.querySelector('.tscroll');
-      return { visivel: sc.clientWidth, necessario: sc.scrollWidth };
+    const medida = await page.evaluate(async () => {
+      const sc = /** @type {HTMLElement} */ (document.querySelector('.tscroll'));
+      const lbl = /** @type {HTMLElement} */ (sc.querySelector('.grade-row:not(.grade-row--hdr) .grade-lbl'));
+      const visivel = sc.clientWidth;
+      const necessario = sc.scrollWidth;
+      const antes = lbl.getBoundingClientRect().left;
+      sc.scrollLeft = sc.scrollWidth;
+      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const depois = lbl.getBoundingClientRect().left;
+      const caixa = sc.getBoundingClientRect();
+      const finais = [...sc.querySelectorAll('.grade-row--hdr .grade-col-total, .grade-row--hdr .grade-col-avg')];
+      const alcancaveis = finais.length === 2 && finais.every(th => {
+        const r = th.getBoundingClientRect();
+        return r.right <= caixa.right + 1 && r.left >= caixa.left - 1;
+      });
+      return {
+        visivel, necessario,
+        rolou: sc.scrollLeft > 0,
+        sticky: getComputedStyle(lbl).position,
+        fixo: Math.abs(depois - antes) <= 1,
+        alcancaveis,
+      };
     });
-    assert.ok(necessario <= visivel,
-      `grade de 12 meses rola ${necessario - visivel}px a ${viewport}px `
-      + `(sidebar ${sidebar}px): ${necessario} necessários para ${visivel} disponíveis. `
-      + 'O piso da coluna (.grade-td min-width + o minmax do track), o degrau de '
-      + '--grade-lbl e o formato de gradeVal andam juntos — mexer num exige '
-      + 'medir os outros.');
+    if (medida.necessario > medida.visivel) {
+      rolou.push(`${viewport}/${sidebar}`);
+      assert.ok(medida.rolou, `@${viewport}px/sidebar ${sidebar}: a tabela excedeu a largura e não rolou`);
+      assert.equal(medida.sticky, 'sticky',
+        `@${viewport}px/sidebar ${sidebar}: o rótulo perdeu o sticky ao rolar`);
+      assert.ok(medida.fixo,
+        `@${viewport}px/sidebar ${sidebar}: o rótulo andou ao rolar a tabela`);
+      assert.ok(medida.alcancaveis,
+        `@${viewport}px/sidebar ${sidebar}: Acumulado e Média não ficam alcançáveis ao fim da rolagem`);
+    } else {
+      assert.ok(medida.necessario <= medida.visivel,
+        `@${viewport}px/sidebar ${sidebar}: ${medida.necessario} necessários para ${medida.visivel} disponíveis`);
+      assert.ok(medida.alcancaveis,
+        `@${viewport}px/sidebar ${sidebar}: Acumulado e Média fora da área visível sem rolagem`);
+    }
     await page.close();
   }
+  assert.ok(rolou.length > 0 && rolou.length < casos.length,
+    'a matriz precisa exercitar casos que rolam por desenho e casos que cabem: ' + rolou.join(', '));
 });

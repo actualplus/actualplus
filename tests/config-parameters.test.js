@@ -297,9 +297,6 @@ test('config incompleta não lança no require — lança no caminho de sync', (
   const caminhos = config.configErrors.map(e => e.path);
   assert.deepEqual(caminhos.sort(), [
     'actual.budgetId', 'actual.password', 'actual.serverUrl',
-    // As categorias de aporte são obrigatórias desde que pararam de herdar do
-    // nome da conta: sem elas o Big 4 acha o agendamento de aporte de ninguém.
-    'categorias.investimento', 'categorias.reserva',
     'contas',
   ]);
 

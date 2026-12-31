@@ -33,16 +33,15 @@ funciona da mesma maneira. Para definir uma senha pelo ambiente, use
 um proxy reverso (Caddy, nginx, Tailscale serve), ligue também `FRONTEND_TRUST_PROXY=1`. Toda a configuração restante mora em
 `~/.cache/actualplus/parameters.json` e se edita pela página `/configuracao` — servidor e
 orçamento do Actual, contas, categorias, metas, notificações, LLM, Pluggy, e-mail e Web Push.
-No setup, informe apenas o servidor e a senha do Actual Budget: clique em **Buscar orçamentos**
+No setup, informe o servidor e as credenciais do Actual Budget e clique em **Buscar orçamentos**
 para listar os orçamentos disponíveis. Escolha um deles para carregar as contas pelo nome e
 classificá-las. Não é necessário localizar Sync ID nem ID das contas.
-O orçamento precisa ter contas abertas, incluindo uma de reserva e uma de investimento, e as
-categorias de reserva e investimento. O orçamento novo só traz as categorias padrão em inglês
-(`Food`, `General`, `Bills`, `Bills (Flexible)`, `Savings`, `Income` e `Starting Balances`);
-`Savings` pode ser a de reserva. O assistente não cria contas nem categorias. Ao salvar, a
-sincronização automática segue os horários agendados; use **Sincronizar agora** na tela final para
-baixar o orçamento na hora e abra o Dashboard depois que ela concluir. O campo **Endereço do Actual
-Budget no navegador** fica na página Configuração, não no assistente (seção 7).
+O orçamento precisa ter pelo menos uma conta aberta. Reserva e investimento são opcionais.
+Para cada papel que usar, escolha uma conta e uma categoria existentes no Actual Budget.
+Ao salvar, o Dashboard mostra que está preparando os dados e se atualiza depois do primeiro
+download. Se o endereço do servidor for interno do Docker, o assistente sugere um endereço editável
+para o navegador. Você também pode alterar **Endereço do Actual Budget no navegador** na
+**Configuração**, aba **Conexões**, em **Avançado** (seção 7).
 A referência de cada parâmetro está em [PARAMETERS.md](PARAMETERS.md) (em inglês:
 [PARAMETERS.en.md](PARAMETERS.en.md)).
 
@@ -148,7 +147,7 @@ O daemon serve o dashboard e a página de configuração na LAN/Tailscale, em
 `http://<ip>:8765`. Para instalar como PWA no iPhone e no Android e receber Web Push, sirva
 por HTTPS (veja as opções de Caddy e Tailscale no README). Se a URL do servidor do Actual
 configurada não abrir no navegador, preencha **Endereço do Actual Budget no navegador** na
-Configuração.
+**Configuração**, aba **Conexões**, em **Avançado**.
 
 ## 8. Auditar prontidão do Envelope (somente leitura)
 

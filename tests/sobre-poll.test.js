@@ -358,7 +358,7 @@ test('Sobre lista o e-mail de Orçamento e projeção com o semáforo mensal', a
   // Os rótulos são os nomes que os próprios e-mails carregam no assunto e no
   // cabeçalho (`reportName`) — a página não inventa um segundo nome.
   assert.deepEqual(linhas, ['Agenda do dia', 'Resumo diário', 'Resumo semanal', 'Executivo mensal',
-    'Plano Consciente', 'Orçado vs Realizado', 'Orçamento e projeção']);
+    'Plano Consciente', 'Orçado vs Realizado', 'Orçamento e projeção', 'Revisão anual']);
 
   assert.notEqual(sobre.page.el('sb-budget').textContent, '—', 'o valor vem de lastBudgetForecastEmail');
   // 61 dias desde o último envio: dois ciclos mensais perdidos ⇒ vermelho.

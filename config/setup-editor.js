@@ -12,7 +12,7 @@ const { readForEditor, applyEdit } = require('./config-editor.js');
 const { defaultContext, issue, presentIssue } = require('./config-messages.js');
 const { loadParameters } = require('../lib/parameters.js');
 
-const ACTUAL_KEYS = ['serverUrl', 'password', 'apiKey', 'budgetId', 'budgetName'];
+const ACTUAL_KEYS = ['serverUrl', 'publicUrl', 'password', 'apiKey', 'budgetId', 'budgetName'];
 const CATEGORY_KEYS = ['investimento', 'reserva'];
 // A versão cobre a senha salva e vai ao browser: com chave por processo, ela não
 // serve para testar senhas fora do servidor.

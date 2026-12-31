@@ -60,10 +60,10 @@ export function markPredictiveAlertsSent(sig: string): void;
 export function wantsChannel(type: string, channel: string): boolean;
 export function parseMonthlyOf(str: string): { year: number; month: number } | null;
 
-type PeriodicEmail = 'weekly' | 'monthly' | 'big4' | 'spending' | 'budget';
+type PeriodicEmail = 'weekly' | 'monthly' | 'big4' | 'spending' | 'budget' | 'annual';
 export function closedReportPeriod(report: PeriodicEmail, day: string): string;
 export function initPeriodicEmails(now?: Date): void;
 export function dueReportPeriod(
   report: PeriodicEmail, now?: Date, options?: { importFailed?: boolean },
 ): string | null;
-export function markReportPeriodSent(report: PeriodicEmail, period: string, now?: Date): void;
+export function markReportPeriodSent(report: PeriodicEmail, period: string | null, now?: Date): void;

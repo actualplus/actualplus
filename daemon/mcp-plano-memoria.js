@@ -6,7 +6,7 @@
 // Nenhuma regra é refeita: o estado vem de `evaluatePillar`, que decide pela razão não arredondada.
 
 const T = require('./ferramentas/comum.js');
-const { baseCents, incomeBridge } = require('./mcp-plano-ponte.js');
+const { baseCents, incomeBridge, isUnconfiguredAporte } = require('./mcp-plano-ponte.js');
 const { allowanceMemory, salaryLiquidityReason } = require('./mcp-livre-memoria.js');
 const { comNatureza } = require('./ferramentas/natureza.js');
 const { categoriasPorPilar, totalCategorias } = require('../actual/categoria-pilar.js');
@@ -104,6 +104,9 @@ function ratioMaxOf(data, key) {
 /** Memória de um pilar. @param {{data: any, key: string, kind: string, base: number|null}} input */
 function pillarAmounts({ data, key, kind, base }) {
   const item = data.pillars?.[key] ?? {};
+  if (kind === 'alvo' && isUnconfiguredAporte(item)) {
+    return { realizado: null, alvo: null, estados: { estrategia: strategyState(item, false) } };
+  }
   const budget = data.explicitBudget?.[key];
   const realized = finite(item.amount);
   const cap = kind === 'teto';

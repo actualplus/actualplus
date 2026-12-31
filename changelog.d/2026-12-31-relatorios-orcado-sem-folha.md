@@ -1,0 +1,1 @@
+- Relatórios: o quadro Orçado vs Realizado usa o gasto das categorias para calcular a diferença e deixa de fora os descontos do holerite, que não têm valor orçado.

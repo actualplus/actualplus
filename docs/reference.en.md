@@ -74,6 +74,9 @@ Reports: `email` or `off`. Errors: `pushover`, `email`, `both`, or `off`. In **A
 | `notify.morning` · `notify.daily` | Once a day (morning · evening) | `email` |
 | `notify.weekly` | Last sync window on the first business day after the Sunday–Saturday week closes | `email` |
 | `notify.monthly` · `big4` · `spending` · `budget` | Last sync window on the first business day of the month; covers the closed month, except `budget`, which projects from the send date | `email` |
+| `notify.annual` | Last sync window on the second business day of the year; covers the previous closed year | `email` |
+
+In **Settings → Notifications**, you can enable, disable, or send the Annual review of the last closed year. **About** shows the last delivery. If automatic delivery fails, it is retried at the next full sync. Work trips appear when both categories are configured and there was trip activity during the year.
 
 **Web Push** (`webpush.enable`) is a separate channel: new transactions and alerts that need action
 go through it, with Pushover as a fallback when no device receives them. Errors never go through Web

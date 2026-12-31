@@ -70,11 +70,11 @@
     const expenseReais = (source.totalExpenses ?? 0) / 100;
     const fixedBudgeted = source.fixedBudgeted ?? 0;
     const guiltFreeBudgeted = source.guiltFreeBudgeted ?? 0;
-    const fixedSpent = source.fixedSpent ?? 0;
+    const fixedBudgetSpent = source.fixedBudgetSpent ?? source.fixedSpent ?? 0;
     const guiltFreeSpent = source.guiltFreeSpent ?? 0;
     const otherSpent = source.otherSpent ?? 0;
     const budgeted = fixedBudgeted + guiltFreeBudgeted;
-    const spent = fixedSpent + guiltFreeSpent + otherSpent;
+    const spent = fixedBudgetSpent + guiltFreeSpent + otherSpent;
 
     return {
       ...source,
@@ -430,22 +430,22 @@
     var valid = covered.filter(function (month) { return _savingsRate(month) != null; });
     var last = valid.length ? valid[valid.length - 1] : null;
     var lastWindow = covered.length ? covered[covered.length - 1] : null;
-    var invest = last ? _num(last.investSpent) : null;
-    var reserve = last ? _num(last.reservaSpent) : null;
     var income = last ? _incomeCents(last) : null;
-    var contribution = invest == null || reserve == null ? null : invest + reserve;
+    var contribution = _contributionCents(last);
     var rate = last ? _savingsRate(last) : null;
     var target = last ? _num(last.savingsRateTargetValue) : null;
     if (target == null && last) target = _num(last.savingsRateTarget);
     var partial = last && lastWindow && last !== lastWindow;
     var payroll = last ? _payrollRate(last) : null;
     var extra = _num(last?.previdenciaExtraordinaria) ?? 0;
+    var pension = _num(last?.previdenciaEmFolha) ?? 0;
     return tip({
       composition: [
         rangeLabel(covered) ? t('tip.period', { period: rangeLabel(covered) }) : null,
         t('tips.savings.method'),
         last ? t('tips.savings.month', { month: label(last) }) : null,
         contribution == null ? null : t('tips.savings.contrib', { amount: _money(contribution) }),
+        pension > 0 ? t('tips.savings.payrollPension', { amount: _money(pension) }) : null,
         extra > 0 ? t('tips.savings.extraordinary', { amount: _money(extra) }) : null,
         income == null ? null : t('tips.savings.income', { amount: _money(income) }),
       ].concat(payroll ? _payrollSavingsLines(payroll, extra) : []),
@@ -479,6 +479,8 @@
       ],
       notes: [
         t('tips.budget.notes'),
+        covered.some(month => month.fixedBudgetSpent != null && month.fixedBudgetSpent !== month.fixedSpent)
+          ? t('tips.budget.payroll') : null,
         rows.length ? null : t('tips.budget.unavailable'),
         _coverage(rows.length, all.length),
       ],
@@ -759,9 +761,8 @@
   // ─── INDICADORES DE COBERTURA E APORTES ───────────────────────────────────
   // Três leituras sobre a série de meses fechados: salário ÷ despesa média,
   // aporte médio dos últimos 6 meses e aporte líquido no ano. Aporte é o fluxo
-  // LÍQUIDO (aporte − resgate) das contas de Investimentos e Reserva, o mesmo
-  // `investSpent + reservaSpent` da Taxa de aporte: transferência entre as
-  // duas contas já sai neutra e nenhum lançamento é contado duas vezes.
+  // LÍQUIDO das contas de Investimentos e Reserva mais a previdência regular
+  // em folha fora do pilar, como na Taxa de aporte.
 
   var AVERAGE_WINDOW = 6;
 
@@ -770,12 +771,14 @@
     return values.length ? Math.round(_sum(values) / values.length) : null;
   }
 
-  /** Aporte líquido do mês em centavos; null sem dado ou sem conta classificada. */
+  /** Aporte líquido do mês em centavos; null quando indisponível. */
   function _contributionCents(month) {
     if (!_hasData(month) || month?.contributionsAvailable === false) return null;
     var invest = _num(month?.investSpent);
     var reserve = _num(month?.reservaSpent);
-    return invest == null || reserve == null ? null : invest + reserve;
+    var pension = _num(month?.previdenciaEmFolha);
+    if (invest == null && reserve == null && pension == null) return null;
+    return (invest ?? 0) + (reserve ?? 0) + (pension ?? 0);
   }
 
   /** Salário ÷ despesa operacional média, em centavos e razão. */

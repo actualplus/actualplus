@@ -69,7 +69,7 @@ function envelopeSnapshot(allocations) {
 async function plano(db, options = {}) {
   const report = fetchMonthlySpendingReport(MONTH, db, 0, { planConfig: PLAN, referenceDate: new Date(2026, 5, 12),
     payslipDoc: null, contractsDoc: null, includeAccounts: false, ...options });
-  const data = { ...report, regime: 'closed', allocation: null };
+  const data = { ...report, regime: 'closed', allocation: options.allocation ?? null };
   const result = await runTool({ ...fakeSources(), plano: async () => data }, 'plano', { mes: MONTH });
   db.close();
   return result;
@@ -161,3 +161,58 @@ test('mês sem plano calculado traz os campos novos como indisponíveis', async 
   assert.deepEqual(result.pilares.investimentos.orcamentoExplicito, { valor: null, natureza: 'unavailable', motivo: 'sem_dado' });
   assert.equal(result.pilares.investimentos.alvo.natureza, 'unavailable');
 });
+
+for (const missing of [[], ['investment'], ['savings'], ['investment', 'savings']]) {
+  test(`Plano, histórico Big 4, folga e MCP com pilares ausentes: ${missing.join(', ') || 'nenhum'}`, async () => {
+    const db = budgetDb();
+    db.exec(`INSERT INTO accounts (id, name, offbudget) VALUES ('inv', 'Investimentos', 1), ('sav', 'Economias', 1);
+      INSERT INTO transactions (id, amount, date, category, transferred_id, acct) VALUES
+        ('fixo', -123456, 20260507, 'c-fix', NULL, 'a1'),
+        ('saida-inv', -120001, 20260509, 'c-inv', 'entrada-inv', 'a1'),
+        ('entrada-inv', 120001, 20260509, NULL, 'saida-inv', 'inv'),
+        ('saida-sav', -80003, 20260511, 'c-res', 'entrada-sav', 'a1'),
+        ('entrada-sav', 80003, 20260511, NULL, 'saida-sav', 'sav');`);
+    scheduleAporte(db, 'c-res', 80003);
+    const planConfig = { ...PLAN,
+      investmentAccountName: missing.includes('investment') ? '' : 'Investimentos',
+      savingsAccountName: missing.includes('savings') ? '' : 'Economias',
+    };
+    const { buildAllocationSummary, computeSavingsRateTarget } = require('../actual/insights.js');
+    const { _monthResultFromReport } = require('../actual/big4.js');
+    const report = fetchMonthlySpendingReport(MONTH, db, 0, { planConfig,
+      referenceDate: new Date(2026, 5, 12), payslipDoc: null, contractsDoc: null, includeAccounts: false });
+    const allocation = buildAllocationSummary(report);
+    const big4 = _monthResultFromReport(report, planConfig);
+    const result = await plano(db, { planConfig, allocation });
+    assert.equal(report.income.received, 1000000);
+    assert.equal(report.expenses.total, 123456);
+    let uses = report.expenses.total;
+    const expected = /** @type {const} */ ([
+      ['investment', 'investimento', 'investimentos', 120001, 100000],
+      ['savings', 'reserva', 'reserva', 80003, 80003],
+    ]);
+    for (const [key, zone, mcp, amount, target] of expected) {
+      if (missing.includes(key)) {
+        assert.equal(report[zone].budgeted, null);
+        assert.equal(report.pillars[key].reason, 'not_configured');
+        assert.equal(big4[key].amount, null);
+        assert.equal(big4[key].ok, null);
+        assert.equal(result.blocos[mcp].realizado, null);
+        assert.equal(result.pilares[mcp].alvo, null);
+        assert.equal(result.pilares[mcp].configurarEm, '/configuracao?aba=contas');
+        assert.equal(result.composicao.usos[mcp], null);
+        assert.equal(result.pilares.ponte.parcelas.some(p => p.rotulo === mcp), false);
+      } else {
+        uses += amount;
+        assert.equal(report.pillars[key].amount, amount);
+        assert.equal(big4[key].targetAmount, target);
+        assert.equal(result.pilares[mcp].alvo.valor, target / 100);
+        assert.equal(result.pilares[mcp].alvo.natureza, 'target_derived');
+        assert.equal(result.composicao.usos[mcp], amount / 100);
+      }
+    }
+    assert.equal(allocation.signedUses, uses);
+    assert.equal(allocation.unallocated, 1000000 - uses);
+    if (missing.length === 2) assert.equal(computeSavingsRateTarget(report), null);
+  });
+}

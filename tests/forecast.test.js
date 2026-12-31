@@ -4165,3 +4165,23 @@ for (const { rotulo, opts } of [
     assert.equal(depois.catData['c-luz'].fc[202712], 7000);
   });
 }
+
+test('Big 4 projetado distingue pilares opcionais de um aporte observado igual a zero', () => {
+  const db = makeForecastDb();
+  try {
+    const data = fetchBudgetForecastData({ endMonth: '2026-11', nMonths: 12, horizonMonths: 3 }, db);
+    for (const missing of [['investment'], ['savings'], ['investment', 'savings']]) {
+      const result = shapeForecastForWeb(data, {
+        investmentAccountName: missing.includes('investment') ? '' : 'Investimentos',
+        savingsAccountName: missing.includes('savings') ? '' : 'Economias',
+      }).big4Forecast;
+      assert.deepEqual(result.notConfigured, missing);
+      for (const key of ['investment', 'savings']) {
+        for (const month of result.months) {
+          if (missing.includes(key)) assert.equal(month[key], null);
+          else assert.equal(month[key].amt, 0);
+        }
+      }
+    }
+  } finally { db.close(); }
+});

@@ -140,3 +140,28 @@ test('Segurança no celular: foco e aba escolhida sobrevivem à chegada da respo
   assert.equal(await depois.getAttribute('aria-pressed'), 'true', 'a aba escolhida continua selecionada');
   assert.equal(await page.locator('#dash-mes-resumo .dash-summary').getAttribute('data-sum-view'), 'safety');
 });
+
+test('primeiro download: Dashboard aguarda, atualiza sozinho e exibe falha real de leitura', async t => {
+  const server = createFakeServer();
+  await new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(undefined)));
+  t.after(() => server.close());
+  const browser = await launchShared(chromium, chromiumLaunchOptions());
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  let preparing = true;
+  const budgetCalls = [];
+  await page.route('**/api/dashboard/preparacao', route => route.fulfill({ json: { ok: true, preparing } }));
+  await page.route('**/api/dashboard?*', route => {
+    budgetCalls.push(route.request().url());
+    return route.fulfill({ status: 500, json: { ok: false, code: 'dataFailed' } });
+  });
+  const { port } = /** @type {import('node:net').AddressInfo} */ (server.address());
+  await page.goto(`http://127.0.0.1:${port}/dashboard`);
+  await page.locator('#dash-preparing').waitFor();
+  assert.equal(await page.locator('#dash-error').isHidden(), true);
+  assert.equal(budgetCalls.length, 0);
+  preparing = false;
+  await page.locator('#dash-error').waitFor();
+  assert.equal(await page.locator('#dash-preparing').isHidden(), true);
+  assert.ok(budgetCalls.length);
+});

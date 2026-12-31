@@ -494,18 +494,32 @@ function renderPatrimonio(netWorthHistory, horizonteLongo, netWorthEntries) {
   });
 }
 
+/** @param {HTMLElement} card @param {unknown[]|undefined} meses @param {boolean} notConfigured */
+function _renderSavingsEmpty(card, meses, notConfigured) {
+  var msg = notConfigured ? Locale.t('pillars.notConfigured') : t('empty.period');
+  var link = notConfigured ? `<a href="/configuracao?aba=contas">${esc(Locale.t('plano:pillar.configure'))}</a>` : '';
+  keepViewState(card, () => {
+    card.innerHTML = chartCardEmpty({ ...RPT.taxaPoupanca, title: RPT.taxaPoupanca.shortTitle,
+      tooltip: Model.savingsCardTip({ months: meses }), msg }) + link;
+  });
+}
+
 // A meta é POR MÊS, não uma constante da janela: ela é o alvo de aporte
 // daquele mês (maior entre o piso e o agendado) sobre a receita-base dele.
 // Uma linha reta tirada do primeiro mês afirmaria sobre os outros onze uma meta que não era a deles.
 function renderTaxaPoupanca(meses) {
+  const card = relTaxaPoupanca;
+  if (!card) return;
   if (!srCanvas) {
     relTaxaPoupanca.innerHTML = '';
     return;
   }
   Charts.destroyChart(_chartSr);
   _chartSr = null;
-  if (!meses || meses.length === 0) {
-    relTaxaPoupanca.innerHTML = chartCardEmpty({ ...RPT.taxaPoupanca, title: RPT.taxaPoupanca.shortTitle, tooltip: Model.savingsCardTip({ months: meses }), msg: t('empty.period') });
+  var notConfigured = meses?.some((/** @type {{investSpent: number|null, reservaSpent: number|null}} */ m) => m.investSpent === null && m.reservaSpent === null)
+    && !meses.some((/** @type {{savingsRateValue: number|null}} */ m) => Number.isFinite(m.savingsRateValue));
+  if (!meses?.length || notConfigured) {
+    _renderSavingsEmpty(card, meses, notConfigured);
     return;
   }
   var c       = Charts.chartColors();
@@ -1140,7 +1154,7 @@ var GRADE_ABERTOS = { fixos: true, guilt: true, transferencias: true };
 function _gradeEnvelopeRows(months) {
   return [
     { type: 'group', key: 'capacidade', level: 'bucket', label: t('grade.capacity'),
-      tooltip: Model.gradeCapacityTip(),
+      tooltip: Model.gradeCapacityTip(), noSum: true,
       cells: months.map(function (m) { return m.fundingCapacity; }), cellCls: 'val-pos',
       rowCls: 'grade-row grade-row--bold grade-row--funded',
       children: [
@@ -1149,12 +1163,12 @@ function _gradeEnvelopeRows(months) {
           cells: months.map(function (m) { return m.fundingAllocated; }),
           rowCls: 'grade-row grade-sub', labelCls: 'grade-g-lbl', cellCls: 'grade-g-td' },
         { type: 'row', label: t('grade.carryIn'),
-          tooltip: Model.gradeCarryInTip(),
+          tooltip: Model.gradeCarryInTip(), noSum: true,
           cells: months.map(function (m) { return m.fundingCarryIn; }), kind: 'balance',
           rowCls: 'grade-row grade-sub', labelCls: 'grade-g-lbl', cellCls: 'grade-g-td' },
       ] },
     { type: 'row', label: t('grade.finalBalance'),
-      tooltip: Model.gradeFinalBalanceTip(),
+      tooltip: Model.gradeFinalBalanceTip(), noSum: true,
       cells: months.map(function (m) { return m.fundingBalance; }), kind: 'balance',
       rowCls: 'grade-row grade-row--bold' },
   ];
@@ -1401,7 +1415,7 @@ function renderGrade(grade, saldos, reservaSaldos, unavailable) {
               rowCls: 'grade-row grade-row--bold grade-row--total' });
   rows.push(_gradeTransfersRow(grade));
   rows.push({ type: 'row', label: t('grade.cashClosing'),
-              tooltip: Model.gradeCashClosingTip(),
+              tooltip: Model.gradeCashClosingTip(), noSum: true,
               cells: serie(saldos), kind: 'balance',
               rowCls: 'grade-row grade-row--bold' });
   if (envelope) rows.push.apply(rows, _gradeEnvelopeRows(months));
@@ -1429,8 +1443,9 @@ function renderGrade(grade, saldos, reservaSaldos, unavailable) {
       labelHead: t('grade.labelHead'),
       labelVar: '--grade-lbl',
       rows: rows,
-      // Média dos meses com dado da linha — a Projeção não opta: lá os meses
-      // são projetados e o what-if re-renderizaria a coluna a cada toggle.
+      // Acumulado e Média dos meses com dado da linha. A Projeção usa as
+      // mesmas duas colunas, mas deixa o mês em curso fora pelo `from`.
+      total: { label: t('grade.total') },
       avg: { label: t('grade.average') },
       // Só Fixos e Gasto livre nascem abertos. `receita` fica fora de propósito: o
       // total dela já é a linha principal, e as fontes são detalhe.
@@ -1632,7 +1647,9 @@ function initRelatorios(_root) {
   rmCanvas            = document.getElementById('rm-canvas');
   xfCanvas            = document.getElementById('xf-canvas');
 
-  viewMonth = getViewMonth();
+  const monthParam = new URLSearchParams(window.location.search).get('month');
+  viewMonth = monthParam && /^\d{4}-(0[1-9]|1[0-2])$/.test(monthParam) && monthRegime(monthParam) === 'closed'
+    ? monthParam : getViewMonth();
 
   var _relScroll = document.getElementById('db-scroll');
   _relNav = mountMonthChrome({

@@ -244,14 +244,14 @@ ${NAV.filter(n => n.section === sec).map(navItem).join('\n')}
   </nav>
 
   <div class="sb-foot">
-    <a id="btn-actual" href="${escapeAttr(actualBudgetUrl)}" class="sb-actual" data-locale-title="navigation:openActual" title="${escapeAttr(context.t('navigation:openActual'))}" data-locale-aria-label="navigation:openActual" aria-label="${escapeAttr(context.t('navigation:openActual'))}" target="_blank" rel="noopener">
+    ${actualBudgetUrl ? `<a id="btn-actual" href="${escapeAttr(actualBudgetUrl)}" class="sb-actual" data-locale-title="navigation:openActual" title="${escapeAttr(context.t('navigation:openActual'))}" data-locale-aria-label="navigation:openActual" aria-label="${escapeAttr(context.t('navigation:openActual'))}" target="_blank" rel="noopener">
       <span class="sb-icon">
         <svg width="15" height="15" viewBox="0 0 15 15" fill="none" aria-hidden="true">
           <path d="M9 2h4v4M7.5 7.5 13 2M6 3H3a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V9" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
       </span>
       <span class="sb-label" data-locale-text="navigation:openActual">${escapeAttr(context.t('navigation:openActual'))}</span>
-    </a>
+    </a>` : ''}
   </div>
 </aside>
 <button type="button" id="btn-sidebar-toggle" class="btn sb-handle" data-locale-title="navigation:collapseSidebar" title="${escapeAttr(context.t('navigation:collapseSidebar'))}" data-locale-aria-label="navigation:collapseSidebar" aria-label="${escapeAttr(context.t('navigation:collapseSidebar'))}">
@@ -769,7 +769,7 @@ function buildMaisNav(actualBudgetUrl = '#') {
 
   // O link do Actual não é destino do NAV (sai para outro app), mas no telefone
   // a página Mais é o único lugar onde ele cabe: entra no fim da seção Sistema.
-  const actualLink = `            <a id="mais-actual" href="${escapeAttr(actualBudgetUrl)}" class="mais-link mais-link--actual" target="_blank" rel="noopener" data-locale-aria-label="navigation:openActual" aria-label="{{navigation:openActual}}">
+  const actualLink = actualBudgetUrl ? `            <a id="mais-actual" href="${escapeAttr(actualBudgetUrl)}" class="mais-link mais-link--actual" target="_blank" rel="noopener" data-locale-aria-label="navigation:openActual" aria-label="{{navigation:openActual}}">
               <span class="mais-ico"><svg width="18" height="18" viewBox="0 0 15 15" fill="none" aria-hidden="true">
                 <path d="M9 2h4v4M7.5 7.5 13 2M6 3H3a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V9" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
               </svg></span>
@@ -777,7 +777,7 @@ function buildMaisNav(actualBudgetUrl = '#') {
                 <span class="mais-lbl" data-locale-text="navigation:openActual">{{navigation:openActual}}</span>
                 <span class="mais-sub" data-locale-text="navigation:openActualHint">{{navigation:openActualHint}}</span>
               </span>
-            </a>`;
+            </a>` : '';
 
   const groups = NAV_SECTIONS
     .map(sec => ({ sec, items: NAV.filter(n => n.section === sec && !n.mtab) }))

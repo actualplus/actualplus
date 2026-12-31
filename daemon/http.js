@@ -765,7 +765,19 @@ function _send(res, html, status = 200, extraHeaders = {}) {
 
 /** URL do Actual para links "abrir no Actual" — publicUrl tem prioridade sobre serverURL. */
 function _actualBudgetUrl() {
-  return config.actualBudget.publicUrl || config.actualBudget.serverURL;
+  const { browserUrl } = require('../web/setup-model.js');
+  return browserUrl(config.actualBudget.publicUrl) || browserUrl(config.actualBudget.serverURL);
+}
+
+let _preparingFirstBudget = false;
+
+function _prepareFirstBudget() {
+  try { require('../actual/db.js').findBudgetDbPath(); return; }
+  catch (e) { log(`Preparando orçamento inicial: ${errMsg(e)}`); }
+  _preparingFirstBudget = true;
+  require('../actual').loadActualAPI().then(() => { _responses.bump(); }).catch(e => {
+    warn(`⚠️  Download inicial do orçamento: ${errMsg(e)}`);
+  }).finally(() => { _preparingFirstBudget = false; });
 }
 
 /** @param {ReturnType<typeof loadState>} state */
@@ -1201,6 +1213,7 @@ const EMAIL_RESEND_TRIGGERS = Object.freeze({
   big4:     'force-big4-email',
   spending: 'force-monthly-spending',
   budget:   'force-budget-email',
+  annual:   'force-annual-review-email',
 });
 
 /** 409 do reenvio: a chave traduz no aparelho; o texto, no idioma da instalação.
@@ -1486,6 +1499,7 @@ async function _saveConfig(req, res, apply) {
       _json(res, 409, { ok: false, code: 'syncBusy', error: context.t('config:http.syncBusy') });
     });
     if (lido.busy) return;
+    const initialSetup = config.setupNeeded;
     const resultado = apply(lido.body, context);
     if (resultado.conflict) {
       _json(res, 409, { ok: false, code: 'conflict', error: context.t('setup:save.conflict') });
@@ -1493,6 +1507,7 @@ async function _saveConfig(req, res, apply) {
     }
     if (!resultado.ok) { _json(res, 400, resultado); return; }
     log(`⚙️  Configuração salva via frontend${resultado.restartNeeded.length ? ' (exige restart)' : ''}`);
+    if (initialSetup && !config.setupNeeded) _prepareFirstBudget();
     _json(res, 200, { ...resultado, locale: config.localization.locale });
   } catch (e) {
     warn(`⚠️  ${req.method} ${req.url} erro: ${errMsg(e)}`);
@@ -1774,6 +1789,10 @@ const ROUTES = {
   'GET /api/agendamentos': _dataRoute(_buildAgendamentosData, {
     errorKey: 'agendamentos:http.dataFailed', cache: true, timing: true,
   }),
+
+  'GET /api/dashboard/preparacao': { auth: true, handler: (_req, res) => {
+    _json(res, 200, { ok: true, preparing: _preparingFirstBudget });
+  } },
 
   'GET /api/dashboard': _dataRoute(_buildDashboardData, {
     month: true, cache: true, page: 'dashboard', errorKey: 'dashboard:http.dataFailed',
@@ -2097,6 +2116,7 @@ const ROUTES = {
       lastBig4Email:          state.lastBig4Email           ?? null,
       lastMonthlySpending:    state.lastMonthlySpendingReport ?? null,
       lastBudgetForecastEmail: state.lastBudgetForecastEmail ?? null,
+      lastAnnualReviewEmail:  state.lastAnnualReviewEmail   ?? null,
       budgetMode:             budgetObservability.mode,
       budgetSnapshot:         budgetObservability.snapshot,
       budgetCounters:         budgetObservability.counters,

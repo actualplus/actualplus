@@ -154,7 +154,12 @@
       "gapResult": "projected amount without matching capacity",
       "gapNote": "a month without capacity is unavailable",
       "gapCell": "projected amount without coverage: {{amount}}"
-    }
+    },
+    "total": "Accumulated",
+    "average": "Average",
+    "totalsNote_zero": "{{count}} following months",
+    "totalsNote_one": "{{count}} following month",
+    "totalsNote_other": "{{count}} following months"
   },
   "head": {
     "balanceOrc": "Budgeted cash at the end of {{month}}",

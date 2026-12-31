@@ -103,6 +103,10 @@ function _compositionNotes(view) {
     type: 'deficit',
     html: _deficitHtml(view),
   });
+  if (view.payrollPensionExtraordinary > 0) notes.push({
+    type: 'extra',
+    html: _moneyText('composition.payrollPensionExtraordinary', { amount: view.payrollPensionExtraordinary }),
+  });
   return notes;
 }
 
@@ -306,7 +310,7 @@ function _scorecardHtml(pillars, plan, openParts = new Set(), isCurrent = false)
     const amount = pillar.amount == null ? '—' : _plannedText(pillar.amount);
     const subPrv = pillar.targetRuleMoney ? '' : ' prv';
     // Sem compromisso, quem explica é a Situação: aqui só o traço, com nome para o leitor.
-    const target = pillar.noCommitment
+    const target = pillar.mode === 'floor' && pillar.reason === 'not_configured' ? '—' : pillar.noCommitment
       ? '<span class="pl-cell-main" aria-hidden="true">—</span>'
         + `<span class="sr-only">${tx('target.none')}</span>`
       : pillar.targetAmount == null
@@ -335,6 +339,8 @@ function _scorecardHtml(pillars, plan, openParts = new Set(), isCurrent = false)
         <span role="cell" class="num pl-cell2 pl-score-target">${target}</span>
         <span role="cell" class="pl-score-status"${statusAria}>
           <span class="pl-cell-main pl-state--${state}">${esc(pillar.statusText)}</span>
+          ${pillar.mode === 'floor' && pillar.reason === 'not_configured'
+            ? `<a href="/configuracao?aba=contas">${tx('pillar.configure')}</a>` : ''}
         </span>
         ${_partsHtml(pillar, openParts)}
       </div>`;
@@ -594,7 +600,7 @@ function renderBig4History(big4) {
   var historyData = PlanoModel.historyView(big4);
   var history = historyData.rows;
   var visiblePillars = B4H_PILLARS.filter(function (p) {
-    return p.key !== 'guiltFree' || history.some(function (m) { return m.guiltFree != null; });
+    return history.some(m => m[p.key] != null && m[p.key].reason !== 'not_configured');
   });
 
   // Legenda canônica, gerada do MESMO catálogo que alimenta as séries. Era

@@ -1,5 +1,10 @@
 {
   "title": "Annual review",
+  "workTripBalance": "Annual work trip balance",
+  "links.categories": "View spending by category",
+  "links.debt": "View debts in Accounts",
+  "links.forecast": "Open Projection",
+  "links.report": "Open {{year}} report",
   "subject": "Annual review · {{year}}",
   "preheader": "Results, raises, spending, debt and financial health for the year.",
   "preview": "{{year}} · through {{date}}",

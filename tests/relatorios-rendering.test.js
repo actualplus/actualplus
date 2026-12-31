@@ -696,7 +696,7 @@ test('RELATÓRIOS/GRADE: coluna Média é a média dos meses com dado de cada li
   ]);
 
   const html = semNbsp(host.innerHTML);
-  assert.match(html, /<div class="grade-th" role="columnheader">Média<\/div>/, 'header ganha a coluna');
+  assert.match(html, /<div class="grade-th grade-col-avg" role="columnheader">Média<\/div>/, 'header ganha a coluna');
   assert.match(html, /data-tooltip="média de 2 meses: R\$ 25\.000,00"/, 'média da Receita');
   assert.match(html, /val-neg[^>]*data-tooltip="média de 2 meses: −R\$ 250,00"/,
     'média da Reserva é o resgate líquido, assinada');
@@ -1038,4 +1038,123 @@ test('RELATÓRIOS/GRADE: categorias seguem os reais exibidos mês a mês', () =>
   assert.match(host.innerHTML, /Receita compensada/);
   assert.match(host.innerHTML, /Despesa compensada/);
   assert.doesNotMatch(host.innerHTML, /Receita de centavos|Despesa de centavos|Grupo sem valor exibido/);
+});
+
+test('RELATÓRIOS/GRADE: Acumulado soma o período em centavos; mensais e Média ficam iguais', () => {
+  const { api, host } = loadRelatorios();
+  api.renderGrade({
+    label: 'jun/26–jul/26',
+    months: [
+      { month: '2026-06', label: 'jun/26', receita: 2500000, despesa: 1400000,
+        aportes: 130000, destinado: 1530000, saldo: 970000, saldoOrcado: 900000 },
+      { month: '2026-07', label: 'jul/26', receita: 2500000, despesa: 1400000,
+        aportes: -80000, destinado: 1320000, saldo: 1180000, saldoOrcado: null },
+    ],
+    incomeSources: [{ cat: 'Salário', values: [2400000, 2400000] }],
+    buckets: [
+      { key: 'fixos', values: [900000, 900000], groups: [
+        { grp: '🏠 Moradia', values: [900000, 900000],
+          cats: [{ cat: 'Aluguel', values: [900000, 900000] }] }] },
+    ],
+  }, [
+    { month: '2026-06', label: 'jun/26', saldo: 1830000 },
+    { month: '2026-07', label: 'jul/26', saldo: -120000 },
+  ], []);
+
+  const html = semNbsp(host.innerHTML);
+  const receita = html.slice(html.indexOf('>Receita<'), html.indexOf('>Despesas do dia a dia<'));
+  // Mensais idênticos aos de antes; Acumulado = 25.000 + 25.000 = 50.000.
+  assert.match(receita, />25\.000<\/div>[\s\S]*?>25\.000<\/div>/);
+  assert.match(receita, /data-tooltip="soma de 2 meses: R\$ 50\.000,00">50\.000<\/div>/);
+  assert.match(receita, /data-tooltip="média de 2 meses: R\$ 25\.000,00">25\.000<\/div>/);
+
+  const saldo = html.slice(html.indexOf('>Saldo após aportes<'), html.indexOf('>Outras transferências<'));
+  assert.match(saldo, /data-tooltip="soma de 2 meses: \+R\$ 21\.500,00">\+21\.500<\/div>/);
+
+  // Caixa no fechamento é saldo: Acumulado em travessão com o porquê; Média
+  // continua a mesma de antes (soma dos saldos dos meses / 2).
+  const caixa = html.slice(html.indexOf('>Caixa no fechamento<'));
+  const celulas = [...caixa.matchAll(/<div class="grade-td[^"]*"[^>]*>.*?<\/div>/g)].map(m => m[0]);
+  assert.equal(celulas.length, 4);
+  assert.match(celulas[2], />—<\/div>/);
+  assert.match(celulas[2], /data-tooltip="Somar saldos mês a mês contaria o mesmo dinheiro mais de uma vez\."/);
+  assert.match(celulas[3], /data-tooltip="média de 2 meses: R\$ 8\.550,00"/);
+});
+
+test('RELATÓRIOS/GRADE: lacuna no meio e no fim fica fora do Acumulado e o tooltip diz os meses que entraram', () => {
+  const { api, host } = loadRelatorios();
+  api.renderGrade({
+    label: 'mai/26–jul/26',
+    months: [
+      { month: '2026-05', label: 'mai/26', receita: 100000, despesa: 40000,
+        aportes: 0, destinado: 40000, saldo: 60000, saldoOrcado: null },
+      { month: '2026-06', label: 'jun/26', receita: null, despesa: null,
+        aportes: null, destinado: null, saldo: null, saldoOrcado: null },
+      { month: '2026-07', label: 'jul/26', receita: 300000, despesa: 80000,
+        aportes: 0, destinado: 80000, saldo: 220000, saldoOrcado: null },
+    ],
+    incomeSources: [], buckets: [],
+  }, [], []);
+  const html = semNbsp(host.innerHTML);
+  const receita = html.slice(html.indexOf('>Receita<'), html.indexOf('>Despesas do dia a dia<'));
+  assert.match(receita, />1\.000<\/div><div class="grade-td prv[^"]*" role="cell"[^>]*>—<\/div><div class="grade-td prv[^"]*" role="cell"[^>]*>3\.000<\/div>/,
+    'células mensais preservam a lacuna');
+  assert.match(receita, /data-tooltip="soma de 2 meses: R\$ 4\.000,00">4\.000<\/div>/);
+  assert.match(receita, /data-tooltip="média de 2 meses: R\$ 2\.000,00">2\.000<\/div>/);
+});
+
+test('RELATÓRIOS/GRADE: Envelope deixa Capacidade, Saldo trazido e Saldo final sem Acumulado; Alocado soma', () => {
+  const { api, host } = loadRelatorios();
+  api.renderGrade({
+    budgetMode: 'envelope',
+    label: 'jun/26–jul/26',
+    months: [
+      { month: '2026-06', label: 'jun/26', receita: 100, despesa: 50, aportes: 0, destinado: 50,
+        saldo: 50, fundingAllocated: 80, fundingCarryIn: 20, fundingCapacity: 100, fundingBalance: 50 },
+      { month: '2026-07', label: 'jul/26', receita: 100, despesa: 50, aportes: 0, destinado: 50,
+        saldo: 50, fundingAllocated: 30, fundingCarryIn: 70, fundingCapacity: 100, fundingBalance: 80 },
+    ],
+    incomeSources: [], buckets: [],
+  }, [], []);
+  const html = semNbsp(host.innerHTML);
+  /** Linha a partir do rótulo até a próxima linha. @param {string} rotulo */
+  const linha = rotulo => {
+    const i = html.indexOf('>' + rotulo + '<');
+    assert.ok(i >= 0, rotulo + ' ausente');
+    const j = html.indexOf('<div class="grade-row', i + 1);
+    return html.slice(i, j < 0 ? undefined : j);
+  };
+  const celulas = trecho => [...trecho.matchAll(/<div class="grade-td[^"]*"[^>]*>.*?<\/div>/g)].map(m => m[0]);
+  for (const rotulo of ['Capacidade', 'Saldo trazido', 'Saldo final']) {
+    const cells = celulas(linha(rotulo));
+    assert.equal(cells.length, 4, rotulo + ': 2 meses + Acumulado + Média');
+    assert.match(cells[2], />—<\/div>/, rotulo + ' sem Acumulado');
+    assert.match(cells[2], /data-tooltip="Somar saldos mês a mês contaria o mesmo dinheiro mais de uma vez\."/);
+  }
+  assert.match(linha('Alocado'), /data-tooltip="soma de 2 meses: R\$ 1,10">1<\/div>/);
+
+});
+
+test('RELATÓRIOS/GRADE: partes do holerite sem média também ficam sem Acumulado', () => {
+  const { api, host } = loadRelatorios();
+  api.renderGrade({
+    label: 'jul/26',
+    months: [{ month: '2026-07', label: 'jul/26', receita: 2000000, despesa: 1000000,
+      aportes: 0, destinado: 1000000, saldo: 1000000, saldoOrcado: 1000000,
+      transferencias: -10000 }],
+    incomeSources: [],
+    buckets: [],
+    transfers: [{ cat: 'Amortização do consignado', values: [-10000], origin: 'payroll', noAverage: true }],
+  }, [], []);
+  const html = semNbsp(host.innerHTML);
+  const idx = html.indexOf('>Amortização do consignado ');
+  const inicio = html.lastIndexOf('<div class="grade-row', idx);
+  const fim = html.indexOf('<div class="grade-row', idx + 1);
+  const linha = html.slice(inicio, fim < 0 ? undefined : fim);
+  const cells = [...linha.matchAll(/<div class="grade-td[^"]*"[^>]*>.*?<\/div>/g)].map(m => m[0]);
+  assert.equal(cells.length, 3, '1 mês + Acumulado + Média');
+  assert.match(cells[1], />—<\/div>/);
+  assert.doesNotMatch(cells[1], /data-tooltip/);
+  assert.match(cells[2], />—<\/div>/);
+  assert.doesNotMatch(cells[2], /data-tooltip/);
 });

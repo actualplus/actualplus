@@ -20,7 +20,8 @@
       "monthly": "Relatório executivo",
       "big4": "Plano Consciente",
       "spending": "Orçado vs realizado",
-      "budget": "Projeção de orçamento"
+      "budget": "Projeção de orçamento",
+      "annual": "Revisão anual"
     },
     "pillarsOnTrack": "{{ok}} de {{total}} pilares em dia"
   },

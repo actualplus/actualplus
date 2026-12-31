@@ -87,7 +87,7 @@ test('SOBRE: inglês traduz estado, agenda, e-mails e detalhes técnicos', async
   assert.match(await page.locator('#sb-home').textContent(), /Last statement import/);
   const emails = await page.locator('#sb-email-rows .sobre-label').evaluateAll(els => els.map(el => el.textContent.trim()));
   assert.deepEqual(emails, ['Daily agenda', 'Daily summary', 'Weekly summary', 'Monthly executive',
-    'Conscious Spending Plan', 'Budgeted vs actual', 'Budget and projection']);
+    'Conscious Spending Plan', 'Budgeted vs actual', 'Budget and projection', 'Annual review']);
   assert.match(await page.locator('#sb-light').innerText(), /^Quick updates: 8h–18h/);
   assert.match(await page.locator('#sb-wake').innerText(), /^in 2h 5min$/);
   assert.match(await page.locator('#sb-wake').getAttribute('data-tooltip'), /^\d\d:\d\d$/);
@@ -133,7 +133,7 @@ test('SOBRE: pt-BR mantém os rótulos de hoje', async t => {
   assert.match(await page.locator('#sb-home').textContent(), /Os e-mails saíram\?/);
   const emails = await page.locator('#sb-email-rows .sobre-label').evaluateAll(els => els.map(el => el.textContent.trim()));
   assert.deepEqual(emails, ['Agenda do dia', 'Resumo diário', 'Resumo semanal', 'Executivo mensal',
-    'Plano Consciente', 'Orçado vs Realizado', 'Orçamento e projeção']);
+    'Plano Consciente', 'Orçado vs Realizado', 'Orçamento e projeção', 'Revisão anual']);
   assert.match(await page.locator('#sb-light').innerText(), /^Atualizações rápidas: 8h–18h/);
   assert.doesNotMatch(await page.locator('body').innerText(), /\{\{/);
 });

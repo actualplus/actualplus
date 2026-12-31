@@ -53,7 +53,7 @@ function variation(row, halfMonths, m) {
   return { text: signedPct(ratio, 0), color };
 }
 
-function expenseSections({ expenses, months }, m) {
+function expenseSections({ expenses, months, year }, m) {
   if (expenses.total == null) return [];
   const { t, name, amount, pct, r } = m;
   const groups = expenses.groups.slice().sort((a, b) => b.total - a.total);
@@ -98,8 +98,8 @@ function expenseSections({ expenses, months }, m) {
         pct: expenses.total > 0 ? row.total / expenses.total * 100 : 0, color: colors[index % colors.length],
       }))) },
     { heading: t('categories'), columns: [t('transacoes:columns.category'), t('halves'), t('agendamentos:detail.perMonth'), t('yearly')],
-      rows, cellColors, boldRows, indentRows, note: [t('halvesNote'), t('categoriesNote')].join(' ') },
-    // O bloco de viagens entra depois das categorias.
+      rows, cellColors, boldRows, indentRows, note: [t('halvesNote'), t('categoriesNote')].join(' '),
+      link: m.link('categories', `/relatorios?month=${year}-12#rel-grade`) },
   ].filter(section => section.rows.length);
 }
 
@@ -192,6 +192,7 @@ function closingSections(summary, m) {
     ...budgetSections(summary, m),
     cost?.total > 0 && { heading: t('debtCost'), scope: amount(cost.total), intro: [t('dailyCost', { amount: amount(cost.dailyAverage) })],
       rows: cost.byNature.filter(row => row.total).map(row => [t('insights:money.components.' + row.id), amount(row.total)]),
+      link: m.link('debt', '/contas#cnt-debts'),
       note: t(cost.loansWithoutSplit?.length || cost.installmentsWithoutCost?.length ? 'costIncomplete' : 'costNote') },
     healthSection(health, m), wealthSection(wealth, m), transferSection(transfers, m),
     wins.length && { heading: t('wins'), lines: wins },

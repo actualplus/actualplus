@@ -137,3 +137,33 @@ test('o Executivo recebe o saldo do mês relatado e o acumulado, sem mudar a des
   assert.deepEqual(result.workTrips, { ...totals(0, 40000, 120000, -80000), yearToDate: 220000 });
   assert.equal(fetchExecutiveReportData(2026, 3).workTrips, null);
 });
+
+test('a Revisão anual soma em centavos as mesmas viagens dos Executivos mensais', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'actualplus-viagens-ano-'));
+  const file = path.join(dir, 'db.sqlite');
+  const { db, add } = criarOrcamento(file);
+  t.after(() => {
+    db.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  configure(t, { directDbPath: file });
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2027-01-05T22:00:00-03:00') });
+  add('anterior', 'cc', 98_765, 20251231, { category: 'c_sal' });
+  add('diaria', 'cc', 300_003, 20260101, { category: 'c_sal' });
+  add('gasto', 'cc', -120_007, 20260212, { category: 'c_casa' });
+  add('reembolso', 'cc', 40_011, 20261231, { category: 'c_casa' });
+  add('posterior', 'cc', 70_013, 20270101, { category: 'c_sal' });
+
+  const { fetchExecutiveReportData } = require('../actual/reports.js');
+  const { readAnnualSummary } = require('../actual/resumo-anual.js');
+  const months = Array.from({ length: 12 }, (_, i) => fetchExecutiveReportData(2026, i + 1).workTrips).filter(Boolean);
+  const annual = readAnnualSummary(db, 2026, { includeWorkTrips: true });
+  assert.deepEqual(annual.workTrips, totals(300_003, 40_011, 120_007, 220_007));
+  for (const key of ['allowance', 'reimbursement', 'grossExpense', 'balance']) {
+    assert.equal(annual.workTrips[key], months.reduce((sum, row) => sum + row[key], 0), key);
+  }
+  add('sem-viagem', 'cc', -1234, 20240102, { category: null });
+  assert.equal(readAnnualSummary(db, 2024, { includeWorkTrips: true }).workTrips, null);
+  config.actualBudget.travelAllowanceCategory = null;
+  assert.equal(readAnnualSummary(db, 2026, { includeWorkTrips: true }).workTrips, null);
+});

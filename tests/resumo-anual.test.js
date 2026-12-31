@@ -11,9 +11,16 @@ const { PLAN, budget, rub, slip, doc } = require('./_grade-holerite-fixture.js')
 const config = require('../config/config.js');
 const { parseIso } = require('../lib/dates.js');
 const { buildAllocationSummary, fetchMonthlySpendingReport } = require('../actual/insights.js');
+const { _monthResultFromReport } = require('../actual/big4.js');
+const { buildHistoricalGrade } = require('../actual/grade-historica.js');
+const { _summarizeMonth } = require('../actual/historico.js');
+const { buildContributionIndicators } = require('../web/relatorios-model.js');
 const { accountType } = require('../actual/account-type.js');
 const { fetchAnnualSummary, readAnnualSummary } = require('../actual/resumo-anual.js');
 const { annualWealth, readMonthlyWealth, readWealthAccounts } = require('../actual/resumo-anual-patrimonio.js');
+const { plan } = require('../daemon/mcp-plano.js');
+const { compositionView } = require('../web/plano-model.js');
+const { fechoDaFolha } = require('../actual/grade-folha.js');
 
 const YEAR = 2024;
 const END = '2024-12-31';
@@ -72,6 +79,100 @@ function proveParity(db, annual, overrides) {
     const expected = buildAllocationSummary(report, { isCurrentMonth: report.regime === 'current' }).monthResult;
     for (const [key, value] of Object.entries(expected)) assert.deepEqual(row[key], value, row.month + ' ' + key);
   }
+}
+
+for (const withExtra of [false, true]) {
+  test(`previdência em folha ${withExtra ? 'regular e extraordinária' : 'regular'} com e sem conta de investimento`, async t => {
+    const { db, tx } = fixture(t);
+    const month = '2024-08';
+    const regular = payment(month, 1_150_000, 'mensal', [
+      rub('IR', 'desconto', 50_000, 'imposto'), rub('Previdência', 'desconto', 100_000, 'previdencia'),
+    ]);
+    tx(20240815, 1_000_000, 'c-inc');
+    const extra = payment(month, 230_000, 'plr', [rub('Previdência', 'desconto', 30_000, 'previdencia')]);
+    if (withExtra) tx(20240815, 200_000, 'c-bonus');
+    const payslipDoc = withExtra ? doc(regular, extra) : doc(regular);
+    const extraIncome = withExtra ? 200_000 : 0;
+    const extraPension = withExtra ? 30_000 : 0;
+    const leftovers = [];
+    for (const configured of [true, false]) {
+      const settings = { ...planConfig, savingsAccountName: 'Reserva',
+        investmentAccountName: configured ? 'Investimentos' : '',
+        contas: planConfig.contas.filter(account => configured || account.papel !== 'investimento') };
+      const report = fetchMonthlySpendingReport(month, db, 0, { ...options, planConfig: settings, payslipDoc,
+        includeAccounts: false, includeTransactions: false, referenceDate: parseIso(END) });
+      const allocation = buildAllocationSummary(report);
+      const data = { ...report, allocation, expenses: allocation.expenses };
+      const annual = readAnnualSummary(db, YEAR, { ...options, planConfig: settings, payslipDoc });
+
+      assert.equal(allocation.incomeBasis, 1_100_000);
+      assert.equal(allocation.expenses.total, 0);
+      assert.equal(allocation.extraordinaryIncome, extraIncome);
+      assert.equal(allocation.signedUses, 100_000);
+      assert.equal(allocation.incomeBasis, allocation.signedUses + allocation.unallocated - extraIncome);
+      assert.equal(allocation.monthResult.cash, 1_000_000 + extraIncome);
+      leftovers.push(allocation.unallocated);
+      assert.deepEqual(annual.transfers.contributions, { in: 0, out: 0, payroll: 100_000,
+        payrollExtraordinary: extraPension });
+      const view = compositionView(data);
+      assert.equal(view.totalUsed, allocation.signedUses);
+      assert.equal(view.unallocated, allocation.unallocated);
+      const mcp = await plan({ today: () => END, plano: async () => data }, { mes: month });
+      assert.equal(mcp.composicao.naoAlocado, allocation.unallocated / 100);
+      assert.equal(mcp.pilares.ponte.residual, 0);
+      if (configured) {
+        assert.equal(report.pillars.investment.amount, 100_000);
+        assert.equal(mcp.pilares.investimentos.previdenciaExtraordinaria, extraPension / 100);
+      } else {
+        assert.equal(report.pillars.investment.reason, 'not_configured');
+        for (const key of ['amount', 'target', 'targetAmount', 'ok']) assert.equal(report.pillars.investment[key], null);
+        assert.equal(view.segments.find(segment => segment.key === 'payrollPension')?.amount, 100_000);
+        assert.equal(view.payrollPensionExtraordinary, extraPension);
+        assert.deepEqual(fechoDaFolha(report)?.terms, [{ key: 'payrollPension', amount: 100_000 }]);
+        assert.equal(mcp.pilares.investimentos.valor, null);
+        assert.equal(mcp.pilares.investimentos.alvo, null);
+        assert.equal(mcp.pilares.ponte.parcelas.find(row => row.rotulo === 'previdencia-em-folha')?.valor, 1_000);
+        assert.equal(mcp.composicao.usos.previdenciaEmFolha, 1_000);
+        assert.equal(mcp.composicao.previdenciaExtraordinaria?.valor ?? 0, extraPension / 100);
+      }
+    }
+    assert.deepEqual(leftovers, [1_000_000 + extraIncome, 1_000_000 + extraIncome]);
+  });
+}
+
+for (const mode of ['tracking', 'envelope']) {
+  test(`${mode}: previdência em folha fecha a sobra, o saldo e os aportes com ou sem conta`, t => {
+    const { db, tx } = fixture(t);
+    const month = '2024-08';
+    const payslipDoc = doc(payment(month, 1_150_000, 'mensal', [
+      rub('IR', 'desconto', 50_000, 'imposto'), rub('Previdência', 'desconto', 100_000, 'previdencia'),
+    ]));
+    tx(20240815, 1_000_000, 'c-inc');
+    for (const [label, investmentAccountName, savingsAccountName] of [
+      ['com as duas contas', 'Investimentos', 'Reserva'],
+      ['sem investimento', '', 'Reserva'],
+      ['sem as duas contas', '', ''],
+    ]) {
+      const settings = { ...planConfig, investmentAccountName, savingsAccountName,
+        contas: planConfig.contas.filter(account => (investmentAccountName || account.papel !== 'investimento')
+          && (savingsAccountName || account.papel !== 'reserva')) };
+      const report = fetchMonthlySpendingReport(month, db, 0, { ...options, planConfig: settings, payslipDoc,
+        referenceDate: parseIso(END), budgetSnapshot: { mode, available: true, groups: [] } });
+      assert.equal(report.budgetSemantics.mode, mode);
+      assert.equal(_monthResultFromReport(report, settings).unallocated.amount, 1_000_000, label);
+      const grade = buildHistoricalGrade([{ month, label, report, cashChange: 1_000_000 }]);
+      const [flow] = grade.months;
+      assert.equal(flow.aportes, 100_000, label);
+      assert.equal(flow.saldo, 1_000_000, label);
+      assert.equal(flow.transferencias, 0, label);
+      const investment = grade.buckets.find(bucket => bucket.key === 'inv');
+      assert.deepEqual(investment?.values, [100_000], label);
+      assert.deepEqual(investment?.cats?.map(row => row.cat), ['Previdência'], label);
+      const historical = _summarizeMonth(month, report);
+      assert.equal(historical.savingsRate, 9, label);
+      assert.equal(buildContributionIndicators([historical]).yearContribution, 100_000, label);
+    }
+  });
 }
 
 test('ano bissexto com holerite fecha em centavos e reconcilia as mesmas doze leituras do Dashboard', t => {

@@ -391,7 +391,9 @@ test('PROJEÇÃO: a visibilidade acompanha a base e a precisão das células', a
   assert.equal(await off.getAttribute('aria-pressed'), 'true');
   const cells = await off.locator('xpath=ancestor::*[@role="row"][1]').locator('.grade-td').allTextContents();
   assert.deepEqual(cells.slice(0, 2), ['0', '0']);
-  assert.ok(cells.length > 2 && cells.slice(2).every(value => value === '—'));
+  // Os 6 meses são as primeiras colunas; Acumulado e Média fecham a linha.
+  assert.ok(cells.length > 4 && cells.slice(2, -2).every(value => value === '—'));
+  assert.deepEqual(cells.slice(-2), ['0', '0'], 'soma e média dos meses exibidos');
   await toggle(page, 'd-p');
   assert.equal(await off.count(), 0);
   assert.ok((await note.locator('li').allTextContents()).includes('Despesa só projetada'));

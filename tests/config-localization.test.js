@@ -96,7 +96,6 @@ const groupFailures = [
   ['investmentDuplicate', p => { p.contas[1].investimentoItemIds = ['item-1']; p.contas[2].investimentoItemIds = ['item-1']; }],
   ['accountIdDuplicate', p => { p.contas[1].id = p.contas[0].id; }],
   ['accountLabelDuplicate', p => { p.contas[1].rotulo = p.contas[0].rotulo; }],
-  ['pillarAccountMissing', p => { p.contas.pop(); }],
   ['pillarAccountMultiple', p => { p.contas.push({ id: 'fund-2', rotulo: 'Fund 2', papel: 'reserva' }); }],
   ['budget', p => { p.actual.budgetId = ''; p.actual.budgetName = ''; }],
   ['vapidKeys', p => { p.webpush = { enable: true, subject: 'mailto:test@example.com' }; }],
@@ -118,7 +117,6 @@ for (const [code, change] of groupFailures) test('localized account/cross-field 
     assert.match(error.message, /110\.55%/);
     assert.match(portuguese.find(e => e.code === error.code).message, /110,55%/);
   }
-  if (code === 'pillarAccountMissing') assert.match(error.message, /Emergency fund/);
 });
 
 test('legacy scalar/hour validators return strings and respect explicit contexts and serial units', () => {

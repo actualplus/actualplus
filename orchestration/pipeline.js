@@ -2258,7 +2258,7 @@ function _ptaxAtual(ctx) {
   return require('../actual/indicadores.js').dolarPtax({ document: ctx.indicadores || undefined })?.value ?? null;
 }
 
-/** @param {'monthly'|'big4'|'spending'|'budget'|'weekly'} report */
+/** @param {'monthly'|'big4'|'spending'|'budget'|'weekly'|'annual'} report */
 function _scheduledEmail(ctx, report) {
   const imported = ctx.bankSync?.importCompleted;
   if (ANY_EMAIL_FLAG || imported === undefined || !config.email.smtpHost || !wantsChannel(report, 'email')) return null;
@@ -2314,6 +2314,19 @@ async function _sendExecutiveEmail(ctx, reportMonthStr, period) {
   _recordReportEmail('monthly', { date: reportMonthStr, pillars: reportData.big4 });
 }
 
+/** @param {string} period último dia do ano fechado */
+async function sendAnnualReviewEmail(period) {
+  const { fetchAnnualSummary } = require('../actual/resumo-anual.js');
+  const { buildAnnualReviewDocument, generateAnnualReviewReading } = require('../email/annual-review.js');
+  const { send } = require('../email/transport.js');
+  const context = emailLocaleContext();
+  const summary = await fetchAnnualSummary(Number(period.slice(0, 4)), { includeWorkTrips: true });
+  const reading = llmConfigured(config.llm) ? await generateAnnualReviewReading(summary, context) : null;
+  const document = buildAnnualReviewDocument(summary, undefined, { context, reading, publicUrl: config.email.publicUrl });
+  await send(config.email, document);
+  _recordReportEmail('annual', { date: period, href: `/relatorios?month=${period.slice(0, 7)}` });
+}
+
 async function doExecutiveReport(ctx) {
   if (MORNING_ONLY) return;
 
@@ -2337,6 +2350,14 @@ async function doExecutiveReport(ctx) {
       await sendMonthlySpendingReportEmail(ctx.budgetContext?.snapshots || null, spending.slice(0, 7));
       if (!DRY_RUN) markReportPeriodSent('spending', spending);
     } catch (e) { warn(`⚠️  Email do relatório de despesas mensais falhou: ${errMsg(e)}`); }
+  }
+
+  const annual = _scheduledEmail(ctx, 'annual');
+  if (annual && !DRY_RUN) {
+    try {
+      await sendAnnualReviewEmail(annual);
+      markReportPeriodSent('annual', annual);
+    } catch (e) { warn(`⚠️  E-mail da Revisão anual falhou: ${errMsg(e)}`); }
   }
 
   const budget = _scheduledEmail(ctx, 'budget');
@@ -2983,6 +3004,28 @@ async function doNotifications(ctx) {
 
 // ─── EARLY-EXIT RUNNERS ───────────────────────────────────────────────────────
 
+async function runAnnualReview(now = new Date()) {
+  if (!config.email.smtpHost || !wantsChannel('annual', 'email')) {
+    out('STATUS:FAIL:email indisponível');
+    process.exitCode = 1;
+    return;
+  }
+  try {
+    if (!DRY_RUN) {
+      const period = closedReportPeriod('annual', dates.isoDateBRT(now));
+      await sendAnnualReviewEmail(period);
+      markReportPeriodSent('annual', null);
+    }
+    out('STATUS:OK');
+  } catch (e) {
+    warn(`⚠️  Revisão anual falhou: ${errMsg(e)}`);
+    out('STATUS:FAIL:email-nao-enviado');
+    process.exitCode = 1;
+  } finally {
+    await shutdown();
+  }
+}
+
 async function runMonthlySpendingReport() {
   if (!config.email.smtpHost) {
     warn('⚠️  EMAIL_SMTP_HOST não configurado — relatório de despesas requer email.');
@@ -3304,6 +3347,7 @@ module.exports = {
   _autoRepairSdk,
   runMonthlySpendingReport,
   runBig4Report,
+  runAnnualReview,
   _registrarImportacaoManual,
   runPluggyImportOnly,
   runAccountImportOnly,

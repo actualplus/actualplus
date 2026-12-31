@@ -67,6 +67,7 @@ test('fixture pública reconcilia posição, liquidez e fluxo diário', async t 
 // "Reserva acumulada" saiu da grade).
 const saldosReserva = async page => (await page.locator('.grade-pillar--res > .grade-td')
   .evaluateAll(cells => cells.map(cell => cell.getAttribute('data-tooltip'))))
+  .filter(t => t && t.includes('saldo no fechamento: '))
   .map(t => semNbsp(t).split('\n').find(line => line.includes('saldo no fechamento: '))
     .split('saldo no fechamento: ')[1]);
 
@@ -216,6 +217,7 @@ test('PROJEÇÃO: Receita abre fontes e acompanha a base sem inventar cobertura'
     cells.map(cell => cell.getAttribute('data-tooltip')))).map(semNbsp), [
     'R$ 10.500,00', 'R$ 10.500,00', 'R$ 10.500,00',
     'R$ 10.500,00', 'R$ 10.500,00', 'R$ 10.500,00',
+    'soma de 6 meses: R$ 63.000,00', 'média de 6 meses: R$ 10.500,00',
   ]);
 
   await page.locator('#fc-base [data-base="orc"]').click();
@@ -237,6 +239,8 @@ test('PROJEÇÃO: Receita abre fontes e acompanha a base sem inventar cobertura'
     { text: '—', tooltip: null },
     { text: '—', tooltip: null },
     { text: '—', tooltip: null },
+    { text: '21.600', tooltip: 'soma de 2 meses: R$ 21.600,00' },
+    { text: '10.800', tooltip: 'média de 2 meses: R$ 10.800,00' },
   ]);
 });
 

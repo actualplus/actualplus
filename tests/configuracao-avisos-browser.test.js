@@ -21,7 +21,7 @@ test('Avisos: dependentes, aviso e credenciais reagem antes de salvar em 390px',
     await abrirAba(page, 'Conexões');
     await page.locator('#cfg-state .svc-chip[data-svc="webpush"]').click();
     assert.equal(await page.locator('[data-q="webpush"]').isVisible(), true);
-    assert.equal(await page.locator('[data-dependents="email"]').innerText(), '7 relatórios dependem dele');
+    assert.equal(await page.locator('[data-dependents="email"]').innerText(), '8 relatórios dependem dele');
     assert.equal(await page.locator('[data-dependents="pushover"]').innerText(), '1 relatório depende dele');
     const column = page.locator('[data-channel-column="email"]').first();
     assert.equal(await column.evaluate(el => getComputedStyle(el).backgroundColor),

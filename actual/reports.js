@@ -102,22 +102,24 @@ async function fetchMonthlyReportExtras({
   // de _lastNMonths fazia uma edição enviada depois do previsto deslocar
   // atual/anterior/máximo. Sem mês informado, segue o último fechado de hoje.
   const anchorMonth = dates.monthKey(new Date(referenceDate.getFullYear(), referenceDate.getMonth() - 1, 1));
-  const aportes = noBalance ? null : _aportesComparison(anchorMonth, budgetContextByMonth);
+  const hasContributionAccounts = investmentAccountName !== '' || savingsAccountName !== '';
+  const aportes = noBalance ? null : _aportesComparison(anchorMonth, budgetContextByMonth, hasContributionAccounts);
   const achievements  = detectAchievements(big4, reserveHealth, aportes);
   return { avgSpending, big4, fixedRatio, goalProgress, savingsGoalProgress, reserveHealth, recurring, aportes, achievements };
 }
 
-// Poupança mensal (investimento + reserva) do mês reportado vs histórico, para
+// Aportes líquidos do mês reportado vs histórico, para
 // os marcos record_aporte/aporte_up de detectAchievements. Mesma série do card
 // Aportes do frontend (fetchHistorico → _summarizeMonth), para o email nunca
 // divergir do gráfico. O relatório mensal roda no mês seguinte ao reportado,
 // então o mês reportado é o último mês completo da série; 13 meses = reportado
 // + 12 de base de comparação do recorde.
 /** @param {Map<string, BudgetMonthSnapshot>|null} [budgetContextByMonth] */
-function _aportesComparison(anchorMonth, budgetContextByMonth = null) {
+function _aportesComparison(anchorMonth, budgetContextByMonth = null, hasContributionAccounts = true) {
   const { fetchHistorico } = require('./historico.js');
-  const flows = fetchHistorico(13, anchorMonth, { budgetContextByMonth }).map(m => (m.investSpent ?? 0) + (m.reservaSpent ?? 0));
-  if (flows.length === 0) return null;
+  const months = fetchHistorico(13, anchorMonth, { budgetContextByMonth });
+  if (!months.length || (!hasContributionAccounts && !months.some(m => m.previdenciaEmFolha))) return null;
+  const flows = months.map(m => (m.investSpent ?? 0) + (m.reservaSpent ?? 0) + (m.previdenciaEmFolha ?? 0));
   return {
     current: flows[flows.length - 1],
     prev:    flows.length >= 2 ? flows[flows.length - 2] : null,
@@ -326,6 +328,7 @@ function _monthFigures(report) {
 function _executiveContributions(db, report, options) {
   const { start, end, asOfDate } = options;
   const aporteDaConta = (/** @type {string|undefined} */ name) => {
+    if (name === '') return null;
     const acct = name
       ? db.prepare('SELECT id, name FROM accounts WHERE name=? AND tombstone=0').get(name)
       : null;
@@ -341,7 +344,7 @@ function _executiveContributions(db, report, options) {
   const conta = aporteDaConta(options.investmentAccountName);
   const payroll = report.investimento?.payroll ?? 0;
   return {
-    investimentos: { ...conta, net: conta.net + payroll, payroll,
+    investimentos: conta && { ...conta, net: conta.net + payroll, payroll,
       extraordinary: report.investimento?.payrollExtraordinary ?? 0 },
     economias: aporteDaConta(options.savingsAccountName),
   };

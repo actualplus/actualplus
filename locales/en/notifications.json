@@ -20,7 +20,8 @@
       "monthly": "Executive report",
       "big4": "Conscious Plan",
       "spending": "Budget vs actual",
-      "budget": "Budget forecast"
+      "budget": "Budget forecast",
+      "annual": "Annual review"
     },
     "pillarsOnTrack": "{{ok}} of {{total}} pillars on track"
   },

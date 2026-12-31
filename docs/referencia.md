@@ -72,6 +72,9 @@ Relatórios: `email` ou `off`. Erros: `pushover`, `email`, `both` ou `off`. Em *
 | `notify.morning` · `notify.daily` | 1×/dia (manhã · noite) | `email` |
 | `notify.weekly` | Última janela do primeiro dia útil após a semana fechar (domingo a sábado) | `email` |
 | `notify.monthly` · `big4` · `spending` · `budget` | Última janela do primeiro dia útil do mês; sobre o mês fechado, exceto `budget`, que projeta a partir do envio | `email` |
+| `notify.annual` | Última janela de sincronização do segundo dia útil do ano; cobre o ano anterior fechado | `email` |
+
+Em **Configurações → Avisos**, você pode ativar, desativar ou enviar a Revisão anual do último ano fechado. **Sobre** mostra o último envio. Uma edição automática que falhar volta à fila na próxima sincronização completa. O bloco de viagens a trabalho aparece quando as duas categorias estão configuradas e houve movimento no ano.
 
 O **Web Push** (`webpush.enable`) é um canal à parte: transações novas e alertas que pedem
 ação vão por ele, com o Pushover como reserva quando nenhum aparelho recebe. Erros nunca

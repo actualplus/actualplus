@@ -108,6 +108,10 @@ function _step1Html() {
       ${_languageHtml()}
       ${_field('serverUrl', t('server'), s.serverUrl, 'http://actual:5006')}
       <p class="setup-help">${esc(t('serverHelp'))}</p>
+      <div id="setup-browser-address" hidden>
+        ${_field('publicUrl', Locale.t('config:schema.fields.actual.publicUrl.label'), s.publicUrl, 'http://localhost:5006')}
+        <p class="setup-help">${esc(t('browserAddressHelp'))}</p>
+      </div>
       <div class="setup-row">
         <label class="setup-lbl" for="setup-f-password">${esc(t('password'))}</label>
         <input class="cfg-input" type="password" id="setup-f-password" data-setup-f="password"
@@ -145,6 +149,7 @@ function _categoryFieldHtml(key, label, placeholder) {
 }
 
 function _categoryProblem(key) {
+  if (!M.hasRole(_state, key)) return '';
   return M.categoryProblem(M.getPath(_payload.values, 'categorias.' + key), _state[key], _catalog);
 }
 
@@ -156,6 +161,8 @@ function _syncCategoryWarnings() {
   for (const key of ['investimento', 'reserva']) {
     const note = document.getElementById(`setup-f-${key}-warning`);
     if (!note) continue;
+    const field = document.getElementById('setup-f-' + key);
+    if (field?.parentElement) field.parentElement.hidden = !M.hasRole(_state, key);
     const problem = _categoryProblem(key);
     const text = problem
       ? t(problem === 'stale' ? 'categoryStale' : 'categoryUnknown', { name: _state[key].trim() }) : '';
@@ -217,12 +224,14 @@ function _step3Html() {
 }
 
 function _doneHtml() {
+  const url = M.browserUrl(_state.publicUrl.trim()) || M.browserUrl(_state.serverUrl.trim());
   return `
     <div class="setup-done">
       <h2 id="setup-step-title" tabindex="-1">${esc(t('doneHeading'))}</h2>
       <p>${esc(t('doneBody'))}</p>
       <div class="setup-done-actions">
         <button type="button" class="btn btn--primary" id="setup-open-dashboard">${esc(t('openDashboard'))}</button>
+        ${url ? `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener">${esc(Locale.t('navigation:openActual'))}</a>` : ''}
         <button type="button" class="btn" id="setup-sync-now" ${_syncQueued ? 'disabled' : ''}>
           ${esc(_syncQueued ? t('syncQueued') : t('syncNow'))}
         </button>
@@ -232,6 +241,12 @@ function _doneHtml() {
 }
 
 function _syncNav() {
+  const address = document.getElementById('setup-browser-address');
+  const publicUrl = /** @type {HTMLInputElement|null} */ (document.getElementById('setup-f-publicUrl'));
+  if (address && publicUrl) {
+    address.hidden = !(_state.publicUrl || M.browserUrlSuggestion(_state.serverUrl, location.hostname));
+    publicUrl.setCustomValidity(publicUrl.value.trim() && !M.browserUrl(publicUrl.value.trim()) ? t('browserAddressInvalid') : '');
+  }
   const nav  = _e('setup-nav');
   const back = /** @type {HTMLButtonElement} */ (_e('setup-back'));
   const next = /** @type {HTMLButtonElement} */ (_e('setup-next'));
@@ -366,7 +381,7 @@ function _render() {
 // ─── Leitura do formulário ────────────────────────────────────────────────────
 
 function _readFields() {
-  for (const key of ['locale', 'serverUrl', 'password', 'apiKey', 'budgetId', 'budgetName', 'investimento', 'reserva']) {
+  for (const key of ['locale', 'serverUrl', 'publicUrl', 'password', 'apiKey', 'budgetId', 'budgetName', 'investimento', 'reserva']) {
     const el = document.querySelector(`[data-setup-f="${key}"]`);
     if (el) _state[key] = /** @type {HTMLInputElement} */ (el).value;
   }
@@ -602,6 +617,13 @@ function _onCardInput(ev) {
   const field = alvo.dataset.setupF;
   if (field) {
     _readFields();
+    if (field === 'serverUrl') {
+      const input = /** @type {HTMLInputElement} */ (_e('setup-f-publicUrl'));
+      if (!_state.publicUrlEdited && !_payload.values.actual?.publicUrl) {
+        input.value = _state.publicUrl = M.browserUrlSuggestion(_state.serverUrl, location.hostname);
+      }
+    }
+    if (field === 'publicUrl') _state.publicUrlEdited = true;
     if (field === 'serverUrl' || field === 'password' || field === 'apiKey') _onCredentialsChanged();
     else if (field === 'budgetId') _onBudgetChosen();
   } else if (alvo.matches('[data-f="papel"]')) {
@@ -683,7 +705,11 @@ function _onNavClick(ev) {
   const alvo = /** @type {HTMLElement} */ (ev.target);
   if (alvo.id === 'setup-back' && _step > 1) { _step -= 1; _render(); return; }
   if (alvo.id === 'setup-next') {
-    if (_step === 1) { if (!_tested || _testing) return; _step = 2; _render(); return; }
+    if (_step === 1) {
+      const address = /** @type {HTMLInputElement|null} */ (document.getElementById('setup-f-publicUrl'));
+      if (!_tested || _testing || address?.reportValidity() === false) return;
+      _step = 2; _render(); return;
+    }
     if (_step === 2) { _state.contas = _readContas(); _step = 3; _render(); return; }
     _onSave();
     return;
@@ -703,6 +729,7 @@ async function _load({ background = false } = {}) {
   if (cfg.localization && !cfg.localization.firstAccess) Locale.remember(cfg.localization.locale);
   _payload = cfg;
   _state   = M.initialState(cfg);
+  _state.publicUrl ||= M.browserUrlSuggestion(_state.serverUrl, location.hostname);
   _done    = !cfg.setupNeeded;
 
   // Papéis vêm do schema do servidor — mesma fonte do editor de configuração.

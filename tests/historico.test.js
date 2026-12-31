@@ -14,6 +14,7 @@ const {
 const { _fetchKnownCashTimeline } = require('../actual/cash-events.js');
 const { _parseScheduleAmount } = require('../actual/db.js');
 const config = require('../config/config.js');
+const { buildHistoryView } = require('../web/relatorios-model.js');
 
 test('_lastNMonths returns n months in ascending order', () => {
   const months = _lastNMonths(3);
@@ -191,6 +192,31 @@ test('_summarizeMonth expõe totalExpenses com oculto e não-categorizado', () =
 
 test('_summarizeMonth: report sem expenses devolve totalExpenses 0, não undefined', () => {
   assert.equal(_summarizeMonth('2026-01', null).totalExpenses, 0);
+});
+
+test('Relatórios: só Orçado vs Realizado usa o gasto antes da folha', () => {
+  const cases = [
+    { fixedSpent: 1100000, budgetSpent: 950000, budgetAvailable: true, budgeted: 1000000, delta: -50000 },
+    { fixedSpent: 950000, budgetSpent: undefined, budgetAvailable: true, budgeted: 1000000, delta: -50000 },
+    { fixedSpent: 1100000, budgetSpent: 950000, budgetAvailable: false, budgeted: null, delta: null },
+    // O estorno supera os descontos do mês, reduzindo o Fixos total.
+    { fixedSpent: 930000, budgetSpent: 950000, budgetAvailable: true, budgeted: 1000000, delta: -50000 },
+  ];
+  for (const { fixedSpent, budgetSpent, budgetAvailable, budgeted, delta } of cases) {
+    const totalExpenses = fixedSpent + 10000;
+    const month = _summarizeMonth('2026-01', {
+      income: { effective: 2000000 },
+      fixos: { spent: fixedSpent, budgetSpent, budgeted: budgeted ?? 0 },
+      expenses: { total: totalExpenses },
+      budgetSemantics: { available: budgetAvailable },
+    });
+    const [view] = buildHistoryView({ meses: [month] }).months;
+    assert.deepEqual(view.budgetComparison, { budgeted, spent: 950000, delta });
+    assert.equal(view.fixedSpent, fixedSpent);
+    assert.equal(view.fixedRatioPct, Math.round(fixedSpent / 20000));
+    assert.equal(view.totalExpenses, totalExpenses);
+    assert.equal(view.expenseReais, totalExpenses / 100);
+  }
 });
 
 // ── incomeRecurring / incomeVariable ─────────────────────────────────────────

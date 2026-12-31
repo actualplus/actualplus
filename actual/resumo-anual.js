@@ -98,8 +98,9 @@ function annualTransfers(db, from, end, reports, result) {
   for (const report of reports) {
     transfers.contributions.out += report.investimento.contributed + report.reserva.contributed;
     transfers.contributions.in += report.investimento.withdrawn + report.reserva.withdrawn;
-    transfers.contributions.payroll += report.investimento.payroll;
-    transfers.contributions.payrollExtraordinary += report.investimento.payrollExtraordinary;
+    transfers.contributions.payroll += report.payroll.pensionOutsidePillar?.regular ?? report.investimento.payroll;
+    transfers.contributions.payrollExtraordinary += report.payroll.pensionOutsidePillar?.extraordinary
+      ?? report.investimento.payrollExtraordinary;
   }
   return { ...transfers, other: { ...transfers.other, byCategory: [...byCategory.values()] } };
 }
@@ -164,6 +165,11 @@ function readAnnualSummary(db, year, options = {}) {
     incomeOf: month => earliest == null || month < earliest ? 0 : reportOf(month).income.receivedRaw });
   const wealth = annualWealth(db, history, year, end, accounts);
   const credit = annualCredit({ db, accounts, from, end, asOf, profiles, planConfig });
+  const workTrips = options.includeWorkTrips
+    ? require('./viagens.js').workTripBalance(db, {
+      from: intDate(window.from), to: intDate(dates.addDays(end, 1)),
+    }, planConfig)
+    : null;
   const byMonth = new Map(rows.map(row => [row.month, row]));
   return {
     year, asOf, through: end, coverage: { from, days: from ? dates.daysBetween(from, end) + 1 : null,
@@ -172,6 +178,7 @@ function readAnnualSummary(db, year, options = {}) {
     months: window.months.map(month => byMonth.get(month) ?? { month,
       ...annualResult([]), reason: month > end.slice(0, 7) ? 'year_in_progress' : 'no_history' }),
     result, expenses: annualExpenses(expenses, observed),
+    ...(options.includeWorkTrips ? { workTrips: workTrips?.hasActivity ? workTrips : null } : {}),
     budget: annualBudget(reports),
     payroll: annualPayroll({ doc: payslipDoc, year, end, asOf, indicators, reports, reportOf, earliest }),
     debt: { ...debt, cost: annualDebtCost(db, from, end, planConfig, contractsDoc), overdraftDays: credit.overdraftDays, overdraftReason: credit.overdraftReason },
@@ -182,8 +189,8 @@ function readAnnualSummary(db, year, options = {}) {
 }
 
 /** Consulta pública assíncrona. Um contexto pronto evita reler os snapshots do Actual.
- * @param {number} year @param {{asOf?: string, budgetContext?: {snapshots: Map<string, any>}|null}} options */
-async function fetchAnnualSummary(year, { asOf = dates.isoDateBRT(), budgetContext } = {}) {
+ * @param {number} year @param {{asOf?: string, budgetContext?: {snapshots: Map<string, any>}|null, includeWorkTrips?: boolean}} options */
+async function fetchAnnualSummary(year, { asOf = dates.isoDateBRT(), budgetContext, includeWorkTrips = false } = {}) {
   const { months, end } = yearWindow(year, asOf);
   const dbPath = findBudgetDbPath();
   let context = budgetContext;
@@ -194,7 +201,7 @@ async function fetchAnnualSummary(year, { asOf = dates.isoDateBRT(), budgetConte
   return new Promise((resolve, reject) => {
     const worker = new Worker(require.resolve('./resumo-anual-worker.js'), {
       // A thread de leitura não precisa repetir os preloads do processo chamador.
-      execArgv: [], workerData: { year, asOf, dbPath, snapshots: context?.snapshots },
+      execArgv: [], workerData: { year, asOf, dbPath, snapshots: context?.snapshots, includeWorkTrips },
     });
     worker.once('message', resolve);
     worker.once('error', reject);

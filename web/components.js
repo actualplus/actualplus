@@ -703,6 +703,40 @@
       + sign + text + '</div>';
   }
 
+  /** As células que entram em Acumulado e Média: as da janela (`from` em
+   * diante), sem os `null`. A Projeção exclui o mês em curso passando `from`;
+   * mês sem dado fica fora da soma e do divisor, nunca vira zero.
+   * @param {Array<number|null>|null|undefined} cells
+   * @param {number} [from]
+   * @returns {number[]} */
+  function gradeWindowVals(cells, from) {
+    var start = from || 0;
+    return /** @type {number[]} */ ((cells || []).slice(start).filter(function (v) { return v != null; }));
+  }
+
+  /** Soma do período em centavos inteiros. Quando algum mês da janela ficou de
+   * fora (ou há mais de um mês), o tooltip diz quantos meses entraram — a base
+   * Orçado costuma não ter o último. `N === 1` e janela inteira usa o tooltip
+   * default do valor, como a Média.
+   * @param {Array<number|null>} cells
+   * @param {string} kind
+   * @param {string} extraCls
+   * @param {number} [from]
+   * @returns {string} */
+  function gradeSumCell(cells, kind, extraCls, from) {
+    var start = from || 0;
+    var esperados = Math.max(0, (cells || []).length - start);
+    var vals = gradeWindowVals(cells, start);
+    if (!vals.length) return gradeCellHtml(null, kind, extraCls);
+    var sum = 0;
+    vals.forEach(function (v) { sum += v; });
+    var amount = Fmt.fmtSigned(sum, { plus: sum > 0 && (kind === 'signed' || kind === 'transfer' || kind === 'gap') });
+    var tip = vals.length > 1 || vals.length < esperados
+      ? message('grade.sum', 'soma de ' + vals.length + ' meses: ' + amount, { count: vals.length, amount: amount })
+      : null;
+    return gradeCellHtml(sum, kind, extraCls, tip);
+  }
+
   /** Célula da coluna Média: média das células da linha, com as mesmas regras
    * de sinal/cor da linha (passa pelo MESMO `gradeCellHtml`). `null` (mês sem
    * dado) fica fora da soma E do divisor — mês anterior ao início do orçamento
@@ -714,28 +748,44 @@
    * @param {string} kind
    * @param {string} extraCls
    * @param {number} [fixed] média já calculada, para as partes somarem a da linha de cima
+   * @param {number} [from]
    * @returns {string} */
-  function gradeAvgCell(cells, kind, extraCls, fixed) {
-    var vals = (cells || []).filter(function (v) { return v != null; });
+  function gradeAvgCell(cells, kind, extraCls, fixed, from) {
+    var start = from || 0;
+    var vals = gradeWindowVals(cells, start);
     if (!vals.length) return gradeCellHtml(null, kind, extraCls);
     var sum = 0;
     vals.forEach(function (v) { sum += v; });
-    var avg = fixed == null ? Math.round(sum / vals.length) : fixed;
+    var avg = fixed == null || start ? Math.round(sum / vals.length) : fixed;
     var tip = vals.length > 1
       ? message('grade.average', 'média de ' + vals.length + ' meses: ' + Fmt.fmtSigned(avg), { count: vals.length, amount: Fmt.fmtSigned(avg) })
       : null;
     return gradeCellHtml(avg, kind, extraCls, tip);
   }
 
-  /** @param {any} row @param {{label: string}|null} [avg] @returns {string} */
-  function gradeCells(row, avg) {
+  /** @param {any} row @param {{label: string}|null} [total]
+   * @param {{label: string}|null} [avg] @param {number} [from] @returns {string} */
+  function gradeCells(row, total, avg, from) {
     var kind = row.kind || 'plain';
     var tips = row.cellTips || [];
-    var html = (row.cells || []).map(function (v, i) {
+    var cells = /** @type {Array<number|null>} */ (row.cells || []);
+    var html = cells.map(function (v, i) {
       return gradeCellHtml(v, kind, row.cellCls || '', tips[i] == null ? null : tips[i]);
     }).join('');
+    var totalCls = ((row.cellCls || '') + ' grade-col-total').trim();
+    var avgCls = ((row.cellCls || '') + ' grade-col-avg').trim();
+    if (total && row.cells) {
+      if (row.noSum || row.noAverage) {
+        var balanceTip = row.noSum && !row.noAverage
+          ? message('grade.balanceSum', 'Somar saldos mês a mês contaria o mesmo dinheiro mais de uma vez.')
+          : null;
+        html += gradeCellHtml(null, kind, esc(totalCls), balanceTip);
+      } else {
+        html += gradeSumCell(cells, kind, esc(totalCls), from);
+      }
+    }
     if (avg && row.cells) html += gradeAvgCell(row.noAverage ? [] : row.cells, kind,
-      row.cellCls || '', row.avg);
+      esc(avgCls), row.avg, from);
     return html;
   }
 
@@ -772,13 +822,15 @@
    * `grade-grp`/`grade-row buck` (bucket level) or `grade-subgrp`/`grade-row
    * grade-sub` (group level) classes — needed by the Receita block, whose
    * head row is styled `grade-row--bold grade-row--income` inside a
-   * `grade-income` container rather than the generic bucket look. `avg`
-   * (opt-in) anexa a célula de média ao fim de cada linha que tem células.
-   * `dobra` (opt-in) faz o aparelho lembrar cada grupo aberto ou fechado, com a
+   * `grade-income` container rather than the generic bucket look. `total`/`avg`
+   * (opt-in) anexam as colunas Acumulado e Média ao fim de cada linha que tem
+   * células. `dobra` (opt-in) faz o aparelho lembrar cada grupo aberto ou fechado, com a
    * chave `<prefix>.<row.key>`; `abertos` diz quais nascem abertos sem escolha salva.
-   * @param {any} row @param {{label: string}|null} [avg]
-   * @param {{prefix: string, abertos: Record<string, boolean>}|null} [dobra] @returns {string} */
-  function gradeRowHtml(row, avg, dobra) {
+   * @param {any} row @param {{label: string}|null} [total]
+   * @param {{label: string}|null} [avg]
+   * @param {{prefix: string, abertos: Record<string, boolean>}|null} [dobra]
+   * @param {number} [from] @returns {string} */
+  function gradeRowHtml(row, total, avg, dobra, from) {
     if (row.type === 'section') {
       // O texto vai num span porque a CÉLULA não pode ser a coluna fixa: ela
       // ocupa `grid-column: 1 / -1`, então fixá-la em `left:0` não a moveria —
@@ -816,43 +868,56 @@
         + '<svg class="chev" aria-hidden="true"><use href="#chev-icon"/></svg>'
         + '<span class="trunc">' + esc(row.label)
         + (row.payslip ? ' ' + payslipBadge() : '') + '</span></button></div>'
-        + gradeCells(row, avg) + '</div>';
+        + gradeCells(row, total, avg, from) + '</div>';
       // Closure, não `.map(gradeRowHtml)`: o map passaria o índice do array
       // como `avg`, e a linha 2 em diante ganharia coluna de média à toa.
       // Bucket vira `rowgroup`; o subgrupo é transparente (`presentation`),
       // porque um rowgroup dentro de outro seria estrutura inválida.
       return '<div class="' + container + '" role="' + (isBucket ? 'rowgroup' : 'presentation') + '"'
         + ' data-grp="' + esc(row.key) + '"' + (dobra ? ' data-dobra-container' : '') + '>'
-        + head + (row.children || []).map(function (c) { return gradeRowHtml(c, avg, dobra); }).join('') + '</div>';
+        + head + (/** @type {object[]} */ (row.children || [])).map(function (c) { return gradeRowHtml(c, total, avg, dobra, from); }).join('') + '</div>';
     }
     return '<div class="' + (row.rowCls ? row.rowCls : 'grade-row')
       + (row.payslip ? ' grade-row--payroll' : '') + '" role="row">'
-      + gradeLabelHtml(row) + gradeCells(row, avg) + '</div>';
+      + gradeLabelHtml(row) + gradeCells(row, total, avg, from) + '</div>';
+  }
+
+  /** Cabeçalho de coluna, com a nota opcional na segunda linha.
+   * @param {string} label @param {string|null|undefined} note
+   * @param {string} [cls] @returns {string} */
+  function gradeThHtml(label, note, cls) {
+    return '<div class="grade-th' + (cls ? ' ' + cls : '') + '" role="columnheader">' + esc(label)
+      + (note ? ' <span class="grade-th-note">' + esc(note) + '</span>' : '') + '</div>';
   }
 
   /** Grade mês a mês. `labelVar` é a custom property que dimensiona a coluna de
    * rótulo (`--grade-lbl`); o track precisa acompanhá-la, senão o nome é
-   * pintado por cima da primeira coluna de valores. `avg` (opt-in) acrescenta
-   * a coluna final de média — sem ele a saída é a de sempre.
+   * pintado por cima da primeira coluna de valores. `total` e `avg` (opt-in)
+   * acrescentam Acumulado e Média ao fim, nesta ordem — sem eles a saída é a
+   * de sempre. `from` (opt-in) é o índice do primeiro mês que entra nas duas:
+   * a Projeção deixa o mês em curso fora; o padrão soma tudo.
    * @param {{columns: string[], labelHead: string, labelVar: string, rows: any[],
-   *   avg?: {label: string}, dobra?: {prefix: string, abertos: Record<string, boolean>},
+   *   total?: {label: string, note?: string}, avg?: {label: string, note?: string},
+   *   from?: number, dobra?: {prefix: string, abertos: Record<string, boolean>},
    *   columnNotes?: Record<number, string>}} spec  `columnNotes`: segunda linha do
    *   cabeçalho, por índice de coluna
    * @returns {string} */
   function gradeTable(spec) {
     var cols = spec.columns || [];
+    var total = spec.total || null;
     var avg = spec.avg || null;
+    var from = spec.from || 0;
     var dobra = spec.dobra || null;
     var notes = spec.columnNotes || {};
-    var hdr = cols.map(function (c, i) {
-      return '<div class="grade-th" role="columnheader">' + esc(c)
-        + (notes[i] ? ' <span class="grade-th-note">' + esc(notes[i]) + '</span>' : '') + '</div>';
-    }).join('') + (avg ? '<div class="grade-th" role="columnheader">' + esc(avg.label) + '</div>' : '');
+    var hdr = cols.map(function (c, i) { return gradeThHtml(c, notes[i] || null); }).join('')
+      + (total ? gradeThHtml(total.label, total.note, 'grade-col-total') : '')
+      + (avg ? gradeThHtml(avg.label, avg.note, 'grade-col-avg') : '');
+    var extra = (total ? 1 : 0) + (avg ? 1 : 0);
     return '<div class="grade" role="table" style="grid-template-columns: var(' + spec.labelVar
-      + ') repeat(' + (cols.length + (avg ? 1 : 0)) + ', minmax(66px, auto))">'
+      + ') repeat(' + (cols.length + extra) + ', minmax(56px, auto))">'
       + '<div class="grade-row grade-row--hdr" role="row"><div class="grade-lbl" role="columnheader">'
       + esc(spec.labelHead) + ' · R$</div>' + hdr + '</div>'
-      + (spec.rows || []).map(function (r) { return gradeRowHtml(r, avg, dobra); }).join('')
+      + (spec.rows || []).map(function (r) { return gradeRowHtml(r, total, avg, dobra, from); }).join('')
       + '</div>';
   }
 

@@ -22,7 +22,7 @@ O Actual+ roda ao lado do seu Actual Budget. Traz os lançamentos dos bancos, co
 - **Projeção:** saldo dia a dia dos próximos 60 dias e do mês em curso mais 12 meses, com simulação de compras e de quitação de dívidas.
 - **Agendamentos, cartões e dívidas:** o que vence, o que atrasou, faturas, parcelas, juros e saldo devedor.
 - **Holerite e imposto de renda:** lê o holerite, confere com o depósito e estima o IRPF do ano.
-- **Avisos:** notificações no celular e relatórios por e-mail, do resumo do dia ao fechamento do mês.
+- **Avisos:** notificações no celular e relatórios por e-mail, do resumo do dia à revisão do ano.
 - **App no celular:** instala pelo navegador no iPhone e no Android e abre sem internet com os últimos dados.
 - **IA opcional:** sugere categorias e escreve a leitura da semana e do mês. Funciona com Anthropic, OpenAI, DeepSeek ou um modelo local.
 - **Claude e ChatGPT:** um conector [MCP](MCP.md), somente leitura, responde perguntas sobre o seu orçamento.
@@ -53,6 +53,10 @@ No navegador:
 | Transações | Relatórios |
 |:----------:|:----------:|
 | ![Transações](assets/screenshots/transacoes.png) | ![Relatórios](assets/screenshots/relatorios.png) |
+
+Em **Relatórios**, o quadro **Orçado vs Realizado** compara o gasto nas categorias com o orçado. Os descontos do holerite ficam fora dessa comparação porque não têm valor orçado.
+
+Na tabela mês a mês de **Relatórios** e da **Projeção**, as colunas **Acumulado** e **Média** mostram a soma e a média do período; na Projeção, só os 12 meses seguintes ao mês em curso. Linhas de saldo ficam com "—" no Acumulado para não contar o mesmo dinheiro várias vezes.
 
 | Insights | Mercado | Automação de importação |
 |:--------:|:-------:|:-----------------------:|
@@ -85,6 +89,7 @@ Pushover, e-mail, ambos ou desligado.
 | Executivo mensal | 1º dia útil do mês, à noite | Leitura do mês, receita, despesa, resultado, patrimônio, aportes, saldos de fechamento, pilares em uma linha, pagamentos recorrentes e saldo de viagens a trabalho quando houver movimento e ambas as categorias estiverem configuradas |
 | Plano Consciente | 1º dia útil do mês, à noite | Os quatro pilares do mês fechado e o histórico |
 | Orçado vs Realizado | 1º dia útil do mês, à noite | Despesa contra o orçado do mês, receita por fonte, pilares e categorias com os maiores desvios |
+| Revisão anual | 2º dia útil do ano, à noite | Balanço do ano fechado, com despesas, dívidas e viagens a trabalho |
 | Orçamento e projeção | 1º dia útil do mês, à noite | Margem projetada dos próximos 12 meses, orçamento do mês comparado ao gasto habitual por grupo e as maiores divergências entre orçado e projetado |
 
 | Agenda do dia | Resumo diário |
@@ -123,7 +128,7 @@ curl -fLO https://github.com/actualplus/actualplus/releases/latest/download/comp
 docker compose -f compose.completo.yaml up -d
 ```
 
-1. Abra o Actual Budget em `http://localhost:5006`, defina a senha dele e crie o orçamento com as contas que vai usar — incluindo uma de reserva e uma de investimento — e com uma categoria de reserva e uma de investimento.
+1. Abra o Actual Budget em `http://localhost:5006`, defina a senha dele e crie o orçamento com as contas que vai usar. As contas e categorias de reserva e de investimento são opcionais.
 2. Veja a senha inicial do Actual+ no log. O container leva alguns segundos para iniciar; se ainda não aparecer nada, repita o comando:
 
    ```bash
@@ -160,17 +165,19 @@ docker compose up -d
 docker compose logs actualplus | grep "Primeiro acesso"
 ```
 
-A última linha mostra a senha inicial; se ainda não aparecer, aguarde alguns segundos e rode-a de novo. Crie a senha e o orçamento do Actual Budget, com as contas que vai usar e as categorias de reserva e investimento, antes de abrir o Actual+. Na configuração inicial, o servidor é `http://actual:5006`.
+A última linha mostra a senha inicial; se ainda não aparecer, aguarde alguns segundos e rode-a de novo. Crie a senha e o orçamento do Actual Budget, com as contas que vai usar, antes de abrir o Actual+. Na configuração inicial, o servidor é `http://actual:5006`.
 
 ### Configuração inicial
 
-O orçamento escolhido precisa ter contas abertas e as categorias de reserva e de investimento. Crie no Actual Budget as contas que vai usar, incluindo uma conta de reserva e uma de investimento, e as duas categorias se ainda não existirem: o orçamento novo só traz as categorias padrão em inglês (`Food`, `General`, `Bills`, `Bills (Flexible)`, `Savings`, `Income` e `Starting Balances`), e `Savings` pode ser a de reserva. O assistente não cria contas nem categorias.
+O orçamento escolhido precisa ter pelo menos uma conta aberta. Reserva e investimento são opcionais. Para cada um que usar, escolha uma conta e uma categoria que já existam no Actual Budget.
 
-1. Informe o endereço e a senha do Actual Budget e clique em **Buscar orçamentos**.
-2. Escolha o orçamento, diga o que é cada conta (corrente, cartão, reserva, investimento, empréstimo, patrimônio, FGTS ou previdência) e escolha uma conta de reserva, uma de investimento e as categorias de cada uma. Use "Não incluir" para deixar uma conta fora.
-3. Salve. A sincronização automática roda nos horários agendados; para carregar o orçamento agora, clique em **Sincronizar agora** na tela final. Abra o **Dashboard** depois que a primeira sincronização terminar.
+1. Informe o endereço e a senha do Actual Budget e clique em **Buscar orçamentos**. Para endereços internos do Docker, o assistente sugere um endereço editável para o navegador.
+2. Escolha o orçamento e o papel de cada conta. Use **Não incluir** para deixar uma conta fora.
+3. Salve e abra o **Dashboard**. Ele mostra que os dados estão sendo preparados durante o primeiro download e se atualiza quando o orçamento estiver pronto.
 
-O resto é opcional e fica na página **Configuração**: credenciais da API da Pluggy (para conferir os saldos com o banco), e-mail, notificações, IA, metas e o conector para Claude e ChatGPT. Lá também fica **Endereço do Actual Budget no navegador** (em **Avançado**), destino do botão **Abrir Actual Budget**: se o botão não abrir o Actual Budget no navegador, ponha o endereço que você usa para abri-lo, como `http://localhost:5006`. `http://actual:5006` e `http://host.docker.internal:5006` servem ao Actual+ dentro do Docker, não ao navegador.
+Pilares sem conta aparecem como **Não configurado**. Você pode adicioná-los pela aba **Contas** da **Configuração**. O **Endereço do Actual Budget no navegador**, destino do botão **Abrir Actual Budget**, também pode ser editado na **Configuração**, aba **Conexões**, em **Avançado**. Use o endereço que você abre no navegador, como `http://localhost:5006`. As URLs `http://actual:5006` e `http://host.docker.internal:5006` são para a conexão do Actual+ no Docker.
+
+Credenciais da API da Pluggy, e-mail, notificações, IA, metas e o conector para Claude e ChatGPT também são opcionais.
 
 ### Conectar os bancos
 

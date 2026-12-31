@@ -129,6 +129,12 @@ da semana, conciliação e regras de importação ainda têm critério próprio
 - **A janela da Projeção é o mês em curso mais os 12 meses completos seguintes** (`PAGE_WINDOW`).
   Grade, gráficos e caixa acumulado mostram os 13; totais, médias e comparações somam só os 12
   completos e dizem o período.
+- **A tabela mês a mês termina em Acumulado e Média nas duas páginas.** Acumulado soma os meses
+  da janela em centavos, com o sinal e a cor da linha; Média divide pelos meses com dado. Mês
+  sem dado fica fora dos dois, e o tooltip do Acumulado diz quantos meses entraram. Linhas de
+  saldo (Caixa no fechamento e, no Envelope, Capacidade, Saldo trazido, Saldo final, A orçar e
+  Gap de cobertura) mostram "—" no Acumulado para não contar o mesmo dinheiro várias vezes; a
+  Média delas segue como em Relatórios.
 - **Ano civil** (`GET /api/forecast/ano`, `actual/ano-civil.js`): o ano do primeiro mês somado pela
   Projeção, de janeiro a dezembro, na base de caixa: receita e despesa que passam pela conta. Mês
   fechado é o realizado de caixa (o mesmo de `comparar_orcado_previsto_realizado`); o mês em curso e

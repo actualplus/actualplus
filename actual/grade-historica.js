@@ -24,7 +24,7 @@
 
 const { sortByLabel } = require('../web/transacoes-model.js');
 const {
-  receitaDoMes, fontesDaFolha, gruposDeDescontos, linhaDeInvestimentos,
+  receitaDoMes, fontesDaFolha, gruposDeDescontos, investimentoDoMes, linhaDeInvestimentos,
   partesDeTransferencias,
 } = require('./grade-folha.js');
 
@@ -142,7 +142,7 @@ function _temDado(report, cashChange) {
     report.hiddenExpenses,
     report.expenses?.uncategorized,
     report.unplanned?.uncategorized?.total,
-    report.investimento?.spent,
+    investimentoDoMes(report),
     report.investimento?.budgeted,
     report.reserva?.spent,
     report.reserva?.budgeted,
@@ -245,7 +245,7 @@ function _fluxoDoMes(m, vivo, envelope) {
   const r = m.report;
   const receita = receitaDoMes(r);
   const despesa = r.expenses?.total || 0;
-  const aportes = (r.investimento?.spent || 0) + (r.reserva?.spent || 0);
+  const aportes = investimentoDoMes(r) + (r.reserva?.spent || 0);
   const destinado = despesa + aportes;
   const orcadoDespesa = (r.fixos?.budgeted || 0) + (r.guiltFree?.budgeted || 0)
     + (r.other?.budgeted || 0) + (r.investimento?.budgeted || 0)

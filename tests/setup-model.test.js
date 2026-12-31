@@ -25,7 +25,7 @@ test('setup localizado persiste sugestão só no primeiro acesso e preserva dado
     assert.equal(doc.contas[0].rotulo, 'Economias');
     assert.equal(model.summaryRows(state)[1].value, 'Orçamento sintético');
     assert.equal(model.summaryRows(state)[1].label, context.t('setup:summary.budget'));
-    assert.deepEqual(model.contasSoft({ contas: [] }), ['account', 'savings', 'investment'].map(key => context.t('setup:missing.' + key)));
+    assert.deepEqual(model.contasSoft({ contas: [] }), [context.t('setup:missing.account')]);
     payload.localization.firstAccess = false;
     assert.equal(model.buildDoc(payload, state, KEEP).localization, undefined, 'recuperação sem idioma explícito mantém compatibilidade');
     payload.values.localization = { locale: 'pt-BR' };
@@ -36,7 +36,7 @@ test('setup localizado persiste sugestão só no primeiro acesso e preserva dado
 test('initialState: arquivo ausente vira estado vazio', () => {
   const s = M.initialState({ values: {}, setupNeeded: true });
   assert.deepEqual(s, {
-    serverUrl: '', password: '', apiKey: '', budgetId: '', budgetName: '',
+    serverUrl: '', publicUrl: '', password: '', apiKey: '', budgetId: '', budgetName: '',
     investimento: '', reserva: '', contas: [], locale: 'pt-BR', initialLocale: 'pt-BR',
   });
 });
@@ -229,11 +229,11 @@ test('catalogOptions: catálogo vira listas de nomes para datalist', () => {
 
 test('contasSoft lista o que falta para o validador passar', () => {
   assert.deepEqual(M.contasSoft({ contas: [] }),
-    ['ao menos uma conta', 'uma conta de reserva', 'uma conta de investimento']);
+    ['ao menos uma conta']);
   assert.deepEqual(M.contasSoft({ contas: [{ papel: 'reserva' }, { papel: 'investimento' }] }), []);
 });
 
-test('contasSoft exige exatamente uma conta de reserva e uma de investimento', () => {
+test('contasSoft recusa contas duplicadas de reserva e de investimento', () => {
   const duasReservas = M.contasProblemas({
     contas: [{ papel: 'reserva' }, { papel: 'reserva' }, { papel: 'investimento' }],
   });
@@ -252,7 +252,7 @@ test('contasSoft exige exatamente uma conta de reserva e uma de investimento', (
 
 test('summaryRows resume o que será gravado', () => {
   const rows = M.summaryRows({ serverUrl: 'https://t.local', budgetName: 'Casa', budgetId: '',
-    contas: [{ id: 'a' }, { id: 'b' }], investimento: 'Inv', reserva: 'Eco' });
+    contas: [{ id: 'a', papel: 'investimento' }, { id: 'b', papel: 'reserva' }], investimento: 'Inv', reserva: 'Eco' });
   assert.deepEqual(rows.map(r => [r.label, r.value]), [
     ['Servidor', 'https://t.local'],
     ['Orçamento', 'Casa'],
@@ -286,7 +286,8 @@ test('contas obtidas por ID preservam rótulo histórico e distinguem nomes repe
 test('initialState/buildDoc: categoria como referência {id, rotulo, tipo} exibe o rótulo e é preservada', () => {
   const inv = { id: 'c-inv', rotulo: 'Investimentos', tipo: 'categoria' };
   const res = { id: 'g-res', rotulo: 'Reserva', tipo: 'grupo' };
-  const payload = { values: { categorias: { investimento: inv, reserva: res } } };
+  const payload = { values: { categorias: { investimento: inv, reserva: res },
+    contas: [{ papel: 'investimento' }, { papel: 'reserva' }] } };
   const s = M.initialState(payload);
   assert.equal(s.investimento, 'Investimentos');
   assert.equal(s.reserva, 'Reserva');
@@ -322,10 +323,38 @@ test('categoryProblem: referência salva que sumiu do orçamento é sinalizada',
 
 test('buildDoc: referência com ID morto cede ao nome vivo escolhido', () => {
   const morta = { id: 'zz', rotulo: 'Investimentos', tipo: 'categoria' };
-  const payload = { values: { categorias: { investimento: morta, reserva: '' } } };
+  const payload = { values: { categorias: { investimento: morta, reserva: '' },
+    contas: [{ papel: 'investimento' }] } };
   const state = M.initialState(payload);
   assert.equal(M.categoryProblem(morta, state.investimento, CATALOGO), '');
   assert.equal(M.buildDoc(payload, state, KEEP, CATALOGO).categorias.investimento, 'Investimentos');
   assert.deepEqual(M.buildDoc(payload, state, KEEP).categorias.investimento, morta,
     'sem catálogo não há como saber que o ID morreu');
+});
+
+for (const roles of [['reserva'], ['investimento'], []]) {
+  test(`assistente com papéis opcionais: ${roles.join(', ') || 'só corrente e cartão'}`, () => {
+    const state = M.initialState({ values: { actual: { serverUrl: 'http://actual:5006' } } });
+    state.contas = ['corrente', 'cartao', ...roles].map(papel => ({ id: papel, rotulo: papel, papel }));
+    state.password = 'senha';
+    state.budgetId = 'casa';
+    assert.equal(M.categoriesFilled(state), roles.length === 0);
+    for (const role of roles) state[role] = role;
+    assert.equal(M.categoriesFilled(state), true);
+    const document = M.buildDoc({}, state, KEEP);
+    assert.deepEqual(Object.keys(document.categorias), roles);
+    assert.deepEqual(require('../config/config-schema.js').validateParameters(document), []);
+  });
+}
+
+test('endereço de navegador recusa aliases internos e sugere endereço editável', () => {
+  for (const host of ['actual', 'host.docker.internal']) {
+    const server = `http://${host}:5006/`;
+    assert.equal(M.browserUrl(server), '');
+    assert.equal(M.browserUrlSuggestion(server, '192.168.1.10'), 'http://192.168.1.10:5006/');
+  }
+  assert.equal(M.browserUrl('javascript:alert(1)'), '');
+  const publicUrl = 'https://orcamento.example.test/';
+  const state = M.initialState({ values: { actual: { publicUrl } } });
+  assert.equal(M.buildDoc({}, state, KEEP).actual.publicUrl, publicUrl);
 });

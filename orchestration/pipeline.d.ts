@@ -20,6 +20,7 @@ export function sendBig4ReportEmail(): Promise<void>;
 export function sendMonthlySpendingReportEmail(): Promise<void>;
 export function runMonthlySpendingReport(): Promise<void>;
 export function runBig4Report(): Promise<void>;
+export function runAnnualReview(): Promise<void>;
 export function runBackupOnly(): Promise<void>;
 export function _registrarImportacaoManual(transacoes: any[], gatilho: string): void;
 export function runPluggyImportOnly(): Promise<void>;

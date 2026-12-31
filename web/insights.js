@@ -660,11 +660,12 @@ function _debtMethodHtml(payload) {
 /** @param {any} payload @returns {string} */
 function _debtReserveBody(payload) {
   var view = Model.buildDebtReserveView(payload, _debtSim);
+  var note = view.reserveMissing ? '<p class="dtable-note text-note ins-note">'
+    + esc(payload.reserveNotConfigured ? Locale.t('pillars.notConfigured') : t('card.debt.reserveMissing'))
+    + ' <a href="/configuracao?aba=contas">' + esc(t('card.debt.reserveLink')) + '</a></p>' : '';
   if (view.empty) {
-    return emptyState(t('card.debt.empty'));
+    return emptyState(t('card.debt.empty')) + (payload.reserveNotConfigured ? note : '');
   }
-  var note = view.reserveMissing ? '<p class="dtable-note text-note ins-note">' + esc(t('card.debt.reserveMissing'))
-    + ' <a href="/configuracao">' + esc(t('card.debt.reserveLink')) + '</a></p>' : '';
   return '<p class="ins-sub ins-dr-intro">' + esc(t('card.debt.intro')) + '</p>'
     + '<div class="ins-dr-ladder" data-dr-ladder>' + _debtStepsHtml(view) + '</div>' + note
     + '<details class="ins-disc ins-dr-sim" data-dr-sim data-dobra="insights.reserva-divida.simulador"'

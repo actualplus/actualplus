@@ -35,9 +35,9 @@ const MESES = [
 ];
 
 /** Markup de produção do card. */
-function cardHtml() {
+function cardHtml(meses = MESES) {
   const { api, host } = loadRelatorios();
-  api.renderOrcadoRealizado(MESES);
+  api.renderOrcadoRealizado(meses);
   return host.innerHTML;
 }
 
@@ -118,6 +118,34 @@ test('RELATÓRIOS · Orçado vs Realizado: a coluna Mês nunca colapsa', async t
     assert.ok(medida.somaTracks <= medida.linha + 1,
       `@${viewport}px/sidebar ${sidebar}: os tracks somam ${medida.somaTracks}px numa linha de `
       + `${medida.linha}px — a última coluna é cortada pela borda do card`);
+    await page.close();
+  }
+});
+
+test('RELATÓRIOS · Orçado vs Realizado com folha e vazio em 390 e 1440 px', async t => {
+  const browser = await launchShared(chromium, chromiumLaunchOptions());
+  t.after(() => browser.close());
+  const meses = [{ label: 'Fev/26', fixedBudgeted: 1000000, fixedSpent: 1100000,
+    fixedBudgetSpent: 950000, guiltFreeBudgeted: 0, guiltFreeSpent: 0, otherSpent: 0 }, ...MESES];
+  for (const [width, sidebar] of [[390, 0], [1440, 220]]) {
+    const page = await browser.newPage({ viewport: { width, height: 900 } });
+    await montar(page, { sidebar, html: cardHtml(meses) });
+    const row = page.locator('.dtable-row').first();
+    const delta = row.locator('.val-pos');
+    assert.ok(await delta.isVisible());
+    assert.match(await delta.getAttribute('aria-label'), /500,00 abaixo do orçado/);
+    assert.match(await row.locator('.num').nth(1).getAttribute('data-tooltip'), /9\.500,00/);
+    const title = page.locator('.rpt-title');
+    assert.match(await title.getAttribute('data-tooltip'), /descontos do holerite ficam fora/);
+    await assertNoOverflow(page, { label: `Orçado vs Realizado com folha @${width}px` });
+    if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/orcado-cheio-${width}.png` });
+
+    await montar(page, { sidebar, html: cardHtml([]) });
+    assert.equal(await page.locator('.dtable-row').count(), 0);
+    assert.ok(await page.getByText('Sem dados neste período.').isVisible());
+    assert.doesNotMatch(await title.getAttribute('data-tooltip'), /descontos do holerite/);
+    await assertNoOverflow(page, { label: `Orçado vs Realizado vazio @${width}px` });
+    if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/orcado-vazio-${width}.png` });
     await page.close();
   }
 });

@@ -60,6 +60,7 @@ test('--dry-run com cada opção de força/importação e daemon vivo não enfil
     '--force-weekly-email',
     '--force-big4-email',
     '--force-monthly-spending',
+    '--force-annual-review-email',
     '--monthly-email-of=2026-01',
   ];
   const cacheDir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'actualplus-dry-run-'));

@@ -436,8 +436,10 @@ function _averageFixed(now) {
 async function _reserve(now) {
   const { computeReserveHealth, fetchAvgMonthlySpending } = require('./insights.js');
   const { aporteAccountNames } = require('./accounts.js');
+  const savingsAccountName = aporteAccountNames().savingsName;
+  if (!savingsAccountName) return null;
   const health = await computeReserveHealth({
-    savingsAccountName: aporteAccountNames().savingsName,
+    savingsAccountName,
     avgSpending: fetchAvgMonthlySpending(config.limits.avgSpendingMonths),
     reserveTargetMonths: config.actualBudget.reserveTargetMonths,
   });
@@ -455,13 +457,14 @@ async function _reserve(now) {
 async function fetchDebtOrReserve(now = new Date()) {
   const window = dates.rollingWindow(now, 1);
   const reserve = await _reserve(now);
-  const reserveYield = _reserveYield();
+  const reserveYield = config.actualBudget.savingsAccountName ? _reserveYield() : null;
   const { overdraft, loans } = withDb(db => ({ overdraft: _overdrafts(db, now), loans: _loans(db, now) }));
   const revolving = _revolving(now);
   const { emergencyRate } = overdraft;
   return {
     asOf: window.asOf, nextRefreshAt: window.nextRefreshAt,
     reserve, reserveYield, emergencyRate, incomeTax: RESERVE_INCOME_TAX,
+    ...(!config.actualBudget.savingsAccountName ? { reserveNotConfigured: true } : {}),
     averageMonths: config.limits.avgSpendingMonths, rateWindowMonths: RATE_WINDOW_MONTHS,
     ...buildDestinationLadder({ overdrafts: overdraft.items, revolving, loans, reserve, reserveYield, emergencyRate }),
   };

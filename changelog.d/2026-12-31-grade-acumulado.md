@@ -1,0 +1,4 @@
+- Relatórios: a tabela mês a mês mostra Acumulado e Média do período; linhas de saldo ficam com "—" no Acumulado.
+- Projeção: a tabela mês a mês mostra Acumulado e Média dos 12 meses seguintes ao mês em curso, nas duas bases e com cenário; linhas de saldo ficam com "—" no Acumulado.
+- Relatórios e Projeção: Acumulado e Média formam um bloco separado dos meses; a Projeção cabe em 1440 px sem rolagem horizontal com valores de até cinco dígitos por mês.
+- Relatórios: em 1440 px com a sidebar aberta os nomes das linhas de grupo aparecem inteiros, e a tabela continua sem rolagem horizontal.

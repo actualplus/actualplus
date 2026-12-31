@@ -15,13 +15,13 @@ const PT = createLocaleContext('pt-BR');
  * @typedef {{heading:string, scope?:string, rows?:string[][], columns?:string[], lines?:string[],
  * intro?:string[], note?:string, html?:string, before?:string, statuses?:string[],
  * chartRows?:boolean, resultColumn?:number, cellColors?:(string|null)[][],
- * boldRows?:number[], indentRows?:number[]}} AnnualSection
+ * link?:{path:string,label:string}, boldRows?:number[], indentRows?:number[]}} AnnualSection
  */
 const nbsp = text => text.replaceAll(' ', '\u00a0');
 const coveredMonths = summary => summary.months.filter(item => item.result != null);
 
-function helpers(theme, context) {
-  const r = createRenderers(theme, { context });
+function helpers(theme, context, publicUrl = '') {
+  const r = createRenderers(theme, { context, publicUrl });
   const t = (key, values = {}) => context.t(key.includes(':') ? key : 'annualReview:' + key, values);
   const amount = value => value == null ? '—' : nbsp(r.formatters.fmtPlain(value));
   const signed = value => (value > 0 ? '+' : '') + amount(value);
@@ -46,7 +46,8 @@ function helpers(theme, context) {
     if (value === 'payroll_deductions') return t('executive:destino.payslip');
     return value;
   };
-  return { r, t, amount, signed, decimal, decimalMax, pct, signedPct, month, name };
+  const link = (key, path, values = {}) => publicUrl ? { path, label: t('links.' + key, values) } : undefined;
+  return { r, t, amount, signed, decimal, decimalMax, pct, signedPct, month, name, link };
 }
 
 function resultHeading(result, t) {
@@ -192,34 +193,45 @@ function tableHtml(section, r) {
   return `<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-size:11px"><tr>${header}</tr>${body}</table>`;
 }
 
+function workTripSections(trips, { t, amount, signed }) {
+  if (!trips?.hasActivity) return [];
+  return [{ heading: t('executive:workTrips.title'), rows: [
+    [t('executive:workTrips.allowance'), amount(trips.allowance)],
+    [t('executive:workTrips.reimbursement'), amount(trips.reimbursement)],
+    [t('executive:workTrips.expense'), amount(trips.grossExpense)],
+    [t('workTripBalance'), signed(trips.balance)],
+  ] }];
+}
+
 /** @param {AnnualSection} section @param {ReturnType<typeof createRenderers>} r */
 function renderSection(section, r) {
   if (section.html) return section.html;
   const paragraphs = lines => (lines ?? []).map(line =>
     `<p style="margin:0 0 6px;color:${r.theme.text.primary};font-size:14px;line-height:1.5">${esc(line)}</p>`).join('');
   const note = section.note ? `<p style="color:${r.theme.text.muted};margin:8px 0 0;font-size:12px">${esc(section.note)}</p>` : '';
-  return r.sectionCard({ title: section.heading, scope: section.scope,
+  return r.sectionCard({ title: section.heading, scope: section.scope, link: section.link,
     content: paragraphs(section.intro) + (section.before ?? '') + tableHtml(section, r) + paragraphs(section.lines) + note });
 }
 
-/** @param {AnnualSection} section */
-function textSection(section) {
+/** @param {AnnualSection} section @param {string} publicUrl */
+function textSection(section, publicUrl) {
   return { heading: section.heading, lines: [
     ...(section.scope ? [section.scope] : []),
     ...(section.intro ?? []),
     ...(section.columns ? [section.columns.join(' · ')] : []),
     ...(section.rows ?? []).map(row => row.join(' · ')), ...(section.lines ?? []),
     ...(section.note ? [section.note] : []),
+    ...(section.link ? [`${section.link.label}: ${publicUrl}${section.link.path}`] : []),
   ] };
 }
 
 /**
  * @param {AnnualSummary} summary
  * @param {ReturnType<typeof getTheme>} [theme]
- * @param {{context?: typeof PT, reading?: string|null, previous?: AnnualSummary|null}} [options]
+ * @param {{context?: typeof PT, reading?: string|null, previous?: AnnualSummary|null, publicUrl?: string}} [options]
  */
-function buildAnnualReviewDocument(summary, theme = getTheme(), { context = PT, reading = null, previous = null } = {}) {
-  const m = helpers(theme, context);
+function buildAnnualReviewDocument(summary, theme = getTheme(), { context = PT, reading = null, previous = null, publicUrl = '' } = {}) {
+  const m = helpers(theme, context, publicUrl);
   const { r, t, month, amount, signed } = m;
   const { year, coverage, through, result } = summary;
   const reportName = t('title');
@@ -238,7 +250,8 @@ function buildAnnualReviewDocument(summary, theme = getTheme(), { context = PT, 
       { heading: t('reading'), lines: [narrative], html: r.renderReading(t('reading'), narrative) },
       incomeSection(summary, m), monthSection(summary, m),
     ]),
-    ...payrollSections(summary, m), ...expenseSections(summary, m), ...closingSections(summary, m),
+    ...payrollSections(summary, m), ...expenseSections(summary, m),
+    ...workTripSections(summary.workTrips, m), ...closingSections(summary, m),
   ];
   if (result.result != null && previous?.year === year - 1 && previous.result.result != null) {
     sections.push({ heading: t('previous', { year: previous.year }), rows: [
@@ -247,15 +260,19 @@ function buildAnnualReviewDocument(summary, theme = getTheme(), { context = PT, 
     ] });
   }
   const priorities = nextNumbers(summary, m);
-  if (priorities.length) sections.push({ heading: t('next', { year: year + 1 }), lines: priorities });
+  if (priorities.length) sections.push({ heading: t('next', { year: year + 1 }), lines: priorities,
+    link: m.link('forecast', '/forecast') });
+  const reportLink = m.link('report', `/relatorios?month=${year}-12`, { year });
   const note = t('footer');
   const html = r.renderEmailWrapper({ title, preheader, lang: context.locale, blocks: [
     r.renderCompactHeader({ reportName, period }),
     ...sections.map(section => renderSection(section, r)),
+    r.renderLinks(reportLink ? [reportLink] : []),
     r.renderFooter({ extraNote: note }),
   ] });
   const text = [title, preheader, coverage.endReason ? period : '',
-    ...sections.map(textSection).map(section => [section.heading, ...section.lines].filter(Boolean).join('\n')),
+    ...sections.map(section => textSection(section, publicUrl)).map(section => [section.heading, ...section.lines].filter(Boolean).join('\n')),
+    reportLink && `${reportLink.label}: ${publicUrl}${reportLink.path}`,
     note,
   ].filter(Boolean).join('\n\n');
   return createEmailDocument({ subject: title, preheader, html, text });

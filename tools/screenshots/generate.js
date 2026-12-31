@@ -408,6 +408,7 @@ function createFakeServer(fixtureSet = fixtures, transform = v => v, locale = 'p
     // API endpoints
     const hit = routes && _routeHit(routes, req.url);
     if (hit) return _json(res, 200, hit);
+    if (url === '/api/dashboard/preparacao') return _json(res, 200, { ok: true, preparing: false });
     if (url === '/api/dashboard') {
       const future = fixtureSet.futureMonths[new URLSearchParams(req.url.split('?')[1] || '').get('month')];
       return _json(res, 200, future ? future.dashboard : dashData);

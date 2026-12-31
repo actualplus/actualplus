@@ -199,13 +199,13 @@ test('e-mail de relatório registra a publicação no dia e deduplica reenvio', 
 test('todos os relatórios publicados têm chave, título e destino internos', async () => {
   const history = tempHistory();
   const { pipeline } = await run({ ctx: ctxBase(), history });
-  for (const id of ['morning', 'daily', 'weekly', 'monthly', 'big4', 'spending', 'budget']) {
+  for (const id of ['morning', 'daily', 'weekly', 'monthly', 'big4', 'spending', 'budget', 'annual']) {
     pipeline._recordReportEmail(id, { date: '2026-11-22' });
   }
   const items = history.list({}).items.filter(item => item.kind === 'report');
-  assert.equal(items.length, 7);
+  assert.equal(items.length, 8);
   assert.deepEqual(items.map(item => item.key).sort(), [
-    'report:big4:2026-11-22', 'report:budget:2026-11-22', 'report:daily:2026-11-22',
+    'report:annual:2026-11-22', 'report:big4:2026-11-22', 'report:budget:2026-11-22', 'report:daily:2026-11-22',
     'report:monthly:2026-11-22', 'report:morning:2026-11-22', 'report:spending:2026-11-22',
     'report:weekly:2026-11-22',
   ]);

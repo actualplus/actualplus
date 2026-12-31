@@ -107,6 +107,7 @@ EMAILS (não atualizam Pluggy nem Actual, não disparam Pushover, não marcam st
   --force-weekly-email      Envia o relatório semanal
   --force-monthly-email     Envia o relatório executivo mensal
   --force-big4-email        Envia o relatório Plano Consciente histórico e sai (early-exit)
+  --force-annual-review-email Envia a Revisão anual do último ano fechado
   --force-monthly-spending  Envia o "Orçado vs Realizado" do mês anterior fechado e sai (early-exit)
   --monthly-email-of=YYYY-MM  Envia o Executivo mensal retroativo de um mês fechado e sai (early-exit)
 
@@ -184,6 +185,7 @@ const FORCE_BUDGET      = args.includes('--force-budget-email')  || FORCE;
 const FORCE_DAILY       = args.includes('--force-daily-email')   || FORCE;
 const FORCE_WEEKLY      = args.includes('--force-weekly-email')  || FORCE;
 const FORCE_BIG4               = args.includes('--force-big4-email');
+const FORCE_ANNUAL             = args.includes('--force-annual-review-email');
 const FORCE_MONTHLY_SPENDING   = args.includes('--force-monthly-spending');
 const FORCE_OPENFINANCE_EXTRACT = args.includes('--force-openfinance-extract');
 const HASH_PASSWORD            = args.includes('--hash-password');
@@ -273,6 +275,7 @@ async function main() {
 
   if (MONTHLY_OF)               return pipeline.runMonthlyRetroactive(MONTHLY_OF.year, MONTHLY_OF.month);
   if (FORCE_BIG4)               return pipeline.runBig4Report();
+  if (FORCE_ANNUAL)             return pipeline.runAnnualReview();
   if (FORCE_MONTHLY_SPENDING)   return pipeline.runMonthlySpendingReport();
   if (FORCE_IMPORT_PLUGGY)      return pipeline.runPluggyImportOnly();
   if (IMPORT_ACCOUNT)           return pipeline.runAccountImportOnly(IMPORT_ACCOUNT);
@@ -349,7 +352,7 @@ async function _handleFatalError(e) {
 function _anyForceFlag() {
   return FORCE || FORCE_IMPORT_PLUGGY || FORCE_ACTUAL_SYNC || FORCE_OPENFINANCE_EXTRACT
       || FORCE_MORNING || FORCE_MONTHLY || FORCE_BUDGET || FORCE_DAILY || FORCE_WEEKLY || FORCE_BIG4
-      || FORCE_MONTHLY_SPENDING || MONTHLY_OF || IMPORT_ACCOUNT;
+      || FORCE_MONTHLY_SPENDING || FORCE_ANNUAL || MONTHLY_OF || IMPORT_ACCOUNT;
 }
 
 function _writeTriggerForCurrentFlags() {
@@ -363,6 +366,7 @@ function _writeTriggerForCurrentFlags() {
   else if (FORCE_OPENFINANCE_EXTRACT) type = 'force-openfinance-extract';
   else if (FORCE_BIG4)              type = 'force-big4-email';
   else if (FORCE_MONTHLY_SPENDING)  type = 'force-monthly-spending';
+  else if (FORCE_ANNUAL)            type = 'force-annual-review-email';
   else if (FORCE_MORNING)           type = 'force-morning-email';
   else if (FORCE_MONTHLY)      type = 'force-monthly-email';
   else if (FORCE_BUDGET)       type = 'force-budget-email';

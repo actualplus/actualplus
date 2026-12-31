@@ -8,7 +8,7 @@ const NOT_AVAILABLE = { value: null, ipcaRate: null, ipcaMonth: null, from: null
 const sum = (rows, key) => rows.reduce((total, row) => total + row[key], 0);
 
 /** @returns {ReturnType<typeof import('../actual/resumo-anual.js').readAnnualSummary>} */
-function annualReviewFixture({ empty = false, noPayroll = false, noDebt = false, late = false, unquoted = false } = {}) {
+function annualReviewFixture({ empty = false, noPayroll = false, noDebt = false, workTrips = false, late = false, unquoted = false } = {}) {
   const year = 2024;
   const keys = Array.from({ length: 12 }, (_, i) => `2024-${String(i + 1).padStart(2, '0')}`);
   const monthsCovered = empty ? [] : late ? keys.slice(6, 10) : keys;
@@ -106,6 +106,9 @@ function annualReviewFixture({ empty = false, noPayroll = false, noDebt = false,
       startReason: empty ? 'no_history' : late ? 'year_started_late' : null, endReason: late ? 'year_in_progress' : null },
     months: keys.map(month => results.find(row => row.month === month) ?? { month, result: null }),
     result, expenses, budget, payroll, debt, wealth, transfers, health,
+    workTrips: workTrips && !empty
+      ? { allowance: 300_013, reimbursement: 40_011, grossExpense: 120_007, balance: 220_017, hasActivity: true }
+      : null,
   };
 }
 

@@ -90,10 +90,17 @@ snapshot() {
       JSON.stringify(ids)"
 }
 
+restarted_and_ready() {
+  [ "$(docker inspect -f '{{.State.StartedAt}}' "$app" 2>/dev/null)" != "$started_before" ] && budget_ready
+}
+
 docker network create "$id" >/dev/null
 start "$old" "$data" "$serverdata"
+started_before="$(docker inspect -f '{{.State.StartedAt}}' "$app")"
 docker exec "$app" node tools/demo/semear.js
-wait_for budget_ready
+# O semeador pede reinício ao daemon e termina: só segue depois que o container
+# reiniciou de fato e o orçamento abriu, senão o docker exec abaixo cai com 137.
+wait_for restarted_and_ready
 docker exec "$app" node -e '
   const store = require("/app/lib/parameters.js");
   const parameters = store.loadParameters().data;

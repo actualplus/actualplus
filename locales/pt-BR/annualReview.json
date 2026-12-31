@@ -1,5 +1,10 @@
 {
   "title": "Revisão anual",
+  "workTripBalance": "Saldo das viagens no ano",
+  "links.categories": "Ver despesas por categoria",
+  "links.debt": "Ver dívidas em Contas",
+  "links.forecast": "Abrir Projeção",
+  "links.report": "Abrir relatório de {{year}}",
   "subject": "Revisão anual · {{year}}",
   "preheader": "Resultado, aumentos, despesas, dívida e saúde financeira do ano.",
   "preview": "{{year}} · prévia até {{date}}",

@@ -7,7 +7,7 @@
 const { formatAmount } = require('../lib/utils.js');
 const dates = require('../lib/dates.js');
 const { withDb } = require('./db.js');
-const { fetchMonthlySpendingReport, buildAllocationSummary } = require('./insights.js');
+const { fetchMonthlySpendingReport, buildAllocationSummary, netContributions } = require('./insights.js');
 const { referenceIncomeFor } = require('./income-reference.js');
 const { aporteTargets } = require('./aportes.js');
 const { evaluatePillar, isKnownIncomeBasis } = require('./plano.js');
@@ -19,8 +19,8 @@ const PILLAR_KEYS = ['fixed', 'investment', 'savings', 'guiltFree'];
 /** @param {any} cfg */
 function _normalizedCfg(cfg = {}) {
   return {
-    investmentAccountName: cfg.investmentAccountName || 'Investimentos',
-    savingsAccountName: cfg.savingsAccountName || 'Economias',
+    investmentAccountName: cfg.investmentAccountName ?? 'Investimentos',
+    savingsAccountName: cfg.savingsAccountName ?? 'Economias',
     // Os nomes de CATEGORIA precisam sobreviver à normalização: é por eles que
     // `scheduledAportesForMonth` acha o agendamento de aporte que define o alvo
     // dos pilares. Sem repassá-los, todo mês do histórico Big-4 resolveria pelo
@@ -56,7 +56,8 @@ function _pillar(evaluation, extras = {}) {
     ok: evaluation.ok,
     target: evaluation.target,
     targetAmount: evaluation.targetAmount ?? null,
-    targetKind: evaluation.targetKind ?? (evaluation.targetAmount != null ? 'amount' : 'ratio'),
+    targetKind: evaluation.targetKind === null ? null
+      : evaluation.targetKind ?? (evaluation.targetAmount != null ? 'amount' : 'ratio'),
     state: evaluation.state,
     reason: evaluation.reason,
     partial: evaluation.partial,
@@ -66,11 +67,12 @@ function _pillar(evaluation, extras = {}) {
 
 /** @param {any} zone @param {string} label */
 function _flowPillar(zone, label) {
-  const detail = zone.available
+  const detail = zone.reason === 'not_configured' ? null : zone.available
     ? `${formatAmount(zone.contributed)} aportado, ${formatAmount(zone.withdrawn)} resgatado ${zone.payroll ? ` + ${formatAmount(zone.payroll)} do holerite` : ''} → ${formatAmount(zone.netContribution)} líquido; outros movimentos ${formatAmount(zone.otherFlow)}${zone.reclassified ? `; reclassificações ${formatAmount(zone.reclassified)}` : ''}`
     : zone.reason === 'unsupported_currency'
       ? `${label}: conta em moeda incompatível com a receita BRL`
       : `${label}: conta não encontrada`;
+  if (zone.reason === 'not_configured') return _pillar(zone.evaluation, { available: false });
   return _pillar(zone.evaluation, {
     available: zone.available,
     contributed: zone.contributed,
@@ -95,7 +97,7 @@ function _aportePillars(report, cfg, { income, partial, reference }) {
   const alvos = aporteTargets({
     investment: report.investimento.scheduled, savings: report.reserva.scheduled,
   }, income, { investment: cfg.investmentRatioMin, savings: cfg.savingsRatioMin });
-  const pillar = (zone, label, target) => _flowPillar(reference ? {
+  const pillar = (zone, label, target) => _flowPillar(reference && zone.reason !== 'not_configured' ? {
     ...zone,
     evaluation: evaluatePillar({
       amount: zone.netContribution, income,
@@ -164,7 +166,7 @@ function _monthResultFromReport(report, cfg, reference = null) {
   // Tracking: a MESMA conta da barra do Plano. O Envelope não compõe a sobra pela
   // receita-base e mantém receita − usos.
   const unallocatedAmount = envelope
-    ? income - report.expenses.total - report.investimento.netContribution - report.reserva.netContribution
+    ? income - report.expenses.total - netContributions(report)
     : buildAllocationSummary(report, { isCurrentMonth: partial }).unallocated;
   const unallocatedPct = income > 0 ? Math.round(unallocatedAmount / income * 100) : null;
   const [year, month] = report.month.split('-').map(Number);

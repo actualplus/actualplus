@@ -279,7 +279,8 @@ function monthEvidence(db, months, planConfig, cashCutoff, contractsDoc) {
   const { fetchAporteContributions, monthWindow } = require('./fluxo.js');
   const { _loanCorrectionCharges } = require('./insights.js');
   const investment = orNull(() => {
-    const name = resolveAccounts(db, planConfig).investmentName || planConfig.investmentAccountName || 'Investimentos';
+    const name = resolveAccounts(db, planConfig).investmentName || (planConfig.investmentAccountName ?? 'Investimentos');
+    if (!name) return null;
     return { account: db.prepare('SELECT id, name, offbudget FROM accounts WHERE name=? AND tombstone=0').get(name) };
   });
   return Object.fromEntries(months.map(month => {

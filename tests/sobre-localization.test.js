@@ -32,11 +32,11 @@ test('Sobre: rótulos dos e-mails e tempo relativo seguem o idioma', () => {
   const { en, pt } = contexts();
   assert.deepEqual(en.EMAILS.map(e => e.label), [
     'Daily agenda', 'Daily summary', 'Weekly summary', 'Monthly executive',
-    'Conscious Spending Plan', 'Budgeted vs actual', 'Budget and projection',
+    'Conscious Spending Plan', 'Budgeted vs actual', 'Budget and projection', 'Annual review',
   ]);
   assert.deepEqual(pt.EMAILS.map(e => e.label), [
     'Agenda do dia', 'Resumo diário', 'Resumo semanal', 'Executivo mensal',
-    'Plano Consciente', 'Orçado vs Realizado', 'Orçamento e projeção',
+    'Plano Consciente', 'Orçado vs Realizado', 'Orçamento e projeção', 'Revisão anual',
   ]);
   assert.deepEqual(en.fmtRel(ago(20 * 1000), NOW), { text: 'just now', dim: '' });
   assert.deepEqual(en.fmtRel(ago(5 * 60000), NOW), { text: '5 min ago', dim: '', title: '15:55' });
@@ -87,8 +87,8 @@ test('Sobre: faixa de estado localiza serviços e frases sem mudar o pior nível
   const b = pt.systemState(DIAG, NOW);
   assert.deepEqual(a.services.map(s => s.label), ['Actual', 'Pluggy', 'Emails', 'AI', 'Open Finance']);
   assert.deepEqual(b.services.map(s => s.label), ['Actual', 'Pluggy', 'E-mails', 'IA', 'Open Finance']);
-  assert.equal(a.services.find(s => s.id === 'emails').text, '7 of 7 up to date');
-  assert.equal(b.services.find(s => s.id === 'emails').text, '7 de 7 em dia');
+  assert.equal(a.services.find(s => s.id === 'emails').text, '8 of 8 up to date');
+  assert.equal(b.services.find(s => s.id === 'emails').text, '8 de 8 em dia');
   assert.equal(a.services.find(s => s.id === 'actual').text, 'connected · 912 ms');
   assert.equal(b.services.find(s => s.id === 'actual').text, 'conectado · 912 ms');
   assert.equal(a.level, b.level);
@@ -161,6 +161,6 @@ test('Sobre: a confirmação de revogação avisa que aparelho offline pode mant
 test('Sobre: exportação sem contexto continua em pt-BR', () => {
   assert.equal(M.EMAILS[0].label, 'Agenda do dia');
   assert.equal(M.fmtRel(ago(20 * 1000), NOW).text, 'agora mesmo');
-  assert.equal(M.systemState(DIAG, NOW).services.find(s => s.id === 'emails').text, '7 de 7 em dia');
+  assert.equal(M.systemState(DIAG, NOW).services.find(s => s.id === 'emails').text, '8 de 8 em dia');
   assert.equal(M.routeLabel('/api/transacoes'), 'Transações');
 });

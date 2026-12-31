@@ -12,6 +12,24 @@
 }(function createModel(context) {
   'use strict';
 
+  /** @param {string} value */
+  function browserUrl(value) {
+    const url = /^https?:\/\//i.test(value) && URL.canParse(value) ? new URL(value) : null;
+    return url && ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password
+      && !['actual', 'host.docker.internal', 'gateway.docker.internal'].includes(url.hostname.replace(/\.$/, ''))
+      ? value : '';
+  }
+
+  /** @param {string} server @param {string} hostname */
+  function browserUrlSuggestion(server, hostname) {
+    const url = URL.canParse(server) ? new URL(server) : null;
+    if (!url || browserUrl(server) || !['http:', 'https:'].includes(url.protocol)) return '';
+    url.hostname = hostname || 'localhost';
+    url.username = '';
+    url.password = '';
+    return browserUrl(url.href);
+  }
+
   /** @param {unknown} obj @param {string} path */
   function getPath(obj, path) {
     let cur = obj;
@@ -37,9 +55,15 @@
     return '';
   }
 
-  /** Os dois campos de categoria do passo 2 têm texto. @param {{investimento:string, reserva:string}} state */
+  /** @param {{contas?: {papel?: string}[]}} state @param {string} role */
+  function hasRole(state, role) {
+    for (const account of state.contas || []) if (account?.papel === role) return true;
+    return false;
+  }
+
+  /** @param {{contas?: {papel?: string}[], investimento?: string, reserva?: string}} state */
   function categoriesFilled(state) {
-    return Boolean(String(state.investimento || '').trim() && String(state.reserva || '').trim());
+    return PAPEIS_UNICOS.every(role => !hasRole(state, role) || String(state[role] || '').trim());
   }
 
   /** O ID da referência ainda existe no orçamento? @param {any} ref @param {any} catalog */
@@ -88,7 +112,7 @@
    * Senha e chave de API NUNCA vêm preenchidas: segredo não desce ao browser. Vazia
    * significa "manter a atual" (sentinela no PUT); só o valor DIGITADO vira valor.
    * @param {any} payload
-   * @returns {{serverUrl:string, password:string, apiKey:string, budgetId:string, budgetName:string,
+   * @returns {{serverUrl:string, publicUrl:string, password:string, apiKey:string, budgetId:string, budgetName:string,
    *            investimento:string, reserva:string, locale:string, initialLocale:string, contas:{id:string,rotulo:string,papel:string}[]}}
    */
   function initialState(payload) {
@@ -100,6 +124,7 @@
     return {
       locale, initialLocale: locale,
       serverUrl:   typeof actual.serverUrl === 'string' ? actual.serverUrl : '',
+      publicUrl:   typeof actual.publicUrl === 'string' ? actual.publicUrl : '',
       password:    '',
       apiKey:      '',
       budgetId:    typeof actual.budgetId === 'string' ? actual.budgetId : '',
@@ -160,13 +185,17 @@
     const serverUrl = String(state.serverUrl || '').trim();
     const sameServer = serverUrl === String(actual.serverUrl || '').trim();
     actual.serverUrl   = serverUrl;
+    if (state.publicUrl || actual.publicUrl) actual.publicUrl = String(state.publicUrl || '').trim();
     actual.password    = state.password ? String(state.password) : keepSentinel;
     actual.apiKey      = String(state.apiKey || '').trim()
       || (reusesSavedApiKey(state, sameServer) ? keepSentinel : '');
     actual.budgetId    = String(state.budgetId || '').trim();
     actual.budgetName  = String(state.budgetName || '').trim();
-    categorias.investimento = categoryValue(categorias.investimento, state.investimento, catalog);
-    categorias.reserva      = categoryValue(categorias.reserva, state.reserva, catalog);
+    for (const role of PAPEIS_UNICOS) {
+      if (hasRole(state, role) || (categorias[role] != null && !sameServer)) {
+        categorias[role] = categoryValue(categorias[role], state[role], catalog);
+      }
+    }
 
     valores.actual     = actual;
     valores.categorias = categorias;
@@ -239,7 +268,7 @@
     return rows;
   }
 
-  /** Papéis de pilar que o schema aceita em exatamente UMA conta.
+  /** Papéis de pilar que o schema aceita em até uma conta.
    * @type {ReadonlyArray<'reserva'|'investimento'>} */
   const PAPEIS_UNICOS = ['reserva', 'investimento'];
 
@@ -257,8 +286,7 @@
     for (const papel of PAPEIS_UNICOS) {
       const chave = papel === 'reserva' ? 'savings' : 'investment';
       const quantas = contas.filter(c => c && c.papel === papel).length;
-      if (quantas === 0) faltam.push(context.t('setup:missing.' + chave));
-      else if (quantas > 1) {
+      if (quantas > 1) {
         duplicadas.push(context.t('setup:multiple.' + chave, { count: context.number(quantas) }));
       }
     }
@@ -275,7 +303,7 @@
 
   /** Campos que este assistente edita; o erro deles é corrigido aqui. */
   const CAMPOS_DO_ASSISTENTE = new Set([
-    'actual.serverUrl', 'actual.password', 'actual.apiKey', 'actual.budgetId', 'actual.budgetName',
+    'actual.serverUrl', 'actual.publicUrl', 'actual.password', 'actual.apiKey', 'actual.budgetId', 'actual.budgetName',
     'categorias.investimento', 'categorias.reserva', 'localization.locale',
   ]);
 
@@ -295,19 +323,20 @@
   function summaryRows(state) {
     return [
       { label: context.t('setup:summary.server'), value: state.serverUrl || context.t('setup:empty') },
+      ...(state.publicUrl ? [{ label: context.t('config:schema.fields.actual.publicUrl.label'), value: state.publicUrl }] : []),
       { label: context.t('setup:summary.budget'), value: state.budgetName || state.budgetId || context.t('setup:empty') },
       { label: context.t('setup:summary.accounts'), value: context.number((state.contas || []).length) },
-      { label: context.t('setup:summary.investment'), value: state.investimento || context.t('setup:empty') },
-      { label: context.t('setup:summary.savings'), value: state.reserva || context.t('setup:empty') },
+      { label: context.t('setup:summary.investment'), value: hasRole(state, 'investimento') ? state.investimento : context.t('pillars.notConfigured') },
+      { label: context.t('setup:summary.savings'), value: hasRole(state, 'reserva') ? state.reserva : context.t('pillars.notConfigured') },
       ...(state.locale ? [{ label: context.t('language.label'),
         value: context.t(state.locale === 'en' ? 'language.english' : 'language.portuguese') }] : []),
     ];
   }
 
   return {
-    createForLocale: createModel, categoryProblem,
+    createForLocale: createModel, categoryProblem, browserUrl, browserUrlSuggestion,
     getPath, categoryLabel, categoriesFilled, initialState, buildDoc, catalogOptions, credentialsFilled,
-    catalogContas, contasProblemas, contasSoft, summaryRows, invalidAccountRows, externalErrors,
+    catalogContas, hasRole, contasProblemas, contasSoft, summaryRows, invalidAccountRows, externalErrors,
     reusesSavedApiKey,
   };
 }));

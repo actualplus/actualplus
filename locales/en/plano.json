@@ -1,4 +1,5 @@
 {
+  "pillar.configure": "Configure account",
   "target.label": "target",
   "cap.label": "cap",
   "target.shareIncome": "{{percent}} of base income",
@@ -49,6 +50,9 @@
   "composition.origin": "0",
   "composition.baseIncome": "Base income",
   "composition.title": "Money in and uses this month",
+  "composition.payrollPension": "Payroll pension contribution",
+  "composition.tip.payrollPension": "Part of base income transferred to your pension before your paycheck reaches your account.",
+  "composition.payrollPensionExtraordinary": "Extraordinary payroll pension contribution of {{amount}} already withheld from net 13th salary, vacation pay or profit sharing.",
   "target.noRule": "No rule",
   "target.none": "no target",
   "score.aria": "Conscious Spending Plan pillar scorecard",

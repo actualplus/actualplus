@@ -1,4 +1,5 @@
 {
+  "tips.budget.payroll": "Payslip deductions stay out of this comparison. With no budgeted amount, there's nothing to compare them with.",
   "empty.history": "No history available. The past hasn't arrived yet.",
   "empty.period": "No data in this period. The chart awaits material."
 }

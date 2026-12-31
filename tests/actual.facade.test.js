@@ -97,6 +97,7 @@ const INTENTIONALLY_INTERNAL = new Set([
   'unrecordedPayrollInvestmentByGroup', // repartição por folha do mesmo núcleo; consumida por insights.js e tests/
   'aporteContributions', // núcleo puro do fluxo de aportes; consumido por fluxo.js e tests/
   'loanChargesFor', // leitura da composição contratual compartilhada pelo plano e por holerite-efeitos.js
+  'netContributions', // núcleo puro do resultado após aportes; consumido por big4.js e tests/
 ]);
 
 // ─── Parsers estáticos ────────────────────────────────────────────────────────

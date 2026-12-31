@@ -1893,11 +1893,15 @@ function _computeBig4Forecast(data, big4Cfg, moLabel) {
     return pcts.length ? Math.round(pcts.reduce((a, b) => a + b, 0) / pcts.length) : 0;
   };
 
+  const configured = {
+    investment: big4Cfg.investmentAccountName !== '',
+    savings: big4Cfg.savingsAccountName !== '',
+  };
   const targets = {
     fixed: Math.round(fixedRatioMax * 100),
     guiltFree: Math.round(guiltFreeRatioMax * 100),
-    investment: avgPct(a => a.investment),
-    savings: avgPct(a => a.savings),
+    investment: configured.investment ? avgPct(a => a.investment) : null,
+    savings: configured.savings ? avgPct(a => a.savings) : null,
   };
 
   function bucketAmounts(ym) {
@@ -1929,10 +1933,10 @@ function _computeBig4Forecast(data, big4Cfg, moLabel) {
       inc: inc,
       fixed: { pct: fixedPct, amt: amts.fixos, ok: inc > 0 && amts.fixos / inc <= fixedRatioMax, target: targets.fixed },
       guiltFree: { pct: guiltPct, amt: amts.guilt, ok: inc > 0 && amts.guilt / inc <= guiltFreeRatioMax, target: targets.guiltFree },
-      investment: { pct: invPct, amt: amts.inv, ok: amts.inv >= aporte.investment,
-        target: aportePct(aporte.investment), targetAmount: aporte.investment },
-      savings: { pct: savPct, amt: amts.res, ok: amts.res >= aporte.savings,
-        target: aportePct(aporte.savings), targetAmount: aporte.savings },
+      investment: configured.investment ? { pct: invPct, amt: amts.inv, ok: amts.inv >= aporte.investment,
+        target: aportePct(aporte.investment), targetAmount: aporte.investment } : null,
+      savings: configured.savings ? { pct: savPct, amt: amts.res, ok: amts.res >= aporte.savings,
+        target: aportePct(aporte.savings), targetAmount: aporte.savings } : null,
       outros: { pct: outrosPct, amt: amts.outros },
       livre: livre,
     };
@@ -1945,7 +1949,8 @@ function _computeBig4Forecast(data, big4Cfg, moLabel) {
     { key: 'livre', label: 'Livre', colorKey: '--seg-free', target: null, mode: 'free' },
   ]);
 
-  return { months: months, pillars: pillars };
+  const notConfigured = Object.keys(configured).filter(key => !configured[key]);
+  return { months, pillars, ...(notConfigured.length ? { notConfigured } : {}) };
 }
 
 /**

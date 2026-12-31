@@ -62,6 +62,7 @@
   "localization.locale",
   "mcp.enabled",
   "mcp.publicUrl",
+  "notify.annual",
   "notify.big4",
   "notify.budget",
   "notify.daily",

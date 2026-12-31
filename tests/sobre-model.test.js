@@ -65,7 +65,7 @@ test('systemState: tudo em dia não pede atenção', () => {
   assert.equal(st.level, 'ok');
   assert.deepEqual(st.attention, []);
   assert.deepEqual(st.services.map(s => s.label), ['Actual', 'Pluggy', 'E-mails', 'IA', 'Open Finance']);
-  assert.equal(st.services.find(s => s.id === 'emails').text, '7 de 7 em dia');
+  assert.equal(st.services.find(s => s.id === 'emails').text, '8 de 8 em dia');
 });
 
 test('systemState: nomeia o e-mail atrasado e pega o pior semáforo', () => {

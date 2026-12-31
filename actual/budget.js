@@ -645,8 +645,8 @@ function _byPart(schedules) {
 // @returns {{fixos: number, guiltFree: number, other: number, investimento: number, reserva: number}}
 function computeZoneScheduledDebits(monthSchedules) {
   const { fixedSet, guiltFreeSet } = _bucketSets();
-  const invName  = config.actualBudget.investmentAccountName || 'Investimentos';
-  const savName  = config.actualBudget.savingsAccountName || 'Economias';
+  const invName  = config.actualBudget.investmentAccountName;
+  const savName  = config.actualBudget.savingsAccountName;
 
   const { catZone, acctZone } = withDb(db => {
     const catZone = new Map();
@@ -664,12 +664,12 @@ function computeZoneScheduledDebits(monthSchedules) {
     // então cairiam em `other` — o agendamento de aporte apareceria como despesa
     // operacional agendada, na zona errada.
     const { investment, savings } = resolveAporteCategoryIds(db);
-    for (const id of investment) catZone.set(id, 'investimento');
-    for (const id of savings) catZone.set(id, 'reserva');
+    for (const id of investment) catZone.set(id, invName ? 'investimento' : null);
+    for (const id of savings) catZone.set(id, savName ? 'reserva' : null);
     const acctZone = new Map();
     for (const r of db.prepare('SELECT id, name FROM accounts WHERE tombstone = 0').all()) {
-      if (r.name === invName) acctZone.set(r.id, 'investimento');
-      else if (r.name === savName) acctZone.set(r.id, 'reserva');
+      if (invName && r.name === invName) acctZone.set(r.id, 'investimento');
+      else if (savName && r.name === savName) acctZone.set(r.id, 'reserva');
     }
     return { catZone, acctZone };
   });

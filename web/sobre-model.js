@@ -36,6 +36,7 @@
     { id: 'big4',     field: 'lastBig4Email',           labelKey: 'email.big4',     okMs: 33 * D, ambMs: 36 * D },
     { id: 'spending', field: 'lastMonthlySpending',     labelKey: 'email.spending', okMs: 33 * D, ambMs: 36 * D },
     { id: 'budget',   field: 'lastBudgetForecastEmail', labelKey: 'email.budget',   okMs: 33 * D, ambMs: 36 * D },
+    { id: 'annual',   field: 'lastAnnualReviewEmail',   labelKey: 'email.annual',   okMs: 369 * D, ambMs: 376 * D },
   ];
 
   function emailsFor() {

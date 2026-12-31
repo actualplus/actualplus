@@ -77,7 +77,7 @@ test('GRADE: grid-template-columns usa a variável de rótulo e uma coluna por m
     columns: ['jun/26', 'jul/26', 'ago/26'], labelHead: 'Pilares',
     labelVar: '--grade-lbl', rows: [],
   });
-  assert.match(html, /grid-template-columns: var\(--grade-lbl\) repeat\(3, minmax\(66px, auto\)\)/);
+  assert.match(html, /grid-template-columns: var\(--grade-lbl\) repeat\(3, minmax\(56px, auto\)\)/);
   assert.match(html, /<div class="grade-th" role="columnheader">jun\/26<\/div>/);
 });
 
@@ -168,8 +168,8 @@ test('GRADE: coluna Média (opt-in) acrescenta header e track ao grid', () => {
     avg: { label: 'Média' },
     rows: [{ type: 'row', label: 'Receita', cells: [1000000, 500000] }],
   });
-  assert.match(html, /grid-template-columns: var\(--grade-lbl\) repeat\(3, minmax\(66px, auto\)\)/);
-  assert.match(html, /<div class="grade-th" role="columnheader">Média<\/div>/);
+  assert.match(html, /grid-template-columns: var\(--grade-lbl\) repeat\(3, minmax\(56px, auto\)\)/);
+  assert.match(html, /<div class="grade-th grade-col-avg" role="columnheader">Média<\/div>/);
 });
 
 test('GRADE: média é a das células não-nulas, em centavos inteiros, com tooltip', () => {
@@ -266,4 +266,134 @@ test('GRADE: kind transfer mostra o sentido sem cor de ganho ou gasto', () => {
   assert.match(html, /class="grade-td prv" role="cell"[^>]*>\+300</);
   assert.match(html, /class="grade-td prv" role="cell"[^>]*>−800</);
   assert.doesNotMatch(html, /val-(pos|neg)/);
+});
+
+test('GRADE: Acumulado vem depois dos meses e antes da Média', () => {
+  const html = gradeTable({
+    columns: ['jun/26', 'jul/26'], labelHead: 'x', labelVar: '--grade-lbl',
+    total: { label: 'Acumulado' }, avg: { label: 'Média' },
+    rows: [{ type: 'row', label: 'Receita', cells: [1000000, 500000] }],
+  });
+  assert.match(html, /grid-template-columns: var\(--grade-lbl\) repeat\(4, minmax\(56px, auto\)\)/);
+  const ths = [...html.matchAll(/<div class="grade-th(?: [^"]*)?" role="columnheader">([^<]+)<\/div>/g)]
+    .map(m => m[1]);
+  assert.deepEqual(ths, ['jun/26', 'jul/26', 'Acumulado', 'Média']);
+  assert.match(html, /<div class="grade-th grade-col-total" role="columnheader">Acumulado<\/div>/);
+  assert.match(html, /<div class="grade-th grade-col-avg" role="columnheader">Média<\/div>/);
+  const row = html.slice(html.indexOf('>Receita<'));
+  const cellsHtml = [...row.matchAll(/class="(grade-td[^"]*)"[^>]*>(.*?)<\/div>/g)];
+  assert.deepEqual(cellsHtml.map(m => m[2]), ['10.000', '5.000', '15.000', '7.500']);
+  assert.deepEqual(cellsHtml.map(m => m[1]), [
+    'grade-td prv', 'grade-td prv', 'grade-td prv grade-col-total', 'grade-td prv grade-col-avg',
+  ], 'Acumulado e Média levam a marca do bloco; os meses não');
+});
+
+test('GRADE: Acumulado soma em centavos, com sinal e cor da linha, e Média ignora mês sem dado', () => {
+  const html = gradeTable({
+    columns: ['jun/26', 'jul/26', 'ago/26'], labelHead: 'x', labelVar: '--grade-lbl',
+    total: { label: 'Acumulado' }, avg: { label: 'Média' },
+    rows: [{ type: 'row', label: 'Reserva', cells: [100001, null, 200002], kind: 'signed' }],
+  });
+  const row = html.slice(html.indexOf('>Reserva<'));
+  assert.match(row, /data-tooltip="soma de 2 meses: \+R\$ 3\.000,03"/);
+  assert.match(row, /class="grade-td prv[^"]*grade-col-total[^"]*val-pos"[^>]*data-tooltip="soma de 2 meses: \+R\$ 3\.000,03">\+3\.000<\/div>/);
+  assert.match(row, /data-tooltip="média de 2 meses: R\$ 1\.500,02"/);
+});
+
+test('GRADE: janela da Projeção deixa o mês em curso fora da soma e da média sem virar zero', () => {
+  const cells = [100000, ...Array(12).fill(200000)];
+  const html = gradeTable({
+    columns: ['m0', ...Array.from({ length: 12 }, (_, i) => 'm' + (i + 1))],
+    labelHead: 'x', labelVar: '--grade-lbl', from: 1,
+    total: { label: 'Acumulado' }, avg: { label: 'Média' },
+    rows: [{ type: 'row', label: 'Despesa', cells }],
+  });
+  const row = html.slice(html.indexOf('>Despesa<'));
+  assert.match(row, />24\.000<\/div>/);
+  assert.match(row, /data-tooltip="soma de 12 meses: R\$ 24\.000,00"/);
+  assert.match(row, />2\.000<\/div>/);
+  assert.match(row, /data-tooltip="média de 12 meses: R\$ 2\.000,00"/);
+  assert.doesNotMatch(row, />25\.000<|soma de 13 meses/);
+});
+
+test('GRADE: payload antigo sem janela soma todos os meses', () => {
+  const html = gradeTable({
+    columns: ['jun/26', 'jul/26'], labelHead: 'x', labelVar: '--grade-lbl',
+    total: { label: 'Acumulado' },
+    rows: [{ type: 'row', label: 'Receita', cells: [1000000, 500000] }],
+  });
+  assert.match(html.slice(html.indexOf('>Receita<')), /data-tooltip="soma de 2 meses: R\$ 15\.000,00"/);
+});
+
+test('GRADE: linha sem dado no Acumulado e na Média sai em travessão, sem tooltip', () => {
+  const html = gradeTable({
+    columns: ['jun/26', 'jul/26'], labelHead: 'x', labelVar: '--grade-lbl',
+    total: { label: 'Acumulado' }, avg: { label: 'Média' },
+    rows: [{ type: 'row', label: 'Receita', cells: [null, null] }],
+  });
+  assert.equal(html.match(/class="grade-td/g).length, 4, '2 meses + Acumulado + Média');
+  assert.doesNotMatch(html, /data-tooltip/);
+});
+
+test('GRADE: linha de saldo mostra travessão no Acumulado com explicação, e Média segue normal', () => {
+  const html = gradeTable({
+    columns: ['jun/26', 'jul/26'], labelHead: 'x', labelVar: '--grade-lbl',
+    total: { label: 'Acumulado' }, avg: { label: 'Média' },
+    rows: [{ type: 'row', label: 'Caixa', cells: [1000000, 2000000], kind: 'balance', noSum: true }],
+  });
+  const row = html.slice(html.indexOf('>Caixa<'));
+  const cells = [...row.matchAll(/<div class="grade-td[^"]*"[^>]*>.*?<\/div>/g)].map(m => m[0]);
+  assert.equal(cells.length, 4);
+  assert.match(cells[2], />—<\/div>/);
+  assert.match(cells[2], /data-tooltip="Somar saldos mês a mês contaria o mesmo dinheiro mais de uma vez\."/);
+  assert.match(cells[3], /data-tooltip="média de 2 meses: R\$ 15\.000,00">15\.000<\/div>/);
+});
+
+test('GRADE: linha noAverage (holerite sem média) não tem Acumulado nem Média', () => {
+  const html = gradeTable({
+    columns: ['jun/26', 'jul/26'], labelHead: 'x', labelVar: '--grade-lbl',
+    total: { label: 'Acumulado' }, avg: { label: 'Média' },
+    rows: [{ type: 'row', label: 'Parcela', cells: [10000, 20000], noAverage: true }],
+  });
+  const row = html.slice(html.indexOf('>Parcela<'));
+  const cells = [...row.matchAll(/<div class="grade-td[^"]*"[^>]*>.*?<\/div>/g)].map(m => m[0]);
+  assert.equal(cells.length, 4);
+  assert.match(cells[2], />—<\/div>/);
+  assert.doesNotMatch(cells[2], /data-tooltip/);
+  assert.match(cells[3], />—<\/div>/);
+  assert.doesNotMatch(cells[3], /data-tooltip/);
+});
+
+test('GRADE: soma dos Acumulados dos filhos é igual à do grupo, em centavos', () => {
+  const html = gradeTable({
+    columns: ['jun/26', 'jul/26', 'ago/26'], labelHead: 'x', labelVar: '--grade-lbl',
+    total: { label: 'Acumulado' },
+    rows: [{
+      type: 'group', key: 'fixos', level: 'bucket', label: 'Fixos', cells: [100001, -50001, null],
+      children: [
+        { type: 'row', label: 'A', cells: [100001, 0, null] },
+        { type: 'row', label: 'B', cells: [0, -50001, null] },
+      ],
+    }],
+  });
+  const rows = [...html.matchAll(/data-tooltip="soma de 2 meses: [^"]*"/g)].map(m => m[0]);
+  assert.equal(rows.length, 3, 'grupo + dois filhos');
+  assert.match(html, /soma de 2 meses: R\$ 500,00/);
+});
+
+test('GRADE: tooltip de Acumulado e de saldo segue o idioma do contexto', () => {
+  const { createForLocale } = require('../web/components.js');
+  const { createLocaleContext } = require('../lib/i18n.js');
+  const en = createForLocale(createLocaleContext('en')).gradeTable;
+  const html = en({
+    columns: ['jun/26', 'jul/26'], labelHead: 'x', labelVar: '--grade-lbl',
+    total: { label: 'Accumulated' }, avg: { label: 'Average' },
+    rows: [
+      { type: 'row', label: 'Income', cells: [100000, null] },
+      { type: 'row', label: 'Cash', cells: [100000, 200000], kind: 'balance', noSum: true },
+    ],
+  });
+  const txt = html.replace(/\u00a0/g, ' ');
+  assert.match(txt, /sum over 1 month: R\$ 1,000\.00/);
+  assert.match(txt, /Adding balances month by month would count the same money more than once\./);
 });

@@ -33,17 +33,14 @@ To set a password through the environment, use `FRONTEND_PASSWORD_HASH='scrypt$�
 value takes precedence. Behind a reverse proxy (Caddy, nginx, Tailscale serve), also set
 `FRONTEND_TRUST_PROXY=1`. All remaining configuration lives in `~/.cache/actualplus/parameters.json`
 and is edited on the `/configuracao` page — the Actual server and budget, accounts, categories,
-goals, notifications, LLM, Pluggy, email and Web Push. In setup, enter only the Actual Budget server
-and password: click **Find budgets** to list the available budgets. Choose one to load accounts by
+goals, notifications, LLM, Pluggy, email and Web Push. In setup, enter the Actual Budget server
+and credentials and click **Find budgets** to list the available budgets. Choose one to load accounts by
 name and classify them. There is no need to locate a Sync ID or account IDs.
-The budget must have open accounts, including an emergency fund account and an investment account,
-and both emergency fund and investment categories. A new budget only comes with the default
-categories in English (`Food`, `General`, `Bills`, `Bills (Flexible)`, `Savings`, `Income` and
-`Starting Balances`); `Savings` can be the emergency fund one. The assistant does not create
-accounts or categories. When you save, automatic sync follows the scheduled times; use **Sync now**
-on the final screen to download the budget now and open the Dashboard after it finishes. The
-**Actual Budget browser address** field lives on the Configuration page, not in the assistant
-(section 7).
+Choose a budget with at least one open account. Emergency fund and investment accounts are optional.
+For each role you use, choose one existing account and category in Actual Budget. After you save,
+the Dashboard shows that data is being prepared and refreshes after the first download. If the
+server address is internal to Docker, the assistant suggests an editable browser address. You can
+also edit **Actual Budget browser address** in **Configuration → Connections → Advanced** (section 7).
 The reference for each parameter is in [PARAMETERS.en.md](PARAMETERS.en.md).
 
 ```bash
@@ -148,7 +145,7 @@ reload on its own.
 The daemon serves the dashboard and the configuration page on the LAN/Tailscale at
 `http://<ip>:8765`. To install it as a PWA on iPhone and Android and receive Web Push, serve it over
 HTTPS (see the Caddy and Tailscale options in the README). If the configured Actual server URL does
-not open in the browser, fill in **Actual Budget browser address** on the Configuration page.
+not open in the browser, fill in **Actual Budget browser address** in **Configuration → Connections → Advanced**.
 
 ## 8. Audit Envelope readiness (read-only)
 

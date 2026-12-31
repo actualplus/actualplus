@@ -362,3 +362,24 @@ test('percentuais usam as casas de cada bloco e o cabeçalho alinha à primeira 
   assert.doesNotMatch(document.html, /<th scope="col" style="padding:5px 0 5px 4px;text-align:left;/);
   assert.match(document.html, /<tr style="font-weight:bold;background:#[0-9a-f]+"><td[^>]*>Total<\/td>/);
 });
+
+test('inclui viagens e links nas mesmas seções no HTML e no texto', () => {
+  const annual = annualReviewFixture({ workTrips: true });
+  const publicUrl = 'https://actual.example.com';
+  const document = buildAnnualReviewDocument(annual, undefined, { publicUrl });
+  for (const body of both(document)) {
+    ordered(body, ['Despesas por categoria', 'Ver despesas por categoria', 'Viagens a trabalho',
+      'Diárias recebidas', money(300_013), 'Reembolso de transporte', money(40_011),
+      'Gasto nas viagens (bruto)', money(120_007), 'Saldo das viagens no ano', money(220_017),
+      'Orçado × realizado', 'Quanto custou dever', 'Ver dívidas em Contas', 'Números para 2025',
+      'Abrir Projeção', 'Abrir relatório de 2024']);
+  }
+  for (const path of ['/relatorios?month=2024-12#rel-grade', '/contas#cnt-debts', '/forecast',
+    '/relatorios?month=2024-12']) {
+    assert.ok(document.html.includes(`href="${publicUrl}${path}"`));
+    assert.ok(document.text.includes(publicUrl + path));
+  }
+  const privateDocument = buildAnnualReviewDocument(annual);
+  assert.doesNotMatch(privateDocument.html, /<a\b/i);
+  assert.doesNotMatch(privateDocument.text, /https?:\/\/|Abrir relatório/);
+});

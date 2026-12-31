@@ -882,6 +882,7 @@ async function _buildPlanoData(month, { categoriaEvidencias = /** @type {string|
     allocation: !allocation ? null : {
       incomeBasis: allocation.incomeBasis,
       extraordinaryIncome: allocation.extraordinaryIncome ?? 0,
+      ...(allocation.payrollPensionExtraordinary ? { payrollPensionExtraordinary: allocation.payrollPensionExtraordinary } : {}),
       parcels: allocation.parcels,
       withdrawals: allocation.withdrawals,
       expenses: allocation.expenses,
@@ -1292,6 +1293,7 @@ const _alertAccount = a => ({ id: a.id, name: a.name, ...(a.currency ? { currenc
 
 /** Reserva da Segurança: cálculo único para o Horizonte completo e o recorte. */
 async function _reserveHealthBlock() {
+  if (!config.actualBudget.savingsAccountName) return { reserve: null, failed: false, notConfigured: true };
   const { fetchAvgMonthlySpending, computeReserveHealth } = require('../actual');
   try {
     const reserve = await computeReserveHealth({
@@ -1346,6 +1348,7 @@ async function _buildSegurancaData(now = new Date()) {
   return {
     currentMonth,
     reserve: reserveBlock.reserve,
+    ...(reserveBlock.notConfigured ? { reserveNotConfigured: true } : {}),
     oneMonthAhead: aheadBlock.oneMonthAhead,
     ...(incompleteBlocks.length ? { incomplete: true, incompleteBlocks } : {}),
   };

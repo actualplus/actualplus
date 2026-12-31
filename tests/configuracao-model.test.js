@@ -1116,7 +1116,7 @@ test('busca: coluna de conta leva à tabela de contas; menu entra no índice', (
   assert.doesNotMatch(ix.find(entry => entry.path === 'plano.safetyMargin').where, /Avançado/);
   assert.equal(M.searchSettings(ix, 'reiniciar')[0].id, 'restart');
   // Todos os campos estão no índice.
-  assert.equal(ix.filter(e => e.kind === 'field' && e.path === e.target).length, 95);
+  assert.equal(ix.filter(e => e.kind === 'field' && e.path === e.target).length, 96);
 });
 
 const PURPOSE_CARDS = {
@@ -1573,4 +1573,16 @@ test('categoryKindMatch não promove nome desconhecido, ambíguo ou de natureza 
 test('categoryKindMatch sem catálogo não promove nada', () => {
   assert.equal(categoryKindMatch({ categoryKind: 'income' }, { available: false, groups: [], categories: [] }, 'Salário'), null);
   assert.equal(categoryKindMatch({ categoryKind: 'income' }, {}, 'Salário'), null);
+});
+
+test('confirmação de salvar ignora metas patrimoniais em branco e lista a edição', () => {
+  const before = baseParameters();
+  const after = structuredClone(before);
+  after.plano.savingsTarget = null;
+  after.plano.investmentTarget = '';
+  after.plano.fixedRatioMax = 0.49;
+  assert.deepEqual(M.collectChanges(SCHEMA, before, after).map(change => change.path),
+    ['plano.fixedRatioMax']);
+  after.plano.investmentTarget = 120001;
+  assert.ok(M.collectChanges(SCHEMA, before, after).some(change => change.path === 'plano.investmentTarget'));
 });

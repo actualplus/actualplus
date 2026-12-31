@@ -227,7 +227,7 @@
   "web/cenario-comparacao.js": {"innerhtml":3,"por-nome":6},
   "web/cenario-exemplos.js": {"dia-utc":2},
   "web/charts.js": {"catch-mudo":1},
-  "web/components.js": {"html-sem-escape":25},
+  "web/components.js": {"html-sem-escape":24},
   "web/compras-config.js": {"html-sem-escape":1,"innerhtml":2},
   "web/configuracao-model.js": {"catch-mudo":1,"por-nome":4},
   "web/configuracao.js": {"catch-mudo":2,"html-sem-escape":24,"innerhtml":26,"por-nome":1},

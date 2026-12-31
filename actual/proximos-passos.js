@@ -83,13 +83,13 @@ function _detect(db, ab) {
 
   const categoryIds = resolveAporteCategoryIds(db, ab);
   const present = aporteSchedulesPresent(db, ab);
-  if (_aporteGap(categoryIds.savings, present.savings, ab.savingsRatioMin)) {
+  if (ab.savingsAccountName !== '' && _aporteGap(categoryIds.savings, present.savings, ab.savingsRatioMin)) {
     items.push({
       id: 'aporte-reserva',
       facts: { categoryResolved: categoryIds.savings.length > 0, schedulePresent: present.savings },
     });
   }
-  if (_aporteGap(categoryIds.investment, present.investment, ab.investmentRatioMin)) {
+  if (ab.investmentAccountName !== '' && _aporteGap(categoryIds.investment, present.investment, ab.investmentRatioMin)) {
     items.push({
       id: 'aporte-investimentos',
       facts: { categoryResolved: categoryIds.investment.length > 0, schedulePresent: present.investment },

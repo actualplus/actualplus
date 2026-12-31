@@ -35,8 +35,8 @@ function accountType(name, id = null, actualBudget = config.actualBudget) {
   if (id && mapped) return mapped;
   if ((ab.creditCardAccounts || []).some((/** @type {string} */ c) => c.toLowerCase() === n)) return 'creditCard';
   if ((ab.loanAccounts || []).some((/** @type {string} */ l) => l.toLowerCase() === n)) return 'loan';
-  if ((ab.investmentAccountName || '').toLowerCase() === n) return 'investment';
-  if ((ab.savingsAccountName || '').toLowerCase() === n) return 'savings';
+  if (n && ab.investmentAccountName?.toLowerCase() === n) return 'investment';
+  if (n && ab.savingsAccountName?.toLowerCase() === n) return 'savings';
   return 'checking';
 }
 

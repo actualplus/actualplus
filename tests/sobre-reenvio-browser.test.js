@@ -1,6 +1,6 @@
 'use strict';
 // @ts-check
-// Botão Reenviar da página Sobre: o seletor lista os sete e-mails, o clique
+// Botão Reenviar da página Sobre: o seletor lista os e-mails, o clique
 // passa pelo AppActions.emailResend REAL de web/app.js (fila + poll de
 // /api/trigger-status) e o rodapé cabe no iPhone. O mesmo trecho de app.js
 // carrega o sync Pluggy e o sync por conta, que passaram a dividir o helper
@@ -99,7 +99,7 @@ async function resend(page, emailId) {
   });
 }
 
-test('o seletor lista os sete e-mails na ordem de SobreModel.EMAILS', async t => {
+test('o seletor lista os e-mails na ordem de SobreModel.EMAILS', async t => {
   const browser = await launchShared(chromium, chromiumLaunchOptions());
   t.after(() => browser.close());
   const page = await browser.newPage();
@@ -109,10 +109,10 @@ test('o seletor lista os sete e-mails na ordem de SobreModel.EMAILS', async t =>
   assert.deepEqual(opcoes, [
     ['morning', 'Agenda do dia'], ['daily', 'Resumo diário'], ['weekly', 'Resumo semanal'],
     ['monthly', 'Executivo mensal'], ['big4', 'Plano Consciente'],
-    ['spending', 'Orçado vs Realizado'], ['budget', 'Orçamento e projeção'],
+    ['spending', 'Orçado vs Realizado'], ['budget', 'Orçamento e projeção'], ['annual', 'Revisão anual'],
   ]);
   const linhas = await page.$$eval('#sb-emails .sobre-label', ls => ls.map(l => l.textContent));
-  assert.equal(linhas.length, 7, 'as linhas de estado continuam no cartão');
+  assert.equal(linhas.length, 8, 'as linhas de estado continuam no cartão');
 });
 
 test('Reenviar manda o e-mail escolhido e avisa o fim do envio', async t => {

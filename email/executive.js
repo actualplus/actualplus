@@ -164,7 +164,7 @@ function _buildExecAlerts(t, data, saldo, m) {
         coverage: cobertura,
       }));
   }
-  if (data.investimentos.net < 0)
+  if (data.investimentos?.net < 0)
     push('warn', m.t('alerts.investmentWithdrawal', 'Investimentos: resgate líquido de {{amount}} — capital de crescimento consumido no mês', { amount: m.fmt(-data.investimentos.net) }));
   if (_isRelevantReserveWithdrawal(data.economias?.net, data.avgSpending) && data.economias.balance > 0)
     push('warn', m.t('alerts.savingsWithdrawal', 'Reserva: {{amount}} resgatado no mês — confirme se foi emergência ou uso já agendado', { amount: m.fmt(-data.economias.net) }));
@@ -426,7 +426,7 @@ function buildExecutiveEmailHtml(data, theme, { publicUrl = '', context = null }
   const subsHtml           = _recurringHtml(r, t, data, m);
 
   const balancesSummaryHtml = _execBalancesSummaryHtml(r, data, m);
-  const invHtml              = _buildExecFlowBlockHtml(r, t, m.t('flow.investments', 'Investimentos — crescimento'), data.investimentos, undefined, m);
+  const invHtml              = data.investimentos ? _buildExecFlowBlockHtml(r, t, m.t('flow.investments', 'Investimentos — crescimento'), data.investimentos, undefined, m) : '';
   const hasEconomiasActivity = data.economias && (data.economias.grossIn > 0 || data.economias.grossOut > 0 || data.economias.balance > 0);
   const economiasHtml        = hasEconomiasActivity
     ? _buildExecFlowBlockHtml(r, t, m.t('flow.savings', 'Reserva de emergência'), data.economias, undefined, m)
@@ -501,7 +501,7 @@ function _wealthTextLines(data, m) {
     balance: m.fmt(data.economias.balance),
     net: `${data.economias.net < 0 ? '−' : '+'}${m.fmt(Math.abs(data.economias.net))}`,
   }));
-  lines.push(m.t('text.investments', 'Investimentos: saldo {{balance}}, aporte líquido do mês {{net}}.', {
+  if (data.investimentos) lines.push(m.t('text.investments', 'Investimentos: saldo {{balance}}, aporte líquido do mês {{net}}.', {
     balance: m.fmt(data.investimentos.balance),
     net: `${data.investimentos.net < 0 ? '−' : '+'}${m.fmt(Math.abs(data.investimentos.net))}`,
   }), ..._payrollContributionLines(data.investimentos, m));

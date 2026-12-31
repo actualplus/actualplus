@@ -81,7 +81,8 @@ function emptyFixtures() {
 /** @returns {Promise<Array<[string, {html: string, text: string}]>>} */
 async function buildDocuments() {
   /** @type {[string, {html: string, text: string}]} */
-  const annual = ['annual-review', buildAnnualReviewDocument(annualReviewFixture({ empty }), theme, { context })];
+  const annual = ['annual-review', buildAnnualReviewDocument(
+    annualReviewFixture({ empty, workTrips: !args.includes('--no-work-trips') }), theme, { context, publicUrl })];
   if (args.includes('--annual-only')) return [annual];
   const sample = empty ? emptyFixtures() : fixtures;
   const big4Charts = empty ? {} : await generateBig4ChartImages(sample.big4, theme);

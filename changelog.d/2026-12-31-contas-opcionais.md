@@ -1,0 +1,1 @@
+- Configuração: contas e categorias de reserva e de investimento são opcionais. A previdência descontada em folha continua aparecendo como transferência no Plano Consciente, no MCP e na Revisão anual, mesmo sem uma conta de investimento.

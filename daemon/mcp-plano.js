@@ -6,7 +6,7 @@
 
 const T = require('./ferramentas/comum.js');
 const { comNatureza } = require('./ferramentas/natureza.js');
-const { baseCents, incomeBridge, pillarsBridge } = require('./mcp-plano-ponte.js');
+const { baseCents, incomeBridge, pillarsBridge, isUnconfiguredAporte } = require('./mcp-plano-ponte.js');
 const { planMemory } = require('./mcp-plano-memoria.js');
 const D = require('./mcp-diagnostico.js');
 const { accountCurrency } = require('../lib/format-shared.js');
@@ -67,6 +67,10 @@ function derivedTarget(item) {
 function pillarsOut(pillars, budgets, data = null) {
   return Object.fromEntries(PILLARS.map(([key, name, kind]) => {
     const item = pillars[key] ?? {};
+    if (kind === 'alvo' && isUnconfiguredAporte(item)) {
+      return [name, { valor: null, pct: null, alvo: null, estado: 'unavailable', motivo: item.reason,
+        configurarEm: '/configuracao?aba=contas' }];
+    }
     const budget = budgets?.[key];
     return [name, { tipoAlvo: kind, valor: T.reais(item.amount), pct: item.pct ?? null, alvoPct: item.target ?? null,
       alvoValor: T.reais(item.targetAmount), estado: item.state ?? 'unavailable', motivo: item.reason ?? null,
@@ -85,14 +89,18 @@ function blocksOut(data) {
     investimentos: block(data.investimento, true), reserva: block(data.reserva, true) };
 }
 
-/** A barra de composição: usos, resgates, receita extraordinária, não alocado e déficit. @param {any} allocation */
-function compositionOut(allocation) {
+/** A barra de composição do Plano. @param {any} allocation @param {any} pillars */
+function compositionOut(allocation, pillars) {
   if (!allocation) return null;
   const { parcels = {}, withdrawals = {} } = allocation;
   return { receitaBase: T.reais(allocation.incomeBasis),
     receitaExtraordinaria: { valor: T.reais(allocation.extraordinaryIncome ?? 0), natureza: 'observed' },
+    ...(allocation.payrollPensionExtraordinary > 0
+      ? { previdenciaExtraordinaria: comNatureza(T.reais(allocation.payrollPensionExtraordinary), 'observed') } : {}),
     usos: { fixos: T.reais(parcels.fixed), gastoLivre: T.reais(parcels.guiltFree), outros: T.reais(parcels.other),
-    investimentos: T.reais(parcels.investment), reserva: T.reais(parcels.savings) },
+    investimentos: isUnconfiguredAporte(pillars?.investment) ? null : T.reais(parcels.investment),
+    ...(parcels.payrollPension > 0 ? { previdenciaEmFolha: T.reais(parcels.payrollPension) } : {}),
+    reserva: isUnconfiguredAporte(pillars?.savings) ? null : T.reais(parcels.savings) },
   usoLiquido: T.reais(allocation.signedUses), resgates: T.reais(withdrawals.total), naoAlocado: T.reais(allocation.unallocated),
   deficit: T.reais(allocation.deficit), amortizacaoConsignado: T.reais(allocation.consignadoPrincipal),
   consignadoSemComposicao: comNatureza(T.reais(allocation.consignadoSemComposicao), 'observed'),
@@ -116,7 +124,7 @@ async function plan(/** @type {any} */ sources, /** @type {any} */ args) {
   return { month, regime: data.regime ?? null, disponivel: true, budgetMode,
     receitaBase: { ...base, ponte: data.guiltFreeDetails?.base ?? incomeBridge(data, budgetMode) },
     pilares: { ...pillarsOut(data.pillars ?? {}, data.explicitBudget, data), ponte: pillarsBridge(data, budgetMode) }, blocos: blocksOut(data),
-    composicao: compositionOut(data.allocation), memoria: planMemory(data, { month, today, base: baseCents(data.income) }), ...liquidity };
+    composicao: compositionOut(data.allocation, data.pillars), memoria: planMemory(data, { month, today, base: baseCents(data.income) }), ...liquidity };
 }
 
 // ─── lancamento_origem ────────────────────────────────────────────────────────

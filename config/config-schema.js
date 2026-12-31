@@ -507,13 +507,13 @@ const SCHEMA_KEYS = [
     description: "schema.sections.aporte.description",
     vars: [
       {
-        path: 'categorias.reserva', type: 'ref', required: true, tier: 'core', control: 'chip',
+        path: 'categorias.reserva', type: 'ref', tier: 'core', control: 'chip',
         label: "schema.fields.categorias.reserva.label", controlLabel: "schema.fields.categorias.reserva.controlLabel",
         dataSource: 'categoryList',
         hint: "schema.fields.categorias.reserva.hint",
       },
       {
-        path: 'categorias.investimento', type: 'ref', required: true, tier: 'core', control: 'chip',
+        path: 'categorias.investimento', type: 'ref', tier: 'core', control: 'chip',
         label: "schema.fields.categorias.investimento.label", controlLabel: "schema.fields.categorias.investimento.controlLabel",
         dataSource: 'categoryList',
         hint: "schema.fields.categorias.investimento.hint",
@@ -712,6 +712,7 @@ const SCHEMA_KEYS = [
       { path: 'notify.big4',     type: 'enum', default: 'email',    choices: CANAIS_RELATORIO, choiceLabels: CANAL_LABELS, tier: 'core', label: "schema.fields.notify.big4.label",       when: "schema.fields.notify.big4.when", hint: "schema.fields.notify.big4.hint" },
       { path: 'notify.spending', type: 'enum', default: 'email',    choices: CANAIS_RELATORIO, choiceLabels: CANAL_LABELS, tier: 'core', label: "schema.fields.notify.spending.label", when: "schema.fields.notify.spending.when", hint: "schema.fields.notify.spending.hint" },
       { path: 'notify.budget',   type: 'enum', default: 'email',    choices: CANAIS_RELATORIO, choiceLabels: CANAL_LABELS, tier: 'core', label: "schema.fields.notify.budget.label", when: "schema.fields.notify.budget.when", hint: "schema.fields.notify.budget.hint" },
+      { path: 'notify.annual',   type: 'enum', default: 'email',    choices: CANAIS_RELATORIO, choiceLabels: CANAL_LABELS, tier: 'core', label: "schema.fields.notify.annual.label", when: "schema.fields.notify.annual.when", hint: "schema.fields.notify.annual.hint" },
       { path: 'notify.errors',   type: 'enum', default: 'pushover', choices: CANAIS, choiceLabels: CANAL_LABELS, tier: 'core', label: "schema.fields.notify.errors.label",      when: "schema.fields.notify.errors.when", hint: "schema.fields.notify.errors.hint" },
     ],
   },
@@ -1084,9 +1085,7 @@ function emptyIssue(spec, valor) {
  */
 function validateValueIssue(spec, valor) {
   if (spec.path === 'localization.locale' && valor === 'pt_BR') valor = 'pt-BR';
-  if (isEmpty(valor)) {
-    return emptyIssue(spec, valor);
-  }
+  if (isEmpty(valor)) return emptyIssue(spec, valor);
 
   switch (spec.type) {
     case 'url':
@@ -1315,13 +1314,9 @@ function validateContas(contas) {
     }
   });
 
-  // Os pilares Investimentos e Reserva resolvem por UMA conta cada. Zero deixa o
-  // pilar sem veredito em silêncio; duas fazem a última ganhar sem avisar.
   for (const papel of ['investimento', 'reserva']) {
     const quantas = contas.filter(c => c && c.papel === papel).length;
-    if (quantas === 0) {
-      erros.push({ path: 'contas', ...issue('pillarAccountMissing', { role: papel }) });
-    } else if (quantas > 1) {
+    if (quantas > 1) {
       erros.push({ path: 'contas', ...issue('pillarAccountMultiple', { count: quantas, role: papel }) });
     }
   }
@@ -1510,7 +1505,10 @@ function validateParameters(parameters, context = defaultContext()) {
         erros.push(...validateContas(getPath(p, spec.path)));
         continue;
       }
-      const problema = validateValueIssue(spec, getPath(p, spec.path));
+      const papel = spec.path === 'categorias.reserva' ? 'reserva'
+        : spec.path === 'categorias.investimento' ? 'investimento' : null;
+      const required = papel && Array.isArray(p.contas) && p.contas.some(c => c?.papel === papel);
+      const problema = validateValueIssue(required ? { ...spec, required: true } : spec, getPath(p, spec.path));
       if (problema) erros.push({ path: spec.path, ...problema });
     }
   }

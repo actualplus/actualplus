@@ -44,6 +44,7 @@ const VALID_TYPES = new Set([
   'force-weekly-email',
   'force-big4-email',
   'force-monthly-spending',
+  'force-annual-review-email',
   'monthly-email-of',
 ]);
 

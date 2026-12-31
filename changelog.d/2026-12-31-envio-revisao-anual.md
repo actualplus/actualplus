@@ -1,0 +1,1 @@
+- A Revisão anual chega por e-mail na última sincronização do segundo dia útil do ano. Ela inclui o saldo das viagens a trabalho quando há movimento nas categorias configuradas. Em Configurações, você pode ativar, desativar ou enviar a revisão do último ano fechado.

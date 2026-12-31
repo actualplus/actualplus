@@ -58,16 +58,18 @@ function _abDateToIso(abDate) {
   return `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`;
 }
 
-/** Aportes do mês: os dois pilares e a previdência de folha extraordinária, que a taxa conta à parte.
+/** Aportes do mês: os dois pilares e as parcelas de previdência medidas à parte.
  * @param {any} report */
 function _contributionsSummary(report) {
+  const pensionOutsidePillar = report?.payroll?.pensionOutsidePillar;
+  const previdenciaEmFolha = pensionOutsidePillar?.regular ?? 0;
   return {
-    investSpent: report?.investimento?.spent ?? 0,
-    reservaSpent: report?.reserva?.spent ?? 0,
-    previdenciaExtraordinaria: report?.investimento?.payrollExtraordinary ?? 0,
-    // Sem conta classificada como Investimentos nem Reserva, `spent` é 0 por falta
-    // de conta, não por falta de aporte; o indicador de aportes precisa distinguir.
-    contributionsAvailable: Boolean(report?.investimento?.available || report?.reserva?.available),
+    investSpent: report?.investimento?.reason === 'not_configured' ? null : report?.investimento?.spent ?? 0,
+    reservaSpent: report?.reserva?.reason === 'not_configured' ? null : report?.reserva?.spent ?? 0,
+    ...(previdenciaEmFolha ? { previdenciaEmFolha } : {}),
+    previdenciaExtraordinaria: pensionOutsidePillar?.extraordinary ?? report?.investimento?.payrollExtraordinary ?? 0,
+    contributionsAvailable: Boolean(report?.investimento?.available || report?.reserva?.available
+      || previdenciaEmFolha),
   };
 }
 
@@ -157,6 +159,7 @@ function _summarizeMonth(monthStr, report, payslipDoc = null) {
     incomeReceived: report?.income?.receivedRaw ?? report?.income?.received ?? 0,
     partial: !!report?.income?.partial,
     fixedSpent,
+    fixedBudgetSpent: report?.fixos?.budgetSpent ?? fixedSpent,
     fixedBudgeted,
     guiltFreeSpent,
     guiltFreeBudgeted,

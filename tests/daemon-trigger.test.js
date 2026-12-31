@@ -29,7 +29,7 @@ test('VALID_TYPES inclui todos os force-* CLI conhecidos', () => {
     'force-sync', 'import-pluggy', 'account-import', 'force-actual-sync',
     'force-morning-email', 'force-monthly-email', 'force-daily-email',
     'force-weekly-email', 'force-big4-email', 'monthly-email-of',
-    'force-monthly-spending',
+    'force-monthly-spending', 'force-annual-review-email',
   ]) assert.ok(VALID_TYPES.has(t), `tipo ausente: ${t}`);
 });
 

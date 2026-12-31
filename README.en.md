@@ -22,7 +22,7 @@ Actual+ runs alongside your Actual Budget. It brings in bank transactions, check
 - **Projection:** day-by-day balance for the next 60 days and a view of the current month plus 12, with simulations of purchases and debt payoff.
 - **Schedules, cards and debt:** what is due, what is overdue, statements, installments, interest and outstanding balances.
 - **Payslip and income tax:** reads the Brazilian payslip, checks it against the deposit and estimates the year's income tax.
-- **Alerts:** phone notifications and email reports, from the daily summary to the month's closing.
+- **Alerts:** phone notifications and email reports, from the daily summary to the annual review.
 - **Phone app:** installs from the browser on iPhone and Android and opens offline with the latest data.
 - **Optional AI:** suggests categories and writes the weekly and monthly readings. Works with Anthropic, OpenAI, DeepSeek or a local model.
 - **Claude and ChatGPT:** a read-only [MCP](MCP.md) connector answers questions about your budget.
@@ -54,6 +54,10 @@ In the browser:
 |:------------:|:-------:|
 | ![Transactions](assets/screenshots/en/transacoes.png) | ![Reports](assets/screenshots/en/relatorios.png) |
 
+In **Reports**, **Budgeted vs Actual** compares category spending with budgeted amounts. Payslip deductions stay out of this comparison because they have no budgeted amount.
+
+In the month-by-month table of **Reports** and **Projection**, the **Accumulated** and **Average** columns show the period sum and average; in the Projection, only the 12 months after the month in progress. Balance rows show "—" in Accumulated so the same money is not counted more than once.
+
 | Insights | Market | Import automation |
 |:--------:|:------:|:-----------------:|
 | ![Insights](assets/screenshots/en/insights.png) | ![Market](assets/screenshots/en/mercado.png) | ![Import automation](assets/screenshots/en/automacao.png) |
@@ -83,6 +87,7 @@ All in a dark theme, readable on a phone. Reports: email or off. Errors: Pushove
 | Monthly executive | First business day of the month, in the evening | Reading of the month, income, expense, result, net worth, contributions, closing balances, pillars on one line, recurring payments and the work trip balance when there is activity and both categories are configured |
 | Conscious Spending Plan | First business day of the month, in the evening | The four pillars of the closed month and their history |
 | Budgeted vs Actual | First business day of the month, in the evening | Expense against the month's budget, income by source, pillars and categories with the largest deviations |
+| Annual review | Second business day of the year, in the evening | Review of the closed year, including spending, debt, and work trips |
 | Budget and projection | First business day of the month, in the evening | Projected margin for the next 12 months, the month's budget compared to typical spending by group and the largest deviations between budgeted and projected |
 
 | Daily agenda | Daily summary |
@@ -121,7 +126,7 @@ curl -fLO https://github.com/actualplus/actualplus/releases/latest/download/comp
 docker compose -f compose.completo.yaml up -d
 ```
 
-1. Open Actual Budget at `http://localhost:5006`, set its password and create the budget with the accounts you will use — including an emergency fund account and an investment account — and an emergency fund category and an investment category.
+1. Open Actual Budget at `http://localhost:5006`, set its password and create the budget with the accounts you will use. Emergency fund and investment accounts and categories are optional.
 2. Find the initial Actual+ password in the log (the message is in Portuguese). The container takes a few seconds to start; if nothing appears yet, run the command again:
 
    ```bash
@@ -158,17 +163,19 @@ docker compose up -d
 docker compose logs actualplus | grep "Primeiro acesso"
 ```
 
-The last line shows the initial password; if nothing appears yet, wait a few seconds and run it again. Set the Actual Budget password and create the budget, with the accounts you will use and the emergency fund and investment categories, before opening Actual+. In the initial configuration, the server is `http://actual:5006`.
+The last line shows the initial password; if nothing appears yet, wait a few seconds and run it again. Set the Actual Budget password and create the budget, with the accounts you will use, before opening Actual+. In the initial configuration, the server is `http://actual:5006`.
 
 ### Initial configuration
 
-The budget you choose must have open accounts and both emergency fund and investment categories. Create the accounts you will use in Actual Budget, including an emergency fund account and an investment account, and the two categories if they do not exist yet: a new budget only comes with the default categories in English (`Food`, `General`, `Bills`, `Bills (Flexible)`, `Savings`, `Income` and `Starting Balances`), and `Savings` can be the emergency fund one. The assistant does not create accounts or categories.
+Choose a budget with at least one open account. Emergency fund and investment accounts are optional. For each role you use, choose one account and a category that already exist in Actual Budget.
 
-1. Enter the Actual Budget address and password and click **Find budgets**.
-2. Choose the budget, say what each account is (checking, card, emergency fund, investment, loan, property and other assets, FGTS or supplementary pension) and choose an emergency fund account, an investment account and the category for each one. Use "Do not include" to leave an account out.
-3. Save. Automatic sync runs at the scheduled times; to load the budget now, click **Sync now** on the final screen. Open the **Dashboard** after the first sync finishes.
+1. Enter the Actual Budget address and password and click **Find budgets**. For Docker-internal addresses, the assistant suggests an editable browser address.
+2. Choose the budget and assign a role to each account. Use **Do not include** to leave an account out.
+3. Save and open the **Dashboard**. It shows that data is being prepared during the first download and refreshes when the budget is ready.
 
-Everything else is optional and lives on the **Configuration** page: Pluggy API credentials (to check balances against the bank), email, notifications, AI, targets and the connector for Claude and ChatGPT. There is also **Actual Budget browser address** (under **Advanced**), the destination of the **Open Actual Budget** button: if the button does not open Actual Budget in your browser, enter the address you use to open it, such as `http://localhost:5006`. `http://actual:5006` and `http://host.docker.internal:5006` work for Actual+ inside Docker, not in the browser.
+Pillars without an account appear as **Not configured**. You can add them from **Configuration → Accounts**. The **Actual Budget browser address** used by **Open Actual Budget** can also be edited in **Configuration → Connections → Advanced**. Enter the address you open in your browser, such as `http://localhost:5006`. Actual+ uses `http://actual:5006` and `http://host.docker.internal:5006` to connect from Docker.
+
+Pluggy API credentials, email, notifications, AI, targets, and the connector for Claude and ChatGPT are also optional.
 
 ### Connecting your banks
 

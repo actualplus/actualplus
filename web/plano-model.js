@@ -484,11 +484,12 @@
     const names = {
       fixed: t('payslip.toFixed', { pillar: Fmt.pillarLabel('fixed') }),
       investment: t('payslip.toInvestment', { pillar: Fmt.pillarLabel('investment') }),
+      payrollPension: t('composition.payrollPension'),
       amortization: t('payslip.toAmortization'), unknownLoan: payslipTerm('unknownLoan'),
       pensionRecorded: t('payslip.pensionRecorded'), loanRecorded: t('payslip.loanRecorded'),
       unexplained: t('payslip.unexplained'),
     };
-    const tips = { pensionRecorded: t('payslip.pensionRecordedTip'),
+    const tips = { payrollPension: t('composition.tip.payrollPension'), pensionRecorded: t('payslip.pensionRecordedTip'),
       loanRecorded: t('payslip.loanRecordedTip') };
     const unexplained = closing.terms.find(term => term.key === 'unexplained');
     return {
@@ -553,7 +554,7 @@
           ? (status.tone === 'ok' ? 'ok' : 'fail') : pillar.state;
         return {
           key: def.key,
-          parts: def.key === 'investment' ? _investmentParts(data?.investimento) : null,
+          parts: def.key === 'investment' && pillar.reason !== 'not_configured' ? _investmentParts(data?.investimento) : null,
           label: def.label,
           mode: def.mode,
           colorKey: def.colorKey,
@@ -674,6 +675,7 @@
     { key: 'guiltFree', label: Fmt.pillarLabel('guiltFree'), colorKey: '--seg-guilt', kind: 'use' },
     { key: 'savings', label: Fmt.pillarLabel('savings'), colorKey: '--seg-res', kind: 'use' },
     { key: 'investment', label: Fmt.pillarLabel('investment'), colorKey: '--seg-inv', kind: 'use' },
+    { key: 'payrollPension', label: t('composition.payrollPension'), colorKey: '--seg-inv', kind: 'use' },
     { key: 'other', label: t('other'), colorKey: '--seg-other', kind: 'use' },
     { key: 'amortization', label: t('amortization'), colorKey: '--seg-consignado', kind: 'amortization',
       payslip: true },
@@ -696,6 +698,7 @@
       return {
         fixed: _finiteNumber(parcels.fixed),
         investment: _finiteNumber(parcels.investment),
+        payrollPension: _finiteNumber(parcels.payrollPension),
         savings: _finiteNumber(parcels.savings),
         guiltFree: _finiteNumber(parcels.guiltFree),
         other: _finiteNumber(parcels.other),
@@ -707,6 +710,7 @@
     return {
       fixed: _finiteNumber(pillars.fixed?.amount),
       investment: _finiteNumber(pillars.investment?.amount),
+      payrollPension: 0,
       savings: _finiteNumber(pillars.savings?.amount),
       guiltFree: _finiteNumber(pillars.guiltFree?.amount),
       other: _finiteNumber(expenseView(data).components.other),
@@ -744,6 +748,7 @@
       data?.allocation?.extraordinaryIncome ?? data?.income?.payroll?.extraordinaryCreditedNet));
     const defs = COMPOSITION_DEFS.filter(def =>
       (def.key !== 'guiltFree' || hasGuiltFree)
+      && (def.key !== 'payrollPension' || amounts.payrollPension > 0)
       && (def.key !== 'extraordinaryIncome' || extraordinaryIncome > 0));
     const useDefs = defs.filter(def => def.kind === 'use');
     // Uso líquido: o resgate abate, porque devolveu caixa ao mês. O principal
@@ -891,6 +896,7 @@
       usesTotal: totalUsed + loanOutflow,
       amortization: amortizacao,
       extraordinaryIncome,
+      payrollPensionExtraordinary: _finiteNumber(data?.allocation?.payrollPensionExtraordinary),
       unallocated,
       withdrawn,
       leftoverFromIncome,
@@ -915,7 +921,7 @@
   }
 
   const SEGMENT_TIPS = { extraordinaryIncome: 'extraordinary', amortization: 'amortization',
-    unallocated: 'leftover', other: 'other' };
+    payrollPension: 'payrollPension', unallocated: 'leftover', other: 'other' };
 
   /** Explicação de uma parcela da barra, sem repetir valores. Os pilares só dizem o nome,
    * porque a barra não tem rótulo; retirada explica o resgate.

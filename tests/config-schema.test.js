@@ -58,7 +58,7 @@ test('toda seção mora numa aba, tem id único e título legível', () => {
   }
 });
 
-test('todo campo tem nível, e a triagem é a do plano (38 · 27 · 30)', () => {
+test('todo campo tem nível, e a triagem é a do plano (39 · 27 · 30)', () => {
   const contagem = { core: 0, connection: 0, advanced: 0 };
   for (const v of allVars()) {
     assert.ok(v.tier in contagem, `${v.path}: nível inválido "${v.tier}"`);
@@ -81,7 +81,8 @@ test('todo campo tem nível, e a triagem é a do plano (38 · 27 · 30)', () => 
   // As três listas fiscais do IRPF entraram nos avançados (14/12/2026).
   // A data de geração do secret da Pluggy entrou nas conexões (15/12/2026).
   // A chave de API do Actual (`actual.apiKey`) entrou nas conexões, ao lado da senha.
-  assert.deepEqual(contagem, { core: 38, connection: 27, advanced: 30 });
+  // O canal da Revisão anual entrou ao lado dos outros e-mails (31/12/2026).
+  assert.deepEqual(contagem, { core: 39, connection: 27, advanced: 30 });
 });
 
 test('campo de conexão fica em Conexões ou nos canais de Avisos', () => {
@@ -376,15 +377,25 @@ test('notify é a exceção deliberada: canal torto não invalida a config', () 
 
 // ─── Validação: regras de conjunto ───────────────────────────────────────────
 
-test('exige exatamente uma conta de investimento e uma de reserva', () => {
-  const semReserva = baseParameters();
-  semReserva.contas = semReserva.contas.filter(c => c.papel !== 'reserva');
-  assert.match(errosEm(semReserva, 'contas')[0].message, /papel "reserva"/);
+for (const roles of [['reserva'], ['investimento'], ['reserva', 'investimento']]) {
+  test(`configuração sem ${roles.join(' e ')} e sem suas categorias`, () => {
+    const config = baseParameters();
+    for (const role of roles) {
+      delete config.categorias[role];
+      assert.equal(errosEm(config, 'categorias.' + role)[0].code, 'config.validation.required');
+      config.contas = config.contas.filter(c => c.papel !== role);
+    }
+    assert.deepEqual(validateParameters(config), []);
+  });
+}
 
-  const duasReservas = baseParameters();
-  duasReservas.contas.push({ id: 'eco002', rotulo: 'Reserva 2', papel: 'reserva' });
-  assert.match(errosEm(duasReservas, 'contas')[0].message, /2 contas com papel "reserva"/);
-});
+for (const papel of ['reserva', 'investimento']) {
+  test(`recusa duas contas de ${papel}`, () => {
+    const config = baseParameters();
+    config.contas.push({ id: 'duplicada', rotulo: 'Outra conta', papel });
+    assert.equal(errosEm(config, 'contas')[0].code, 'config.validation.pillarAccountMultiple');
+  });
+}
 
 test('ID e rótulo repetidos são recusados — o histórico é chaveado por rótulo', () => {
   const idRepetido = baseParameters();

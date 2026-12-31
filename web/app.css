@@ -7969,16 +7969,33 @@ button.trx-rev-hdr:focus-visible { outline: 2px solid var(--focus-ring); outline
    1165px fechada) e um breakpoint de viewport decidiria certo numa e errado na
    outra. Bônus: não gasta degrau do ratchet T31, que só governa @media.
 
-   O limiar vem da conta do pior caso, os 13 meses da Projeção: 200 + 13×66 =
-   1058px de grade, que cabem no scroller de um container de 1100 (1066px).
-   Abaixo disso o rótulo fica em 140px.
+   O limiar da Projeção vem da conta medida no pior caso, as 15 colunas (13
+   meses + Acumulado + Média) com os valores da demo e o rótulo de 140px: a
+   grade pede 1107px de scroller. O card desconta 34px de padding/borda do
+   container; em 1440px com a sidebar aberta o container mede 1157–1172px
+   (scroller de 1123–1138px), então 140px cabe sem rolagem. Com 200px a grade
+   pede 1167px (container de 1201px) e com 232px pede 1199px (container de
+   1233px); os limiares ficam em 1202px e 1234px, e abaixo deles o rótulo fica
+   em 140px.
 
-   O segundo degrau (1140px) é o que deixa o nome de categoria em UMA linha: a
-   célula quebra em vez de cortar, e o rótulo de categoria tem 44px de recuo e
-   respiro — em 200px sobram 156px para um nome que pede até 178px (medido a
-   12px, Chromium e WebKit). 232px dão 188px: 232 + 13×66 = 1090px contra
-   1106px de scroller. Entre os dois o rótulo fica em 200px e o nome longo quebra em duas
-   linhas. */
+   Relatórios tem 14 colunas (12 meses + Acumulado + Média), então comporta um
+   rótulo maior na mesma largura sem rolar. Medida nos dados da demo, a grade
+   de Relatórios pede 1026px de scroller com 200px (container de 1060px) e
+   1058px com 232px (container de 1092px); os degraus próprios ficam em 1061px
+   e 1093px. Em 1440px com a sidebar aberta o container mede 1157–1172px
+   (scroller de 1123–1138px), então o rótulo fica em 232px e os nomes de grupo
+   da demo cabem inteiros sem rolar.
+
+   Sobre corte e quebra: o nome de categoria (`.grade-c-lbl`, dentro de
+   `.grade-lbl`) quebra linha em vez de cortar; o de grupo (`.grade-lbl--toggle`
+   e `.grade-lbl--gtoggle`) leva o nome num `.trunc` e corta com reticências
+   quando o track não basta — só holerite e transferências voltam a quebrar.
+   O degrau de 232px é o que deixa o nome de categoria em UMA linha: o rótulo
+   de categoria tem 44px de recuo e respiro — em 200px sobram 156px para um
+   nome que pede até 178px (medido a 12px, Chromium e WebKit). 232px dão 188px.
+   Entre os dois o rótulo fica em 200px e o nome longo de categoria quebra em
+   duas linhas; em 140px ele também quebra, e a prioridade na Projeção a 1440px
+   é não rolar. */
 /* `container-type` mora numa CLASSE porque a grade tem dois mounts: #fc-grade
    (Projeção) e #rel-grade (Relatórios). Ancorada no ID, a @container que
    alarga --grade-lbl não resolveria na segunda página, e a coluna de rótulo
@@ -8059,15 +8076,27 @@ button.trx-rev-hdr:focus-visible { outline: 2px solid var(--focus-ring); outline
 .grade-alloc-item--livre {
   --fc-alloc-color: var(--seg-free);
 }
-@container (min-width: 1100px) {
+@container (min-width: 1202px) {
   .grade-card { --grade-lbl: 200px; }
-  /* A grade não rola quando o rótulo largo vale (1058px cabem no scroller), mas
-     rola com mais de 13 meses configurados — e aí o scroll-padding tem que
-     acompanhar o track, senão a coluna pousa 60px por baixo da coluna fixa. */
+  /* Em 1440px com a sidebar aberta a grade da Projeção não rola (1107px cabem
+     no scroller de 1123px), mas rola abaixo disso ou com valores maiores — e aí
+     o scroll-padding tem que acompanhar o track, senão a coluna pousa 60px por
+     baixo da coluna fixa. */
   .grade-card .tscroll { scroll-padding-left: var(--grade-lbl); }
 }
-@container (min-width: 1140px) {
+@container (min-width: 1234px) {
   .grade-card { --grade-lbl: 232px; }
+}
+/* Relatórios: 14 colunas em vez de 15 dão folga para um rótulo maior. Os
+   limiares próprios vêm das medidas da grade real nos dados da demo; a
+   especificidade do #rel-grade faz estes degraus valerem mesmo dentro das
+   faixas dos limiares da Projeção. */
+@container (min-width: 1061px) {
+  #rel-grade .grade-card { --grade-lbl: 200px; }
+  #rel-grade .grade-card .tscroll { scroll-padding-left: var(--grade-lbl); }
+}
+@container (min-width: 1093px) {
+  #rel-grade .grade-card { --grade-lbl: 232px; }
 }
 .grade {
   display: grid;
@@ -8090,22 +8119,41 @@ button.trx-rev-hdr:focus-visible { outline: 2px solid var(--focus-ring); outline
   color: var(--muted);
   text-transform: uppercase;
   letter-spacing: var(--th-ls);
-  padding: var(--space-1) var(--space-2) var(--space-1) 0;
+  padding: var(--space-1) var(--space-1-5) var(--space-1) 0;
   border-bottom: 1px solid var(--border);
 }
 .grade-th-note {
   display: block;
+  max-width: 60px;
+  margin-left: auto;
+  white-space: normal;
   text-transform: none;
   letter-spacing: normal;
   font-weight: var(--fw-normal);
 }
+/* Acumulado e Média fecham a linha como um bloco próprio, separado dos meses
+   por uma borda e pelo espaçamento do sistema, nas células e no cabeçalho.
+   O fundo comum é o mesmo dos totais; a borda esquerda só abre o bloco, sem
+   separar as duas colunas uma da outra. */
+.grade-th.grade-col-total,
+.grade-td.grade-col-total,
+.grade-th.grade-col-avg,
+.grade-td.grade-col-avg {
+  background: var(--surface3);
+}
+.grade-th.grade-col-total,
+.grade-td.grade-col-total {
+  border-left: 1px solid var(--border2);
+  padding-left: var(--space-2);
+}
 /* Label column (first child of every row).
-   `overflow:hidden` + `text-overflow:ellipsis` são obrigatórios com o `nowrap`:
-   o track é uma largura FIXA (--grade-lbl), então nome maior que ela não tem para
-   onde ir. Sem contenção o excesso era pintado por cima da primeira coluna de
-   valores — e, como a célula é sticky com fundo próprio, viajava junto no
-   scroll horizontal. `min-width:0` (e não 140px) é o par do overflow: com um
-   piso maior que o track a caixa voltaria a exceder a coluna. */
+   O track é uma largura FIXA (--grade-lbl) e `min-width:0` é o par disso: com um
+   piso maior que o track a caixa excederia a coluna e o excesso era pintado por
+   cima da primeira coluna de valores — e, como a célula é sticky com fundo
+   próprio, viajava junto no scroll horizontal. O rótulo de categoria quebra em
+   quantas linhas precisar (`white-space:normal` + `overflow-wrap:anywhere`) em
+   vez de cortar; as linhas de grupo cortam com reticências pelo `.trunc` de
+   dentro do toggle, exceto holerite e transferências, que voltam a quebrar. */
 .grade-lbl {
   font-size: var(--type-body);
   color: var(--text2);
@@ -8118,12 +8166,13 @@ button.trx-rev-hdr:focus-visible { outline: 2px solid var(--focus-ring); outline
   min-width: 0;
 }
 /* Data cells */
-/* 66px e não 80: com 12 meses o piso de 80 pedia 140 + 12×80 = 1100px contra os
-   963px disponíveis a 1280, então a grade só existia dentro de rolagem
-   horizontal. O valor compacto sem símbolo (ver `gradeVal` em web/forecast.js)
-   cabe em 66 com folga; o piso segue existindo para as colunas não colapsarem
-   em meses de valor pequeno. Mexer aqui exige medir de novo — 12 colunas
-   multiplicam qualquer píxel a mais. */
+/* 56px e não 80: com as 15 colunas da Projeção (13 meses + Acumulado + Média)
+   o piso antigo de 66px pedia mais que o scroller de 1440px com a sidebar
+   aberta. O valor sem símbolo (ver `gradeVal` em web/forecast.js) cabe em 56
+   com folga; a célula ainda usa o respiro curto de 2px por lado para os 13
+   meses caberem junto do bloco Acumulado/Média. O track é `minmax(56px, auto)`:
+   valor maior alarga a coluna em vez de cortar. Mexer aqui exige medir de
+   novo — 13 colunas multiplicam qualquer píxel a mais. */
 .grade-td,
 .grade-th {
   font-size: var(--type-body);
@@ -8132,8 +8181,12 @@ button.trx-rev-hdr:focus-visible { outline: 2px solid var(--focus-ring); outline
   padding: 5px var(--space-1);
   white-space: nowrap;
   border-bottom: 1px solid var(--border);
-  min-width: 66px;
+  min-width: 56px;
 }
+/* A célula numérica usa o respiro curto do sistema (2px por lado) para as 13
+   colunas de mês caberem ao lado do bloco Acumulado/Média em 1440px; o
+   cabeçalho mantém o próprio padding, definido acima. */
+.grade-td { padding-inline: var(--space-0-5); }
 /* Bold rows (receita, despesa, saldo, acumulado) */
 .grade-row--bold .grade-lbl,
 .grade-row--bold .grade-td {
@@ -8219,10 +8272,12 @@ button.trx-rev-hdr:focus-visible { outline: 2px solid var(--focus-ring); outline
 /* A seta tira largura do nome: sem a folga à direita, "Compensação" não parte ao meio. */
 .grade .grade-row--payroll > .grade-lbl--gtoggle { padding-right: var(--space-1); }
 /* Os dois toggles são flex (chevron + nome). Por isso o nome sai de
-   web/forecast.js dentro de um `<span class="trunc">`: texto solto num
-   container flex vira ITEM FLEX ANÔNIMO, e `text-overflow` não se aplica a
-   ele — o `ellipsis` herdado de .grade-lbl cortaria sem reticências. O
-   `.chev` já é `flex-shrink:0`, então quem encolhe é sempre o nome. */
+   web/components.js dentro de um `<span class="trunc">`: texto solto num
+   container flex vira ITEM FLEX ANÔNIMO e o `text-overflow` do `.trunc` não
+   se aplicaria — o nome cortaria sem reticências. Diferente do rótulo de
+   categoria, que quebra linha, o nome de grupo corta com reticências quando o
+   track não basta (salvo holerite e transferências, logo acima). O `.chev` já
+   é `flex-shrink:0`, então quem encolhe é sempre o nome. */
 .grade-lbl--toggle,
 .grade-lbl--gtoggle {
   cursor: pointer;

@@ -96,6 +96,7 @@ function useRows(allocation, nature) {
   /** @type {Array<[string, number, string]>} */
   const rows = [['fixos', parcels.fixed, 'observed'], ['gasto-livre', parcels.guiltFree, 'observed'], ['outros', parcels.other, 'observed'],
     ['investimentos', parcels.investment, 'observed'], ['reserva', parcels.savings, 'observed']];
+  if (parcels.payrollPension > 0) rows.push(['previdencia-em-folha', parcels.payrollPension, 'observed']);
   if (allocation.consignadoPrincipal) rows.push(['amortizacao-consignado', allocation.consignadoPrincipal, 'observed']);
   if (allocation.consignadoSemComposicao) {
     rows.push(['consignado-composicao-desconhecida', allocation.consignadoSemComposicao, 'observed']);
@@ -110,6 +111,11 @@ function useRows(allocation, nature) {
   return rows;
 }
 
+/** @param {any} item */
+function isUnconfiguredAporte(item) {
+  return item?.reason === 'not_configured' && item.amount === null;
+}
+
 /** pilares.ponte: a base dividida nos usos e no não alocado. @param {any} data @param {string|null} budgetMode */
 function pillarsBridge(data, budgetMode) {
   const income = data.income ?? {};
@@ -118,11 +124,13 @@ function pillarsBridge(data, budgetMode) {
   if (base === null || !allocation?.parcels) {
     return { base: T.reais(base), parcelas: null, residual: null, motivo: base === null ? 'sem_receita_base' : 'mes_sem_composicao' };
   }
-  const rows = useRows(allocation, NATURE_BY_RULE[/** @type {'recebida'} */ (winningRule(income))]);
+  const rows = useRows(allocation, NATURE_BY_RULE[/** @type {'recebida'} */ (winningRule(income))])
+    .filter(([key]) => !(key === 'investimentos' && isUnconfiguredAporte(data.pillars?.investment))
+      && !(key === 'reserva' && isUnconfiguredAporte(data.pillars?.savings)));
   const parcelas = rows.map(row => part(...row));
   if (budgetMode !== 'envelope') return { base: T.reais(base), parcelas, residual: residualOf(base, rows), motivo: null };
   return { base: T.reais(base), parcelas: [...parcelas, part('nao-alocado', null, 'observed', 'nao_se_aplica')], residual: null,
     motivo: 'envelope_sem_sobra_pela_receita' };
 }
 
-module.exports = { baseCents, incomeBridge, pillarsBridge };
+module.exports = { baseCents, incomeBridge, pillarsBridge, isUnconfiguredAporte };

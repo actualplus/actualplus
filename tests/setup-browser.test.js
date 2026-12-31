@@ -198,7 +198,8 @@ test('envio de host e senha descobre orçamentos; escolha carrega contas por ID 
     assert.equal(await page.locator('[data-f="id"], [data-f="rotulo"]').count(), 0);
     assert.match(await page.locator('#setup-card').innerText(), /Conta Corrente A/);
     assert.doesNotMatch(await page.locator('#setup-card').innerText(), /^a1$|^corrente$|^cartao$/m);
-    assert.equal(await page.locator('#setup-next').isDisabled(), true);
+    assert.equal(await page.locator('#setup-next').isEnabled(), true);
+    assert.equal(await page.locator('#setup-f-reserva').isHidden(), true);
     await classify(page);
     assert.equal(await page.locator('#setup-accounts-note').isHidden(), true);
     await page.click('#setup-next');
@@ -256,6 +257,8 @@ test('digitar categoria não relê a classificação de todas as contas', async 
         return elQuery.call(this, selector);
       };
     });
+    await classify(page);
+    await page.evaluate(() => { /** @type {any} */ (window).__papelReads = 0; });
     await page.fill('[data-setup-f="investimento"]', 'Investimentos');
     await page.fill('[data-setup-f="reserva"]', 'Economias');
     assert.equal(await page.evaluate(() => /** @type {any} */ (window).__papelReads), 0,
@@ -598,6 +601,7 @@ test('categoria salva que sumiu do orçamento é sinalizada ao abrir o passo', a
       const w = /** @type {any} */ (window);
       const saved = await (await w.fetch('/api/setup/config')).json();
       saved.values.categorias = { investimento: 'Investimentos', reserva: 'Aposentada' };
+      saved.values.contas = [{ id: 'a2', rotulo: 'Economias', papel: 'reserva' }];
       w.Pages.setup.teardown();
       await w.Pages.setup.init();
     });
