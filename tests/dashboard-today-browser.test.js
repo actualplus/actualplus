@@ -416,14 +416,17 @@ test('hoje: transferência com nome de conta longo fica contida na coluna Catego
 // os dois estão em dias diferentes do mesmo mês, isso descartaria lançamentos
 // que o servidor manteve.
 test('hoje: recorte usa a data de referência do servidor, não o relógio do navegador', async t => {
+  const serverToday = '2026-07-12';
+  const serverMonth = serverToday.slice(0, 7);
   const server = createFakeServer();
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   t.after(() => server.close());
   const port = /** @type {any} */ (server.address()).port;
   const payload = /** @type {any} */ (buildDashboardFixturePayload(fixtures.dashboard, fixtures.dashboardExtras, {
     isCurrentMonth: true,
-    currentMonth: '2026-07',
+    currentMonth: serverMonth,
   }));
+  payload.today = serverToday;
   payload.recentTxns = [];
   const browser = await launchShared(chromium, chromiumLaunchOptions());
   t.after(() => browser.close());
@@ -439,9 +442,9 @@ test('hoje: recorte usa a data de referência do servidor, não o relógio do na
   await page.route('**/api/transacoes?*', route => route.fulfill({
     status: 200, contentType: 'application/json',
     body: JSON.stringify({
-      ok: true, currentMonth: '2026-07', today: '2026-07-12',
+      ok: true, currentMonth: serverMonth, today: serverToday,
       transactions: [
-        row('servidor', '2026-07-12', 'Do dia do servidor'),
+        row('servidor', serverToday, 'Do dia do servidor'),
         row('anterior', '2026-07-10', 'Do dia anterior'),
       ],
     }),

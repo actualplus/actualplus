@@ -121,6 +121,7 @@ function annualDebtService(db, months, options) {
   const byMonth = months.map(month => {
     const measure = readDebtServiceForMonth(db, month, options);
     return { month, service: measure?.debtMonthly ?? null, income: measure?.incomeMonthly ?? null,
+      incomeMonths: measure?.incomeMonths.map(({ month }) => ({ month, observed: month >= options.earliest })) ?? [],
       ratio: measure?.ratio ?? null, reason: !measure ? 'no_debt_configuration'
         : measure.ratio == null ? 'no_positive_denominator' : null };
   });
@@ -141,7 +142,11 @@ function readAnnualSummary(db, year, options = {}) {
     indicators = require('./indicadores-store.js').indicadoresStore.read() } = options;
   const window = yearWindow(year, asOf);
   const { end } = window;
-  const earliest = fetchEarliestTxnMonth(db);
+  const firstMonth = fetchEarliestTxnMonth(db);
+  // Se o primeiro mês coincide com uma prévia, confira se o primeiro lançamento já ocorreu.
+  const startsAfterCut = window.inProgress && firstMonth === end.slice(0, 7)
+    && !db.prepare('SELECT 1 FROM transactions WHERE tombstone = 0 AND date <= ? LIMIT 1').get(intDate(end));
+  const earliest = startsAfterCut ? null : firstMonth;
   const observed = window.months.filter(month => earliest != null && month >= earliest && month <= end.slice(0, 7));
   const from = observed.length ? `${observed[0]}-01` : null;
   const referenceDate = dates.parseIso(asOf);
@@ -161,7 +166,7 @@ function readAnnualSummary(db, year, options = {}) {
   const accounts = readWealthAccounts(db, planConfig);
   const transfers = annualTransfers(db, from, end, reports, result);
   const debt = annualDebtService(db, observed, { today: dates.parseIso(end), ab: planConfig,
-    contractsDoc: contractsDoc ?? EMPTY_CONTRACTS, payslipDoc,
+    contractsDoc: contractsDoc ?? EMPTY_CONTRACTS, payslipDoc, earliest,
     incomeOf: month => earliest == null || month < earliest ? 0 : reportOf(month).income.receivedRaw });
   const wealth = annualWealth(db, history, year, end, accounts);
   const credit = annualCredit({ db, accounts, from, end, asOf, profiles, planConfig });
@@ -179,8 +184,8 @@ function readAnnualSummary(db, year, options = {}) {
       ...annualResult([]), reason: month > end.slice(0, 7) ? 'year_in_progress' : 'no_history' }),
     result, expenses: annualExpenses(expenses, observed),
     ...(options.includeWorkTrips ? { workTrips: workTrips?.hasActivity ? workTrips : null } : {}),
-    budget: annualBudget(reports),
-    payroll: annualPayroll({ doc: payslipDoc, year, end, asOf, indicators, reports, reportOf, earliest }),
+    budget: annualBudget(reports, rows),
+    payroll: annualPayroll({ doc: payslipDoc, year, end, asOf, indicators, reports, reportOf, earliest, months: window.months }),
     debt: { ...debt, cost: annualDebtCost(db, from, end, planConfig, contractsDoc), overdraftDays: credit.overdraftDays, overdraftReason: credit.overdraftReason },
     wealth, transfers, health: annualHealth(result, rows.length,
       rows.length ? reports.reduce((total, report) => total + report.fixos.spent, 0) : null,

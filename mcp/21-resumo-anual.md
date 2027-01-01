@@ -6,9 +6,21 @@ indicadores em frações. `year` é o ano civil solicitado, como inteiro, inclus
 quando o período ainda está em andamento. `asOf` é a data da consulta e
 `through` indica até quando os lançamentos entram no resumo.
 
-A dívida na renda informa os meses comparados. O ganho real informa o mês do
-IPCA e as duas referências salariais. A ponte do holerite compara a primeira e
-a última remuneração fixa do ano. O patrimônio identifica o mês da
+A dívida na renda informa os meses comparados e se havia histórico nos três
+meses anteriores usados para a mediana de renda. O ganho real informa o mês do
+IPCA e as duas referências salariais. `payroll.start` e `payroll.finish` mostram
+a primeira e a última competência com remuneração fixa comparável. Uma parcela
+temporária fica fora do bruto fixo quando uma folha normal próxima confirma as
+mesmas rubricas fixas e os mesmos valores. `payroll.salaryMonths` informa o
+motivo quando faltam rubricas habituais (`incomplete_fixed_pay`) ou faltam
+evidências para isolar o fixo (`variable_pay`).
+
+`payroll.bridge.from` e `payroll.bridge.to` usam a primeira e a última referência
+fixa elegível à conciliação. `excludedMonths`, quando presente, indica as competências
+cuja parcela temporária impede isolar descontos e crédito (`temporary_payroll_unseparated`).
+Sem dois pontos elegíveis ou se a conciliação falhar, a ponte fica indisponível com
+motivo. `payroll.receivedByType` soma os pagamentos conciliados pela data do crédito,
+incluindo as parcelas temporárias. O patrimônio identifica o mês da
 abertura e os meses de orçamento indisponível ou sem orçamento têm um motivo
 no bloco `budget`.
 
@@ -21,7 +33,10 @@ Dívida nova parte de zero, e conta quitada termina em zero. Só a conta em moed
 fora da comparação, em `excludedAccounts`. `transfersToExcluded` é o dinheiro enviado a ela (negativo
 quando volta), e `change` = soma de `change` das classes + `transfersToExcluded`.
 
-O IPCA do ganho real é o último publicado até a consulta cuja competência não passa do mês de `through`; sem ele, `no_ipca`.
+O IPCA de 12 meses é o último publicado até a consulta cuja competência não passa
+do mês de `through`. O ganho real requer referências salariais no começo e no fim
+da janela do índice. Se não há índice disponível, o motivo é `no_ipca`. Se as
+janelas não coincidem, o motivo é `ipca_window_mismatch`.
 O limite de crédito só entra se foi lido até 31 dias depois de `through` (o digitado na configuração conta como lido na consulta); se faltar em uma conta, o uso inteiro fica indisponível, com `no_period_limit`.
 
 Campos indisponíveis vêm com `null` e um motivo no bloco correspondente.

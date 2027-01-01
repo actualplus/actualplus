@@ -356,6 +356,7 @@ async function comPagina(fn, opts, viewport = { width: 1280, height: 900 }) {
   const browser = await launchShared(chromium, chromiumLaunchOptions());
   try {
     const page = await browser.newPage({ viewport });
+    if (opts?.now) await page.clock.setFixedTime(opts.now);
     await renderConfig(page, opts);
     await fn(page);
   } finally { await browser.close(); }

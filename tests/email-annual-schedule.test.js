@@ -1,7 +1,7 @@
 'use strict';
 require('./_setup');
 
-const { test } = require('node:test');
+const { test, before, after, mock } = require('node:test');
 const assert = require('node:assert/strict');
 const nodemailer = require('nodemailer');
 const config = require('../config/config.js');
@@ -11,6 +11,13 @@ const { annualReviewFixture } = require('./_annual-review-fixture.js');
 
 const brt = (day, time = '22:00:00') => new Date(`${day}T${time}-03:00`);
 const PERIOD = '2026-12-31';
+let deliver;
+before(() => {
+  // O transporte guarda createTransport no primeiro require. Cada cenário
+  // define apenas o comportamento do servidor simulado.
+  mock.method(nodemailer, 'createTransport', () => ({ sendMail: message => deliver(message) }));
+});
+after(() => mock.restoreAll());
 const NOTICE = { key: 'report:annual:2026-12-31', title: 'Revisão anual', href: '/relatorios?month=2026-12', channel: 'email' };
 
 /** Publicações da Revisão anual gravadas no histórico de avisos. */
@@ -18,6 +25,15 @@ function noticesOf(t) {
   const record = t.mock.method(require('../lib/notification-history.js'), 'record', () => {});
   return () => record.mock.calls.map(call => call.arguments[0]).filter(item => item.kind === 'report')
     .map(({ key, title, href, channel }) => ({ key, title, href, channel }));
+}
+
+function assertClosedYear({ html, text }) {
+  for (const body of [html, text]) {
+    const normalized = body.replace(/\s+/g, ' ');
+    assert.match(normalized, /01\/01\/2026 a 31\/12\/2026/);
+    assert.match(normalized, /1º semestre, Jan\/2026 a Jun\/2026/);
+    assert.match(normalized, /2º semestre, Jul\/2026 a Dez\/2026/);
+  }
 }
 
 function reset(t) {
@@ -85,16 +101,12 @@ test('recusa SMTP mantém o ano pendente e o primeiro sucesso impede nova entreg
   t.mock.timers.enable({ apis: ['Date'], now: brt('2027-01-05') });
   const annualNotices = noticesOf(t);
   const summary = require('../actual/resumo-anual.js');
-  const read = t.mock.method(summary, 'fetchAnnualSummary', async () => ({
-    ...annualReviewFixture({ workTrips: true }), year: 2026,
-  }));
+  const read = t.mock.method(summary, 'fetchAnnualSummary', async () => annualReviewFixture({ workTrips: true, year: 2026 }));
   const mail = [];
-  t.mock.method(nodemailer, 'createTransport', () => ({
-    sendMail: async message => {
-      mail.push(message);
-      if (mail.length === 1) throw Object.assign(new Error('Recusa SMTP de teste'), { responseCode: 550 });
-    },
-  }));
+  deliver = async message => {
+    mail.push(message);
+    if (mail.length === 1) throw Object.assign(new Error('Recusa SMTP de teste'), { responseCode: 550 });
+  };
   const { PHASES } = require('../orchestration/pipeline.js');
   const phase = PHASES.find(candidate => candidate.name === 'executiveReport');
   assert.ok(phase);
@@ -118,6 +130,7 @@ test('recusa SMTP mantém o ano pendente e o primeiro sucesso impede nova entreg
   assert.deepEqual(annualNotices(), [NOTICE]);
   assert.match(mail[1].html, /Viagens a trabalho/);
   assert.match(mail[1].text, /Viagens a trabalho/);
+  assertClosedYear(mail[1]);
 });
 
 
@@ -127,12 +140,13 @@ test('o envio manual usa o último ano fechado e atualiza Sobre sem gastar a edi
   t.mock.timers.enable({ apis: ['Date'], now: brt('2027-01-04') });
   const annualNotices = noticesOf(t);
   const summary = require('../actual/resumo-anual.js');
-  const read = t.mock.method(summary, 'fetchAnnualSummary', async () => annualReviewFixture());
-  const smtp = require('../email/transport.js');
-  const send = t.mock.method(smtp, 'send', async () => {});
+  const read = t.mock.method(summary, 'fetchAnnualSummary', async () => annualReviewFixture({ year: 2026 }));
+  const mail = [];
+  deliver = async message => { mail.push(message); };
   const { runAnnualReview } = require('../orchestration/pipeline.js');
   await runAnnualReview();
-  assert.equal(send.mock.callCount(), 1);
+  assert.equal(mail.length, 1);
+  assertClosedYear(mail[0]);
   assert.deepEqual(annualNotices(), [NOTICE]);
   assert.deepEqual(read.mock.calls[0].arguments, [2026, { includeWorkTrips: true }]);
   assert.equal(state.loadState().lastAnnualReviewEmail, new Date().toISOString());

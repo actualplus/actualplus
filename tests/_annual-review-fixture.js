@@ -8,9 +8,8 @@ const NOT_AVAILABLE = { value: null, ipcaRate: null, ipcaMonth: null, from: null
 const sum = (rows, key) => rows.reduce((total, row) => total + row[key], 0);
 
 /** @returns {ReturnType<typeof import('../actual/resumo-anual.js').readAnnualSummary>} */
-function annualReviewFixture({ empty = false, noPayroll = false, noDebt = false, workTrips = false, late = false, unquoted = false } = {}) {
-  const year = 2024;
-  const keys = Array.from({ length: 12 }, (_, i) => `2024-${String(i + 1).padStart(2, '0')}`);
+function annualReviewFixture({ empty = false, noPayroll = false, noDebt = false, workTrips = false, late = false, unquoted = false, evolution = false, year = 2024 } = {}) {
+  const keys = Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`);
   const monthsCovered = empty ? [] : late ? keys.slice(6, 10) : keys;
   const payrollAvailable = !empty && !noPayroll;
   const debitAvailable = !empty && !noDebt;
@@ -25,8 +24,10 @@ function annualReviewFixture({ empty = false, noPayroll = false, noDebt = false,
     rows.push({ id: 'c-uncategorized', name: 'Reembolso eventual', groupId: 'misc', group: 'Ajustes',
       kind: 'expense', month, actual: -1_507, budgeted: 0, comparisonLimit: 0 });
     const expense = sum(rows, 'actual');
-    const regular = 47_199_911 + i * 213_928;
-    const extraordinary = payrollAvailable && i % 3 === 0 ? 22_500_020 : 0;
+    const differences = [8_000_011, 8_200_022, 8_400_033, 6_600_044, 5_800_055, 2_000_066,
+      -4_200_077, -5_400_088, -6_600_099, 2_800_101, 5_000_111, 6_200_121];
+    const regular = evolution ? expense + differences[Number(month.slice(5)) - 1] : 47_199_911 + i * 213_928;
+    const extraordinary = !evolution && payrollAvailable && i % 3 === 0 ? 22_500_020 : 0;
     const income = regular + extraordinary;
     const aportes = 3_012_357;
     const consignadoPrincipal = payrollAvailable && debitAvailable ? 801_937 : 0;
@@ -36,7 +37,7 @@ function annualReviewFixture({ empty = false, noPayroll = false, noDebt = false,
       unclassifiedIncome: payrollAvailable ? 0 : income, reason: null } };
   });
   const results = activeMonths.map(row => row.result);
-  if (payrollAvailable && monthsCovered.length === 12) {
+  if (!evolution && payrollAvailable && monthsCovered.length === 12) {
     const extra = 999_999_999 - sum(results, 'income');
     const first = results[0];
     first.extraordinaryIncome += extra;
@@ -51,8 +52,11 @@ function annualReviewFixture({ empty = false, noPayroll = false, noDebt = false,
   result.reason = empty ? 'no_history' : null;
   // As quantias maiores também aparecem em uma mesma linha de orçamento.
   const expenses = annualExpenses(activeMonths.flatMap(row => row.rows), monthsCovered);
-  const budget = annualBudget((late ? [] : activeMonths).map(({ result: row, rows }) => ({
-    month: row.month, categoryFacts: rows, expenses: { uncategorized: 0 }, budgetSemantics: { available: true, mode: 'tracking' },
+  const budget = annualBudget((late ? [] : activeMonths).map(({ result: row, rows }, i) => ({
+    month: row.month, expenses: { uncategorized: 0 }, budgetSemantics: { available: true, mode: 'tracking' },
+    categoryFacts: evolution ? [...rows, { id: 'inc', name: 'Receita de demonstração', groupId: 'income', group: 'Receitas',
+      kind: 'income', actual: row.income - 101, budgeted: row.income - 101 + (i < 3 ? 1 : 0),
+      comparisonLimit: row.income - 101 + (i < 3 ? 1 : 0) }] : rows,
   })));
   /** @type {ReturnType<typeof annualReviewFixture>['debt']} */
   const debt = {
@@ -67,7 +71,7 @@ function annualReviewFixture({ empty = false, noPayroll = false, noDebt = false,
   const debts = empty ? null : noDebt ? 0 : 203_751_292;
   const change = empty ? null : 19_298_001;
   const wealth = { closing: empty ? null : assets - debts, debt: debts, assets, change, transfersToExcluded: unquoted ? 20_125 : 0,
-    openingMonth: empty ? null : late ? '2024-07' : '2023-12', closingMonth: monthsCovered.at(-1), reason: empty ? 'no_history' : null,
+    openingMonth: empty ? null : late ? `${year}-07` : `${year - 1}-12`, closingMonth: monthsCovered.at(-1), reason: empty ? 'no_history' : null,
     closingReason: empty ? 'no_closing_history' : null, entrants: [],
     classes: empty ? [] : [{ classification: 'asset', change: change - (unquoted ? 20_125 : 0),
       closing: assets, comparableAccounts: 1, comparableOpening: assets - change, comparableClosing: assets }],
@@ -77,19 +81,19 @@ function annualReviewFixture({ empty = false, noPayroll = false, noDebt = false,
   const health = annualHealth(result, monthsCovered.length, empty ? null : 400_000_000, debt, credit, wealth);
   const point = { components: [], deductions: {} };
   const payroll = payrollAvailable ? {
-    reason: null, receivedReason: null,
+    reason: null, receivedReason: null, salaryMonths: [],
     start: { ...point, month: monthsCovered[0], gross: 2_304_611, base: 1_901_483 },
     finish: { ...point, month: monthsCovered.at(-1), gross: 2_533_524, base: 2_010_000 },
     raises: [
-      { month: '2024-08', component: 'Salário base', from: 1_901_483, to: 2_010_000 },
-      { month: '2024-08', component: 'Adicional', from: 403_128, to: 523_524 },
+      { month: `${year}-08`, component: 'Salário base', from: 1_901_483, to: 2_010_000 },
+      { month: `${year}-08`, component: 'Adicional', from: 403_128, to: 523_524 },
     ],
-    realGain: { reason: null, value: 2_533_524 / 2_304_611 / 1.045 - 1, ipcaRate: 0.045, ipcaMonth: '2024-11',
-      from: monthsCovered[0], to: monthsCovered.at(-1) },
+    realGain: { reason: late ? 'ipca_window_mismatch' : null, value: late ? null : 2_533_524 / 2_304_611 / 1.045 - 1, ipcaRate: 0.045, ipcaMonth: monthsCovered.at(-1),
+      from: `${year - 1}-12`, to: monthsCovered.at(-1) },
     bridge: { reason: null, from: monthsCovered[0], to: monthsCovered.at(-1), gross: 228_913, cash: 82_417,
       destinations: { imposto: 70_121, previdencia: 51_573, consignado: 23_000, outro: 1802 }, creditAdjustment: 0 },
     receivedByType: [{ type: 'mensal', amount: result.regularIncome }, { type: 'plr', amount: result.extraordinaryIncome }],
-  } : { start: null, finish: null, raises: null, reason: 'no_payslip', receivedReason: 'no_payslip',
+  } : { start: null, finish: null, raises: null, reason: 'no_payslip', receivedReason: 'no_payslip', salaryMonths: [],
     bridge: { from: null, to: null, gross: null, destinations: null, creditAdjustment: null, cash: null, reason: 'no_salary_comparison' },
     realGain: NOT_AVAILABLE, receivedByType: null };
   const transfers = empty ? { loans: null, contributions: null, other: null, reason: 'no_history' } : {
@@ -98,10 +102,10 @@ function annualReviewFixture({ empty = false, noPayroll = false, noDebt = false,
     contributions: { in: 1_321_957, out: result.aportes, payroll: payrollAvailable ? 477_303 : 0, payrollExtraordinary: 0 },
     other: { in: 0, out: 201_771, byCategory: [{ id: 'transfer', name: 'Transferência de exemplo', in: 0, out: 201_771 }] },
   };
-  const through = late ? '2024-10-30' : '2024-12-31';
+  const through = late ? `${year}-10-30` : `${year}-12-31`;
   const from = monthsCovered.length ? monthsCovered[0] + '-01' : null;
   return {
-    year, asOf: '2025-01-02', through,
+    year, asOf: `${year + 1}-01-02`, through,
     coverage: { from, days: from ? daysBetween(from, through) + 1 : null,
       startReason: empty ? 'no_history' : late ? 'year_started_late' : null, endReason: late ? 'year_in_progress' : null },
     months: keys.map(month => results.find(row => row.month === month) ?? { month, result: null }),

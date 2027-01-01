@@ -8,6 +8,7 @@ const assert = require('node:assert/strict');
 const { _loadDashboard } = require('./_dashboard-harness.js');
 const { semNbsp } = require('./_web-harness.js');
 
+const NOVEMBRO = '2026-11-10T12:00:00';
 const CENARIOS = {
   'inicio-mes': { available: -2888171, perDay: null, until: '2026-11-25', horizonEnd: '2026-11-24', daysRemaining: 21,
     components: { aportes: 0, aportesOnPayday: 1242014, aportesPayroll: 593351, paydayIncome: 1850000,
@@ -47,7 +48,7 @@ async function conferirTooltip(page, width) {
 for (const [nome, over] of Object.entries(CENARIOS)) {
   for (const width of [360, 390, 1440]) {
     test(`DASHBOARD folga: sem linha extra no hero e detalhes no tooltip (${nome}) a ${width}px`, async t => {
-      const page = await _loadDashboard(t, { width, height: 900 }, p => aplicarCenario(p, over));
+      const page = await _loadDashboard(t, { width, height: 900 }, p => aplicarCenario(p, over), { now: NOVEMBRO });
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
 
@@ -91,7 +92,7 @@ for (const [nome, over] of Object.entries(CENARIOS)) {
 }
 
 test('DASHBOARD folga: tooltip abre por foco e Escape fecha', async t => {
-  const page = await _loadDashboard(t, { width: 390, height: 844 }, p => aplicarCenario(p, CENARIOS['inicio-mes']));
+  const page = await _loadDashboard(t, { width: 390, height: 844 }, p => aplicarCenario(p, CENARIOS['inicio-mes']), { now: NOVEMBRO });
   const target = page.locator('#dash-head .phead-val');
   // Um Tab antes fixa a modalidade de teclado (o app abre no :focus-visible).
   await page.keyboard.press('Tab');
@@ -104,7 +105,7 @@ test('DASHBOARD folga: tooltip abre por foco e Escape fecha', async t => {
 
 test('DASHBOARD folga: tooltip abre por toque a 390px', async t => {
   const page = await _loadDashboard(t, { width: 390, height: 844 }, p => aplicarCenario(p, CENARIOS['meio-mes']),
-    { touch: true });
+    { touch: true, now: NOVEMBRO });
   await page.locator('#dash-head .phead-val').tap();
   const text = await conferirTooltip(page, 390);
   assert.match(text, /Folga R\$ 1\.900,00/);
@@ -119,7 +120,7 @@ for (const width of [360, 390, 1440]) {
     test(`DASHBOARD folga: linha de receitas agendadas no hero (${comReceita ? 'cheio' : 'vazio'}) a ${width}px`, async t => {
       const over = { ...CENARIOS['inicio-mes'], components: { ...CENARIOS['inicio-mes'].components,
         forecastIncomeTotal: comReceita ? 1120000 : 0, forecastIncomeItems: comReceita ? RECEITAS : [] } };
-      const page = await _loadDashboard(t, { width, height: 900 }, p => aplicarCenario(p, over));
+      const page = await _loadDashboard(t, { width, height: 900 }, p => aplicarCenario(p, over), { now: NOVEMBRO });
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
       const head = page.locator('#dash-head');

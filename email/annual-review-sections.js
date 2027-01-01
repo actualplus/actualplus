@@ -3,30 +3,84 @@
 
 const { esc } = require('./theme.js');
 const { fold } = require('../lib/text.js');
+const { addMonths } = require('../lib/dates.js');
 
-function payrollSections({ payroll, result, months }, m) {
+/** Motivos reconhecidos por seção: qualquer outro vira texto genérico, nunca a chave nem o valor bruto. */
+const KNOWN_REASONS = Object.freeze({
+  budgetReason: new Set(['no_budget', 'budget_unavailable', 'not_applicable']),
+  debtReason: new Set(['no_positive_denominator', 'no_income_with_missing_history']),
+  salaryReason: new Set(['vacation', 'no_monthly_payslip', 'variable_pay', 'no_base_salary', 'incomplete_fixed_pay']),
+  creditReason: new Set(['temporary_payroll_unseparated', 'shared_payroll_tax', 'unmatched_payroll_credit', 'no_salary_comparison']),
+  wealthReason: new Set(['no_prior_history', 'no_comparable_accounts']),
+});
+
+function reasonText(kind, reason, m) {
+  return m.t(KNOWN_REASONS[kind].has(reason) ? kind + '.' + reason : kind + 'Unknown');
+}
+
+function unavailableMonths(rows, kind, m) {
+  const groups = new Map();
+  for (const { month, reason } of rows) {
+    if (!reason) continue;
+    if (!groups.has(reason)) groups.set(reason, []);
+    groups.get(reason).push(m.month(month));
+  }
+  return [...groups].map(([reason, months]) => m.t('missingMonths', {
+    months: months.join(', '), reason: reasonText(kind, reason, m),
+  }));
+}
+
+function payrollBridgeSection(bridge, m) {
+  const { t, month, signed } = m;
+  const exclusions = unavailableMonths(bridge.excludedMonths ?? [], 'creditReason', m);
+  const scope = bridge.from && bridge.to && bridge.from !== bridge.to ? `${month(bridge.from)} → ${month(bridge.to)}` : undefined;
+  if (bridge.reason) {
+    if (bridge.reason === 'no_salary_comparison' && !exclusions.length) return null;
+    const reason = bridge.reason === 'temporary_payroll_unseparated' ? 'no_salary_comparison' : bridge.reason;
+    return { heading: t('payrollBridge'), scope, intro: [...exclusions, t('bridgeUnavailable', {
+      reason: reasonText('creditReason', reason, m),
+    })] };
+  }
+  if (!exclusions.length && !(bridge.gross || bridge.cash || Object.values(bridge.destinations).some(Boolean))) return null;
+  return { heading: t(bridge.gross > 0 ? 'raiseUse' : 'fixedPayChange'), scope, intro: exclusions, rows: [
+    [t('grossChange'), signed(bridge.gross)],
+    ...Object.entries(bridge.destinations).map(([key, value]) => [t('deduction.' + key), signed(-value)]),
+    [t('netChange'), signed(bridge.cash)],
+  ], note: bridge.creditAdjustment ? t('bridgeNote', { amount: signed(-bridge.creditAdjustment) }) : '' };
+}
+
+function payrollSections({ payroll, result, months, coverage, through }, m) {
   const { t, amount, signed, pct, month, r } = m;
   const { start, finish, raises, realGain, bridge, receivedByType } = payroll;
   const changes = (raises ?? []).map(row => [month(row.month) + ' · ' + row.component,
     amount(row.from), amount(row.to), signed(row.to - row.from)]);
   const salary = start ? [t('fixedPayLine', { from: amount(start.gross), to: amount(finish.gross),
     start: month(start.month), end: month(finish.month) })] : [];
+  if (start && start.month === finish.month) salary[0] = t('singleSalary', { amount: amount(start.gross), month: month(start.month) });
+  if (payroll.reason !== 'no_payslip') salary.push(...unavailableMonths(payroll.salaryMonths, 'salaryReason', m));
+  if (realGain.reason === 'ipca_window_mismatch') salary.push(t('ipcaMismatch', {
+    from: month(realGain.from), to: month(realGain.to), rate: pct(realGain.ipcaRate),
+    previous: month(addMonths(realGain.ipcaMonth + '-01', -12)),
+    ipcaMonth: month(realGain.ipcaMonth),
+  }));
+  if (realGain.reason === 'no_ipca') salary.push(t('ipcaUnavailable', { month: month(realGain.to) }));
+  if (realGain.reason === 'no_salary_comparison' && payroll.reason !== 'no_payslip') salary.push(t('salaryComparisonUnavailable'));
   if (realGain.value != null) salary.push(t('realGainLine', { gain: pct(realGain.value),
     ipca: pct(realGain.ipcaRate), ipcaMonth: month(realGain.ipcaMonth), start: month(realGain.from), end: month(realGain.to) }));
   const payment = type => t(type === 'taxRefund' ? 'taxRefund' : 'holerite:payslip.types.' + type);
   const paymentTotal = receivedByType?.reduce((sum, row) => sum + row.amount, 0);
   const calibrated = result.unclassifiedIncome === 0 && result.regularIncome != null;
   const observed = months.filter(row => row.result != null).length;
-  const hasBridge = bridge.destinations && (bridge.gross || bridge.cash || Object.values(bridge.destinations).some(Boolean));
   return [
     (salary.length || changes.length) && { heading: t('payroll'), intro: salary,
       columns: changes.length ? [t('change'), t('pergunte:block.columns.antes'), t('pergunte:block.columns.depois'), t('agendamentos:detail.perMonth')] : null, rows: changes },
-    hasBridge && { heading: t(bridge.gross > 0 ? 'raiseUse' : 'fixedPayChange'), scope: `${month(bridge.from)} → ${month(bridge.to)}`, rows: [
-      [t('grossChange'), signed(bridge.gross)],
-      ...Object.entries(bridge.destinations).map(([key, value]) => [t('deduction.' + key), signed(-value)]),
-      [t('netChange'), signed(bridge.cash)],
-    ], note: bridge.creditAdjustment ? t('bridgeNote', { amount: signed(-bridge.creditAdjustment) }) : '' },
-    receivedByType && { heading: t('payrollReceived'), scope: amount(paymentTotal), rows: receivedByType.map(row => [
+    payrollBridgeSection(bridge, m),
+    !receivedByType && payroll.receivedReason === 'unmatched_payroll_credit' && {
+      heading: t('payrollReceived'), lines: [t('payrollCreditUnavailable')],
+    },
+    receivedByType && { heading: t('payrollReceived'), scope: amount(paymentTotal), intro: [t('payrollCreditScope', {
+      from: r.formatters.formatDate(coverage.from), to: r.formatters.formatDate(through),
+    })], rows: receivedByType.map(row => [
       payment(row.type), amount(row.amount),
     ]), before: r.categoryBars(receivedByType.map(row => ({
       label: payment(row.type), valueHtml: esc(amount(row.amount)),
@@ -53,7 +107,7 @@ function variation(row, halfMonths, m) {
   return { text: signedPct(ratio, 0), color };
 }
 
-function expenseSections({ expenses, months, year }, m) {
+function expenseSections({ expenses, months, through }, m) {
   if (expenses.total == null) return [];
   const { t, name, amount, pct, r } = m;
   const groups = expenses.groups.slice().sort((a, b) => b.total - a.total);
@@ -99,27 +153,47 @@ function expenseSections({ expenses, months, year }, m) {
       }))) },
     { heading: t('categories'), columns: [t('transacoes:columns.category'), t('halves'), t('agendamentos:detail.perMonth'), t('yearly')],
       rows, cellColors, boldRows, indentRows, note: [t('halvesNote'), t('categoriesNote')].join(' '),
-      link: m.link('categories', `/relatorios?month=${year}-12#rel-grade`) },
+      link: m.link('categories', `/relatorios?month=${through.slice(0, 7)}#rel-grade`) },
   ].filter(section => section.rows.length);
 }
 
-function budgetSections({ budget }, m) {
+function budgetScope(item, kind, annual, m) {
+  const { t, amount, signed } = m;
+  const label = t(kind === 'income' ? 'spending:text.income' : 'expense');
+  const coverage = t('budgetCoverage', { label, count: item.monthsCompared });
+  const score = item.monthsWithin == null ? '' : ' ' + t(kind === 'income' ? 'incomeScore' : 'withinMonths',
+    { value: item.monthsWithin, total: item.monthsCompared });
+  const lines = [coverage + score, ...unavailableMonths(item.months, 'budgetReason', m)];
+  if (item.actual == null || annual == null) return lines;
+
+  const difference = annual - item.actual;
+  lines.push(t(kind === 'income' ? 'incomeReconciliation' : 'expenseReconciliation',
+    { annual: amount(annual), actual: amount(item.actual), difference: signed(difference) }));
+  const { uncompared = 0, payrollDeductions = 0, payrollIncomeAdjustment = 0 } = item.exclusions ?? {};
+  if (uncompared) lines.push(t('budgetUncompared', { amount: signed(uncompared) }));
+  if (payrollDeductions) lines.push(t('budgetPayroll', { amount: signed(payrollDeductions) }));
+  if (payrollIncomeAdjustment) lines.push(t('budgetPayrollIncome', { amount: signed(payrollIncomeAdjustment) }));
+  const unexplained = difference - uncompared - payrollDeductions - payrollIncomeAdjustment;
+  if (unexplained) lines.push(t('budgetUnexplained', { amount: signed(unexplained) }));
+  return lines;
+}
+
+function budgetSections({ budget, result }, m) {
   const { t, amount, signed, name } = m;
   const { income, expense } = budget;
   const compared = [income, expense].filter(row => row.actual != null);
   if (!compared.length) return [];
+  const coverage = [...budgetScope(income, 'income', result.income, m), ...budgetScope(expense, 'expense', result.expense, m)];
   const excess = row => row.actual - row.comparisonLimit;
   const columns = [t('budgetItem'), t('relatorios:chart.budgeted'), t('relatorios:chart.realized'), t('pergunte:block.columns.diferenca')];
   const row = (label, item) => [label, amount(item.budgeted), amount(item.actual), signed(excess(item))];
   const overruns = expense.groups.flatMap(group => group.categories).filter(item => excess(item) > 0)
     .sort((a, b) => excess(b) - excess(a)).slice(0, 5);
   return [
-    { heading: t('budget'), scope: expense.monthsWithin == null ? '' : t('withinMonths', {
-      value: expense.monthsWithin, total: expense.monthsCompared,
-    }), columns, rows: [
+    { heading: t('budget'), columns, rows: [
       ...(income.actual == null ? [] : [row(t('spending:text.income'), income)]),
       ...(expense.actual == null ? [] : [row(t('expense'), expense)]),
-    ], note: t('budgetNote') },
+    ], lines: coverage, note: t('budgetNote') },
     ...[ [income, 'budgetIncomeGroups'], [expense, 'budgetExpenseGroups'] ].flatMap(([item, key]) => {
       const groupRows = item.groups.filter(group => (group.budgeted ?? 0) !== 0 || (group.actual ?? 0) !== 0)
         .map(group => row(name(group.name), group));
@@ -129,7 +203,7 @@ function budgetSections({ budget }, m) {
   ];
 }
 
-function healthSection(health, m) {
+function healthSection(health, debt, m) {
   const { t, pct, decimalMax } = m;
   const indicators = Object.entries(health);
   if (!indicators.some(([, item]) => item.value != null)) return null;
@@ -145,14 +219,22 @@ function healthSection(health, m) {
     });
     return [t('health.' + key), item.value == null ? '—' : format(item.value), reference, t('status.' + item.status)];
   });
+  const excluded = debt.byMonth.filter(row => row.reason === 'no_positive_denominator').map(row => ({
+    ...row, reason: row.incomeMonths.some(item => !item.observed) ? 'no_income_with_missing_history' : row.reason,
+  }));
+  const lines = debt.byMonth.length && debt.reason === 'no_debt_configuration'
+    ? [t('debtUnconfigured')] : unavailableMonths(excluded, 'debtReason', m);
+  if (health.debtService.months.length && excluded.length) lines.unshift(t('debtCoverage', {
+    count: health.debtService.months.length, total: debt.byMonth.length,
+  }));
   return { heading: t('healthTitle'), scope: t('healthCount', {
     value: indicators.filter(([, item]) => item.status === 'within').length, total: indicators.length,
-  }), columns: [t('period:mercado.indicator'), t('period:mercado.value'), t('common:states.reference'), t('morning:table.situation')], rows, note: t('referenceNote'),
+  }), columns: [t('period:mercado.indicator'), t('period:mercado.value'), t('common:states.reference'), t('morning:table.situation')], rows, lines, note: t('referenceNote'),
   statuses: indicators.map(([key, item]) => item.status === 'within' || (key === 'contributions' && item.status === 'above')
     ? 'ok' : item.status === 'unavailable' ? 'mute' : 'warn') };
 }
 
-function wealthSection(wealth, m) {
+function wealthSection(wealth, through, m) {
   const { t, amount, signed, month } = m;
   const rows = [
     ...(wealth.closing == null ? [] : [[t(wealth.unquotedAccounts.length ? 'partialWealth' : 'executive:kpi.netWorth'), amount(wealth.closing)]]),
@@ -161,6 +243,14 @@ function wealthSection(wealth, m) {
     ...(wealth.change == null ? [] : [[t('period:mercado.change'), signed(wealth.change)]]),
   ];
   const warnings = wealth.unquotedAccounts.map(name => t('unquoted', { name }));
+  if (wealth.change != null && wealth.openingMonth?.slice(0, 4) === through.slice(0, 4)) {
+    warnings.push(t('wealthPartialWindow', { opening: month(wealth.openingMonth), closing: month(wealth.closingMonth) }));
+  } else if (wealth.closing != null && wealth.change == null) {
+    warnings.push(reasonText('wealthReason', wealth.reason, m));
+  }
+  if (wealth.closingMonth && wealth.closingMonth < through.slice(0, 7) && rows.length) {
+    warnings.push(t('wealthClosedMonths', { month: month(through) }));
+  }
   if (wealth.excludedAccounts?.length) warnings.push(t('wealthExcluded', { names: wealth.excludedAccounts.join(', ') }));
   return rows.length || warnings.length ? { heading: t('wealthTitle'), scope: wealth.openingMonth
     ? `${month(wealth.openingMonth)} → ${month(wealth.closingMonth)}` : month(wealth.closingMonth), rows, lines: warnings } : null;
@@ -183,7 +273,8 @@ function closingSections(summary, m) {
   const { debt, payroll, result, health, wealth, transfers } = summary;
   const cost = debt.cost;
   const wins = [
-    result.result > 0 && t('winResult', { amount: amount(result.result) }),
+    result.result > 0 && t(summary.coverage.startReason || summary.coverage.endReason ? 'winResultPartial' : 'winResult',
+      { amount: amount(result.result) }),
     payroll.realGain.value > 0 && t('winPay', { value: pct(payroll.realGain.value) }),
     health.contributions.value != null && health.contributions.value >= health.contributions.reference.min
       && t('winContributions', { value: pct(health.contributions.value) }),
@@ -194,7 +285,7 @@ function closingSections(summary, m) {
       rows: cost.byNature.filter(row => row.total).map(row => [t('insights:money.components.' + row.id), amount(row.total)]),
       link: m.link('debt', '/contas#cnt-debts'),
       note: t(cost.loansWithoutSplit?.length || cost.installmentsWithoutCost?.length ? 'costIncomplete' : 'costNote') },
-    healthSection(health, m), wealthSection(wealth, m), transferSection(transfers, m),
+    healthSection(health, debt, m), wealthSection(wealth, summary.through, m), transferSection(transfers, m),
     wins.length && { heading: t('wins'), lines: wins },
   ].filter(Boolean);
 }

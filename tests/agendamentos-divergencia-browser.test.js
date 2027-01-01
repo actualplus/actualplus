@@ -14,7 +14,7 @@ const { chromium } = require('playwright');
 const { createFakeServer } = require('../tools/screenshots/generate.js');
 const { buildAgendamentosFixture } = require('../tools/screenshots/agendamentos-fixture.js');
 const { launchShared } = require('./_browser-pool.js');
-const { assertNoOverflow, semNbsp } = require('./_web-harness.js');
+const { DEMO_NOW, assertNoOverflow, semNbsp } = require('./_web-harness.js');
 
 const WIDTHS = [360, 390, 412, 440, 1440];
 const OUT = path.join(__dirname, '..', 'qa', 'agendamentos-divergencia');
@@ -46,6 +46,7 @@ async function openPage(browser, port, width) {
   const context = await browser.newContext({ viewport: { width, height: mobile ? 844 : 900 },
     hasTouch: mobile, isMobile: mobile, timezoneId: 'America/Sao_Paulo' });
   const page = await context.newPage();
+  await page.clock.setFixedTime(DEMO_NOW);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });

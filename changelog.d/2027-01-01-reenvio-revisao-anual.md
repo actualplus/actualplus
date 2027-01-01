@@ -1,0 +1,2 @@
+- O envio manual da Revisão anual fica em Sobre → Revisão anual → Reenviar. Use Configurações → Avisos para ativar ou desativar o envio automático.
+- A leitura da Revisão anual inclui os meses observados de janeiro a dezembro e mostra os totais de cada semestre. Orçamento, dívida na renda, salário, IPCA e patrimônio identificam os períodos comparáveis.

@@ -314,6 +314,7 @@ async function withPage(fn, options) {
   try {
     const page = await browser.newPage({ viewport: options?.viewport || { width: 1280, height: 900 } });
     if (options?.clock) await page.clock.install();
+    if (options?.now) await page.clock.setFixedTime(options.now);
     await render(page, options);
     await fn(page);
   } finally { await browser.close(); }
@@ -767,7 +768,7 @@ test('Integridade: linha de fatura do cartão diz dia, valor e descrição, e o 
     const painel = await page.locator('#ir-integrity-panel').innerText();
     assert.match(painel, /Apague no Actual as linhas de fatura listadas\./);
     assert.match(painel, /Antes, desligue a reimportação de transações apagadas em: Cartão A/);
-  }, { integrity });
+  }, { integrity, now: '2026-08-25T12:00:00' });
 });
 
 test('Integridade: reparo só anuncia sucesso quando o servidor conclui', async () => {

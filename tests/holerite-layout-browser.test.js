@@ -377,6 +377,7 @@ test('HOLERITE layout: cascata em blocos — Vencimentos, Bruto, Descontos, Tota
 
 test('HOLERITE layout: o cabeçalho mostra o líquido do último holerite e a linha de contexto', async t => {
   const page = await newPage(t);
+  await page.clock.setFixedTime('2026-10-30T12:00:00');
   await mount(page);
   const head = page.locator('#hol-head');
   assert.match(await text(head.locator('.phead-lbl')), /Líquido · Outubro 2026/i);

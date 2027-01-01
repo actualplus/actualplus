@@ -10,7 +10,7 @@ const { launchShared } = require('./_browser-pool.js');
 const fixtures = require('../tools/screenshots/fixtures.js');
 const { createFakeServer } = require('../tools/screenshots/' + 'generate.js');
 const { buildDashboardFixturePayload } = require('../tools/screenshots/dashboard-fixture.js');
-const { semNbsp, chromiumLaunchOptions } = require('./_web-harness.js');
+const { DEMO_NOW, semNbsp, chromiumLaunchOptions } = require('./_web-harness.js');
 const { todayMonth, todayISO, prevMonth } = require('../lib/format-shared.js');
 const { IPHONE_VIEWPORT } = require('../tools/screenshots/viewports.js');
 const { _loadDashboard } = require('./_dashboard-harness.js');
@@ -169,10 +169,11 @@ test('DASHBOARD: o tooltip da manchete decompõe a folga e diz o que não entra'
   /** @param {(payload: any) => void} mutate */
   const tipCom = async mutate => {
     const payload = /** @type {any} */ (structuredClone(buildDashboardFixturePayload(
-      fixtures.dashboard, fixtures.dashboardExtras, { isCurrentMonth: true, currentMonth: todayMonth() })));
+      fixtures.dashboard, fixtures.dashboardExtras, { isCurrentMonth: true, currentMonth: DEMO_NOW.slice(0, 7) })));
     mutate(payload);
     const context = await browser.newContext();
     const page = await context.newPage();
+    await page.clock.setFixedTime(DEMO_NOW);
     await page.route('**/api/dashboard?*', route => route.fulfill({
       status: 200, contentType: 'application/json', body: JSON.stringify(payload),
     }));
@@ -650,6 +651,7 @@ test('DASHBOARD: no WebKit a 390px resumo numa linha de três colunas e saldo da
     viewport: IPHONE_VIEWPORT, hasTouch: true, isMobile: true,
   });
   const page = await context.newPage();
+  await page.clock.setFixedTime(DEMO_NOW);
   let fechando = false;
   t.after(async () => {
     fechando = true;

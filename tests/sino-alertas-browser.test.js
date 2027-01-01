@@ -457,10 +457,31 @@ test('SINO: revalidar a leitura vencida com o mesmo conteúdo mantém as linhas 
   await abrirSino(page);
   await page.locator('#alerts-panel .al-row').first().waitFor({ state: 'visible' });
   await page.evaluate(() => { /** @type {any} */ (document.querySelector('#alerts-panel .al-row')).dataset.marca = '1'; });
+  // A revalidação roda depois que `load()` resolve; o gancho marca a resposta
+  // só depois que o app consumiu o corpo e os callbacks dele rodaram.
+  await page.evaluate(() => {
+    const original = window.fetch.bind(window);
+    /** @type {any} */ (window).__alertasRespostaProcessada = false;
+    window.fetch = async (...args) => {
+      const response = await original(...args);
+      if (!String(args[0]).startsWith('/api/alertas')) return response;
+      const json = response.json.bind(response);
+      response.json = () => json().then(data => {
+        setTimeout(() => { /** @type {any} */ (window).__alertasRespostaProcessada = true; }, 0);
+        return data;
+      });
+      return response;
+    };
+  });
   let pedidos = 0;
-  await page.route('**/api/alertas', route => { pedidos++; return route.fulfill({ json: LEITURA }); });
+  /** @type {() => void} */
+  let avisaPedido = () => {};
+  const pedidoSaiu = new Promise(resolve => { avisaPedido = () => resolve(undefined); });
+  await page.route('**/api/alertas', route => { pedidos++; avisaPedido(); return route.fulfill({ json: LEITURA }); });
   await page.evaluate(() => /** @type {any} */ (globalThis).Alertas.load());
+  await pedidoSaiu;
   assert.ok(pedidos >= 1, 'a revalidação foi ao servidor');
+  await page.waitForFunction(() => /** @type {any} */ (window).__alertasRespostaProcessada === true);
   assert.equal(await page.locator('#alerts-panel .al-row[data-marca="1"]').count(), 1, 'mesma linha, sem re-render');
 });
 

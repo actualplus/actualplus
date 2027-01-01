@@ -219,6 +219,7 @@ test('a nota consome estado e tier públicos atuais, stale e indisponíveis', as
     await abrirAba(page, 'Contas e categorias');
     assert.match(await page.locator('[data-conta-row]').first().locator('[data-conta-note]').textContent(), /Banco indisponível.*Sem percentual/i);
   }, {
+    now: '2026-08-24T12:00:00',
     financialProfiles: {
       'id-cef': {
         actualAccountId: 'id-cef', sourceState: 'current',

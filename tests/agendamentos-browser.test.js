@@ -22,7 +22,7 @@ const { webkit } = require('playwright');
 const { launchShared } = require('./_browser-pool.js');
 const { AxeBuilder } = require('@axe-core/playwright');
 const { createFakeServer } = require('../tools/screenshots/' + 'generate.js');
-const { assertNoOverflow } = require('./_web-harness.js');
+const { DEMO_NOW, assertNoOverflow } = require('./_web-harness.js');
 const { IPHONE_VIEWPORT, DESKTOP_VIEWPORT } = require('../tools/screenshots/viewports.js');
 const { buildAgendamentosFixture } = require('../tools/screenshots/agendamentos-fixture.js');
 const { erroInterrompido } = require('./_rota-interrompida.js');
@@ -65,6 +65,7 @@ async function openBrowser(t) {
 async function openPage(env, screen, reshape = null) {
   const context = await env.browser.newContext({ viewport: screen.viewport, hasTouch: screen.mobile, isMobile: screen.mobile });
   const page = await context.newPage();
+  await page.clock.setFixedTime(DEMO_NOW);
   if (reshape) {
     await page.route('**/api/agendamentos', async route => {
       try {
@@ -203,6 +204,7 @@ for (const screen of SCREENS) {
     if (!env) return;
     const context = await env.browser.newContext({ viewport: screen.viewport, hasTouch: screen.mobile, isMobile: screen.mobile });
     const page = await context.newPage();
+    await page.clock.setFixedTime(DEMO_NOW);
     const data = buildAgendamentosFixture();
     const chosen = data.months.find(m => m.month === '2026-11');
     const incomeIds = new Set(data.items.filter(i => i.direction === 'in').map(i => i.id));
@@ -351,6 +353,7 @@ for (const screen of SCREENS) {
     if (!env) return;
     const context = await env.browser.newContext({ viewport: screen.viewport, hasTouch: screen.mobile, isMobile: screen.mobile });
     const page = await context.newPage();
+    await page.clock.setFixedTime(DEMO_NOW);
     const data = buildAgendamentosFixture();
     const completed = data.completed.length;
     data.items = [];

@@ -633,8 +633,7 @@ function _channelMatrixHtml(vars) {
     <div class="dtable cfg-mx" style="--cols: minmax(0, 1fr) minmax(0, 9.5rem) 4.5rem 4.5rem; --cols-sm: minmax(0, 1fr) 4.5rem 4.5rem">
     <div class="dtable-hd"><span>${h('channels.report')}</span><span class="cell-drop">${h('channels.when')}</span>${_channelHeaderHtml('email', t('channels.email'))}${_channelHeaderHtml('pushover', 'Pushover')}</div>
     ${linhas}
-  </div>${vars.some(spec => spec.path === 'notify.annual')
-    ? `<button type="button" class="btn btn--ghost" data-send-annual>${h('channels.sendAnnual')}</button>` : ''}`;
+  </div>`;
 }
 
 /**
@@ -2444,12 +2443,6 @@ function _atualizarPendentes() {
   if (rotulo) rotulo.textContent = t('accounts.pending', { count: n });
 }
 
-/** @param {HTMLElement} target */
-function _sendAnnualReview(target) {
-  const button = /** @type {HTMLElement|null} */ (target.closest('[data-send-annual]'));
-  void window.AppActions.emailResend('annual', t('schema.fields.notify.annual.label'), button);
-}
-
 /** @param {Event} ev */
 async function _onFormClick(ev) {
   const alvo = /** @type {HTMLElement} */ (ev.target);
@@ -2457,7 +2450,6 @@ async function _onFormClick(ev) {
     void _testLlmConnection(/** @type {HTMLButtonElement} */ (alvo.closest('[data-llm-test]')));
     return;
   }
-  if (alvo.closest('[data-send-annual]')) { _sendAnnualReview(alvo); return; }
   if (alvo.closest('[data-restart]')) { _restart(); return; }
   if (alvo.closest('[data-svc], [data-service-action]')) { _onStateClick(ev); return; }
   const conectar = /** @type {HTMLElement|null} */ (alvo.closest('[data-pluggy-connect], [data-pluggy-update]'));

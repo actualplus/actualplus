@@ -1,0 +1,1 @@
+- A Revisão anual explica a evolução do resultado e do caixa ao longo dos meses, mostra o caixa mensal e concilia as diferenças entre o orçamento e os totais do ano.

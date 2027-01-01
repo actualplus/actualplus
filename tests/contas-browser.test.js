@@ -10,7 +10,7 @@ const { createFakeServer } = require('../tools/screenshots/' + 'generate.js');
 const { IPHONE_VIEWPORT } = require('../tools/screenshots/viewports.js');
 const {
   addAppCss,
-  ROOT, chromiumLaunchOptions, installLocale, installSharedFormatters, installDomStubs, loadWebScripts, assertNoOverflow,
+  ROOT, DEMO_NOW, chromiumLaunchOptions, installLocale, installSharedFormatters, installDomStubs, loadWebScripts, assertNoOverflow,
   semNbsp,
 } = require('./_web-harness.js');
 
@@ -112,6 +112,7 @@ function favoritasPayload(favorites = ['cef', 'mpvisa']) {
 }
 
 async function renderContas(page, payload, opts = {}) {
+  await page.clock.setFixedTime(DEMO_NOW);
   const base = opts.realCss ? '<base href="http://actual.test/">' : '';
   // O mesmo meta das páginas reais: sem ele o WebKit com `isMobile` monta o
   // layout em 980px e o toque não cai no elemento.
@@ -2394,6 +2395,7 @@ test('CONTAS direto no mobile: categoria e transferência ficam legíveis sem to
     status: 200, contentType: 'application/json', body: JSON.stringify(payload),
   }));
 
+  await page.clock.setFixedTime('2026-09-12T14:00:00');
   await page.goto(`http://127.0.0.1:${port}/contas`, { waitUntil: 'domcontentloaded' });
   await page.locator('.cat-hdr').click();
   await page.locator('.acct-row[data-account-id="card"]').locator('.acct-toggle').click();

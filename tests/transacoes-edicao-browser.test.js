@@ -108,7 +108,7 @@ function rangePayloads() {
 test('TRANSAÇÕES: o deep link recorta a semana e a faixa declara o recorte', async t => {
   const payloads = rangePayloads();
   const { browser, page } = await openTransactionsPage(payloads['2026-09'], {
-    payloads, currentMonth: '2026-09', search: '?de=2026-09-13&ate=2026-09-19',
+    payloads, currentMonth: '2026-09', fixedNow: '2026-09-20T12:00:00', search: '?de=2026-09-13&ate=2026-09-19',
   });
   t.after(() => browser.close());
 

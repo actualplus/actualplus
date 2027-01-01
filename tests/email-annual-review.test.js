@@ -112,7 +112,7 @@ test('ano parcial sem holerite, dívida ou orçamento só mostra os meses observ
 
 test('patrimônio parcial avisa conta sem cotação e aceita comparação quando há resumo anterior', () => {
   const annual = annualReviewFixture({ unquoted: true });
-  const previous = { ...annualReviewFixture({ noPayroll: true }), year: annual.year - 1 };
+  const previous = annualReviewFixture({ noPayroll: true, year: annual.year - 1 });
   for (const body of both(buildAnnualReviewDocument(annual, undefined, { previous }))) {
     assert.match(body, /Patrimônio com cotação disponível/);
     assert.match(body, /Sem cotação para Conta de teste USD\. O saldo ficou fora/);
@@ -131,7 +131,7 @@ test('a leitura reaproveita a validação do Executivo e tem alternativa com os 
   const document = buildAnnualReviewDocument(annual, undefined, { context, reading });
   assert.equal(document.subject, 'Annual review · 2024');
   assert.match(document.html, /lang="en"/);
-  assert.equal(document.text.split('Year in review\n')[1].split('\n\n')[0], reading);
+  assert.equal(document.text.split('Year in review\n')[1].split('\n')[0], reading);
   const invalid = buildAnnualReviewDocument(annual, undefined, { context, reading: 'Income was R$ 17.17.' });
   for (const body of both(invalid)) {
     assert.match(body, /The largest spending group/);
@@ -382,4 +382,104 @@ test('inclui viagens e links nas mesmas seções no HTML e no texto', () => {
   const privateDocument = buildAnnualReviewDocument(annual);
   assert.doesNotMatch(privateDocument.html, /<a\b/i);
   assert.doesNotMatch(privateDocument.text, /https?:\/\/|Abrir relatório/);
+});
+
+test('os fatos usam as doze linhas e a leitura exibe os dois semestres com ou sem modelo', () => {
+  const annual = annualReviewFixture();
+  const facts = annualReadingFacts(annual);
+  const monthly = facts.split('\n').filter(line => /: receita R\$/.test(line));
+  assert.equal(monthly.length, 12);
+  assert.match(monthly[0], /^Jan\/2024/);
+  assert.match(monthly.at(-1), /^Dez\/2024/);
+  for (const [i, row] of annual.months.entries()) {
+    for (const key of ['income', 'expense', 'result', 'cash']) assert.ok(plain(monthly[i]).includes(money(row[key])));
+  }
+  for (const reading of [null, facts.split('\n')[0]]) {
+    for (const body of both(buildAnnualReviewDocument(annual, undefined, { reading }))) {
+      assert.match(body, /01\/01\/2024 a 31\/12\/2024/);
+      assert.match(body, /1º semestre, Jan\/2024 a Jun\/2024 \(6 meses\)/);
+      assert.match(body, /2º semestre, Jul\/2024 a Dez\/2024 \(6 meses\)/);
+      for (const half of [annual.months.slice(0, 6), annual.months.slice(6)]) {
+        assert.ok(body.includes(money(half.reduce((sum, row) => sum + row.expense, 0))));
+      }
+      assert.match(body, /Caixa após aportes e principal do consignado: .* em Jan\/2024 e .* em Dez\/2024/);
+    }
+  }
+});
+
+test('a leitura mostra as mudanças de resultado e caixa no meio do ano, com os valores de cada mês', () => {
+  const annual = annualReviewFixture({ evolution: true });
+  const facts = annualReadingFacts(annual);
+  const months = [...facts.matchAll(/^([^:\n]+): receita /gm)].map(match => match[1]);
+  for (const key of ['income', 'expense', 'result', 'cash']) {
+    assert.equal(new Set(annual.months.map(row => row[key])).size, 12);
+    assert.equal(annual.result[key], annual.months.reduce((sum, row) => sum + row[key], 0));
+  }
+  const delta = (index, key) => money(annual.months[index][key] - annual.months[index - 1][key]);
+  for (const reading of [null, facts.split('\n')[0]]) {
+    for (const body of both(buildAnnualReviewDocument(annual, undefined, { reading }))) {
+      const section = body.slice(body.indexOf('Leitura do ano'), body.indexOf('Para onde foi a receita'));
+      ordered(section, ['Jan/2024 a Mai/2024', 'Jun/2024 — resultado em superávit e caixa negativo',
+        'De Jun/2024 a Jul/2024', 'Jul/2024 a Set/2024 — resultado em déficit e caixa negativo',
+        'De Set/2024 a Out/2024', 'Out/2024 — resultado em superávit e caixa negativo',
+        'De Out/2024 a Nov/2024', 'Nov/2024 a Dez/2024 — resultado em superávit e caixa positivo']);
+      for (const index of [6, 9, 10]) {
+        const prefix = `De ${months[index - 1]} a ${months[index]}, o resultado variou `;
+        assert.match(section, new RegExp(regex(prefix) + '[+]?' + regex(delta(index, 'result'))
+          + ' e o caixa variou [+]?' + regex(delta(index, 'cash'))));
+      }
+      const table = body.slice(body.indexOf('Receita e despesa mês a mês'), body.indexOf('Mudanças no holerite'));
+      assert.match(table, /Resultado (?:· )?Caixa/);
+      for (const [i, row] of annual.months.entries()) {
+        assert.match(section, new RegExp(regex(months[i]) + ' ' + regex('(')
+          + '[+]?' + regex(money(row.result)) + ' / [+]?' + regex(money(row.cash)) + regex(')')));
+        assert.match(table, new RegExp(regex(months[i]) + '(?: ·)? ' + [row.income, row.expense, row.result, row.cash]
+          .map(value => '[+]?' + regex(money(value))).join('(?: ·)? ')));
+      }
+      assert.match(body, /Receita: 12 meses comparados\. Atingiu a meta em 9 de 12 meses/);
+      assert.match(body, /Despesa: 12 meses comparados\. Ficou dentro do limite em 0 de 12 meses/);
+      ordered(body.slice(body.indexOf('Receita do resultado anual')), [
+        money(annual.result.income), 'realizado por categoria nos meses comparados', money(annual.budget.income.actual),
+        'Diferença (anual menos realizado) de +' + money(1_212), 'Diferença sem detalhamento disponível de +' + money(1_212),
+      ]);
+    }
+  }
+});
+
+test('a leitura mantém o mês observado zerado em uma prévia com início tardio', () => {
+  const annual = annualReviewFixture({ late: true, noPayroll: true });
+  const september = annual.months[8];
+  for (const key of ['income', 'expense', 'result', 'cash']) {
+    annual.result[key] -= september[key];
+    september[key] = 0;
+  }
+  for (const body of both(buildAnnualReviewDocument(annual))) {
+    const reading = body.slice(body.indexOf('Leitura do ano'), body.indexOf('Para onde foi a receita'));
+    assert.match(reading, /01\/07\/2024 a 30\/10\/2024/);
+    assert.match(reading, /Set\/2024 — resultado zerado e caixa zerado/);
+    assert.match(reading, /Set\/2024 \(R\$ 0,00 \/ R\$ 0,00\)/);
+    assert.doesNotMatch(reading, /Jan\/2024|Jun\/2024|Nov\/2024|Dez\/2024/);
+  }
+});
+
+test('a saúde, a folha e o patrimônio explicam os limites de comparação em HTML e texto', () => {
+  const annual = annualReviewFixture();
+  const { debt, payroll, wealth } = annual;
+  debt.months = debt.months.slice(2);
+  debt.byMonth = annual.months.map(({ month }, i) => ({ month, service: 1000, income: i < 2 ? 0 : 3000,
+    reason: i < 2 ? 'no_positive_denominator' : null, ratio: i < 2 ? null : 1 / 3,
+    incomeMonths: [{ month: '2023-12', observed: false }] }));
+  annual.health.debtService.months = debt.months;
+  payroll.start.month = '2024-02';
+  payroll.salaryMonths = [{ month: '2024-01', reason: 'variable_pay' }];
+  payroll.realGain = { ...payroll.realGain, from: '2024-02', value: null, ipcaMonth: '2024-11', reason: 'ipca_window_mismatch' };
+  wealth.openingMonth = '2024-01';
+  for (const body of both(buildAnnualReviewDocument(annual))) {
+    assert.match(body, /10 de 12 meses observados/);
+    assert.match(body, /Jan\/2024, Fev\/2024: dívida na renda sem mediana positiva/);
+    assert.match(body, /Jan\/2024: remuneração fixa sem evidência suficiente/);
+    assert.match(body, /Créditos conciliados de 01\/01\/2024 a 31\/12\/2024/);
+    assert.match(body, /IPCA disponível cobre os 12 meses entre Nov\/2023 e Nov\/2024/);
+    assert.match(body, /Variação entre os fechamentos de Jan\/2024 e Dez\/2024/);
+  }
 });

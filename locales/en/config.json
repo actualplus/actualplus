@@ -174,7 +174,6 @@
   "schema.fields.notify.annual.label": "Annual review",
   "schema.fields.notify.annual.when": "End of the second business day of the year",
   "schema.fields.notify.annual.hint": "Review of the last closed year, including spending, debt, and work trips.",
-  "channels.sendAnnual": "Send annual review",
   "schema.fields.notify.errors.label": "Failures",
   "schema.fields.notify.errors.when": "When they occur",
   "schema.fields.notify.errors.hint": "Bank or sync failures. Never delivered through Web Push: an error alert must not share a destination with the service that is failing.",

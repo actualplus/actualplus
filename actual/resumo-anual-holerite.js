@@ -17,27 +17,50 @@ const EXEMPT = /\b(auxilio|reemb(?:olso)?|ressarcimento|diarias?)\b/;
 const isSalaryEarning = rubric => rubric.tipo === 'vencimento' && rubric.natureza === 'provento'
   && !EXEMPT.test(fold(rubric.descricao)) && !IRRF_REFUND_RE.test(rubric.descricao);
 const VACATION = /ferias/;
+const isVacationEarning = rubric => rubric.valor && isSalaryEarning(rubric) && VACATION.test(fold(rubric.descricao));
+const isTemporaryEarning = rubric => rubric.valor && isSalaryEarning(rubric) && TEMPORARY.test(fold(rubric.descricao));
+const isVacationMonth = (vacation, month) => vacation.some(item => item.competencia === month
+  || (item.periodoFruicao?.inicio?.slice(0, 7) <= month && item.periodoFruicao?.fim?.slice(0, 7) >= month));
 
 function salaryPoint(slip, recurring) {
   const base = baseSalary(slip);
   if (base == null) return null;
   const components = new Map();
-  let reference = true;
+  let temporary = false;
+  let reason = null;
   for (const rubric of slip.rubricas) {
     if (!rubric.valor || !isSalaryEarning(rubric)) continue;
     const label = fold(rubric.descricao);
-    if (VACATION.test(label)
-      || (label !== BASE && !recurring.has(rubric.codigo) && (TEMPORARY.test(label) || !FIXED.test(label)))) {
-      reference = false;
+    if (isVacationEarning(rubric)) return null;
+    if (isTemporaryEarning(rubric)) {
+      temporary = true;
+      continue;
+    }
+    if (label !== BASE && !recurring.has(rubric.codigo) && !FIXED.test(label)) {
+      reason = 'variable_pay';
       continue;
     }
     const key = label === BASE ? BASE : rubric.codigo;
     const amount = label === BASE ? base : rubric.valor;
-    components.set(key, { code: rubric.codigo, name: rubric.descricao, amount });
+    components.set(key, { code: rubric.codigo, name: rubric.descricao, amount, printedAmount: rubric.valor });
   }
   if (!components.has(BASE)) return null;
   const gross = [...components.values()].reduce((total, item) => total + item.amount, 0);
-  return { slip, components, month: slip.competencia, base, gross, reference };
+  return { slip, components, month: slip.competencia, base, gross, temporary, reason };
+}
+
+function temporaryPayReason(point, neighbors) {
+  // Compare também o valor impresso: normalizar o salário-base pode esconder uma redução.
+  const matches = neighbors.some(({ components }) => components.size === point.components.size
+    && [...components].every(([key, item]) => {
+      const fixed = point.components.get(key);
+      return fixed?.amount === item.amount && fixed.printedAmount === item.printedAmount;
+    }));
+  if (matches) return null;
+  if (neighbors.length && neighbors.every(({ components }) => [...components.keys()].some(key => !point.components.has(key)))) {
+    return 'incomplete_fixed_pay';
+  }
+  return 'variable_pay';
 }
 
 function salaryPoints(slips, year) {
@@ -47,19 +70,27 @@ function salaryPoints(slips, year) {
     const month = slip.competencia;
     return slip.tipo === 'mensal' && (month.startsWith(prefix) || month === `${year - 1}-12`)
       && !hasVacationSettlement(slip)
-      && !vacation.some(item => item.competencia === month
-        || (item.periodoFruicao?.inicio?.slice(0, 7) <= month && item.periodoFruicao?.fim?.slice(0, 7) >= month));
+      && !isVacationMonth(vacation, month);
   });
   const codes = ordinary.filter(slip => slip.competencia.startsWith(prefix))
-    .map(slip => slip.rubricas.filter(isSalaryEarning))
-    .filter(rubrics => !rubrics.some(rubric => rubric.valor && VACATION.test(fold(rubric.descricao))))
-    .map(rubrics => new Set(rubrics.map(rubric => rubric.codigo)));
-  const recurring = new Set(codes.length > 1
-    ? [...codes[0]].filter(code => codes.every(set => set.has(code))) : []);
-  return ordinary.flatMap(slip => {
+    .map(slip => slip.rubricas.filter(rubric => rubric.valor && isSalaryEarning(rubric)))
+    .filter(rubrics => !rubrics.some(isVacationEarning));
+  const clean = codes.filter(rubrics => !rubrics.some(isTemporaryEarning));
+  const regularCodes = (clean.length > 1 ? clean : codes)
+    .map(rubrics => new Set(rubrics.filter(rubric => !isTemporaryEarning(rubric)).map(rubric => rubric.codigo)));
+  const recurring = new Set(regularCodes.length > 1
+    ? [...regularCodes[0]].filter(code => regularCodes.every(set => set.has(code))) : []);
+  const points = ordinary.flatMap(slip => {
     const point = salaryPoint(slip, recurring);
     return point ? [point] : [];
   }).sort((a, b) => a.month.localeCompare(b.month));
+  const ordinaryPoints = points.filter(point => !point.temporary && !point.reason);
+  return points.map(point => {
+    if (!point.temporary || point.reason) return point;
+    const neighbors = [ordinaryPoints.findLast(other => other.month < point.month),
+      ordinaryPoints.find(other => other.month > point.month)].filter(Boolean);
+    return { ...point, reason: temporaryPayReason(point, neighbors) };
+  });
 }
 
 const sumNet = slips => slips.reduce((sum, slip) => sum + slip.liquido, 0);
@@ -76,7 +107,8 @@ function deductionsOf(slips) {
 }
 
 const publicPoint = point => point ? { month: point.month, base: point.base, gross: point.gross,
-  components: [...point.components.values()], deductions: deductionsOf([point.slip]) } : null;
+  components: [...point.components.values()].map(({ code, name, amount }) => ({ code, name, amount })),
+  deductions: point.temporary ? null : deductionsOf([point.slip]) } : null;
 
 function changesBetween(previous, current) {
   const keys = new Set([...previous.components.keys(), ...current.components.keys()]);
@@ -90,16 +122,27 @@ function changesBetween(previous, current) {
   });
 }
 
-function annualBridge(start, finish, slips, reportOf, earliest, end) {
-  const from = start?.month ?? null;
-  const to = finish?.month ?? null;
-  /** @param {string} reason @param {number|null} [gross] */
-  const unavailable = (reason, gross = null) => ({ from, to, gross, destinations: null,
-    creditAdjustment: null, cash: null, reason });
-  if (!start || !finish || from === to) return unavailable('no_salary_comparison');
-
+function annualBridge(points, slips, reportOf, earliest, end) {
   const regular = point => slips.filter(slip => REGULAR_PAYSLIP_TYPES.includes(slip.tipo)
     && slip.competencia === point.month);
+  const excludedMonths = [];
+  // Os descontos e os créditos disponíveis são do pagamento inteiro.
+  const candidates = points.filter(point => {
+    if (!regular(point).some(slip => slip.rubricas.some(isTemporaryEarning))) return true;
+    excludedMonths.push({ month: point.month, reason: 'temporary_payroll_unseparated' });
+    return false;
+  });
+  const start = candidates[0];
+  const finish = candidates.at(-1);
+  const from = start?.month ?? null;
+  const to = finish?.month ?? null;
+  const exclusions = excludedMonths.length ? { excludedMonths } : {};
+  /** @param {string} reason @param {number|null} [gross] */
+  const unavailable = (reason, gross = null) => ({ from, to, gross, destinations: null,
+    creditAdjustment: null, cash: null, reason, ...exclusions });
+  if (!start || !finish || from === to) return unavailable(points.length > 1 && excludedMonths.length
+    ? 'temporary_payroll_unseparated' : 'no_salary_comparison');
+
   const before = regular(start);
   const after = regular(finish);
   const endpoints = [...before, ...after];
@@ -124,7 +167,7 @@ function annualBridge(start, finish, slips, reportOf, earliest, end) {
   // Isentos, compensações e outros créditos podem mudar o depósito sem mudar o bruto fixo.
   const creditAdjustment = gross - Object.values(destinations).reduce((a, b) => a + b, 0) - cash;
   destinations.outro += creditAdjustment;
-  return { from, to, gross, destinations, creditAdjustment, cash, reason: null };
+  return { from, to, gross, destinations, creditAdjustment, cash, reason: null, ...exclusions };
 }
 
 function receivedByType(paid) {
@@ -154,15 +197,19 @@ function realGain({ indicators, asOf, end, start, finish, hasPayslip }) {
   });
   const latest = indicatorsAsOf({ ...indicators, series: { ipca12: { ...ipca, history } } }, asOf).series.ipca12;
   const ipcaRate = latest?.value != null && latest.value > -100 ? latest.value / 100 : null;
+  const ipcaMonth = latest?.refDate?.slice(0, 7) ?? null;
+  // A série móvel de 12 meses só mede a inflação entre as mesmas competências.
+  const aligned = ipcaMonth === finish?.month && ipcaMonth != null
+    && start?.month === addMonths(`${ipcaMonth}-01`, -12).slice(0, 7);
   const reason = !hasPayslip ? 'no_payslip' : !start || !(start.gross > 0) || !finish || start.month === finish.month
-    ? 'no_salary_comparison' : ipcaRate == null ? 'no_ipca' : null;
+    ? 'no_salary_comparison' : ipcaRate == null ? 'no_ipca' : !aligned ? 'ipca_window_mismatch' : null;
   return { value: reason == null && ipcaRate != null ? finish.gross / start.gross / (1 + ipcaRate) - 1 : null,
-    ipcaRate, ipcaMonth: latest?.refDate?.slice(0, 7) ?? null,
+    ipcaRate, ipcaMonth,
     from: start?.month ?? null, to: finish?.month ?? null, reason };
 }
 
 /** @param {any} options */
-function annualPayroll({ doc, year, end, asOf, indicators, reports, reportOf, earliest }) {
+function annualPayroll({ doc, year, end, asOf, indicators, reports, reportOf, earliest, months }) {
   const prefix = `${year}-`;
   const slips = Object.values(doc?.holerites ?? {}).filter(slip => slip.competencia <= end.slice(0, 7)
     && (!slip.disponibilidade || slip.disponibilidade <= asOf));
@@ -170,15 +217,26 @@ function annualPayroll({ doc, year, end, asOf, indicators, reports, reportOf, ea
   const hasPayslip = reports.some(report => report.hasPayslip) || slips.some(slip => slip.competencia.startsWith(prefix));
   const points = salaryPoints(slips, year);
   const thisYear = points.filter(point => point.month.startsWith(prefix));
-  const start = thisYear.find(point => point.reference);
-  const finish = thisYear.findLast(point => point.reference);
+  const comparable = thisYear.filter(point => !point.reason);
+  const start = comparable[0];
+  const finish = comparable.at(-1);
   const december = points.find(point => point.month === `${year - 1}-12`);
-  const prior = december?.reference ? december : null;
-  const comparison = december ? [december, ...thisYear] : thisYear;
+  const prior = december && !december.reason ? december : null;
+  const comparison = prior ? [prior, ...comparable] : comparable;
+  const vacation = slips.filter(slip => slip.tipo === 'ferias');
+  const salaryMonths = months.filter(month => month <= end.slice(0, 7)).map(month => {
+    const regular = slips.find(slip => slip.tipo === 'mensal' && slip.competencia === month);
+    const point = thisYear.find(point => point.month === month);
+    const hasVacation = isVacationMonth(vacation, month)
+      || (regular && (hasVacationSettlement(regular) || regular.rubricas.some(isVacationEarning)));
+    const reason = hasVacation ? 'vacation' : !regular ? 'no_monthly_payslip'
+      : point ? point.reason : 'no_base_salary';
+    return { month, reason };
+  });
   return {
-    start: publicPoint(start), finish: publicPoint(finish),
-    raises: thisYear.length ? comparison.slice(1).flatMap((point, i) => changesBetween(comparison[i], point)) : null,
-    bridge: annualBridge(start, finish, slips, reportOf, earliest, end),
+    salaryMonths, start: publicPoint(start), finish: publicPoint(finish),
+    raises: comparable.length ? comparison.slice(1).flatMap((point, i) => changesBetween(comparison[i], point)) : null,
+    bridge: annualBridge(comparable, slips, reportOf, earliest, end),
     receivedByType: paid.length ? receivedByType(paid) : null,
     receivedReason: paid.length ? null : hasPayslip ? 'unmatched_payroll_credit' : 'no_payslip',
     realGain: realGain({ indicators, asOf, end, start: prior ?? start, finish, hasPayslip }),

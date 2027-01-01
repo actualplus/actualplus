@@ -21,6 +21,8 @@ const { annualWealth, readMonthlyWealth, readWealthAccounts } = require('../actu
 const { plan } = require('../daemon/mcp-plano.js');
 const { compositionView } = require('../web/plano-model.js');
 const { fechoDaFolha } = require('../actual/grade-folha.js');
+const { buildAnnualReviewDocument } = require('../email/annual-review.js');
+const { createLocaleContext } = require('../lib/i18n.js');
 
 const YEAR = 2024;
 const END = '2024-12-31';
@@ -325,28 +327,52 @@ test('corte em agosto, orçamento explícito em agosto, sem holerite, patrimôni
 
 test('referências salariais pulam férias e substituição e conciliam o primeiro aumento com dezembro anterior', t => {
   const { db, tx } = fixture(t);
-  const predecessor = payment('2023-12', 10_000);
-  const jan = payment('2024-01', 11_000);
+  const permanent = rub('Vantagem pessoal incorporada', 'vencimento', 500, 'provento');
+  const predecessor = payment('2023-12', 10_000, 'mensal', [permanent]);
+  const jan = payment('2024-01', 11_000, 'mensal', [permanent]);
   const vacation = payment('2024-02', 4_000, 'ferias');
   const feb = payment('2024-02', 15_000);
-  const permanent = rub('Vantagem pessoal incorporada', 'vencimento', 500, 'provento');
-  const mar = payment('2024-03', 12_000, 'mensal', [permanent, rub('Substituição de chefia', 'vencimento', 2_000, 'provento')]);
+  const mar = payment('2024-03', 12_000, 'mensal', [rub('Substituição de chefia', 'vencimento', 2_000, 'provento')]);
   const apr = payment('2024-04', 12_000, 'mensal', [permanent]);
   const slips = [predecessor, jan, vacation, feb, mar, apr];
   for (const item of slips) tx(Number(item.disponibilidade.replaceAll('-', '')), item.liquido, 'c-inc');
   const annual = readAnnualSummary(db, YEAR, { ...options, asOf: '2024-04-20', payslipDoc: doc(...slips) });
   assert.equal(annual.payroll.start.month, '2024-01');
   assert.equal(annual.payroll.finish.month, '2024-04');
+  assert.deepEqual(annual.payroll.salaryMonths.slice(1, 3), [
+    { month: '2024-02', reason: 'vacation' }, { month: '2024-03', reason: 'incomplete_fixed_pay' },
+  ]);
   assert.deepEqual(annual.payroll.raises.map(({ month, previousMonth, component, from, to }) =>
     [month, previousMonth, component, from, to]), [
     ['2024-01', '2023-12', 'Salário base', 10_000, 11_000],
-    ['2024-03', '2024-01', 'Salário base', 11_000, 12_000],
-    ['2024-03', '2024-01', 'Vantagem pessoal incorporada', 0, 500],
+    ['2024-04', '2024-01', 'Salário base', 11_000, 12_000],
   ]);
-  assert.equal(annual.payroll.bridge.cash, 1_500);
+  assert.deepEqual(annual.payroll.bridge, { from: '2024-01', to: '2024-04', gross: 1_000,
+    destinations: { imposto: 0, previdencia: 0, consignado: 0, outro: 0 },
+    creditAdjustment: 0, cash: 1_000, reason: null });
+  assert.deepEqual(annual.months.slice(0, 4).map(row => row.income), [11_500, 19_000, 14_000, 12_500]);
+  assert.equal(annual.result.income, 57_000);
+  assert.deepEqual(annual.payroll.receivedByType, [{ type: 'mensal', amount: 53_000 }, { type: 'ferias', amount: 4_000 }]);
   assert.equal(annual.payroll.realGain.from, '2023-12');
   assert.equal(annual.payroll.realGain.reason, 'no_ipca');
   assert.equal(annual.payroll.realGain.value, null);
+});
+
+test('parcela temporária com rubrica fixa alterada fica sem referência de remuneração', t => {
+  const { db, tx } = fixture(t);
+  const fixed = rub('Gratificação fixa', 'vencimento', 2_001, 'provento');
+  const temporary = rub('Gratificação temporária', 'vencimento', 1_503, 'provento');
+  const jan = payment('2024-01', 100_000, 'mensal', [{ ...fixed, valor: 1_002 }, temporary]);
+  const feb = payment('2024-02', 100_000, 'mensal', [fixed]);
+  tx(20240115, 102_505, 'c-inc');
+  tx(20240215, 102_001, 'c-inc');
+  const { payroll, result } = readAnnualSummary(db, YEAR, { ...options, payslipDoc: doc(jan, feb) });
+  assert.deepEqual(payroll.salaryMonths[0], { month: '2024-01', reason: 'variable_pay' });
+  assert.deepEqual([payroll.start.month, payroll.start.gross], ['2024-02', 102_001]);
+  assert.deepEqual(payroll.raises, []);
+  assert.equal(payroll.bridge.reason, 'no_salary_comparison');
+  assert.deepEqual(payroll.receivedByType, [{ type: 'mensal', amount: 204_506 }]);
+  assert.equal(result.income, 204_506);
 });
 
 test('orçamento anual compara apenas meses cobertos por natureza', t => {
@@ -358,11 +384,15 @@ test('orçamento anual compara apenas meses cobertos por natureza', t => {
   tx(20240211, 200, 'c-bonus');
   tx(20240212, -500, 'c-fix');
   db.exec("INSERT INTO reflect_budgets VALUES ('expense','c-fix',202401,400), ('income','c-inc',202402,1000)");
-  const { budget: compared } = readAnnualSummary(db, YEAR, options);
+  const { budget: compared, result } = readAnnualSummary(db, YEAR, options);
   const fields = ({ budgeted, actual, monthsCompared, monthsWithin, reason }) =>
     [budgeted, actual, monthsCompared, monthsWithin, reason];
   assert.deepEqual(fields(compared.expense), [400, 350, 1, 1, null]);
   assert.deepEqual(fields(compared.income), [1_000, 1_100, 1, 1, null]);
+  assert.deepEqual(compared.expense.exclusions, { uncompared: 500, payrollDeductions: 0, payrollIncomeAdjustment: 0 });
+  assert.deepEqual(compared.income.exclusions, { uncompared: 1_100, payrollDeductions: 0, payrollIncomeAdjustment: 0 });
+  assert.equal(result.expense, compared.expense.actual + compared.expense.exclusions.uncompared);
+  assert.equal(result.income, compared.income.actual + compared.income.exclusions.uncompared);
   const categories = side => side.groups.flatMap(group => group.categories);
   assert.deepEqual(fields(categories(compared.expense).find(row => row.id === 'hidden')), [0, 50, 1, 0, null]);
   assert.deepEqual(fields(categories(compared.income).find(row => row.id === 'c-bonus')), [0, 200, 1, 1, null]);
@@ -371,6 +401,34 @@ test('orçamento anual compara apenas meses cobertos por natureza', t => {
   assert.deepEqual(fields(january.budget.income), [null, null, 0, null, 'no_budget']);
   db.exec("DELETE FROM reflect_budgets WHERE id = 'expense'");
   assert.deepEqual(fields(readAnnualSummary(db, YEAR, options).budget.expense), [null, null, 0, null, 'no_budget']);
+});
+
+test('orçamento anual separa descontos dos meses comparados e a diferença de base da receita', t => {
+  const { db, tx } = fixture(t);
+  tx(20240115, 100_000, 'c-inc');
+  tx(20240116, -1_501, 'c-fix');
+  tx(20240215, 200_000, 'c-inc');
+  tx(20240216, -2_502, 'c-fix');
+  db.exec("INSERT INTO reflect_budgets VALUES ('expense','c-fix',202401,2000), ('income','c-inc',202401,99000)");
+  const payslipDoc = doc(
+    payment('2024-01', 110_001, 'mensal', [rub('Saúde', 'desconto', 10_001, 'saude')]),
+    payment('2024-02', 220_002, 'mensal', [rub('Saúde', 'desconto', 20_002, 'saude')]),
+  );
+  const annual = readAnnualSummary(db, YEAR, { ...options, payslipDoc });
+  proveParity(db, annual, { ...options, payslipDoc });
+  const { budget: { expense, income }, result } = annual;
+  assert.equal(expense.actual, 1_501);
+  assert.equal(income.actual, 100_000);
+  assert.deepEqual(expense.exclusions, { uncompared: 22_504, payrollDeductions: 10_001, payrollIncomeAdjustment: 0 });
+  assert.deepEqual(income.exclusions, { uncompared: 220_002, payrollDeductions: 0, payrollIncomeAdjustment: 10_001 });
+  assert.equal(result.expense, expense.actual + expense.exclusions.uncompared + expense.exclusions.payrollDeductions);
+  assert.equal(result.income, income.actual + income.exclusions.uncompared + income.exclusions.payrollIncomeAdjustment);
+  const { html, text } = require('../email/annual-review.js').buildAnnualReviewDocument(annual);
+  for (const body of [html, text]) {
+    assert.match(body, /Descontos do holerite nos meses comparados somam \+R\$\s100,01 na despesa anual/);
+    assert.match(body, /Ajuste do holerite conciliado nos meses comparados soma \+R\$\s100,01 na receita anual/);
+    assert.doesNotMatch(body, /Diferença sem detalhamento disponível/);
+  }
 });
 
 test('férias de competência futura recebidas em dezembro entram no total por tipo', t => {
@@ -503,7 +561,7 @@ test('em 5 de janeiro o limite do perfil de 4 de janeiro usa o saldo de 31 de de
 
 test('ganho real de ano passado usa o IPCA até dezembro daquele ano, mesmo consultado depois', t => {
   const { db, tx } = fixture(t);
-  const slips = [payment('2024-01', 100_000), payment('2024-12', 110_000)];
+  const slips = [payment('2023-12', 100_000), payment('2024-01', 103_000), payment('2024-12', 110_000)];
   for (const item of slips) tx(Number(item.disponibilidade.replaceAll('-', '')), item.liquido, 'c-inc');
   const december = { refDate: '2024-12-01', value: 5, firstSeen: '2025-01-10' };
   const later = { refDate: '2026-11-01', value: 10, firstSeen: '2026-12-10' };
@@ -513,11 +571,11 @@ test('ganho real de ano passado usa o IPCA até dezembro daquele ano, mesmo cons
   t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-20T15:00:00.000Z') });
   const consulted = realGain('2026-12-20', december, later);
   assert.deepEqual(consulted, { value: 110 / 100 / 1.05 - 1, ipcaRate: 0.05, ipcaMonth: '2024-12',
-    from: '2024-01', to: '2024-12', reason: null });
+    from: '2023-12', to: '2024-12', reason: null });
   assert.deepEqual(consulted, realGain('2025-01-20', december, later));
 
   assert.deepEqual(realGain('2026-12-20', { refDate: '2025-01-01', value: 4, firstSeen: '2025-02-11' }, later),
-    { value: null, ipcaRate: null, ipcaMonth: null, from: '2024-01', to: '2024-12', reason: 'no_ipca' });
+    { value: null, ipcaRate: null, ipcaMonth: null, from: '2023-12', to: '2024-12', reason: 'no_ipca' });
 });
 
 /** Conta corrente com limite de R$ 120,00 e cartão com limite de R$ 80,00, cada um com a data do seu perfil.
@@ -592,7 +650,7 @@ test('onze folhas com rubricas abreviadas têm referência salarial e ponte em c
       { ...rub('42', 'vencimento', m < 9 ? 8_000 : 9_000, 'provento'),
         descricao: m < 9 ? 'GF Setor 15%' : 'GF Setor' },
       rub('Prêmio Seguro de Vida', 'vencimento', 500, 'outro'),
-      rub('IRRF', 'desconto', m < 11 ? 10_000 : 12_000, 'imposto'),
+      rub('IRRF', 'desconto', m === 1 ? 10_731 : m === 11 ? 12_000 : 10_000, 'imposto'),
     ];
     if (m === 1 || m === 8) extras.push(rub('GF Subst Chefia 20%', 'vencimento', 2_000, 'provento'));
     if (m === 8) extras.push(rub('Dif. função', 'vencimento', 1_000, 'provento'));
@@ -603,17 +661,52 @@ test('onze folhas com rubricas abreviadas têm referência salarial e ponte em c
     tx(20240015 + m * 100, monthly.liquido, 'c-inc');
   }
   const indicators = { series: { ipca12: { history: [{ refDate: '2024-11-01', value: 4, firstSeen: '2024-12-11' }] } } };
-  const { payroll } = readAnnualSummary(db, YEAR, { ...options, payslipDoc: doc(...slips), indicators });
+  const overrides = { ...options, payslipDoc: doc(...slips), indicators };
+  const annual = readAnnualSummary(db, YEAR, overrides);
+  const { payroll } = annual;
   assert.deepEqual([payroll.start?.month, payroll.start?.gross, payroll.finish?.month, payroll.finish?.gross],
-    ['2024-02', 113_000, '2024-11', 134_000]);
+    ['2024-01', 113_000, '2024-11', 134_000]);
+  assert.equal(payroll.start.deductions, null);
   assert.deepEqual(payroll.start.components.map(({ name }) => name),
     ['Salário base', 'Anuênio', 'Adicional regional', 'GF Setor 15%']);
   assert.deepEqual(payroll.raises.map(({ month, code }) => [month, code]),
     [['2024-09', 'Salário base'], ['2024-09', '42'], ['2024-11', 'Salário base']]);
   assert.deepEqual(payroll.bridge, { from: '2024-02', to: '2024-11', gross: 21_000,
     destinations: { imposto: 2_000, previdencia: 0, consignado: 0, outro: 1_500 },
-    creditAdjustment: 1_500, cash: 17_500, reason: null });
-  assert.equal(payroll.realGain.value, 134_000 / 113_000 / 1.04 - 1);
+    creditAdjustment: 1_500, cash: 17_500, reason: null,
+    excludedMonths: [{ month: '2024-01', reason: 'temporary_payroll_unseparated' }] });
+  assert.deepEqual(payroll.realGain, { value: null, ipcaRate: 0.04, ipcaMonth: '2024-11',
+    from: '2024-01', to: '2024-11', reason: 'ipca_window_mismatch' });
+  assert.deepEqual(payroll.salaryMonths.filter(row => row.reason), [
+    { month: '2024-04', reason: 'vacation' },
+    { month: '2024-06', reason: 'vacation' }, { month: '2024-08', reason: 'variable_pay' },
+    { month: '2024-12', reason: 'no_monthly_payslip' },
+  ]);
+  assert.deepEqual(annual.months.slice(0, 11).map(row => row.income),
+    [104_769, 105_000, 103_500, 107_500, 103_500, 107_500, 103_500, 106_500, 114_500, 114_500, 122_500]);
+  assert.equal(annual.result.income, 1_193_269);
+  assert.deepEqual(payroll.receivedByType, [{ type: 'mensal', amount: 1_193_269 }]);
+  const january = readAnnualSummary(db, YEAR, { ...overrides, asOf: '2024-01-31' }).payroll;
+  assert.equal(january.start, null);
+  const throughFebruary = readAnnualSummary(db, YEAR, { ...overrides, asOf: '2024-02-29' });
+  const february = throughFebruary.payroll;
+  assert.deepEqual([february.start.month, february.finish.month], ['2024-01', '2024-02']);
+  assert.deepEqual(february.bridge, { from: '2024-02', to: '2024-02', gross: null,
+    destinations: null, creditAdjustment: null, cash: null, reason: 'temporary_payroll_unseparated',
+    excludedMonths: [{ month: '2024-01', reason: 'temporary_payroll_unseparated' }] });
+  for (const locale of ['pt-BR', 'en']) {
+    const render = summary => buildAnnualReviewDocument(summary, undefined, { context: createLocaleContext(locale) });
+    const { html, text } = render(annual);
+    for (const body of [html, text]) {
+      assert.match(body, /Jan\/2024 → .*Nov\/2024/);
+      assert.match(body, /Fe[vb]\/2024 → Nov\/2024/);
+      assert.match(body, locale === 'pt-BR' ? /descontos e crédito da parcela temporária/ : /deductions and deposit cannot be isolated from the payment/);
+    }
+    const unavailable = render(throughFebruary);
+    for (const body of [unavailable.html, unavailable.text]) {
+      assert.match(body, locale === 'pt-BR' ? /faltam duas competências para conciliar/ : /two eligible pay months are needed/);
+    }
+  }
 });
 
 test('parcela conciliada fica uma vez nas transferências do ano', t => {
@@ -1124,7 +1217,7 @@ test('primeiro ano: geração em 5 de janeiro com o IPCA de novembro', async t =
   const { payroll, budget: compared, debt, wealth, transfers } = annual;
   assert.ok(payroll.start && payroll.finish && payroll.receivedByType);
   assert.deepEqual([payroll.start.month, payroll.start.gross, payroll.finish.month, payroll.finish.gross],
-    ['2024-03', 110_000, '2024-12', 133_000]);
+    ['2024-01', 110_000, '2024-12', 133_000]);
   assert.deepEqual(payroll.start.components.map(item => item.name), ['Salário base', 'Anuênio', 'Gratificação fixa']);
   assert.deepEqual(payroll.raises.map(({ month, component, from, to }) => [month, component, from, to]), [
     ['2024-04', 'Anuênio', 2_000, 3_000], ['2024-07', 'Salário base', 100_000, 110_000],
@@ -1132,13 +1225,16 @@ test('primeiro ano: geração em 5 de janeiro com o IPCA de novembro', async t =
   ]);
   assert.deepEqual(payroll.bridge, { from: '2024-03', to: '2024-12', gross: 23_000,
     destinations: { imposto: 3_000, previdencia: 1_000, consignado: 0, outro: -2_000 },
-    creditAdjustment: -2_000, cash: 21_000, reason: null });
+    creditAdjustment: -2_000, cash: 21_000, reason: null, excludedMonths: [
+      { month: '2024-01', reason: 'temporary_payroll_unseparated' },
+      { month: '2024-02', reason: 'temporary_payroll_unseparated' },
+    ] });
   assert.equal(sum(payroll.receivedByType, 'amount'), 1_515_000);
   const received = Object.fromEntries(payroll.receivedByType.map(item => [item.type, item.amount]));
   assert.deepEqual(received, { mensal: 1_392_000, ferias: 5_000, plr: 50_000, outro: 30_000,
     decimoTerceiro: 36_000, taxRefund: 2_000 });
-  assert.deepEqual(payroll.realGain, { value: 133 / 110 / 1.04 - 1, ipcaRate: 0.04,
-    ipcaMonth: '2024-11', from: '2024-03', to: '2024-12', reason: null });
+  assert.deepEqual(payroll.realGain, { value: null, ipcaRate: 0.04,
+    ipcaMonth: '2024-11', from: '2024-01', to: '2024-12', reason: 'ipca_window_mismatch' });
 
   // O histórico de uma consulta posterior já pode ter dezembro, com o dia da primeira leitura.
   const laterIndicators = { series: { ipca12: { refDate: '2024-12-01', firstSeen: '2025-01-10',
@@ -1172,6 +1268,8 @@ test('primeiro ano: geração em 5 de janeiro com o IPCA de novembro', async t =
 
   const income = [0, 0, 116_000, 116_000, 107_000, 107_000, 107_000, 112_000, 117_000, 119_000, 125_000, 125_000];
   assert.deepEqual(debt.byMonth.map(row => row.income), income);
+  assert.deepEqual(debt.byMonth.slice(0, 2).map(row => row.reason), ['no_positive_denominator', 'no_positive_denominator']);
+  assert.deepEqual(debt.byMonth[0].incomeMonths, ['10', '11', '12'].map(month => ({ month: '2023-' + month, observed: false })));
   assert.equal(debt.service, 600_000);
   assert.equal(debt.income, 1_151_000);
   assert.deepEqual(debt.months, ['2024-03', '2024-04', '2024-05', '2024-06', '2024-07',
@@ -1211,4 +1309,54 @@ test('mês fechado converte o dólar sem cotação no histórico e não soma par
   const annual = annualWealth(db, {}, YEAR, '2024-05-31', accounts);
   assert.equal(annual.closing, 100_999);
   assert.deepEqual(annual.unquotedAccounts, ['Corretora USD']);
+});
+
+test('o razão do ano inclui 1º de janeiro e 31 de dezembro e usa a renda anterior só para a dívida', t => {
+  const { db, tx } = fixture(t);
+  for (let m = 10; m <= 12; m++) tx(20230001 + m * 100, m * 10_001, 'c-inc');
+  for (let m = 1; m <= 12; m++) {
+    tx(20240000 + m * 100 + (m === 12 ? 31 : 1), m * 10_007, 'c-inc');
+    tx(20240000 + m * 100 + (m === 12 ? 31 : 1), -m * 1_103, 'c-fix');
+  }
+  tx(20250101, 999_999, 'c-inc');
+  const annual = readAnnualSummary(db, YEAR, { ...options, asOf: '2025-01-01',
+    planConfig: { ...planConfig, debtCategories: ['Aluguel'] } });
+  assert.equal(annual.through, END);
+  assert.equal(annual.coverage.days, 366);
+  assert.equal(annual.coverage.endReason, null);
+  for (const [i, row] of annual.months.entries()) {
+    const month = i + 1;
+    assert.deepEqual([row.income, row.expense, row.result, row.cash], [month * 10_007, month * 1_103, month * 8_904, month * 8_904]);
+  }
+  assert.equal(annual.result.income, 78 * 10_007);
+  assert.equal(annual.expenses.total, 78 * 1_103);
+  assert.equal(sum(annual.expenses.groups, 'firstHalf'), 21 * 1_103);
+  assert.equal(sum(annual.expenses.groups, 'secondHalf'), 57 * 1_103);
+  assert.equal(annual.debt.byMonth[0].income, 11 * 10_001);
+  assert.equal(annual.debt.months.length, 12);
+  const { annualReadingFacts, buildAnnualReviewDocument } = require('../email/annual-review.js');
+  const { html, text } = buildAnnualReviewDocument(annual);
+  const facts = annualReadingFacts(annual);
+  for (const body of [facts, html, text]) {
+    const normalized = body.replace(/\s+/g, ' ');
+    assert.match(normalized, /1º semestre, Jan\/2024 a Jun\/2024 \(6 meses\): despesa R\$ 231,63/);
+    assert.match(normalized, /2º semestre, Jul\/2024 a Dez\/2024 \(6 meses\): despesa R\$ 628,71/);
+    assert.match(normalized, /R\$ 89,04 em Jan\/2024 e \+R\$ 1\.068,48 em Dez\/2024/);
+  }
+});
+
+test('prévia distingue ausência de histórico, mês observado sem movimento e movimento após o corte', t => {
+  const { db, tx } = fixture(t);
+  tx(20240320, 10_001, 'c-inc');
+  tx(20240530, 20_001, 'c-inc');
+  const before = readAnnualSummary(db, YEAR, { ...options, asOf: '2024-03-19' });
+  assert.equal(before.coverage.startReason, 'no_history');
+  assert.equal(before.months[2].result, null);
+  const preview = readAnnualSummary(db, YEAR, { ...options, asOf: '2024-05-15' });
+  assert.equal(preview.coverage.startReason, 'year_started_late');
+  assert.equal(preview.coverage.endReason, 'year_in_progress');
+  assert.deepEqual(preview.months.slice(0, 6).map(row => [row.result, row.reason]), [
+    [null, 'no_history'], [null, 'no_history'], [10_001, null], [0, null], [0, null], [null, 'year_in_progress'],
+  ]);
+  assert.equal(preview.wealth.reason, 'no_prior_history');
 });

@@ -16,6 +16,8 @@ const { chromium } = require('playwright');
 const { SHARED_SCRIPTS, FMT_GLOBALS, UI_GLOBALS, exposeSharedGlobals } = require('./_shared-scripts.js');
 
 const ROOT = path.join(__dirname, '..');
+// Referência local do servidor falso e da fixture de Agendamentos.
+const DEMO_NOW = '2026-06-12T14:00:00';
 
 /** Mesmo bootstrap de locale do shell, sem stubs de tradução/parsing.
  * @param {import('playwright').Page} page @param {string} [locale] */
@@ -483,6 +485,7 @@ function semNbsp(s) {
 
 module.exports = {
   ROOT,
+  DEMO_NOW,
   installLocale,
   addAppCss,
   installCollapsibles,

@@ -16,6 +16,7 @@ const { _loadDashboard, alertasPayload, abrirSino } = require('./_dashboard-harn
 
 test('SINO: avisa quando o crédito acaba, uma vez, com o destino e o tooltip de hoje', async t => {
   const page = await _loadDashboard(t, { width: 1440, height: 1000 }, undefined, {
+    now: '2026-10-01T12:00:00',
     alertas: alertasPayload({ creditEnd: { date: '2026-10-12', exhausted: false, disponivel: 240030 } }),
   });
   await page.locator('#alerts-badge').waitFor({ state: 'visible' });
@@ -153,11 +154,14 @@ test('DASHBOARD: Dívida na renda e Patrimônio não são exibidos, mas os dados
 // a fatura do Cartão Visa A venceu em 04/09/2026 com R$ 7.777,00 sem pagar e o
 // uso do limite não chega a nenhuma faixa de alerta neste cenário sintético.
 test('Sino: fatura atrasada não paga acende o alerta de crédito como crítico', async t => {
-  const page = await _loadDashboard(t, { width: 1280, height: 900 }, undefined, { alertas: alertasPayload({
-    accounts: { onBudget: [{ id: 'visa', name: 'Cartão Visa A', balance: -1620625 }], offBudget: [] },
-    profiles: {},
-    revolving: { visa: { amount: 777700, dueDate: '2026-09-04' } },
-  }) });
+  const page = await _loadDashboard(t, { width: 1280, height: 900 }, undefined, {
+    now: '2026-09-05T12:00:00',
+    alertas: alertasPayload({
+      accounts: { onBudget: [{ id: 'visa', name: 'Cartão Visa A', balance: -1620625 }], offBudget: [] },
+      profiles: {},
+      revolving: { visa: { amount: 777700, dueDate: '2026-09-04' } },
+    }),
+  });
   assert.match(await page.locator('#alerts-badge').getAttribute('class') || '', /alerts-badge--bad/);
   await abrirSino(page);
   const alert = page.locator('#alerts-panel .al-row');

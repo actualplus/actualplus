@@ -118,7 +118,7 @@ test('consulta mostra a data do pedido no cartão, ou avisa que não foi reconhe
   assert.match(cards[0], /Origem: Pedido realizado \| 5 de março de 2025/);
   assert.match(cards[1], /Data do pedido não reconhecida/);
   assert.doesNotMatch(await page.textContent('#amz-results'), /não são extraídos.*data/i);
-}));
+}, { now: '2026-03-05T12:00:00' }));
 
 test('último erro da coleta automática fica visível, com a sessão mantida', () => withPage(async page => {
   await fixture(page, { state: 'active', lastSync: { code: 'AMAZON_VERIFICATION_REQUIRED', at: '2026-11-09T10:00:00.000Z' } });
@@ -161,7 +161,7 @@ test('detalhe real: mostra a data confirmada, o total geral como valor cobrado e
     await page.setViewportSize({ width, height: 900 });
     await page.locator('.cfg-amz').screenshot({ path: `${process.env.AMAZON_CAPTURE_DIR}/amazon-consulta-${width}.png` });
   }
-}));
+}, { now: '2026-11-05T12:00:00' }));
 
 test('seção Amazon Brasil sem sessão e com sessão em 390 e 1440', async () => {
   const fs = require('node:fs');

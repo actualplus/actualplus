@@ -257,6 +257,7 @@ test('HOLERITE histórico: selecionar pelo histórico volta a página ao topo', 
 
 test('HOLERITE composição: a data do crédito confirmado é a da transação, igual no desktop e no celular', async t => {
   const page = await newPage(t);
+  await page.clock.setFixedTime('2026-10-30T12:00:00');
   const data = PAGE_DATA();
   data.conference.items[0].credit = { id: 't1', date: '2026-10-29', amount: 1248000, accountId: 'acc-s' };
   await mount(page, data);

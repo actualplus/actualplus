@@ -3,6 +3,7 @@
 
 const { createLocaleContext } = require('../lib/i18n.js');
 const { fold } = require('../lib/text.js');
+const { addMonths } = require('../lib/dates.js');
 const { validateReading } = require('../integrations/llm/validate-reading.js');
 const { createRenderers, getTheme, esc } = require('./theme.js');
 const { monthName } = require('./localize.js');
@@ -14,7 +15,7 @@ const PT = createLocaleContext('pt-BR');
 /**
  * @typedef {{heading:string, scope?:string, rows?:string[][], columns?:string[], lines?:string[],
  * intro?:string[], note?:string, html?:string, before?:string, statuses?:string[],
- * chartRows?:boolean, resultColumn?:number, cellColors?:(string|null)[][],
+ * chartRows?:boolean, signedColumns?:number[], wrapAmounts?:boolean, cellColors?:(string|null)[][],
  * link?:{path:string,label:string}, boldRows?:number[], indentRows?:number[]}} AnnualSection
  */
 const nbsp = text => text.replaceAll(' ', '\u00a0');
@@ -50,8 +51,9 @@ function helpers(theme, context, publicUrl = '') {
   return { r, t, amount, signed, decimal, decimalMax, pct, signedPct, month, name, link };
 }
 
-function resultHeading(result, t) {
-  return t(result > 0 ? 'surplus' : result < 0 ? 'deficit' : 'balanced');
+function resultHeading(result, t, coverage) {
+  const kind = result > 0 ? 'surplus' : result < 0 ? 'deficit' : 'balanced';
+  return t(coverage.startReason || coverage.endReason ? kind + 'Partial' : kind);
 }
 
 function resultCopy(summary, m) {
@@ -66,23 +68,85 @@ function resultCopy(summary, m) {
   };
 }
 
+function reportPeriod(summary, m, from = summary.coverage.from) {
+  const date = iso => nbsp(m.r.formatters.formatDate(iso));
+  return m.t('reportPeriod', { from: date(from ?? `${summary.year}-01-01`), to: date(summary.through) });
+}
+
+function semesterFacts(months, { t, month, amount, signed }) {
+  const halves = [months.filter(row => row.month.slice(5) <= '06'), months.filter(row => row.month.slice(5) > '06')];
+  const subtotal = halves.flatMap((rows, index) => rows.length ? [t(index ? 'secondHalfFact' : 'firstHalfFact', {
+    from: month(rows[0].month), to: month(rows.at(-1).month), count: rows.length,
+    expense: amount(rows.reduce((sum, row) => sum + row.expense, 0)),
+    result: signed(rows.reduce((sum, row) => sum + row.result, 0)),
+  })] : []);
+  const first = months[0];
+  const last = months.at(-1);
+  return [...subtotal, ...(first !== last ? [t('endpointFact', {
+    first: month(first.month), last: month(last.month), before: signed(first.cash), after: signed(last.cash),
+  })] : [])];
+}
+
+function trendGroups(months) {
+  const groups = [];
+  for (const row of months) {
+    const group = groups.at(-1);
+    const last = group?.rows.at(-1);
+    const previous = last && row.month === addMonths(last.month + '-01', 1).slice(0, 7) ? last : null;
+    const result = Math.sign(row.result);
+    const cash = Math.sign(row.cash);
+    if (previous && result === group.result && cash === group.cash) {
+      group.rows.push(row);
+    } else {
+      groups.push({ result, cash, rows: [row], previous });
+    }
+  }
+  return groups;
+}
+
+function trendFacts(months, m) {
+  const { t, month, signed } = m;
+  const states = { '-1': 'negative', 0: 'zero', 1: 'positive' };
+  const groups = trendGroups(months).flatMap(({ result, cash, rows, previous }) => {
+    const first = rows[0];
+    const last = rows.at(-1);
+    const period = first === last ? month(first.month) : t('trendRange', { from: month(first.month), to: month(last.month) });
+    const months = rows.map(row => t('trendMonth', { month: month(row.month), result: signed(row.result), cash: signed(row.cash) }));
+    const change = previous ? t('trendChange', {
+      from: month(previous.month), to: month(first.month),
+      result: signed(first.result - previous.result), cash: signed(first.cash - previous.cash),
+    }) : null;
+    return [change, t('trendGroup', {
+      period, resultState: t('trendResult.' + states[result]), cashState: t('trendState.' + states[cash]),
+      result: signed(rows.reduce((sum, row) => sum + row.result, 0)),
+      cash: signed(rows.reduce((sum, row) => sum + row.cash, 0)), months: months.join(' · '),
+    })].filter(Boolean);
+  });
+  return [...groups, ...semesterFacts(months, m)];
+}
+
 function readingFacts(summary, m) {
   const { result, debt, expenses } = summary;
-  if (result.result == null) return [];
-  const { t, amount } = m;
+  if (result.result == null) return { overview: [], trends: [], source: '' };
+  const { t, amount, signed, month } = m;
   const { flow, cash } = resultCopy(summary, m);
   const biggest = expenses.groups.reduce((max, row) => row.total > (max?.total ?? 0) ? row : max, null);
-  return [
-    t('readingResult', { result: resultHeading(result.result, t), amount: amount(result.result) }),
+  const months = coveredMonths(summary);
+  const overview = [
+    t('readingResult', { result: resultHeading(result.result, t, summary.coverage), amount: signed(result.result) }),
     flow + '.', cash,
     ...(biggest ? [t('readingExpense', { name: m.name(biggest.name), amount: amount(biggest.total) })] : []),
     ...(debt.cost?.total > 0 ? [t('readingCost', { amount: amount(debt.cost.total) })] : []),
   ];
+  const trends = trendFacts(months, m);
+  const monthly = months.map(row => t('monthlyFact', { month: month(row.month), income: amount(row.income),
+    expense: amount(row.expense), result: signed(row.result), cash: signed(row.cash) }));
+  return { overview, trends, source: [...overview, reportPeriod(summary, m), ...trends, ...monthly].join('\n') };
 }
 
 /** @param {AnnualSummary} summary @param {typeof PT} [context] */
 function annualReadingFacts(summary, context = PT) {
-  return readingFacts(summary, helpers(getTheme(), context)).join('\n');
+  return readingFacts(summary, helpers(getTheme(), context)).source;
 }
 
 /** @param {AnnualSummary} summary @param {ReturnType<typeof helpers>} m */
@@ -96,7 +160,7 @@ function topSections(summary, m) {
   const to = baseValues.at(-1);
   const raise = to > from ? { from, to } : null;
   const { cash, flow } = resultCopy(summary, m);
-  const heading = resultHeading(result.result, t);
+  const heading = resultHeading(result.result, t, coverage);
   const serviceMonths = debt.months.map(month);
   const first = summary.months.findIndex(row => row.month === debt.months[0]);
   const last = summary.months.findIndex(row => row.month === debt.months.at(-1));
@@ -165,8 +229,9 @@ function monthSection(summary, m) {
   const before = `<table width="100%" cellpadding="0" cellspacing="0" role="presentation" aria-hidden="true" style="table-layout:fixed"><tr style="height:64px">${bars}</tr><tr>${labels}</tr></table>`
     + r.renderLegend([{ label: t('spending:text.income'), color: theme.accent.blue }, { label: t('expense'), color: theme.seg.guilt }]);
   return { heading: t('byMonth'), scope: t('positiveMonths', { value: months.filter(row => row.result > 0).length, total: months.length }),
-    columns: [t('big4:ytd.month'), t('spending:text.income'), t('expense'), t('spending:text.result')], before, resultColumn: 3,
-    rows: months.map(row => [month(row.month), amount(row.income), amount(row.expense), signed(row.result)]) };
+    columns: [t('big4:ytd.month'), t('spending:text.income'), t('expense'), t('spending:text.result'), t('cash')],
+    before, signedColumns: [3, 4], wrapAmounts: true,
+    rows: months.map(row => [month(row.month), amount(row.income), amount(row.expense), signed(row.result), signed(row.cash)]) };
 }
 
 /** @param {AnnualSection} section @param {ReturnType<typeof createRenderers>} r */
@@ -181,12 +246,12 @@ function tableHtml(section, r) {
   const body = section.rows.map((row, i) => {
     const cells = row.map((cell, j) => {
       const customColor = section.cellColors?.[i]?.[j];
-      let content = esc(cell);
+      let content = esc(section.wrapAmounts && j ? cell.replaceAll('\u00a0', ' ') : cell);
       if (section.statuses && j === row.length - 1) content = r.pill(cell, section.statuses[i], { glyph: '' });
       const align = j ? 'right' : 'left';
       const pad = j ? '5px 0 5px 4px' : `5px 3px 5px ${indentRows.has(i) ? 8 : 0}px`;
-      const color = customColor || (section.resultColumn === j && cell.startsWith('−') ? theme.valNeg : theme.text.primary);
-      return `<td style="padding:${pad};text-align:${align};color:${esc(color)};font-variant-numeric:tabular-nums;${j ? 'white-space:nowrap;' : ''}">${content}</td>`;
+      const color = customColor || (section.signedColumns?.includes(j) && cell.startsWith('−') ? theme.valNeg : theme.text.primary);
+      return `<td style="padding:${pad};text-align:${align};color:${esc(color)};font-variant-numeric:tabular-nums;${j && !section.wrapAmounts ? 'white-space:nowrap;' : ''}">${content}</td>`;
     }).join('');
     return `<tr${boldRows.has(i) ? ` style="font-weight:bold;background:${theme.mutedAlt}"` : ''}>${cells}</tr>`;
   }).join('');
@@ -237,24 +302,25 @@ function buildAnnualReviewDocument(summary, theme = getTheme(), { context = PT, 
   const reportName = t('title');
   const title = t('subject', { year });
   const preheader = t('preheader');
-  const period = coverage.endReason ? t('preview', { year, date: nbsp(r.formatters.formatDate(through)) }) : String(year);
+  const period = coverage.endReason ? t('preview', { year, date: nbsp(r.formatters.formatDate(through)) })
+    : reportPeriod(summary, m, `${year}-01-01`);
   const facts = readingFacts(summary, m);
-  const checked = validateReading(reading, facts.join('\n'), { locale: context.locale });
-  const narrative = checked.ok ? checked.text : facts.slice(0, 4).join(' ');
+  const checked = validateReading(reading, facts.source, { locale: context.locale });
+  const narrative = checked.ok ? checked.text : facts.overview.join(' ');
   /** @type {AnnualSection[]} */
   const sections = [
     ...(coverage.startReason === 'year_started_late' ? [{ heading: t('coverage'), lines: [t('starts', { month: month(coverage.from) })] }] : []),
     ...(result.result == null ? [{ heading: t('empty'), lines: [t('emptyNote')] }] : [
       ...topSections(summary, m),
-      // ap-lint-disable-next-line html-sem-escape -- renderReading escapa o texto antes de inserir no HTML.
-      { heading: t('reading'), lines: [narrative], html: r.renderReading(t('reading'), narrative) },
+      { heading: t('reading'), scope: coverage.startReason || coverage.endReason ? reportPeriod(summary, m) : undefined,
+        intro: [narrative], lines: facts.trends },
       incomeSection(summary, m), monthSection(summary, m),
     ]),
     ...payrollSections(summary, m), ...expenseSections(summary, m),
     ...workTripSections(summary.workTrips, m), ...closingSections(summary, m),
   ];
   if (result.result != null && previous?.year === year - 1 && previous.result.result != null) {
-    sections.push({ heading: t('previous', { year: previous.year }), rows: [
+    sections.push({ heading: t('previous', { year: previous.year }), scope: reportPeriod(previous, m), rows: [
       [t('spending:text.income'), amount(previous.result.income)], [t('expense'), amount(previous.result.expense)],
       [t('spending:text.result'), signed(previous.result.result)],
     ] });
@@ -262,7 +328,7 @@ function buildAnnualReviewDocument(summary, theme = getTheme(), { context = PT, 
   const priorities = nextNumbers(summary, m);
   if (priorities.length) sections.push({ heading: t('next', { year: year + 1 }), lines: priorities,
     link: m.link('forecast', '/forecast') });
-  const reportLink = m.link('report', `/relatorios?month=${year}-12`, { year });
+  const reportLink = m.link('report', `/relatorios?month=${through.slice(0, 7)}`, { year });
   const note = t('footer');
   const html = r.renderEmailWrapper({ title, preheader, lang: context.locale, blocks: [
     r.renderCompactHeader({ reportName, period }),
@@ -270,7 +336,7 @@ function buildAnnualReviewDocument(summary, theme = getTheme(), { context = PT, 
     r.renderLinks(reportLink ? [reportLink] : []),
     r.renderFooter({ extraNote: note }),
   ] });
-  const text = [title, preheader, coverage.endReason ? period : '',
+  const text = [title, preheader, period,
     ...sections.map(section => textSection(section, publicUrl)).map(section => [section.heading, ...section.lines].filter(Boolean).join('\n')),
     reportLink && `${reportLink.label}: ${publicUrl}${reportLink.path}`,
     note,

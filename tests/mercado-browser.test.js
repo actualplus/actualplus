@@ -20,7 +20,7 @@ const { launchShared } = require('./_browser-pool.js');
 // Require concatenado (convenção de tests/frontend-pages-smoke.test.js): o
 // caminho literal puxaria o gerador para dentro do programa do tsc.
 const { createFakeServer } = require('../tools/screenshots/' + 'generate.js');
-const { chromiumLaunchOptions, assertNoOverflow } = require('./_web-harness.js');
+const { DEMO_NOW, chromiumLaunchOptions, assertNoOverflow } = require('./_web-harness.js');
 const { IPHONE_VIEWPORT } = require('../tools/screenshots/viewports.js');
 const { SERIES_KEYS } = require('../integrations/bcb/series.js');
 
@@ -214,6 +214,7 @@ test('MERCADO: desktop em Chromium, mobile em WebKit, sem overflow', async t => 
     page.on('console', message => {
       if (message.type() === 'error') errors.push(`1920×1080 (console): ${message.text()}`);
     });
+    await page.clock.setFixedTime(DEMO_NOW);
     await page.goto(`http://127.0.0.1:${port}/mercado`, { waitUntil: 'domcontentloaded' });
     await page.locator('#mkt-content').waitFor({ state: 'visible', timeout: 15000 });
     await assertMercado(page, '1920×1080');
@@ -244,6 +245,7 @@ test('MERCADO: desktop em Chromium, mobile em WebKit, sem overflow', async t => 
     page.on('console', message => {
       if (message.type() === 'error') errors.push(`390×844 (console): ${message.text()}`);
     });
+    await page.clock.setFixedTime(DEMO_NOW);
     await page.goto(`http://127.0.0.1:${port}/mercado`, { waitUntil: 'domcontentloaded' });
     await page.locator('#mkt-content').waitFor({ state: 'visible', timeout: 15000 });
     await assertMercado(page, '390×844 WebKit');
@@ -268,6 +270,7 @@ test('MERCADO: estado vazio localizado e indicador indisponível nomeado', async
   t.after(() => { serverVazio.closeAllConnections?.(); serverVazio.close(); });
   {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    await page.clock.setFixedTime(DEMO_NOW);
     await page.goto(`http://127.0.0.1:${/** @type {any} */ (serverVazio.address()).port}/mercado`, { waitUntil: 'domcontentloaded' });
     await page.locator('#mkt-content').waitFor({ state: 'visible', timeout: 15000 });
     assert.equal(await page.locator('.mkt-tile').count(), 0, 'sem leitura não desenha dezoito travessões');
@@ -285,6 +288,7 @@ test('MERCADO: estado vazio localizado e indicador indisponível nomeado', async
   t.after(() => { serverParcial.closeAllConnections?.(); serverParcial.close(); });
   {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    await page.clock.setFixedTime(DEMO_NOW);
     await page.goto(`http://127.0.0.1:${/** @type {any} */ (serverParcial.address()).port}/mercado`, { waitUntil: 'domcontentloaded' });
     await page.locator('#mkt-content').waitFor({ state: 'visible', timeout: 15000 });
     const dolar = page.locator('#indicador-dolar');
@@ -304,6 +308,7 @@ test('MERCADO desktop: grupo de cinco indicadores não deixa card órfão e resp
   t.after(() => browser.close());
   for (const viewport of [{ width: 1440, height: 1000 }, { width: 1200, height: 900 }, { width: 1024, height: 900 }, { width: 1920, height: 1080 }]) {
     const page = await browser.newPage({ viewport });
+    await page.clock.setFixedTime(DEMO_NOW);
     await page.goto(`http://127.0.0.1:${port}/mercado`, { waitUntil: 'domcontentloaded' });
     await page.locator('#mkt-content').waitFor({ state: 'visible', timeout: 15000 });
     const grupos = await page.evaluate(() => [...document.querySelectorAll('.mkt-board')]

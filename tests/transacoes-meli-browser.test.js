@@ -588,6 +588,7 @@ describe('TRANSAÇÕES — conciliação da Amazon', { concurrency: false }, () 
     await page.waitForFunction(() => document.querySelector('#trx-meli .trx-rev-count')?.textContent === '15');
     await page.evaluate(() => /** @type {any} */ (window).__trxRefresh());
     await waitMeli(page, 'proposals', 2);
+    await page.waitForFunction(() => /desatualizada/.test(document.querySelector('#trx-meli')?.textContent || ''));
     const banner = await page.locator('#trx-meli').innerText();
     assert.match(banner, /Compras do Mercado Livre\s+15\b/);
     assert.match(banner, /desatualizada/);

@@ -174,7 +174,6 @@
   "schema.fields.notify.annual.label": "Revisão anual",
   "schema.fields.notify.annual.when": "fim do segundo dia útil do ano",
   "schema.fields.notify.annual.hint": "Balanço do último ano fechado, com despesas, dívidas e viagens a trabalho.",
-  "channels.sendAnnual": "Enviar Revisão anual",
   "schema.fields.notify.errors.label": "Falhas",
   "schema.fields.notify.errors.when": "quando acontecem",
   "schema.fields.notify.errors.hint": "Falhas de banco ou de sincronização. Nunca sai por Web Push: alerta de erro não pode compartilhar destino com o que está quebrado.",

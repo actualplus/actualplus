@@ -69,7 +69,22 @@ function budgetTotals(rows, kind) {
     reason: rows.length ? null : 'no_budget' };
 }
 
-function annualBudget(reports) {
+function budgetExclusions(reports, months, monthly, kind) {
+  if (!monthly) return null;
+  // Os descontos dos meses sem comparação já integram o total desses meses.
+  return months.reduce((totals, { reason }, index) => {
+    const report = reports[index];
+    if (reason) totals.uncompared += monthly[index][kind];
+    else if (kind === 'expense') totals.payrollDeductions += report.fixos.payroll.total;
+    else if (report.income.resultReceived != null && report.income.receivedRaw != null) {
+      totals.payrollIncomeAdjustment += report.income.resultReceived - report.income.receivedRaw;
+    }
+    return totals;
+  }, { uncompared: 0, payrollDeductions: 0, payrollIncomeAdjustment: 0 });
+}
+
+/** @param {any[]} reports @param {{income:number, expense:number}[]|null} [monthly] */
+function annualBudget(reports, monthly = null) {
   const covered = reports.filter(report => report.categoryFacts.some(row => row.budgeted != null));
   const byKind = kind => {
     const selected = covered.flatMap(report => {
@@ -86,7 +101,12 @@ function annualBudget(reports) {
     const totals = budgetTotals(selected, kind);
     const unavailable = reports.some(report => !report.budgetSemantics.available);
     const envelope = reports.length && reports.every(report => report.budgetSemantics.mode === 'envelope');
-    return { ...totals, reason: totals.reason == null ? null : !reports.length ? 'no_history'
+    const months = reports.map(report => ({ month: report.month,
+      reason: !report.budgetSemantics.available ? 'budget_unavailable'
+        : kind === 'income' && report.budgetSemantics.mode === 'envelope' ? 'not_applicable'
+          : report.categoryFacts.some(row => row.kind === kind && row.budgeted != null) ? null : 'no_budget' }));
+    return { ...totals, months, exclusions: budgetExclusions(reports, months, monthly, kind),
+      reason: totals.reason == null ? null : !reports.length ? 'no_history'
       : unavailable ? 'budget_unavailable' : envelope && kind === 'income' ? 'not_applicable' : totals.reason,
     groups: grouped(selected, 'groupId').map(group => ({
       id: group[0].groupId, name: group[0].group, ...budgetTotals(group, kind),
